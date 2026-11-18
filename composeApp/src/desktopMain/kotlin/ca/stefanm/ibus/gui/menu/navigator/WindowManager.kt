@@ -113,7 +113,7 @@ class WindowManager @Inject constructor(
         }
 
 
-        val isPi = configurationStorage.config[E39Config.CarPlatformConfigSpec._isPi]
+        val kiosk = E39Config.WindowManagerConfig.isKiosk(configurationStorage.config)
 
         // #78: on a crash, the error screen instead of the HMI window (and of Compose's error dialog).
         val crash by crashHandler.crash.collectAsState()
@@ -121,7 +121,7 @@ class WindowManager @Inject constructor(
 
         val mainWindowState = rememberWindowState(
             size = DEFAULT_SIZE,
-            placement = if (isPi) {
+            placement = if (kiosk) {
                 WindowPlacement.Maximized
             } else {
                 WindowPlacement.Floating
@@ -141,7 +141,7 @@ class WindowManager @Inject constructor(
                 },
                 resizable = false,
                 visible = true,
-                undecorated = isPi
+                undecorated = kiosk
             ) {
                 loadingWindow.get().contents()()
             }
@@ -167,7 +167,7 @@ class WindowManager @Inject constructor(
                     }
                 },
                 size = displayMetrics.windowSize,
-                placement = if (isPi) {
+                placement = if (kiosk) {
                     WindowPlacement.Maximized
                 } else {
                     WindowPlacement.Floating
@@ -179,8 +179,8 @@ class WindowManager @Inject constructor(
                 Window(
                     state = hmiComposeWindowState,
                     title = "E39 Menu",
-                    undecorated = isPi,
-                    resizable = !isPi,
+                    undecorated = kiosk,
+                    resizable = !kiosk,
                     alwaysOnTop = true,
                     enabled = true,
                     onCloseRequest = {
@@ -209,8 +209,8 @@ class WindowManager @Inject constructor(
                         window.addComponentListener(listener)
                         onDispose { window.removeComponentListener(listener) }
                     }
-                    LaunchedEffect(displayMetrics.windowSize, frameInsets, isPi) {
-                        if (!isPi) {
+                    LaunchedEffect(displayMetrics.windowSize, frameInsets, kiosk) {
+                        if (!kiosk) {
                             hmiComposeWindowState.size = DpSize(
                                 width = displayMetrics.windowSize.width + (frameInsets.left + frameInsets.right).dp,
                                 height = displayMetrics.windowSize.height + (frameInsets.top + frameInsets.bottom).dp,

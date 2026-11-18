@@ -34,7 +34,7 @@ class DisplayMetricsRepository internal constructor(
     constructor(configurationStorage: ConfigurationStorage) : this(
         config = configurationStorage.config,
         configFile = configurationStorage.configFile,
-        isKioskProvider = { configurationStorage.config[E39Config.CarPlatformConfigSpec._isPi] },
+        isKioskProvider = { E39Config.WindowManagerConfig.isKiosk(configurationStorage.config) },
     )
 
     private fun readSaved(): SavedDisplaySettings = SavedDisplaySettings(
