@@ -101,7 +101,7 @@ class PlacesListScreen @Inject constructor(
 
                         add(TextMenuItem(
                             title = "Show all on map",
-                            onClicked = { showOnMapSelectable(query.center, state.places)}
+                            onClicked = { showOnMapSelectable(query.center, state.places, forSelection = query.forSelection)}
                         ))
                         state.places.forEach { found ->
                             add(
@@ -148,8 +148,7 @@ class PlacesListScreen @Inject constructor(
                     TextMenuItem("Show on map", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         //Todo change this to showAllOnMap once it's done (selectable).
-                        showOnMapSelectable(found.poi.location, all, found)
-//                        showOnMap(found, all)
+                        showOnMapSelectable(found.poi.location, all, found, query.forSelection)
                     }),
                     TextMenuItem("Save as POI", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
@@ -188,13 +187,21 @@ class PlacesListScreen @Inject constructor(
         center: LatLng,
         all: List<FoundMapPoi>,
         found : FoundMapPoi? = null, //Optional, if given, highlight the found one.
+        forSelection : Boolean
         ) {
+
+        val poiMode = if (!forSelection) {
+            MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.BrowseOfferNavigation
+        } else {
+            MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.Select
+        }
+
         navigationNodeTraverser.navigateToNodeWithParameters(
             MapScreen::class.java,
             MapScreenParameters.PoiBrowser(
                 center,
                 all,
-                MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.BrowseOfferNavigation,
+                poiMode,
                 found
             )
         )

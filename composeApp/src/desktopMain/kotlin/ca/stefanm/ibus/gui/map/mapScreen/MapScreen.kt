@@ -28,6 +28,7 @@ import ca.stefanm.ibus.gui.map.guidance.GuidanceService
 import ca.stefanm.ibus.gui.map.location.LocationRepository
 import ca.stefanm.ibus.gui.map.mapScreen.MapOverlayState
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreenParameters
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreenResult
 import ca.stefanm.ibus.gui.map.places.MapPoi
 import ca.stefanm.ibus.gui.map.places.MapPoiLabels
@@ -520,6 +521,7 @@ class MapScreen @Inject constructor(
                                         onRequestRecenterToLocation()
                                     }
                                 ),
+                                //TODO don't show this if the open mode was POI (any POI mode)
                                 ModalMenu.ModalMenuItem(
                                     title = "Keep following GPS",
                                     onClicked = {
@@ -595,23 +597,42 @@ class MapScreen @Inject constructor(
                             val currentPoi = currentPoiAccessor()
 
                             val selectionEntry = if (currentPoi != null) {
-                                listOf(
-                                    ModalMenu.ModalMenuItem(
-                                        title = "View POI details",
-                                        onClicked = {
-                                            modalMenuService.closeModalMenu()
-                                            showSelectablePoiSideMenu(currentPoi, mapScreenOpenMode) {
-                                                onOverlayStateChanged(it)
+                                buildList {
+                                    add(
+                                        ModalMenu.ModalMenuItem(
+                                            title = "View POI details",
+                                            onClicked = {
+                                                modalMenuService.closeModalMenu()
+                                                showSelectablePoiSideMenu(currentPoi, mapScreenOpenMode) {
+                                                    onOverlayStateChanged(it)
+                                                }
                                             }
-                                        }
+                                        )
                                     )
-                                )
+                                    if (poiMode == PoiMode.Select) {
+                                        add(
+                                            ModalMenu.ModalMenuItem(
+                                                title = "Select this POI",
+                                                onClicked = {
+                                                    modalMenuService.closeModalMenu()
+                                                    navigationNodeTraverser.setResultAndGoBack(
+                                                        MapScreen::class.java,
+                                                        MapScreenResult.PointSelectedResult(
+                                                            currentPoi.location
+                                                        )
+                                                    )
+                                                    onOverlayStateChanged.invoke(MapOverlayState.NoOverlay)
+                                                }
+                                            )
+                                        )
+                                    }
+                                }
                             } else {
                                 listOf()
                             }
 
                             val closeEntries = when (poiMode) {
-                                MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.Select -> {
+                                PoiMode.Select -> {
                                     //You have to select a point to get a point selected result.
                                     listOf(
                                         ModalMenu.ModalMenuItem(
@@ -626,8 +647,8 @@ class MapScreen @Inject constructor(
                                         ),
                                     )
                                 }
-                                MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.Browse,
-                                MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.BrowseOfferNavigation-> {
+                                PoiMode.Browse,
+                                PoiMode.BrowseOfferNavigation-> {
                                     listOf(
                                         ModalMenu.ModalMenuItem(
                                             title = "Main Menu",

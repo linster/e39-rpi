@@ -180,6 +180,7 @@ object SidePanelMenu {
         mapScale : MapScale = MapScale.METERS_400,
         buttons : List<MenuItem>
     ) {
+        //TODO this needs to use a SmoothScroll.
         SidePanelMenu(
             title = title,
             text = @Composable {
@@ -191,22 +192,7 @@ object SidePanelMenu {
                             gpsReceptionIconVisible = false,
                             gpsReceptionOverlayState = null,
                             route = null,
-                            poiOverlay = PoiOverlay(listOf(
-                                poi.let {
-                                    //TODO this could be moved to a central spot.
-                                    PoiOverlay.PoiOverlayItem(
-                                        label = poi.name,
-                                        position = poi.location,
-                                        icon = { Box{
-                                            when (poi.icon) {
-                                                is PoiRepository.Poi.PoiIcon.ColoredCircle -> PoiOverlay.PoiOverlayItem.CIRCLE_COLOR.invoke(poi.icon.color)
-                                                is PoiRepository.Poi.PoiIcon.BundledIcon -> PoiOverlay.PoiOverlayItem.ICON_FILE.invoke(poi.icon.drawableResource, poi.icon.tint)
-                                                else -> {}
-                                            }
-                                        }}
-                                    )
-                                }
-                            ))
+                            poiOverlay = PoiOverlay(listOf())
                         ),
                         extents = Extents(
                             center = poi.location,

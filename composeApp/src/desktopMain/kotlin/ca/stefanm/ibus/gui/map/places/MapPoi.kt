@@ -69,6 +69,8 @@ data class PlacesQuery(
     val categories: Set<MapPoiCategory> = emptySet(),
     val nameContains: String = "",
     val centerLabel: String = "map centre",
+    // When true, the screen uses PoiMode.Select so that the single point can be selected
+    val forSelection : Boolean = false
 ) {
     /** "Fuel", "All places", "\"tim\"", "Restaurants: \"tim\"". */
     val title: String

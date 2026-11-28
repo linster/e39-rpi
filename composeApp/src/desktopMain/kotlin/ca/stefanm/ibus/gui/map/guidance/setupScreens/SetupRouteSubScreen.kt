@@ -21,7 +21,10 @@ import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.gui.map.guidance.GuidanceService
+import ca.stefanm.ibus.gui.map.location.LocationRepository
+import ca.stefanm.ibus.gui.map.mapScreen.GpsMapCenterProvider
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreenResult
+import ca.stefanm.ibus.gui.map.places.PlacesNearbyScreen
 import ca.stefanm.ibus.gui.map.widget.MapScale
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -59,7 +62,8 @@ class SetupRouteSubScreen @Inject constructor(
     private val configurationStorage: ConfigurationStorage,
     private val guidanceService: GuidanceService,
     private val coroutineScope: CoroutineScope,
-    private val logger: Logger
+    private val logger: Logger,
+    private val gpsMapCenterProvider: GpsMapCenterProvider
 ) : NavigationNode<GuidanceSetupScreen.SubScreenResult> {
 
     companion object {
@@ -263,7 +267,10 @@ class SetupRouteSubScreen @Inject constructor(
                         onClicked = {
                             this.locationResponseFor = locationResponseFor
                             modalMenuService.closeSidePaneOverlay(true)
-                            MapScreen.openForUserLocationSelection(navigationNodeTraverser)
+                            MapScreen.openForUserLocationSelection(
+                                navigationNodeTraverser,
+                                gpsMapCenterProvider.center.value
+                            )
                         }
                     ),
                     TextMenuItem(
@@ -272,6 +279,18 @@ class SetupRouteSubScreen @Inject constructor(
                             this.locationResponseFor = locationResponseFor
                             modalMenuService.closeSidePaneOverlay(true)
                             navigationNodeTraverser.navigateToNode(PoiSelectorScreen::class.java)
+                        }
+                    ),
+                    TextMenuItem(
+                        title = "Select from POI Search",
+                        onClicked = {
+                            this.locationResponseFor = locationResponseFor
+                            modalMenuService.closeSidePaneOverlay(true)
+                            PlacesNearbyScreen.openForSelection(
+                                navigationNodeTraverser,
+                                gpsMapCenterProvider.center.value,
+                                ""
+                            )
                         }
                     )
                 )
