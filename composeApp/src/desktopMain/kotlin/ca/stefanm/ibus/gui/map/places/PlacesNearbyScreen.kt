@@ -1,6 +1,7 @@
 package ca.stefanm.ibus.gui.map.places
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.ConfigurationStorage
@@ -67,34 +68,36 @@ class PlacesNearbyScreen @Inject constructor(
         }
     }
 
-    private var locationResponseFor : SetupRouteSubScreen.LocationResponseFor? = null
-
+    /**
+     * The place picked on the map, for the screen that opened this one with
+     * [openForSelection]. SetupRouteSubScreen knows whether it's the start or
+     * the end: it set that before opening this screen.
+     */
     data class PlacesNearbyScreenResult(
-        val locationResponseFor: SetupRouteSubScreen.LocationResponseFor,
         val location : LatLng
     )
 
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = PlacesNearbyScreen::class.java
 
-    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { params ->
+    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = content@{ params ->
 
-        if (params?.resultFrom == PlacesListScreen::class.java
-            && locationResponseFor != null
-            && params.result is MapScreenResult.PointSelectedResult) {
+        val selected = (params?.result as? MapScreenResult.PointSelectedResult)?.point
+        if (params?.resultFrom == PlacesListScreen::class.java && selected != null) {
             // Part of the SetupRoute -> PlacesNearby -> PlacesList -> MapScreen
             //                 |                                         V
             //                 ^------------------------------------------
             // Location selection process
             //
-            // Then, return the result to the parent of the back stack.
-            navigationNodeTraverser.setResultAndGoBack(
-                PlacesNearbyScreen::class.java,
-                PlacesNearbyScreenResult(
-                    locationResponseFor!!,
-                    params.result.point!!
+            // Then, return the result to the parent of the back stack: once,
+            // after composition, without showing the menu.
+            LaunchedEffect(params) {
+                navigationNodeTraverser.setResultAndGoBack(
+                    PlacesNearbyScreen::class.java,
+                    PlacesNearbyScreenResult(selected)
                 )
-            )
+            }
+            return@content
         }
 
         // Without parameters (e.g. from a menu): near the default map centre.

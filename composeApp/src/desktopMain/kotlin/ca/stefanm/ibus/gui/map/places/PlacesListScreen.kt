@@ -77,9 +77,10 @@ class PlacesListScreen @Inject constructor(
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = PlacesListScreen::class.java
 
-    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { params ->
+    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = content@{ params ->
 
-        if (params?.resultFrom == MapScreen::class.java) {
+        val selected = params?.result as? MapScreenResult.PointSelectedResult
+        if (params?.resultFrom == MapScreen::class.java && selected != null) {
             // Part of the SetupRoute -> PlacesNearby -> PlacesList -> MapScreen
             //                 |                                         V
             //                 ^------------------------------------------
@@ -88,10 +89,14 @@ class PlacesListScreen @Inject constructor(
             // Then, return the result to the parent of the back stack.
             // NB: One of those rare times when a screen sets a result and the
             // NB: result type is from another screen
-            navigationNodeTraverser.setResultAndGoBack(
-                PlacesListScreen::class.java,
-                params.resultFrom
-            )
+            //
+            // Once, after composition (setResultAndGoBack is navigation), and
+            // nothing else: the result replaced this record's parameters (the
+            // query is null now), so the "no query" goBack below must not run.
+            LaunchedEffect(params) {
+                navigationNodeTraverser.setResultAndGoBack(PlacesListScreen::class.java, selected)
+            }
+            return@content
         }
 
         val query = params?.requestParameters as? PlacesQuery
