@@ -172,6 +172,11 @@ object SidePanelMenu {
         )
     }
 
+    /**
+     * A place on a small map, with [buttons] below it in a [SmoothScroll]
+     * (the knob listener of where it's shown, as [SmoothScrollSidePanelMenu]),
+     * so every button can be reached however many there are.
+     */
     @Composable
     fun LatLngDetailSidePanelMenu(
         title: String?,
@@ -180,10 +185,8 @@ object SidePanelMenu {
         mapScale : MapScale = MapScale.METERS_400,
         buttons : List<MenuItem>
     ) {
-        //TODO this needs to use a SmoothScroll.
-        SidePanelMenu(
-            title = title,
-            text = @Composable {
+        SidePanelMenu(title) {
+            Column(Modifier.padding(horizontal = 10.dp.halveIfNotPixelDoubled(), vertical = 10.dp.halveIfNotPixelDoubled())) {
                 Box(Modifier.fillMaxWidth(0.66F).aspectRatio(1F), contentAlignment = Alignment.TopCenter) {
                     MapViewer(
                         overlayProperties = OverlayProperties(
@@ -201,10 +204,16 @@ object SidePanelMenu {
                         onCenterPositionUpdated = {}
                     )
                 }
-
-            },
-            buttons
-        )
+            }
+            SmoothScroll.SmoothScroll(
+                modifier = Modifier.fillMaxWidth(),
+                knobListenerService = MenuWindow.MenuWindowKnobListener.current,
+                tag = "LatLngDetailSidePanelMenu $title",
+                logger = MenuWindow.MenuWindowLogger.current,
+                prependGoBackEntry = false,
+                items = buttons.map { it.toDynamicLambda() }
+            )
+        }
     }
 }
 
