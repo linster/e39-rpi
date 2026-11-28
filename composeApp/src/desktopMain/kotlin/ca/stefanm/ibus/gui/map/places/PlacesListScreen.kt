@@ -10,9 +10,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.di.ApplicationScope
+import ca.stefanm.ibus.gui.map.guidance.setupScreens.SetupRouteSubScreen
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreenParameters
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreenResult
 import ca.stefanm.ibus.gui.map.poi.PoiRepository
+import ca.stefanm.ibus.gui.map.poi.PoiSelectorScreen
 import ca.stefanm.ibus.gui.map.repo.RemoteMapPoiRepository
 import ca.stefanm.ibus.gui.map.repo.RemoteMapPoiRepository.SearchState
 import ca.stefanm.ibus.gui.map.repo.RemotePoiRepository
@@ -50,6 +54,7 @@ import javax.inject.Inject
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("placePane")
 @AutoDiscover
+@ApplicationScope
 class PlacesListScreen @Inject constructor(
     private val logger: Logger,
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -65,17 +70,38 @@ class PlacesListScreen @Inject constructor(
         fun open(navigationNodeTraverser: NavigationNodeTraverser, query: PlacesQuery) {
             navigationNodeTraverser.navigateToNodeWithParameters(PlacesListScreen::class.java, query)
         }
+
     }
+    private var locationResponseFor : SetupRouteSubScreen.LocationResponseFor? = null
 
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = PlacesListScreen::class.java
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { params ->
+
+        if (params?.resultFrom == MapScreen::class.java) {
+            // Part of the SetupRoute -> PlacesNearby -> PlacesList -> MapScreen
+            //                 |                                         V
+            //                 ^------------------------------------------
+            // Location selection process
+            //
+            // Then, return the result to the parent of the back stack.
+            // NB: One of those rare times when a screen sets a result and the
+            // NB: result type is from another screen
+            navigationNodeTraverser.setResultAndGoBack(
+                PlacesListScreen::class.java,
+                params.resultFrom
+            )
+        }
+
         val query = params?.requestParameters as? PlacesQuery
         if (query == null) {
             // Only reachable through open(); go back rather than guess a place.
             LaunchedEffect(Unit) { navigationNodeTraverser.goBack() }
         } else {
+            if (query.forSelectionForGuidance != null) {
+                this.locationResponseFor = query.forSelectionForGuidance
+            }
             PlacesList(query)
         }
     }

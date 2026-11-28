@@ -85,7 +85,10 @@ class SetupRouteSubScreen @Inject constructor(
 
             val poiSelectionResult = if (params?.resultFrom == PoiSelectorScreen::class.java && params.result is PoiSelectorScreen.PoiSelectionResult) {
                 (params.result as? PoiSelectorScreen.PoiSelectionResult.PoiSelected)?.poi?.location
-            } else null
+            } else if (params?.resultFrom == PlacesNearbyScreen::class.java && params.result is PlacesNearbyScreen.PlacesNearbyScreenResult) {
+                locationResponseFor = params?.result?.locationResponseFor
+                params?.result?.location
+            } else { null }
 
             val selectionResult = mapSelectionResult ?: poiSelectionResult
 
