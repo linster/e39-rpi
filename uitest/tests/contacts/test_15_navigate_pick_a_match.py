@@ -1,40 +1,44 @@
-"""Navigate to an address with several matches (#59): Main Street Diner's "Main St" has no town,
-so it's Main Street in Regina or in Ottawa ("street only"), the one nearer the car first. Picking
-Ottawa's sets it as the route's start."""
+"""Navigate to an address with several exact matches (#59): the National Gallery of Canada's
+"380 Sussex Dr, Ottawa" is 380 Sussex Drive in Ottawa and in Gatineau. Gatineau's, then Go Back to
+the list, then Ottawa's as the route's start.
+
+Runs with the maps backend's geocoder (QEMU, a Pi, or the local target's --maps-backend) or the
+sample one, which plays back the backend's answers."""
 
 import pytest
 
 from ._navigate import navigate, near, open_contact, wait_text
 
+GALLERY = (45.42954, -75.69881)  # "380 Sussex Drive, Ottawa" on the pinned map
+
 
 @pytest.mark.fake_contacts
-@pytest.mark.fake_geocode
 def test_navigate_pick_a_match(hmi):
     hmi.reset_guidance()
     try:
-        # The car is in Kanata: Ottawa's Main Street is nearer.
+        # The car in Kanata (the backend's answer is the same without a position).
         hmi.set_position(45.3088, -75.8987)
-        open_contact(hmi, r"^Contacts \(Google\)", r"Main Street Diner")
+        open_contact(hmi, r"^Contacts \(Google\)", r"National Gallery of Canada")
         navigate(hmi, r"^WORK ADDRESS")
 
-        wait_text(hmi, r"^2 matches$")
+        wait_text(hmi, r"^\d+ matches$")
         matches = [t.text for t in hmi.items()]
-        # Near the car (Kanata) first.
-        assert matches[1:] == ["Main Street, Ottawa (street only)", "Main Street, Regina (street only)"], matches
-        hmi.shot("two-matches")
+        assert matches[1:3] == ["380 Sussex Drive, Ottawa (address)", "380 Sussex Drive, Gatineau (address)"], matches
+        hmi.shot("matches")
 
-        hmi.select(r"^Main Street, Ottawa")
+        hmi.select(r"^380 Sussex Drive, Gatineau")
         wait_text(hmi, r"^Use as Start$")
+        hmi.shot("gatineau")
         # Go Back: the list again.
         hmi.select(r"^Go Back$")
-        wait_text(hmi, r"^2 matches$")
-        hmi.select(r"^Main Street, Ottawa")
+        wait_text(hmi, r"^\d+ matches$")
+        hmi.select(r"^380 Sussex Drive, Ottawa")
         wait_text(hmi, r"^Use as Start$")
         hmi.select(r"^Use as Start$")
 
         hmi.wait_for_screen("SetupRouteSubScreen")
         session = hmi.guidance().session
-        assert near(session.start, 45.4086, -75.6795), session
+        assert near(session.start, *GALLERY), session
         assert not session.HasField("end"), session
     finally:
         hmi.reset_guidance()

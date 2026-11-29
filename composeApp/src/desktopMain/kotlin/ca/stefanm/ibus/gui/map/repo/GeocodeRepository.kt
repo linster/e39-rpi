@@ -7,14 +7,22 @@ import com.javadocmd.simplelatlng.LatLng
  * address, and later a typed destination or a calendar event's location.
  *
  * [RemoteGeocodeRepository] asks the maps backend (e39maps.v1.GeocodeService,
- * offline, from the installed map); [FakeGeocodeRepository] answers from a few
- * sample places. [GeocodeModule] picks one (E39Config.MapConfig.Geocode.useFakeData).
+ * offline, from the installed map); [FakeGeocodeRepository] plays back the
+ * backend's answers for the sample contacts. [GeocodeModule] picks one
+ * (E39Config.MapConfig.Geocode.useFakeData).
+ *
+ * Give an address as it is, on one line ([geocode]'s query): the backend parses
+ * it. Don't split it in the HMI; addresses come in too many formats to guess at.
  */
 interface GeocodeRepository {
 
-    /** An address in parts, as a vCard ADR (a contact's postal address) has them. All optional. */
+    /**
+     * An address in parts, all optional. Only for parts known to be right: a part
+     * the backend gets wins over what it parses from the query, so a street line
+     * with the house number in it ("123 Main St") can't be found. Prefer the query.
+     */
     data class Address(
-        /** "123 Main St"; the house number may be here or in [houseNumber]. */
+        /** "Main St"; the house number goes in [houseNumber]. */
         val street: String = "",
         val houseNumber: String = "",
         /** City, town or village. */
@@ -68,9 +76,10 @@ interface GeocodeRepository {
     class NoGeocodingData(message: String) : Exception(message)
 
     /**
-     * Candidates for an address, best first, from free text ([query]), its parts
-     * ([address]; they win), or both. [near]: prefer candidates near here (the
-     * car's position). No match is an empty list.
+     * Candidates for an address, best first, from free text ([query]: the address
+     * on one line, which the backend parses), its parts ([address]; they win over
+     * the parsed query), or both. [near]: prefer candidates near here (the car's
+     * position). No match is an empty list.
      *
      * Fails with [NoGeocodingData], or a [MapsBackendException]: Unavailable (not
      * reachable), InvalidArgument (nothing to look up), ...

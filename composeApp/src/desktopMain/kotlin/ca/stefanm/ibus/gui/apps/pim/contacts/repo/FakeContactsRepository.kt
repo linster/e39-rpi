@@ -250,9 +250,12 @@ class FakeContactsRepository @Inject constructor() : ContactsRepository {
         fun home(street: String, city: String, region: String, postal: String) =
             PostalAddress(PostalAddress.Type.HOME, street, city, region, postal, "Canada", "$street, $city $region $postal, Canada", "")
 
+        // Addresses are real ones on the map (Navigate, #59), so geocoding them works against the maps
+        // backend too; FakeGeocodeRepository plays back the backend's answers for them.
         return listOf(
+            // The Canadian Museum of Nature's address.
             contact("b1", "Anna", "Kowalski", phones = listOf("+1 306 555 0123" to PhoneNumber.Type.MOBILE, "(306) 555-0177" to PhoneNumber.Type.HOME),
-                email = "anna@example.com", address = home("123 Main St", "Regina", "SK", "S4P 1A1"), photo = true, nickname = "Annie",
+                email = "anna@example.com", address = home("240 McLeod St", "Ottawa", "ON", "K2P 2R1"), photo = true, nickname = "Annie",
                 birthday = LocalDate(1990, 5, 17)),
             contact("b1", "René", "Lévesque", organization = "Garage Lévesque", phones = listOf("306-555-0188" to PhoneNumber.Type.WORK),
                 email = "rene@example.fr", title = "Mechanic"),
@@ -262,12 +265,14 @@ class FakeContactsRepository @Inject constructor() : ContactsRepository {
                 note = "Shares a phone with Anna."),
             contact("b2", "Dana", "Whitford", organization = "Work", phones = listOf("+1 403 555 0142" to PhoneNumber.Type.WORK),
                 email = "dana@work.example.com", title = "Manager", photo = true),
+            // Not on the map (Navigate: "not found" with the sample geocoder).
             contact("b2", "Carl", "Carlson", phones = listOf("+1 780 555 0161" to PhoneNumber.Type.MOBILE),
                 address = home("9 Jasper Ave", "Edmonton", "AB", "T5J 0A1")),
             contact("b2", "", "", email = "someone@example.org"),
-            // Only a street, no town: the fake geocoder finds Main Street in two towns (#59).
-            contact("b2", "", "", organization = "Main Street Diner", phones = listOf("306-555-0155" to PhoneNumber.Type.WORK),
-                address = PostalAddress(PostalAddress.Type.WORK, "Main St", "", "", "", "", "Main St", "")),
+            // Two exact matches on the map: 380 Sussex Drive in Ottawa and in Gatineau (Navigate: pick one).
+            contact("b2", "", "", organization = "National Gallery of Canada", phones = listOf("613-555-0155" to PhoneNumber.Type.WORK),
+                address = PostalAddress(PostalAddress.Type.WORK, "380 Sussex Dr", "Ottawa", "ON", "K1N 9N4", "Canada",
+                    "380 Sussex Dr, Ottawa ON K1N 9N4, Canada", "")),
             contact("b3", "", "", organization = "IT Help Desk", phones = listOf("+1 403 555 0100" to PhoneNumber.Type.WORK)),
         ) + clubMembers().map { (given, family, n) ->
             contact("b4", given, family, phones = listOf("+1 306 555 %04d".format(1000 + n) to PhoneNumber.Type.MOBILE),

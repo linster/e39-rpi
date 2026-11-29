@@ -156,6 +156,9 @@ message HmiState {
   string theme_menu_background = 24;
   // Addresses are looked up in sample places (FakeGeocodeRepository).
   bool fake_geocode = 25;
+  // The shown theme's name as the Theme Selector lists it (its friendlyName,
+  // e.g. "BMW Blue (2X)"), to choose it there again.
+  string theme_name = 26;
 }
 
 message BackStackEntry {

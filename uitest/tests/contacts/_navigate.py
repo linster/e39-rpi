@@ -1,4 +1,5 @@
-"""Shared steps for "Navigate" from a contact's address (#59), with the sample geocoder."""
+"""Shared steps for "Navigate" from a contact's address (#59), with the maps backend's geocoder or the sample
+one (FakeGeocodeRepository: the backend's recorded answers for the sample contacts)."""
 
 import re
 import time
@@ -12,7 +13,7 @@ def open_contact(hmi, book, name):
     hmi.wait_for_screen("ContactDetailsScreen")
 
 
-def wait_text(hmi, pattern, timeout_s=10):
+def wait_text(hmi, pattern, timeout_s=30):
     """Waits for some text on screen matching `pattern` (the panes open one after another)."""
     deadline = time.time() + timeout_s
     while True:
@@ -32,4 +33,5 @@ def navigate(hmi, address_row):
 
 
 def near(point, lat, lng):
-    return abs(point.latitude - lat) < 1e-6 and abs(point.longitude - lng) < 1e-6
+    # About 10 m: the expected positions are the backend's, to 5 decimal places.
+    return abs(point.latitude - lat) < 1e-4 and abs(point.longitude - lng) < 1e-4

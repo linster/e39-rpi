@@ -36,7 +36,6 @@ import ca.stefanm.ibus.gui.pim.email.views.parts.MailListItem
 import ca.stefanm.ibus.gui.pim.email.views.parts.SidePaneItem
 import ca.stefanm.ibus.gui.pim.email.views.parts.showMailSidePane
 import ca.stefanm.ibus.gui.map.guidance.NavigateToAddress
-import ca.stefanm.ibus.gui.map.repo.GeocodeRepository
 import ca.stefanm.ibus.gui.pim.contacts.repo.PostalAddress
 import ca.stefanm.ibus.lib.logging.Logger
 import javax.inject.Inject
@@ -201,18 +200,12 @@ class ContactDetailsScreen @Inject constructor(
 
     private fun showAddressActions(scope: CoroutineScope, d: ContactDetails, address: PostalAddress) {
         modalMenuService.showMailSidePane(logger, "$TAG address", address.formatted, listOf(d.name), listOf(
+            // The address as the contact has it, on one line: the maps backend parses it.
             SidePaneItem("Navigate") {
-                navigateToAddress.navigate(
-                    scope,
-                    GeocodeRepository.Address(
-                        street = address.street,
-                        locality = address.locality,
-                        region = address.region,
-                        postalCode = address.postalCode,
-                        country = address.country,
-                    ),
-                    shownAs = address.formatted,
-                )
+                navigateToAddress.navigate(scope, address.formatted.ifBlank {
+                    listOf(address.street, address.locality, address.region, address.postalCode, address.country)
+                        .filter { it.isNotBlank() }.joinToString(", ")
+                })
             },
         ))
     }

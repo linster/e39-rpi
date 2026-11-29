@@ -32,7 +32,7 @@ internal class FakeContactsRepositoryTest {
         assertEquals(260, all.contacts.size)
         // The sample people, by name (the club's members in between).
         assertEquals(
-            listOf("Zoë Adams", "Carl Carlson", "IT Help Desk", "Anna Kowalski", "René Lévesque", "Main Street Diner", "Bob Ng",
+            listOf("Zoë Adams", "Carl Carlson", "IT Help Desk", "Anna Kowalski", "René Lévesque", "National Gallery of Canada", "Bob Ng",
                 "Prairie Euro Garage", "someone@example.org", "Dana Whitford"),
             all.contacts.filter { it.addressBookId != "b4" }.map { it.displayName },
         )
@@ -54,7 +54,7 @@ internal class FakeContactsRepositoryTest {
         val anna = repo.getContact(idOf("Anna Kowalski")).getOrThrow()
         assertEquals("+13065550123", anna.phones[0].e164)
         assertEquals(PhoneNumber.Type.MOBILE, anna.phones[0].type)
-        assertEquals("Regina", anna.addresses.single().locality)
+        assertEquals("Ottawa", anna.addresses.single().locality)
         assertEquals(1990, anna.birthday?.year)
         assertTrue(repo.getContact("nope").isFailure)
     }

@@ -114,6 +114,14 @@ def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
     setattr(item, "rep_" + report.when, report)
+    # With --out, each failure's traceback goes to <out>/failures.log as it happens, so a long
+    # run can be read while it's going (pytest prints them only at the end).
+    out = item.config.getoption("--out")
+    if report.failed and out:
+        os.makedirs(out, exist_ok=True)
+        with open(os.path.join(out, "failures.log"), "a") as f:
+            f.write(f"===== {report.nodeid} ({report.when}) {datetime.datetime.now():%H:%M:%S}\n"
+                    f"{report.longreprtext}\n\n")
 
 
 @pytest.fixture

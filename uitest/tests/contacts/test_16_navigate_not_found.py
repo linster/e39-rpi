@@ -1,5 +1,8 @@
-"""Navigate to an address the map doesn't have (#59): Carl Carlson's Edmonton address isn't among
-the sample geocoder's places. A notification says so; guidance isn't touched."""
+"""Navigate to an address the map doesn't have (#59): the sample geocoder has no answer for Carl
+Carlson's Edmonton address. A notification says so; guidance isn't touched.
+
+Only with the sample geocoder: the maps backend answers an address that isn't on the map with
+look-alike streets elsewhere (e39-rpi-maps#9)."""
 
 import pytest
 

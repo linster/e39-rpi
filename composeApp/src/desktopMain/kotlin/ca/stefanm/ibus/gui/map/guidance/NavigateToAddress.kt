@@ -32,6 +32,11 @@ import javax.inject.Inject
  * Setup with that point set. A calculated route or running guidance is only
  * replaced after asking.
  *
+ * The address goes to the maps backend as one line of free text, as the
+ * contact (or event) has it: the backend's geocoder parses it (house number,
+ * street, town, postal code). The HMI doesn't split or interpret addresses:
+ * they come in too many formats to guess at.
+ *
  * Used by contact details; a calendar event's location can use it too.
  */
 class NavigateToAddress @Inject constructor(
@@ -57,11 +62,12 @@ class NavigateToAddress @Inject constructor(
         }
     }
 
-    /** Looks up [address] ([shownAs]: one line, for the panes) in [scope], then shows the matches. */
-    fun navigate(scope: CoroutineScope, address: GeocodeRepository.Address, shownAs: String) {
+    /** Looks up [address] (one line, as the contact has it; also shown in the panes) in [scope], then shows the matches. */
+    fun navigate(scope: CoroutineScope, address: String) {
+        val shownAs = address
         scope.launch {
             val near = locationRepository.getPositionStateFlow().value
-            geocodeRepository.geocode(address = address, near = near).fold(
+            geocodeRepository.geocode(query = address, near = near).fold(
                 onSuccess = { candidates ->
                     logger.d(TAG, "$shownAs: ${candidates.size} candidates")
                     if (candidates.isEmpty()) {
