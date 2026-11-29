@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -118,6 +120,9 @@ fun MenuItem(
 //            overflow = TextOverflow.Visible,
             modifier = Modifier
                 .clickable { onClicked() }
+                // The knob's item, for accessibility and the UI test probe (the frame is drawn
+                // on the whole cell, not this box, so a screenshot can't tell).
+                .semantics { selected = isSelected }
                 .then(
                     when (chipOrientation) { //TODO N, S
                         ItemChipOrientation.N -> {
@@ -373,6 +378,9 @@ fun ImageMenuItem(
             contentDescription = null,
             modifier = imageModifier
                 .clickable { onClicked() }
+                // The knob's item, for accessibility and the UI test probe (the frame is drawn
+                // on the whole cell, not this box, so a screenshot can't tell).
+                .semantics { selected = isSelected }
                 .then(
                     when (chipOrientation) { //TODO N, S
                         ItemChipOrientation.N -> {
@@ -613,6 +621,9 @@ fun ArbitraryContentsMenuItem(
         Box(
             modifier = Modifier
                 .clickable { onClicked() }
+                // The knob's item, for accessibility and the UI test probe (the frame is drawn
+                // on the whole cell, not this box, so a screenshot can't tell).
+                .semantics { selected = isSelected }
                 .then(
                     when (chipOrientation) { //TODO N, S
                         ItemChipOrientation.N,

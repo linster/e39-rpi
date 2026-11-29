@@ -244,13 +244,18 @@ message ScreenText {
   string role = 6;
   // It can be clicked: a menu row or toolbar button (a knob position).
   bool clickable = 7;
-  // Clickable and drawn as the knob's current item (the theme's selection
-  // colour inside its bounds, from a screenshot). Only for what's on screen.
+  // Clickable and the knob's current item. From the item itself where it
+  // says (selectable); otherwise from a screenshot: the theme's selection
+  // colour inside its bounds. Only for what's on screen.
   bool selected = 8;
   // Which layer of the window it's in: the screen is drawn first, then
   // overlays (notification, side pane, modal menu, keyboard) on top, each a
   // later (higher) layer. Compare within one GetTexts.
   int32 layer = 9;
+  // The item says whether it's the knob's (Compose semantics "selected",
+  // e.g. ChipMenuViews' items and keyboard keys), so selected is that, not
+  // a guess from pixels.
+  bool selectable = 10;
 }
 
 message GetTextsResponse {

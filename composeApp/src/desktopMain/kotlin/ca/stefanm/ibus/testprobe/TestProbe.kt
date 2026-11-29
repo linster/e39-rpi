@@ -352,6 +352,12 @@ class TestProbe @Inject constructor(
                     height = size?.height ?: 0
                     role = ctx.accessibleRole?.toDisplayString() ?: ""
                     this.clickable = clickable
+                    // Compose's semantics "selected" (ComposeAccessible: SELECTABLE when set).
+                    val states = ctx.accessibleStateSet
+                    if (states?.contains(javax.accessibility.AccessibleState.SELECTABLE) == true) {
+                        selectable = true
+                        selected = states.contains(javax.accessibility.AccessibleState.SELECTED)
+                    }
                 }
             }
             for (i in 0 until ctx.accessibleChildrenCount) walk(ctx.getAccessibleChild(i), path + i)
@@ -538,15 +544,18 @@ class TestProbe @Inject constructor(
                 val texts = withContext(Dispatchers.Main) { screenTexts(windowNamed(request.window)) }
                 return getTextsResponse { this.texts.addAll(texts) }
             }
+            val texts = withContext(Dispatchers.Main) { screenTexts(windowNamed("")) }
+            // An item that says whether it's the knob's is taken at its word. Only
+            // the rest (drawn without ChipMenuViews, e.g. the calendar's) are
+            // looked for in a screenshot: a frame in the selection colour.
+            if (texts.none { it.clickable && !it.selectable }) return getTextsResponse { this.texts.addAll(texts) }
             val shot = capture()
             val c = themeStorage.get().getTheme().first().colors
             val selected = listOf(c.selectedColor, c.chipColor, c.chipHighlights)
-            val texts = withContext(Dispatchers.Main) {
-                screenTexts(windowNamed(""))
-            }.map { t ->
-                if (t.clickable && isHighlighted(shot, t, selected)) t.toBuilder().setSelected(true).build() else t
+            val marked = texts.map { t ->
+                if (t.clickable && !t.selectable && isHighlighted(shot, t, selected)) t.toBuilder().setSelected(true).build() else t
             }
-            return getTextsResponse { this.texts.addAll(texts) }
+            return getTextsResponse { this.texts.addAll(marked) }
         }
 
         override suspend fun listScreens(request: ListScreensRequest): ListScreensResponse {
