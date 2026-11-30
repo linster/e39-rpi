@@ -10,6 +10,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import com.ginsberg.cirkle.circular
 import com.javadocmd.simplelatlng.LatLng
 import org.jxmapviewer.viewer.GeoPosition
@@ -57,10 +59,11 @@ fun MapScaleWidget(
     val debugScaleLength = false
 
     Box(modifier = Modifier
-        .width(128.dp)
-        .height(64.dp)
+        // Sized for pixel-doubled themes; half that on 1x ones, like the rest of the map.
+        .width(128.dp.halveIfNotPixelDoubled())
+        .height(64.dp.halveIfNotPixelDoubled())
         .border(
-            2.dp,
+            2.dp.halveIfNotPixelDoubled(),
             Color.DarkGray
         )
         .background(Color.LightGray)
@@ -74,6 +77,7 @@ fun MapScaleWidget(
             Text(
                 modifier = Modifier.fillMaxWidth().border(1.dp, Color.Cyan),
                 text = scale.displayString,
+                fontSize = 16.sp.halveIfNotPixelDoubled(),
                 textAlign = TextAlign.Center
             )
             if (debugScaleLength) {

@@ -25,6 +25,7 @@ import ca.stefanm.ibus.di.DaggerApplicationComponent
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
@@ -52,6 +53,10 @@ private val fallbackMapTileServices: MapTileServices by lazy {
 
 val LocalMapTileServices = staticCompositionLocalOf { fallbackMapTileServices }
 
+/** A tile that failed is tried again after this, doubling up to [TILE_RETRY_MAX_MS]. */
+private const val TILE_RETRY_FIRST_MS = 5_000L
+private const val TILE_RETRY_MAX_MS = 60_000L
+
 @Composable
 fun TileView(
     x : Int,
@@ -69,19 +74,27 @@ fun TileView(
     val image = remember(x, y, zoom, tileSource) { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(x, y, zoom, tileSource) {
-        try {
-            // Cache lookup, download, file read and decoding off the UI thread.
-            image.value = withContext(Dispatchers.IO) {
-                val tileFile = services.tileFetcher.getTile(x, y, zoom)
-                org.jetbrains.skia.Image.makeFromEncoded(tileFile.readBytes()).toComposeImageBitmap()
+        // While the tile is on screen, a failed one is tried again, less and less often:
+        // in the car the network (or the maps backend) often comes up after the map is shown.
+        var retryDelayMs = TILE_RETRY_FIRST_MS
+        while (true) {
+            try {
+                // Cache lookup, download, file read and decoding off the UI thread.
+                image.value = withContext(Dispatchers.IO) {
+                    val tileFile = services.tileFetcher.getTile(x, y, zoom)
+                    org.jetbrains.skia.Image.makeFromEncoded(tileFile.readBytes()).toComposeImageBitmap()
+                }
+                return@LaunchedEffect
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // No network, or the maps backend has no such tile offline: leave
+                // the tile blank rather than failing the whole map.
+                image.value = null
+                services.logger.w("TileView", "Tile $zoom/$x/$y unavailable (again in ${retryDelayMs / 1000} s): ${e.message}")
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            // No network, or the maps backend has no such tile offline: leave
-            // the tile blank rather than failing the whole map.
-            image.value = null
-            services.logger.w("TileView", "Tile $zoom/$x/$y unavailable: ${e.message}")
+            delay(retryDelayMs)
+            retryDelayMs = (retryDelayMs * 2).coerceAtMost(TILE_RETRY_MAX_MS)
         }
     }
 

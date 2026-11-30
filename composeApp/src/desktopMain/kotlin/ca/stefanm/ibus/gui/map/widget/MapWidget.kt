@@ -414,7 +414,7 @@ fun MapViewer(
         if (overlayProperties.mapScaleVisible) {
             Box(Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp, bottom = 16.dp)
+                .padding(start = 16.dp.halveIfNotPixelDoubled(), bottom = 16.dp.halveIfNotPixelDoubled())
             ) {
                 MapScaleWidget(
                     extents.mapScaleState,
@@ -427,7 +427,7 @@ fun MapViewer(
         if (overlayProperties.gpsReceptionIconVisible && overlayProperties.gpsReceptionOverlayState != null) {
             Box(Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 16.dp, end = 16.dp)
+                .padding(top = 16.dp.halveIfNotPixelDoubled(), end = 16.dp.halveIfNotPixelDoubled())
             ) {
                 GpsReceptionIndicator(
                     overlayProperties.gpsReceptionOverlayState
