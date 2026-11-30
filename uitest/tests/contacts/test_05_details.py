@@ -17,7 +17,7 @@ def test_details(hmi):
         "MOBILE ★, +1 306 555 0123",
         "HOME, (306) 555-0177",
         "E-MAIL (HOME) ★, anna@example.com",
-        "HOME ADDRESS, 123 Main St\nRegina SK S4P 1A1\nCanada",
+        "HOME ADDRESS, 240 McLeod St\nOttawa ON K2P 2R1\nCanada",
         "BIRTHDAY, May 17, 1990",
         "NICKNAME, Annie",
         "✎ Edit Contact",

@@ -1,10 +1,14 @@
 package ca.stefanm.ibus.gui.map.places
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
+import ca.stefanm.ibus.di.ApplicationScope
+import ca.stefanm.ibus.gui.map.guidance.setupScreens.SetupRouteSubScreen
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreenResult
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -31,6 +35,7 @@ import javax.inject.Inject
 )
 @ScreenDoc.AllowsGoBack
 @AutoDiscover
+@ApplicationScope
 class PlacesNearbyScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val modalMenuService: ModalMenuService,
@@ -47,12 +52,54 @@ class PlacesNearbyScreen @Inject constructor(
                 PlacesQuery(center = center, centerLabel = centerLabel)
             )
         }
+
+        fun openForSelection(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            center: LatLng,
+            centerLabel: String
+        ) {
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                PlacesNearbyScreen::class.java,
+                PlacesQuery(
+                    center = center,
+                    centerLabel = centerLabel,
+                    forSelection = true)
+            )
+        }
     }
+
+    /**
+     * The place picked on the map, for the screen that opened this one with
+     * [openForSelection]. SetupRouteSubScreen knows whether it's the start or
+     * the end: it set that before opening this screen.
+     */
+    data class PlacesNearbyScreenResult(
+        val location : LatLng
+    )
 
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = PlacesNearbyScreen::class.java
 
-    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { params ->
+    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = content@{ params ->
+
+        val selected = (params?.result as? MapScreenResult.PointSelectedResult)?.point
+        if (params?.resultFrom == PlacesListScreen::class.java && selected != null) {
+            // Part of the SetupRoute -> PlacesNearby -> PlacesList -> MapScreen
+            //                 |                                         V
+            //                 ^------------------------------------------
+            // Location selection process
+            //
+            // Then, return the result to the parent of the back stack: once,
+            // after composition, without showing the menu.
+            LaunchedEffect(params) {
+                navigationNodeTraverser.setResultAndGoBack(
+                    PlacesNearbyScreen::class.java,
+                    PlacesNearbyScreenResult(selected)
+                )
+            }
+            return@content
+        }
+
         // Without parameters (e.g. from a menu): near the default map centre.
         val near = params?.requestParameters as? PlacesQuery
             ?: configurationStorage.config[E39Config.MapConfig.defaultMapCenter].let {
@@ -61,10 +108,13 @@ class PlacesNearbyScreen @Inject constructor(
 
         val items: List<MenuItem> = buildList {
             add(TextMenuItem("Search by name...", onClicked = { searchByName(near) }))
-            add(TextMenuItem("All places", onClicked = { PlacesListScreen.open(navigationNodeTraverser, near) }))
+            add(TextMenuItem("All places", onClicked = {
+                PlacesListScreen.open(navigationNodeTraverser, near)
+            }))
             MapPoiCategory.entries.forEach { category ->
                 add(TextMenuItem(category.title, onClicked = {
-                    PlacesListScreen.open(navigationNodeTraverser, near.copy(categories = setOf(category)))
+                    PlacesListScreen.open(navigationNodeTraverser,
+                        near.copy(categories = setOf(category)))
                 }))
             }
         }
@@ -83,4 +133,7 @@ class PlacesNearbyScreen @Inject constructor(
             PlacesListScreen.open(navigationNodeTraverser, near.copy(nameContains = name))
         }
     }
+
+
+
 }

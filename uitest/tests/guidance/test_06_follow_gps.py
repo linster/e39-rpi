@@ -12,6 +12,9 @@ one's; the bottom bar's height) and, with --show, on the window manager's frame,
 assume it: where the dot is just after following starts is the map's centre, and the map is
 twice that, from the content's top left. One pixel a dp on this computer; dp offsets are Web
 Mercator at the scale's zoom level (256 dp tiles in every theme), as in the HMI.
+
+The test runs in BMW Blue (2X) and BMW Blue, then goes back to the theme the HMI had. On QEMU or a
+Pi only BMW Blue: a pixel-doubled theme's window doesn't fit their 400x234 screen.
 """
 
 import io
@@ -29,7 +32,7 @@ TOLERANCE_PX = 4
 
 START = (45.3470, -75.9190)  # Kanata, on the default map.
 
-DOUBLED_THEME = "BMW Blue (2X)"  # the local target's theme (BmwBlueDoubledPixels)
+DOUBLED_THEME = "BMW Blue (2X)"  # BmwBlueDoubledPixels: only on the local target
 
 
 def at(point, dx, dy, zoom=ZOOM["1.6 km"]):
@@ -118,10 +121,15 @@ def map_menu(hmi, item):
 
 
 @pytest.mark.parametrize("theme", [DOUBLED_THEME, "BMW Blue"])
-def test_follow_gps_on_the_map(hmi, theme):
+def test_follow_gps_on_the_map(request, hmi, theme):
+    if theme == DOUBLED_THEME and request.config.getoption("--target") != "local":
+        pytest.skip("no pixel-doubled theme on QEMU or a Pi (400x234 screen)")
     fresh(hmi)
-    set_theme(hmi, theme)
+    shown = hmi.state().theme_name
+    assert shown, "the probe doesn't report the theme's name (an HMI from before theme_name)"
     try:
+        # Inside the try: a failed switch can leave the new theme saved.
+        set_theme(hmi, theme)
         drive(hmi, START)
         set_follow_by_default(hmi, True)
         hmi.go("MapScreen")
@@ -168,7 +176,7 @@ def test_follow_gps_on_the_map(hmi, theme):
         hmi.shot("panned-not-following")
     finally:
         set_follow_by_default(hmi, False)
-        set_theme(hmi, DOUBLED_THEME)
+        set_theme(hmi, shown)
 
 
 @pytest.mark.maps_backend

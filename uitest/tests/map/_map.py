@@ -16,12 +16,14 @@ def open_map(hmi):
 
 
 def open_menu(hmi):
-    """A press on the bare map opens its view menu (Zoom, Pan, ...)."""
+    """A press on the bare map opens its view menu (Zoom, Pan, ...), and the menu takes the knob."""
     hmi.press()
-    s = hmi.wait_for(lambda s: s.modal_menu_open, "the map's menu to open")
+    # Together: ModalMenuService sets the overlay before it turns the map's knob listener off
+    # (a LaunchedEffect, after the menu's first composition), see the GitHub issue on that gap.
+    s = hmi.wait_for(lambda s: s.modal_menu_open and not s.main_knob_listener,
+                     "the map's menu to open and take the knob from the map")
     for item in MENU_ITEMS:
         hmi.expect_text(item)
-    assert not s.main_knob_listener, "the menu takes the knob from the map"
     return s
 
 

@@ -10,9 +10,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.di.ApplicationScope
+import ca.stefanm.ibus.gui.map.guidance.setupScreens.SetupRouteSubScreen
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreenParameters
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreenResult
 import ca.stefanm.ibus.gui.map.poi.PoiRepository
+import ca.stefanm.ibus.gui.map.poi.PoiSelectorScreen
 import ca.stefanm.ibus.gui.map.repo.RemoteMapPoiRepository
 import ca.stefanm.ibus.gui.map.repo.RemoteMapPoiRepository.SearchState
 import ca.stefanm.ibus.gui.map.repo.RemotePoiRepository
@@ -50,6 +54,7 @@ import javax.inject.Inject
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("placePane")
 @AutoDiscover
+@ApplicationScope
 class PlacesListScreen @Inject constructor(
     private val logger: Logger,
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -65,17 +70,43 @@ class PlacesListScreen @Inject constructor(
         fun open(navigationNodeTraverser: NavigationNodeTraverser, query: PlacesQuery) {
             navigationNodeTraverser.navigateToNodeWithParameters(PlacesListScreen::class.java, query)
         }
+
     }
+    private var locationResponseFor : SetupRouteSubScreen.LocationResponseFor? = null
 
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = PlacesListScreen::class.java
 
-    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { params ->
+    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = content@{ params ->
+
+        val selected = params?.result as? MapScreenResult.PointSelectedResult
+        if (params?.resultFrom == MapScreen::class.java && selected != null) {
+            // Part of the SetupRoute -> PlacesNearby -> PlacesList -> MapScreen
+            //                 |                                         V
+            //                 ^------------------------------------------
+            // Location selection process
+            //
+            // Then, return the result to the parent of the back stack.
+            // NB: One of those rare times when a screen sets a result and the
+            // NB: result type is from another screen
+            //
+            // Once, after composition (setResultAndGoBack is navigation), and
+            // nothing else: the result replaced this record's parameters (the
+            // query is null now), so the "no query" goBack below must not run.
+            LaunchedEffect(params) {
+                navigationNodeTraverser.setResultAndGoBack(PlacesListScreen::class.java, selected)
+            }
+            return@content
+        }
+
         val query = params?.requestParameters as? PlacesQuery
         if (query == null) {
             // Only reachable through open(); go back rather than guess a place.
             LaunchedEffect(Unit) { navigationNodeTraverser.goBack() }
         } else {
+            if (query.forSelectionForGuidance != null) {
+                this.locationResponseFor = query.forSelectionForGuidance
+            }
             PlacesList(query)
         }
     }
@@ -101,7 +132,7 @@ class PlacesListScreen @Inject constructor(
 
                         add(TextMenuItem(
                             title = "Show all on map",
-                            onClicked = { showOnMapSelectable(query.center, state.places)}
+                            onClicked = { showOnMapSelectable(query.center, state.places, forSelection = query.forSelection)}
                         ))
                         state.places.forEach { found ->
                             add(
@@ -148,8 +179,7 @@ class PlacesListScreen @Inject constructor(
                     TextMenuItem("Show on map", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         //Todo change this to showAllOnMap once it's done (selectable).
-                        showOnMapSelectable(found.poi.location, all, found)
-//                        showOnMap(found, all)
+                        showOnMapSelectable(found.poi.location, all, found, query.forSelection)
                     }),
                     TextMenuItem("Save as POI", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
@@ -188,13 +218,21 @@ class PlacesListScreen @Inject constructor(
         center: LatLng,
         all: List<FoundMapPoi>,
         found : FoundMapPoi? = null, //Optional, if given, highlight the found one.
+        forSelection : Boolean
         ) {
+
+        val poiMode = if (!forSelection) {
+            MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.BrowseOfferNavigation
+        } else {
+            MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.Select
+        }
+
         navigationNodeTraverser.navigateToNodeWithParameters(
             MapScreen::class.java,
             MapScreenParameters.PoiBrowser(
                 center,
                 all,
-                MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.BrowseOfferNavigation,
+                poiMode,
                 found
             )
         )

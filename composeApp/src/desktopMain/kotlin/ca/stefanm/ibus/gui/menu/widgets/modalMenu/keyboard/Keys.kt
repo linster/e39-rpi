@@ -12,6 +12,8 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -99,6 +101,8 @@ internal fun QwertyKeyDefinition.toView(
             Modifier.aspectRatio(keySize.scale.toFloat())
         })
         .clickable { onMouseClick() }
+        // The knob's key, for accessibility and the UI test probe.
+        .semantics { selected = isSelected }
         , contentAlignment = Alignment.Center
     ) {
         Text(

@@ -74,6 +74,10 @@ service HmiTestProbe {
   // Guidance with no route: stops guidance if it runs, then clears the
   // session (GuidanceService.clearCurrentSession(), as "Clear Route").
   rpc ResetGuidance(ResetGuidanceRequest) returns (ResetGuidanceResponse);
+  // The sample geocoder (FakeGeocodeRepository, mapConfig.geocode.useFakeData):
+  // no_geocoding_data makes it fail as a map without geocoding data does.
+  // FAILED_PRECONDITION with the maps backend's geocoder.
+  rpc SetFakeGeocoding(SetFakeGeocodingRequest) returns (SetFakeGeocodingResponse);
   // The guidance session and the last route calculation (GuidanceService).
   rpc GetGuidance(GetGuidanceRequest) returns (GuidanceState);
   // The car is here: through the car platform's FakeLocationService (started
@@ -150,6 +154,11 @@ message HmiState {
   // previews), and its menu background as "#RRGGBBAA".
   string theme = 23;
   string theme_menu_background = 24;
+  // Addresses are looked up in sample places (FakeGeocodeRepository).
+  bool fake_geocode = 25;
+  // The shown theme's name as the Theme Selector lists it (its friendlyName,
+  // e.g. "BMW Blue (2X)"), to choose it there again.
+  string theme_name = 26;
 }
 
 message BackStackEntry {
@@ -235,13 +244,18 @@ message ScreenText {
   string role = 6;
   // It can be clicked: a menu row or toolbar button (a knob position).
   bool clickable = 7;
-  // Clickable and drawn as the knob's current item (the theme's selection
-  // colour inside its bounds, from a screenshot). Only for what's on screen.
+  // Clickable and the knob's current item. From the item itself where it
+  // says (selectable); otherwise from a screenshot: the theme's selection
+  // colour inside its bounds. Only for what's on screen.
   bool selected = 8;
   // Which layer of the window it's in: the screen is drawn first, then
   // overlays (notification, side pane, modal menu, keyboard) on top, each a
   // later (higher) layer. Compare within one GetTexts.
   int32 layer = 9;
+  // The item says whether it's the knob's (Compose semantics "selected",
+  // e.g. ChipMenuViews' items and keyboard keys), so selected is that, not
+  // a guess from pixels.
+  bool selectable = 10;
 }
 
 message GetTextsResponse {
@@ -305,6 +319,11 @@ message ResetAccountsResponse {}
 
 message ResetGuidanceRequest {}
 message ResetGuidanceResponse {}
+
+message SetFakeGeocodingRequest {
+  bool no_geocoding_data = 1;
+}
+message SetFakeGeocodingResponse {}
 
 message GetGuidanceRequest {}
 

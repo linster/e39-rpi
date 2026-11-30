@@ -172,6 +172,11 @@ object SidePanelMenu {
         )
     }
 
+    /**
+     * A place on a small map, with [buttons] below it in a [SmoothScroll]
+     * (the knob listener of where it's shown, as [SmoothScrollSidePanelMenu]),
+     * so every button can be reached however many there are.
+     */
     @Composable
     fun LatLngDetailSidePanelMenu(
         title: String?,
@@ -180,9 +185,8 @@ object SidePanelMenu {
         mapScale : MapScale = MapScale.METERS_400,
         buttons : List<MenuItem>
     ) {
-        SidePanelMenu(
-            title = title,
-            text = @Composable {
+        SidePanelMenu(title) {
+            Column(Modifier.padding(horizontal = 10.dp.halveIfNotPixelDoubled(), vertical = 10.dp.halveIfNotPixelDoubled())) {
                 Box(Modifier.fillMaxWidth(0.66F).aspectRatio(1F), contentAlignment = Alignment.TopCenter) {
                     MapViewer(
                         overlayProperties = OverlayProperties(
@@ -191,22 +195,7 @@ object SidePanelMenu {
                             gpsReceptionIconVisible = false,
                             gpsReceptionOverlayState = null,
                             route = null,
-                            poiOverlay = PoiOverlay(listOf(
-                                poi.let {
-                                    //TODO this could be moved to a central spot.
-                                    PoiOverlay.PoiOverlayItem(
-                                        label = poi.name,
-                                        position = poi.location,
-                                        icon = { Box{
-                                            when (poi.icon) {
-                                                is PoiRepository.Poi.PoiIcon.ColoredCircle -> PoiOverlay.PoiOverlayItem.CIRCLE_COLOR.invoke(poi.icon.color)
-                                                is PoiRepository.Poi.PoiIcon.BundledIcon -> PoiOverlay.PoiOverlayItem.ICON_FILE.invoke(poi.icon.drawableResource, poi.icon.tint)
-                                                else -> {}
-                                            }
-                                        }}
-                                    )
-                                }
-                            ))
+                            poiOverlay = PoiOverlay(listOf())
                         ),
                         extents = Extents(
                             center = poi.location,
@@ -215,10 +204,16 @@ object SidePanelMenu {
                         onCenterPositionUpdated = {}
                     )
                 }
-
-            },
-            buttons
-        )
+            }
+            SmoothScroll.SmoothScroll(
+                modifier = Modifier.fillMaxWidth(),
+                knobListenerService = MenuWindow.MenuWindowKnobListener.current,
+                tag = "LatLngDetailSidePanelMenu $title",
+                logger = MenuWindow.MenuWindowLogger.current,
+                prependGoBackEntry = false,
+                items = buttons.map { it.toDynamicLambda() }
+            )
+        }
     }
 }
 

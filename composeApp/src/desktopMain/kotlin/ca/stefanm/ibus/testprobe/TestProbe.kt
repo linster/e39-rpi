@@ -99,6 +99,11 @@ import ca.stefanm.e39hmi.test.v1.guidanceInstructionInfo
 import ca.stefanm.e39hmi.test.v1.guidanceSessionInfo
 import ca.stefanm.e39hmi.test.v1.guidanceState
 import ca.stefanm.e39hmi.test.v1.resetGuidanceResponse
+import ca.stefanm.e39hmi.test.v1.SetFakeGeocodingRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeGeocodingResponse
+import ca.stefanm.e39hmi.test.v1.setFakeGeocodingResponse
+import ca.stefanm.ibus.gui.map.repo.FakeGeocodeRepository
+import ca.stefanm.ibus.gui.map.repo.GeocodeRepository
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.map.guidance.GuidanceService
@@ -109,6 +114,10 @@ import io.grpc.Status
 import io.grpc.StatusException
 import io.grpc.netty.shaded.io.grpc.netty.NettyServerBuilder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -163,6 +172,7 @@ class TestProbe @Inject constructor(
     private val windowManager: Provider<WindowManager>,
     private val debugLaunchpad: Provider<DebugLaunchpad>,
     private val crashHandler: Provider<HmiCrashHandler>,
+    private val geocodeRepository: Provider<GeocodeRepository>,
     private val logger: Logger,
 ) {
     companion object {
@@ -171,6 +181,14 @@ class TestProbe @Inject constructor(
         const val HMI_WINDOW_TITLE = "E39 Menu"
         const val DEFAULT_QUIET_MS = 300
         const val DEFAULT_TIMEOUT_MS = 10_000
+
+        /**
+         * After the main screen changes, how long idle waits for the new
+         * screen to subscribe to the input stream before it stops waiting (a
+         * screen that doesn't listen to the knob never subscribes).
+         */
+        const val NEW_SCREEN_LISTENER_GRACE_MS = 3_000L
+        private const val SCREEN_CHANGE_SLACK_MS = 50L
 
         /** The port from E39_TEST_PROBE, or null (no probe). */
         fun portFromEnvironment(): Int? = System.getenv(ENV)?.trim()?.takeIf { it.isNotEmpty() }?.let {
@@ -183,11 +201,31 @@ class TestProbe @Inject constructor(
     private val droppedInputs = AtomicLong(0)
     private var server: Server? = null
 
+    // A screen's knob collector subscribes to the input stream when the
+    // screen is composed, which on a slow machine (QEMU) can be seconds after
+    // the screen is shown and the UI looks settled; input sent before then
+    // goes to the old subscribers only and is lost. See waitForIdle.
+    private val lastScreenChangeAt = AtomicLong(0)
+    private val lastSubscribedAt = AtomicLong(0)
+    private val watchers = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     fun start(port: Int) {
         // Every applied Compose state change: "the UI is still changing".
         Snapshot.registerApplyObserver { _, _ ->
             uiChanges.incrementAndGet()
             lastChangeAt.set(System.currentTimeMillis())
+        }
+        watchers.launch {
+            navigator.get().mainContentScreen.collect { lastScreenChangeAt.set(System.currentTimeMillis()) }
+        }
+        watchers.launch {
+            var previous = 0
+            inputEvents.subscriptionCount.collect { count ->
+                val now = System.currentTimeMillis()
+                if (count > previous) lastSubscribedAt.set(now)
+                previous = count
+                lastChangeAt.set(now)
+            }
         }
         server = NettyServerBuilder.forAddress(InetSocketAddress("127.0.0.1", port))
             .addService(Service())
@@ -198,6 +236,7 @@ class TestProbe @Inject constructor(
 
     fun stop() {
         server?.shutdownNow()
+        watchers.cancel()
     }
 
     private fun state(): HmiState {
@@ -245,8 +284,10 @@ class TestProbe @Inject constructor(
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
             fakeAccounts = accountRepository.get() is FakeAccountRepository
+            fakeGeocode = geocodeRepository.get() is FakeGeocodeRepository
             themeStorage.get().shownTheme().let { shown ->
                 theme = shown.configFileName
+                themeName = shown.friendlyName
                 themeMenuBackground = ThemeColorMath.toHex(shown.colors.menuBackground)
             }
         }
@@ -255,15 +296,27 @@ class TestProbe @Inject constructor(
     /**
      * Settled: no UI change for [quietMs] (counted from [since] at the
      * earliest: the HMI reacts to an input a frame or more after it's sent)
-     * and someone listening for input.
+     * and someone listening for input; after the main screen changed, the new
+     * screen listening too (something subscribed to the input stream since
+     * then), or [NEW_SCREEN_LISTENER_GRACE_MS] gone by without it.
+     *
+     * "Someone listening" alone isn't enough: other subscribers are always
+     * there, so on a slow machine a press could go out before the new
+     * screen's knob collector subscribed, and nothing would take it.
      */
     private suspend fun waitForIdle(quietMs: Int, timeoutMs: Int, since: Long = 0): HmiState {
         val quiet = if (quietMs > 0) quietMs else DEFAULT_QUIET_MS
         val timeout = if (timeoutMs > 0) timeoutMs else DEFAULT_TIMEOUT_MS
         return withTimeoutOrNull(timeout.toLong()) {
             while (true) {
-                val sinceChange = System.currentTimeMillis() - maxOf(lastChangeAt.get(), since)
-                if (sinceChange >= quiet && inputEvents.subscriptionCount.value > 0) break
+                val now = System.currentTimeMillis()
+                val sinceChange = now - maxOf(lastChangeAt.get(), since)
+                val screenChangedAt = lastScreenChangeAt.get()
+                // The screen watcher runs on another thread: on a fast machine
+                // the new screen can subscribe a moment before it notes the change.
+                val newScreenListening = lastSubscribedAt.get() >= screenChangedAt - SCREEN_CHANGE_SLACK_MS ||
+                        now - screenChangedAt >= NEW_SCREEN_LISTENER_GRACE_MS
+                if (sinceChange >= quiet && inputEvents.subscriptionCount.value > 0 && newScreenListening) break
                 delay(maxOf(20L, quiet - sinceChange).coerceAtMost(100L))
             }
             state()
@@ -299,6 +352,12 @@ class TestProbe @Inject constructor(
                     height = size?.height ?: 0
                     role = ctx.accessibleRole?.toDisplayString() ?: ""
                     this.clickable = clickable
+                    // Compose's semantics "selected" (ComposeAccessible: SELECTABLE when set).
+                    val states = ctx.accessibleStateSet
+                    if (states?.contains(javax.accessibility.AccessibleState.SELECTABLE) == true) {
+                        selectable = true
+                        selected = states.contains(javax.accessibility.AccessibleState.SELECTED)
+                    }
                 }
             }
             for (i in 0 until ctx.accessibleChildrenCount) walk(ctx.getAccessibleChild(i), path + i)
@@ -485,15 +544,18 @@ class TestProbe @Inject constructor(
                 val texts = withContext(Dispatchers.Main) { screenTexts(windowNamed(request.window)) }
                 return getTextsResponse { this.texts.addAll(texts) }
             }
+            val texts = withContext(Dispatchers.Main) { screenTexts(windowNamed("")) }
+            // An item that says whether it's the knob's is taken at its word. Only
+            // the rest (drawn without ChipMenuViews, e.g. the calendar's) are
+            // looked for in a screenshot: a frame in the selection colour.
+            if (texts.none { it.clickable && !it.selectable }) return getTextsResponse { this.texts.addAll(texts) }
             val shot = capture()
             val c = themeStorage.get().getTheme().first().colors
             val selected = listOf(c.selectedColor, c.chipColor, c.chipHighlights)
-            val texts = withContext(Dispatchers.Main) {
-                screenTexts(windowNamed(""))
-            }.map { t ->
-                if (t.clickable && isHighlighted(shot, t, selected)) t.toBuilder().setSelected(true).build() else t
+            val marked = texts.map { t ->
+                if (t.clickable && !t.selectable && isHighlighted(shot, t, selected)) t.toBuilder().setSelected(true).build() else t
             }
-            return getTextsResponse { this.texts.addAll(texts) }
+            return getTextsResponse { this.texts.addAll(marked) }
         }
 
         override suspend fun listScreens(request: ListScreensRequest): ListScreensResponse {
@@ -636,6 +698,14 @@ class TestProbe @Inject constructor(
                 (accountRepository.get() as? FakeAccountRepository)?.reset()
             }
             return resetAccountsResponse { }
+        }
+
+        override suspend fun setFakeGeocoding(request: SetFakeGeocodingRequest): SetFakeGeocodingResponse {
+            val fake = geocodeRepository.get() as? FakeGeocodeRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "addresses are looked up by the maps backend (mapConfig.geocode.useFakeData is off)"))
+            fake.noGeocodingData = request.noGeocodingData
+            return setFakeGeocodingResponse { }
         }
 
         override suspend fun resetGuidance(request: ResetGuidanceRequest): ResetGuidanceResponse {

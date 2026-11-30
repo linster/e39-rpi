@@ -2,6 +2,7 @@ package ca.stefanm.ibus.gui.map.places
 
 import androidx.compose.ui.graphics.Color
 import ca.stefanm.e39maps.v1.PoiCategory
+import ca.stefanm.ibus.gui.map.guidance.setupScreens.SetupRouteSubScreen
 import ca.stefanm.ibus.gui.map.poi.PoiRepository
 import com.javadocmd.simplelatlng.LatLng
 
@@ -69,6 +70,10 @@ data class PlacesQuery(
     val categories: Set<MapPoiCategory> = emptySet(),
     val nameContains: String = "",
     val centerLabel: String = "map centre",
+    // When true, the screen uses PoiMode.Select so that the single point can be selected
+    val forSelection : Boolean = false,
+    // If not null, include this in the response
+    val forSelectionForGuidance : SetupRouteSubScreen.LocationResponseFor? = null
 ) {
     /** "Fuel", "All places", "\"tim\"", "Restaurants: \"tim\"". */
     val title: String

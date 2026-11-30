@@ -13,6 +13,7 @@ interface MapScreenOpener {
             MapScreen::class.java,
             MapScreenParameters(
                 persistUiStateOnClose = false,
+                //TODO make this read the stored location
                 openMode = MapScreenParameters.MapScreenOpenMode.LocationSelection(
                     center = LatLng(45.3154699,-75.9194058)
                 )
