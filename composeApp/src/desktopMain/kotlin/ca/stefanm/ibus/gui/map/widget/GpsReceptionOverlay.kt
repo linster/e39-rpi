@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.hardwareDrivers.gps.GpsSatellites
 import ca.stefanm.ibus.lib.hardwareDrivers.gps.GpsState
@@ -49,10 +50,11 @@ fun GpsReceptionIndicator(
     state : GpsReceptionOverlayState
 ) {
     Box(modifier = Modifier
-        .width(220.dp)
-        .height(48.dp)
+        // Sized for pixel-doubled themes; half that on 1x ones, like the rest of the map.
+        .width(220.dp.halveIfNotPixelDoubled())
+        .height(48.dp.halveIfNotPixelDoubled())
         .border(
-            2.dp,
+            2.dp.halveIfNotPixelDoubled(),
             Color.DarkGray
         )
         .background(Color.LightGray)
@@ -72,7 +74,7 @@ fun GpsReceptionIndicator(
                 }
 
                 Image(
-                    modifier = Modifier.padding(8.dp).fillMaxSize(),
+                    modifier = Modifier.padding(8.dp.halveIfNotPixelDoubled()).fillMaxSize(),
                     painter = painterResource(imageRes),
                     contentDescription = state.state.value.name
                 )
@@ -106,7 +108,7 @@ fun GpsReceptionIndicator(
                     text = text,
                     style = TextStyle(
                         color = Color.Black,
-                        fontSize = 16.sp,
+                        fontSize = 16.sp.halveIfNotPixelDoubled(),
                         fontWeight = FontWeight.Bold
                     ),
                     overflow = TextOverflow.Clip
