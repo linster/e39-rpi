@@ -9,6 +9,7 @@ import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.platform.ConfigurablePlatform
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
+import ca.stefanm.ibus.gui.generalSettings.pico.PicoSettingsHomeScreen
 import ca.stefanm.ibus.gui.menu.HmiLogViewerScreen
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -34,7 +35,8 @@ import javax.inject.Inject
             targetDescription = "Screen to enable, disable, restart car services while running."
         ),
         ScreenDoc.NavigateTo(HmiLogViewerScreen::class),
-        ScreenDoc.NavigateTo(RelayToggleScreen::class)
+        ScreenDoc.NavigateTo(RelayToggleScreen::class),
+        ScreenDoc.NavigateTo(PicoSettingsHomeScreen::class)
     ]
 )
 @ScreenDoc.AllowsGoBack
@@ -90,6 +92,14 @@ class CarPlatformConfigScreen @Inject constructor(
                     onClicked = {
                         navigationNodeTraverser.navigateToNode(
                             RelayToggleScreen::class.java
+                        )
+                    }
+                ),
+                TextMenuItem(
+                    "Pico Config",
+                    onClicked = {
+                        navigationNodeTraverser.navigateToNode(
+                            PicoSettingsHomeScreen::class.java
                         )
                     }
                 )

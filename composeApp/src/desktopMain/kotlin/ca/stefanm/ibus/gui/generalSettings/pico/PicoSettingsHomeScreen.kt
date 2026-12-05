@@ -1,4 +1,4 @@
-package ca.stefanm.ca.stefanm.ibus.gui.generalSettings.pico
+package ca.stefanm.ibus.gui.generalSettings.pico
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
