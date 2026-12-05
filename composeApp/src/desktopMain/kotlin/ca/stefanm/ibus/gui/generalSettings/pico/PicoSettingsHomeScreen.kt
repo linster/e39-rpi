@@ -16,6 +16,30 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.pim.accounts.views.AddMailAccountScreen
 import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.e39.proto.PicoToPiOuterClass.PicoToPi
+import ca.stefanm.e39.proto.configMessageOrNull
+import ca.stefanm.e39.proto.copy
+import ca.stefanm.ibus.car.bordmonitor.input.IBusDevice
+import ca.stefanm.ibus.car.pico.messageFactory.PiToPicoMessageFactory
+import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.di.ApplicationScope
+import ca.stefanm.ibus.lib.messages.IBusMessage
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+import javax.inject.Named
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import javax.inject.Inject
 
 @ScreenDoc(
@@ -56,41 +80,153 @@ interface PicoConfigSettingsScreen {
     fun provideMenuEntry(navigationNodeTraverser: NavigationNodeTraverser) : TextMenuItem
 }
 
-//TODO the accessors need a base config
-//TODO need an interface to provide the dirty config to each subscreen
-
+/**
+ * Holds the Pico's config while the Pico settings screens edit it.
+ *
+ *  - [deviceConfig] is the last config the Pico reported (via [readConfig]).
+ *  - [dirtyConfig] is the edited copy. It starts as a copy of [deviceConfig] and
+ *    changes through [edit] / [saveChangedDirtyConfigProto].
+ *  - [sendConfigToPico] pushes [dirtyConfig], reads the config back and checks
+ *    that the Pico now has it.
+ *
+ * Application scoped so every settings screen shares the same instance.
+ */
+@ApplicationScope
 class ConfigProtoInstanceManager @Inject constructor(
-
+    @Named(ApplicationModule.IBUS_MESSAGE_INGRESS) private val incomingMessages : MutableSharedFlow<IBusMessage>,
+    @Named(ApplicationModule.IBUS_MESSAGE_OUTPUT_CHANNEL) private val outgoingMessages : Channel<IBusMessage>,
+    private val piToPicoMessageFactory: PiToPicoMessageFactory,
+    private val logger : Logger,
 ) {
 
-    private val deviceProto : ConfigProto? = null
-    private val dirtyProto : ConfigProto? = null
-    private var isDirtyPersisted  = false
-
-    suspend fun readConfig() : Boolean {
-        //TODO send a ConfigStatusRequest and get a ConfigStatusResponse
-        //TODO save the received config from the ConfigStatusResponse to deviceProto
-
-        //TODO return true if success
-        //TODO return false if timed out.
+    companion object {
+        const val TAG = "ConfigProtoInstanceManager"
+        val READ_TIMEOUT = 3.seconds
+        val PUSH_SETTLE_DELAY = 500.milliseconds
     }
 
-    suspend fun getConfigForEditing() : ConfigProtoKt.Dsl? {
-        //TODO
+    // Serializes reads and pushes so two responses can't get crossed.
+    private val mutex = Mutex()
 
+    private val _deviceConfig = MutableStateFlow<ConfigProto?>(null)
+    val deviceConfig : StateFlow<ConfigProto?> = _deviceConfig.asStateFlow()
+
+    private val _dirtyConfig = MutableStateFlow<ConfigProto?>(null)
+    val dirtyConfig : StateFlow<ConfigProto?> = _dirtyConfig.asStateFlow()
+
+    /** True once the Pico has confirmed it holds [dirtyConfig]. Any edit resets it. */
+    var isDirtyPersisted = false
+        private set
+
+    val hasUnsavedChanges : Boolean
+        get() = _dirtyConfig.value != null && _dirtyConfig.value != _deviceConfig.value
+
+    /**
+     * Asks the Pico for its config and stores it in [deviceConfig]. If nothing
+     * has been edited yet, [dirtyConfig] starts as a copy of it.
+     * Returns false if the Pico didn't answer within [READ_TIMEOUT].
+     */
+    suspend fun readConfig() : Boolean = mutex.withLock {
+        val received = requestConfigFromPico() ?: return@withLock false
+        _deviceConfig.value = received
+        if (_dirtyConfig.value == null) {
+            _dirtyConfig.value = received
+        }
+        true
     }
 
-    suspend fun saveChangedDirtyConfigProto(configProto: ConfigProto) {
-        //TODO save to dirty proto
+    /**
+     * Reads one field of the edited config using the same Dsl accessors the
+     * settings screens use, e.g. `read { videoSourceOnBoot }`.
+     * Returns null if no config has been read yet.
+     */
+    fun <T> read(accessor : ConfigProtoKt.Dsl.() -> T) : T? {
+        val config = _dirtyConfig.value ?: return null
+        var result : T? = null
+        config.copy { result = accessor() }
+        return result
     }
 
-    suspend fun sendConfigToPico() : Boolean {
-        //TODO send a config push
-        //TODO wait a bit
-        //TODO do a readConfig
-        //TODO save the read config to deviceProto
-        //TODO if deviceProto == dirtyProto, then the write was successful
-        //TODO return true if success.
+    /**
+     * Applies [mutator] to the edited config, e.g. `edit { videoSourceOnBoot = it }`.
+     * Returns false if no config has been read yet.
+     */
+    fun edit(mutator : ConfigProtoKt.Dsl.() -> Unit) : Boolean {
+        val base = _dirtyConfig.value ?: run {
+            logger.w(TAG, "edit() called before a config was read from the Pico")
+            return false
+        }
+        saveChangedDirtyConfigProto(base.copy(mutator))
+        return true
+    }
+
+    fun saveChangedDirtyConfigProto(configProto: ConfigProto) {
+        _dirtyConfig.value = configProto
+        isDirtyPersisted = false
+    }
+
+    /** Throws away the edits and goes back to what the Pico last reported. */
+    fun discardChanges() {
+        _dirtyConfig.value = _deviceConfig.value
+        isDirtyPersisted = false
+    }
+
+    /**
+     * Pushes [dirtyConfig] to the Pico, reads the config back, and returns true
+     * if the Pico now reports the same config.
+     */
+    suspend fun sendConfigToPico() : Boolean = mutex.withLock {
+        val toSend = _dirtyConfig.value ?: run {
+            logger.w(TAG, "sendConfigToPico() called with no config to send")
+            return@withLock false
+        }
+
+        outgoingMessages.send(piToPicoMessageFactory.configPush(toSend))
+        delay(PUSH_SETTLE_DELAY)
+
+        val readBack = requestConfigFromPico() ?: run {
+            logger.w(TAG, "Pico didn't answer the read-back after a config push")
+            return@withLock false
+        }
+        _deviceConfig.value = readBack
+
+        isDirtyPersisted = readBack == toSend
+        if (!isDirtyPersisted) {
+            logger.w(TAG, "Pico config after push doesn't match what was sent. Sent: $toSend Got: $readBack")
+        }
+        isDirtyPersisted
+    }
+
+    /**
+     * Sends a ConfigStatusRequest and waits for the ConfigStatusResponse.
+     * It starts listening before it sends the request, so a fast reply isn't missed.
+     * Returns null on timeout. Call only with [mutex] held.
+     */
+    private suspend fun requestConfigFromPico() : ConfigProto? {
+        return withTimeoutOrNull(READ_TIMEOUT) {
+            incomingMessages
+                .onSubscription {
+                    outgoingMessages.send(piToPicoMessageFactory.configStatusRequest())
+                }
+                .filter { it.sourceDevice == IBusDevice.PICO && it.destinationDevice == IBusDevice.PI }
+                .mapNotNull { message ->
+                    val parsed = try {
+                        PicoToPi.parser().parseFrom(message.data.toByteArray())
+                    } catch (e : Throwable) {
+                        return@mapNotNull null
+                    }
+                    if (parsed.messageType == PicoToPi.MessageType.ConfigStatusResponse) {
+                        parsed.configMessageOrNull
+                    } else {
+                        null
+                    }
+                }
+                .first()
+        }.also {
+            if (it == null) {
+                logger.w(TAG, "Timed out after $READ_TIMEOUT waiting for ConfigStatusResponse")
+            }
+        }
     }
 }
 
@@ -273,13 +409,15 @@ abstract class PicoBooleanSettingsScreen constructor(
  */
 @AutoDiscover
 class AlwaysTurnOnRpiOnStartupSettingsScreen @Inject constructor(
-    override val thisClass: Class<out NavigationNode<Result>> =
-        AlwaysTurnOnRpiOnStartupSettingsScreen::class.java
+
 ) : PicoBooleanSettingsScreen(
     shortLabel = "Always turn on RPI power supply when Pico Starts up",
     accessor = { alwaysTurnOnRpiOnStatup },
     mutator = { alwaysTurnOnRpiOnStatup = it }
-)
+) {
+    override val thisClass: Class<out NavigationNode<Result>> =
+        AlwaysTurnOnRpiOnStartupSettingsScreen::class.java
+}
 
 /**
  *
@@ -288,15 +426,17 @@ class AlwaysTurnOnRpiOnStartupSettingsScreen @Inject constructor(
  */
 @AutoDiscover
 class AlwaysTurnScreenOnIbusActivitySettingsScreen @Inject constructor(
-    override val thisClass: Class<out NavigationNode<Result>> =
-        AlwaysTurnScreenOnIbusActivitySettingsScreen::class.java
+
 ) : PicoBooleanSettingsScreen(
     shortLabel = "Always turn on screen when IBUS Activity",
     description = "When enabled, the pico sends a packet to turn the screen " +
             "on when there's IBUS activity in the car",
     accessor = { alwaysTurnOnScreenOnIbusActivity },
     mutator = { alwaysTurnOnScreenOnIbusActivity = it }
-)
+) {
+    override val thisClass: Class<out NavigationNode<Result>> =
+        AlwaysTurnScreenOnIbusActivitySettingsScreen::class.java
+}
 
 
 /**
@@ -306,22 +446,25 @@ class AlwaysTurnScreenOnIbusActivitySettingsScreen @Inject constructor(
  */
 @AutoDiscover
 class IBusLogOutputEnabledSettingsScreen @Inject constructor(
-    override val thisClass: Class<out NavigationNode<Result>> =
-        IBusLogOutputEnabledSettingsScreen::class.java
 ) : PicoBooleanSettingsScreen(
     shortLabel = "IBUS Log Output Enabled",
     description = "When enabled, the PICO sends its logs to the PI as IBUS messages",
     accessor = { isIbusLogOutputEnabled },
     mutator = { isIbusLogOutputEnabled = it }
-)
+) {
+    override val thisClass: Class<out NavigationNode<Result>> =
+        IBusLogOutputEnabledSettingsScreen::class.java
+}
 
 @AutoDiscover
 class VideoSourceOnBootSettingsScreen @Inject constructor(
-    override val thisClass: Class<out NavigationNode<Result>> =
-        VideoSourceOnBootSettingsScreen::class.java
 ) : PicoEnumSettingsScreen<ConfigProto.VideoSource>(
     shortLabel = "Video Source on Startup",
     values = ConfigProto.VideoSource.entries,
     accessor = { videoSourceOnBoot },
     mutator = { videoSourceOnBoot = it }
-)
+) {
+    override val thisClass: Class<out NavigationNode<Result>> =
+        VideoSourceOnBootSettingsScreen::class.java
+
+}
