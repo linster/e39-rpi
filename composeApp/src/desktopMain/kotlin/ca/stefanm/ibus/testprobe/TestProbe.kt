@@ -341,7 +341,8 @@ class TestProbe @Inject constructor(
             val name = ctx.accessibleName ?: ""
             val comp = ctx.accessibleComponent
             val clickable = (ctx.accessibleAction?.accessibleActionCount ?: 0) > 0
-            if (name.isNotBlank() || (clickable && path.isNotEmpty())) {
+            val description = ctx.accessibleDescription?.trim() ?: ""
+            if (name.isNotBlank() || description.isNotEmpty() || (clickable && path.isNotEmpty())) {
                 val loc = runCatching { comp?.locationOnScreen }.getOrNull()
                 val size = runCatching { comp?.size }.getOrNull()
                 found += path to screenText {
@@ -352,6 +353,7 @@ class TestProbe @Inject constructor(
                     height = size?.height ?: 0
                     role = ctx.accessibleRole?.toDisplayString() ?: ""
                     this.clickable = clickable
+                    this.description = description
                     // Compose's semantics "selected" (ComposeAccessible: SELECTABLE when set).
                     val states = ctx.accessibleStateSet
                     if (states?.contains(javax.accessibility.AccessibleState.SELECTABLE) == true) {

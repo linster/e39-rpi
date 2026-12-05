@@ -129,6 +129,18 @@ class Hmi:
         `window`: an open debug window's title instead of the HMI window."""
         return list(self.stub.GetTexts(pb2.GetTextsRequest(window=window), timeout=self.timeout_s).texts)
 
+    def described(self, pattern, window=""):
+        """What on screen has a description (Compose's contentDescription) matching the regex
+        `pattern` (ignoring case), e.g. "^Today$" on the month view's day. ScreenTexts, top to bottom."""
+        return [t for t in self.texts(window) if t.description and re.search(pattern, t.description, re.I)]
+
+    @staticmethod
+    def inside(outer, texts):
+        """Of `texts`, those whose middle is within `outer`'s bounds (e.g. the label in a described cell)."""
+        return [t for t in texts
+                if outer.x <= t.x + t.width / 2 <= outer.x + outer.width
+                and outer.y <= t.y + t.height / 2 <= outer.y + outer.height]
+
     def items(self):
         """The knob's positions: clickable texts, in order. With an overlay open (side pane,
         keyboard, modal menu), only its items: the top layer's."""
