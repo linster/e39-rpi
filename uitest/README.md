@@ -87,6 +87,27 @@ drops a message into the inbox and waits (the bridge reports new mail after
 pytest -m bridge_mail --mail bridge --bridge-maildir ~/.local/share/e39pim-dev/share/local-mail
 ```
 
+### Pico
+
+The Pico config tests (`tests/pico`, marked `pico`) are skipped unless
+`--pico` says which Pico to use:
+
+```sh
+pytest tests/pico --pico fake                                # a fake Pico on the local target's IBus pty
+pytest tests/pico --pico real --target device --device e39-rpi.local   # the Pi's own Pico
+```
+
+- **fake**: `e39ui/fake_pico.py` sits on the runner's end of the IBus pty
+  (the local target turns on its SerialInterface services for it), answers
+  `ConfigStatusRequest` with its config and, like the firmware, replaces its
+  whole config with a `ConfigPush` and reports it back. The tests also
+  check what reached it: a push is the whole config with only the chosen
+  setting changed. It can play a Pico that doesn't answer
+  (`answer_requests = False`) or drops a push (`keep_pushed_config = False`).
+  The Pico protos are generated into `.gen/pico/` on first use.
+- **real**: checked through the screens only; the tests put back what they
+  change. The misbehaving-Pico tests are skipped.
+
 ### Probe panel (by hand)
 
 `tools/probe-panel.py` is a Tk window of buttons for the same probe: the
