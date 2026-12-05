@@ -11,6 +11,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.NorthButtonRow
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
@@ -191,6 +193,9 @@ fun CalendarDay(
 
     Box(
         modifier = Modifier
+            // Today is only a label colour on screen; this says it for accessibility and the UI
+            // test probe (its ScreenText.description).
+            .semantics { if (isToday) contentDescription = "Today" }
             .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
             .fillMaxWidth()
             .border(3.dp, if (!isSelected) Color.White else ThemeWrapper.ThemeHandle.current.colors.selectedColor)
