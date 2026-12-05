@@ -1,6 +1,12 @@
 package ca.stefanm.ca.stefanm.ibus.gui.generalSettings.pico
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import ca.stefanm.e39.proto.ConfigProtoKt
 import ca.stefanm.e39.proto.ConfigProtoOuterClass.ConfigProto
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
@@ -26,6 +32,7 @@ import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.lib.messages.IBusMessage
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +57,12 @@ import javax.inject.Inject
 @AutoDiscover
 class PicoSettingsHomeScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
-    private val logger : Logger
+    private val logger : Logger,
+    private val manager : ConfigProtoInstanceManager,
+    ibusLogOutput : IBusLogOutputEnabledSettingsScreen,
+    alwaysTurnOnRpi : AlwaysTurnOnRpiOnStartupSettingsScreen,
+    screenOnIbusActivity : AlwaysTurnScreenOnIbusActivitySettingsScreen,
+    videoSourceOnBoot : VideoSourceOnBootSettingsScreen,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -60,24 +72,215 @@ class PicoSettingsHomeScreen @Inject constructor(
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = PicoSettingsHomeScreen::class.java
 
+    /** The settings links, in the order they're drawn. */
+    private val subScreens : List<PicoSettingsSubScreen<*>> = listOf(
+        ibusLogOutput,
+        alwaysTurnOnRpi,
+        screenOnIbusActivity,
+        videoSourceOnBoot,
+    )
+
     override fun provideMainContent(): @Composable ((incomingResult: Navigator.IncomingResult?) -> Unit) = {
 
-        //TODO grab the result and keep track of which one has changed.
+        val deviceConfig by manager.deviceConfig.collectAsState()
+        val dirtyConfig by manager.dirtyConfig.collectAsState()
+        val scope = rememberCoroutineScope()
+        var status by remember { mutableStateOf<String?>(null) }
+
+        val hasChanges = dirtyConfig != null && dirtyConfig != deviceConfig
 
         SmoothScroll.MenuWindowSmoothScrollContext(TAG).OneColumnSmoothScreen(
             header = "Pico Config",
             logTag = TAG,
-            items = listOf(
-                "Fetch Pico Configs" to {},
-                "Bootsplash" to {},
-                "Video Source on Startup" to {},
-            )
+            items = buildList<MenuItem> {
+                add(
+                    TextMenuItem(
+                        title = status ?: when {
+                            dirtyConfig == null -> "Config not read from the Pico yet"
+                            hasChanges -> "Unsaved changes (*)"
+                            else -> "Matches the Pico"
+                        },
+                        isSelectable = false,
+                        onClicked = {}
+                    )
+                )
+                add(
+                    TextMenuItem(
+                        title = "Fetch config from Pico",
+                        onClicked = {
+                            scope.launch {
+                                status = "Reading config from the Pico..."
+                                val ok = manager.readConfig()
+                                status = if (ok) null else "Pico didn't answer"
+                            }
+                        }
+                    )
+                )
+
+                if (dirtyConfig != null) {
+                    subScreens.forEach {
+                        add(it.provideMenuEntry(navigationNodeTraverser, deviceConfig, dirtyConfig))
+                    }
+                }
+
+                if (hasChanges) {
+                    add(
+                        TextMenuItem(
+                            title = "Send changes to Pico",
+                            onClicked = {
+                                scope.launch {
+                                    status = "Sending config to the Pico..."
+                                    val ok = manager.sendConfigToPico()
+                                    status = if (ok) "Saved to the Pico" else "Pico didn't confirm the new config"
+                                }
+                            }
+                        )
+                    )
+                    add(
+                        TextMenuItem(
+                            title = "Discard changes",
+                            onClicked = {
+                                manager.discardChanges()
+                                status = null
+                            }
+                        )
+                    )
+                }
+            }
         )
     }
 }
 
-interface PicoConfigSettingsScreen {
-    fun provideMenuEntry(navigationNodeTraverser: NavigationNodeTraverser) : TextMenuItem
+/**
+ * A screen that edits one field of the Pico's config.
+ *
+ * It reads the field from [ConfigProtoInstanceManager.dirtyConfig] with [accessor]
+ * and writes the user's choice back with [mutator]. Nothing is passed back to the
+ * home screen; the manager holds the edits.
+ */
+abstract class PicoSettingsSubScreen<T>(
+    val shortLabel : String,
+    val description : String? = null,
+    val accessor : ConfigProto.() -> T,
+    val mutator : ConfigProtoKt.Dsl.(new : T) -> Unit,
+) : NavigationNode<Nothing> {
+
+    abstract val manager : ConfigProtoInstanceManager
+
+    /** The values the user can pick from, in display order. */
+    abstract val choices : List<T>
+
+    open fun labelFor(value : T) : String = value.toString()
+
+    /**
+     * The link drawn on [PicoSettingsHomeScreen]: the label, the edited value,
+     * and a `*` if that differs from what the Pico has.
+     */
+    fun provideMenuEntry(
+        navigationNodeTraverser: NavigationNodeTraverser,
+        deviceConfig : ConfigProto?,
+        dirtyConfig : ConfigProto?,
+    ) : TextMenuItem {
+        val edited = dirtyConfig?.accessor()
+        val onDevice = deviceConfig?.accessor()
+        val valueText = edited?.let { labelFor(it) } ?: "?"
+        val changedMark = if (edited != onDevice) " *" else ""
+        return TextMenuItem(
+            title = "$shortLabel: $valueText$changedMark",
+            onClicked = {
+                navigationNodeTraverser.navigateToNode(thisClass)
+            }
+        )
+    }
+
+    override fun provideMainContent(): @Composable ((incomingResult: Navigator.IncomingResult?) -> Unit) = {
+        val deviceConfig by manager.deviceConfig.collectAsState()
+        val dirtyConfig by manager.dirtyConfig.collectAsState()
+
+        val context = SmoothScroll.MenuWindowSmoothScrollContext()
+        with (context) {
+            OneColumnSmoothScreen(
+                header = shortLabel,
+                logTag = thisClass.simpleName,
+                prependGoBackEntry = false,
+                items = buildList<MenuItem> {
+                    add(
+                        TextMenuItem(
+                            title = "Go back without changes",
+                            onClicked = { context.navigationNodeTraverser().goBack() }
+                        )
+                    )
+                    description?.let {
+                        add(TextMenuItem(title = it, isSelectable = false, onClicked = {}))
+                    }
+
+                    val config = dirtyConfig
+                    if (config == null) {
+                        add(
+                            TextMenuItem(
+                                title = "Config not read from the Pico yet",
+                                isSelectable = false,
+                                onClicked = {}
+                            )
+                        )
+                        return@buildList
+                    }
+
+                    val current = config.accessor()
+                    val onDevice = deviceConfig?.accessor()
+                    add(
+                        TextMenuItem(
+                            title = "Current value: ${labelFor(current)}" +
+                                    if (onDevice != null && onDevice != current) {
+                                        " (Pico has ${labelFor(onDevice)})"
+                                    } else "",
+                            isSelectable = false,
+                            onClicked = {}
+                        )
+                    )
+
+                    choices.forEach { value ->
+                        add(
+                            TextMenuItem(
+                                title = labelFor(value),
+                                isSelected = value == current,
+                                onClicked = {
+                                    manager.edit { mutator(value) }
+                                    context.navigationNodeTraverser().goBack()
+                                }
+                            )
+                        )
+                    }
+                }
+            )
+        }
+    }
+}
+
+abstract class PicoEnumSettingsScreen<E : Enum<E>>(
+    shortLabel : String,
+    description : String? = null,
+    values : List<E>,
+    accessor : ConfigProto.() -> E,
+    mutator : ConfigProtoKt.Dsl.(new : E) -> Unit,
+) : PicoSettingsSubScreen<E>(shortLabel, description, accessor, mutator) {
+
+    // protobuf-java adds UNRECOGNIZED to proto3 enums; setting it throws.
+    override val choices : List<E> = values.filter { it.name != "UNRECOGNIZED" }
+
+    override fun labelFor(value: E): String = value.name
+}
+
+abstract class PicoBooleanSettingsScreen(
+    shortLabel : String,
+    description : String? = null,
+    accessor : ConfigProto.() -> Boolean,
+    mutator : ConfigProtoKt.Dsl.(new : Boolean) -> Unit,
+) : PicoSettingsSubScreen<Boolean>(shortLabel, description, accessor, mutator) {
+
+    override val choices : List<Boolean> = listOf(true, false)
+
+    override fun labelFor(value: Boolean): String = if (value) "On" else "Off"
 }
 
 /**
@@ -136,19 +339,7 @@ class ConfigProtoInstanceManager @Inject constructor(
     }
 
     /**
-     * Reads one field of the edited config using the same Dsl accessors the
-     * settings screens use, e.g. `read { videoSourceOnBoot }`.
-     * Returns null if no config has been read yet.
-     */
-    fun <T> read(accessor : ConfigProtoKt.Dsl.() -> T) : T? {
-        val config = _dirtyConfig.value ?: return null
-        var result : T? = null
-        config.copy { result = accessor() }
-        return result
-    }
-
-    /**
-     * Applies [mutator] to the edited config, e.g. `edit { videoSourceOnBoot = it }`.
+     * Applies [mutator] to the edited config, e.g. `edit { videoSourceOnBoot = ConfigProto.VideoSource.PI }`.
      * Returns false if no config has been read yet.
      */
     fun edit(mutator : ConfigProtoKt.Dsl.() -> Unit) : Boolean {
@@ -230,178 +421,6 @@ class ConfigProtoInstanceManager @Inject constructor(
     }
 }
 
-abstract class PicoEnumSettingsScreen<E : Enum<E>> constructor(
-    open val shortLabel : String,
-    open val description : String? = null,
-    open val values : List<E>,
-    open val accessor : ConfigProtoKt.Dsl.() -> E,
-    open val mutator : ConfigProtoKt.Dsl.(new : E) -> Unit,
-) : NavigationNode<PicoEnumSettingsScreen.Result>, PicoConfigSettingsScreen {
-
-    sealed interface Result {
-        object NoChange : Result
-        data class NewValueSelected<R>(
-            val value : R
-        ) : Result
-    }
-
-    override fun provideMenuEntry(
-        navigationNodeTraverser: NavigationNodeTraverser
-    ) : TextMenuItem {
-        return TextMenuItem(
-            title = shortLabel,
-            onClicked = {
-                navigationNodeTraverser.navigateToNode(thisClass)
-            }
-        )
-    }
-
-    override fun provideMainContent(): @Composable ((incomingResult: Navigator.IncomingResult?) -> Unit) = {
-        val context = SmoothScroll.MenuWindowSmoothScrollContext()
-        with (context) {
-            OneColumnSmoothScreen(
-                header = shortLabel,
-                logTag = thisClass.simpleName,
-                prependGoBackEntry = false,
-                items = buildList<MenuItem> {
-                    add(
-                        TextMenuItem(
-                            title = "Go back without changes",
-                            onClicked = {
-                                context.navigationNodeTraverser().setResultAndGoBack(
-                                    thisClass,
-                                    Result.NoChange
-                                )
-                            }
-                        )
-                    )
-                    description?.let {
-                        add(
-                            TextMenuItem(
-                                title = it,
-                                isSelectable = false,
-                                onClicked = {}
-                            )
-                        )
-                    }
-
-                    add(
-                        TextMenuItem(
-                            title = "Current value: $accessor",
-                            isSelectable = false,
-                            onClicked = {}
-                        )
-                    )
-                    values
-                        .filter { it.name != "UNRECOGNIZED" }
-                        .forEach { value ->
-                            add(
-                                TextMenuItem(
-                                    title = value.name,
-                                    onClicked = {
-                                        context.navigationNodeTraverser().setResultAndGoBack(
-                                            thisClass,
-                                            Result.NewValueSelected(value)
-                                        )
-                                    }
-                                )
-                            )
-                        }
-                }
-            )
-        }
-    }
-
-}
-
-
-abstract class PicoBooleanSettingsScreen constructor(
-    open val shortLabel : String,
-    open val description : String? = null,
-    open val accessor : ConfigProtoKt.Dsl.() -> Boolean,
-    open val mutator : ConfigProtoKt.Dsl.(new : Boolean) -> Unit,
-) : NavigationNode<PicoBooleanSettingsScreen.Result>, PicoConfigSettingsScreen {
-
-    sealed interface Result {
-        object NoChange : Result
-        data class Changed(val new : Boolean) : Result
-    }
-
-    override fun provideMenuEntry(
-        navigationNodeTraverser: NavigationNodeTraverser
-    ) : TextMenuItem {
-        return TextMenuItem(
-            title = shortLabel,
-            onClicked = {
-                navigationNodeTraverser.navigateToNode(thisClass)
-            }
-        )
-    }
-
-    override fun provideMainContent(): @Composable ((incomingResult: Navigator.IncomingResult?) -> Unit) = {
-
-        val context = SmoothScroll.MenuWindowSmoothScrollContext()
-        with (context) {
-            OneColumnSmoothScreen(
-                header = shortLabel,
-                logTag = thisClass.simpleName,
-                prependGoBackEntry = false,
-                items = buildList<MenuItem> {
-                    add(
-                        TextMenuItem(
-                            title = "Go back without changes",
-                            onClicked = {
-                                context.navigationNodeTraverser().setResultAndGoBack(
-                                    thisClass,
-                                    Result.NoChange
-                                )
-                            }
-                        )
-                    )
-                    description?.let {
-                        add(
-                            TextMenuItem(
-                                title = it,
-                                isSelectable = false,
-                                onClicked = {}
-                            )
-                        )
-                    }
-                    add(
-                        TextMenuItem(
-                            title = "Current value: $accessor",
-                            isSelectable = false,
-                            onClicked = {}
-                        )
-                    )
-                    add(
-                        TextMenuItem(
-                            title = "Change to true",
-                            onClicked = {
-                                context.navigationNodeTraverser().setResultAndGoBack(
-                                    thisClass,
-                                    Result.Changed(true)
-                                )
-                            }
-                        )
-                    )
-                    add(
-                        TextMenuItem(
-                            title = "Change to false",
-                            onClicked = {
-                                context.navigationNodeTraverser().setResultAndGoBack(
-                                    thisClass,
-                                    Result.Changed(false)
-                                )
-                            }
-                        )
-                    )
-                }
-            )
-        }
-    }
-}
-
 /**
  *
  *   If enabled, always turn on the Pi4 power supply when PICO starts up.
@@ -409,13 +428,13 @@ abstract class PicoBooleanSettingsScreen constructor(
  */
 @AutoDiscover
 class AlwaysTurnOnRpiOnStartupSettingsScreen @Inject constructor(
-
+    override val manager : ConfigProtoInstanceManager
 ) : PicoBooleanSettingsScreen(
     shortLabel = "Always turn on RPI power supply when Pico Starts up",
     accessor = { alwaysTurnOnRpiOnStatup },
     mutator = { alwaysTurnOnRpiOnStatup = it }
 ) {
-    override val thisClass: Class<out NavigationNode<Result>> =
+    override val thisClass: Class<out NavigationNode<Nothing>> =
         AlwaysTurnOnRpiOnStartupSettingsScreen::class.java
 }
 
@@ -426,7 +445,7 @@ class AlwaysTurnOnRpiOnStartupSettingsScreen @Inject constructor(
  */
 @AutoDiscover
 class AlwaysTurnScreenOnIbusActivitySettingsScreen @Inject constructor(
-
+    override val manager : ConfigProtoInstanceManager
 ) : PicoBooleanSettingsScreen(
     shortLabel = "Always turn on screen when IBUS Activity",
     description = "When enabled, the pico sends a packet to turn the screen " +
@@ -434,7 +453,7 @@ class AlwaysTurnScreenOnIbusActivitySettingsScreen @Inject constructor(
     accessor = { alwaysTurnOnScreenOnIbusActivity },
     mutator = { alwaysTurnOnScreenOnIbusActivity = it }
 ) {
-    override val thisClass: Class<out NavigationNode<Result>> =
+    override val thisClass: Class<out NavigationNode<Nothing>> =
         AlwaysTurnScreenOnIbusActivitySettingsScreen::class.java
 }
 
@@ -446,25 +465,28 @@ class AlwaysTurnScreenOnIbusActivitySettingsScreen @Inject constructor(
  */
 @AutoDiscover
 class IBusLogOutputEnabledSettingsScreen @Inject constructor(
+    override val manager : ConfigProtoInstanceManager
 ) : PicoBooleanSettingsScreen(
     shortLabel = "IBUS Log Output Enabled",
     description = "When enabled, the PICO sends its logs to the PI as IBUS messages",
     accessor = { isIbusLogOutputEnabled },
     mutator = { isIbusLogOutputEnabled = it }
 ) {
-    override val thisClass: Class<out NavigationNode<Result>> =
+    override val thisClass: Class<out NavigationNode<Nothing>> =
         IBusLogOutputEnabledSettingsScreen::class.java
 }
 
 @AutoDiscover
 class VideoSourceOnBootSettingsScreen @Inject constructor(
+    override val manager : ConfigProtoInstanceManager
 ) : PicoEnumSettingsScreen<ConfigProto.VideoSource>(
     shortLabel = "Video Source on Startup",
     values = ConfigProto.VideoSource.entries,
     accessor = { videoSourceOnBoot },
     mutator = { videoSourceOnBoot = it }
 ) {
-    override val thisClass: Class<out NavigationNode<Result>> =
+    override val thisClass: Class<out NavigationNode<Nothing>> =
         VideoSourceOnBootSettingsScreen::class.java
-
 }
+
+
