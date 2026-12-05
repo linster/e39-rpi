@@ -185,9 +185,9 @@ fun CalendarDay(
     onClicked : () -> Unit
 ) {
 
-    val isToday : Boolean = day.date.toJavaLocalDate().dayOfYear ==
-            Clock.System.now().toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault())
-                .dayOfYear
+    // The whole date, not just the day of the year: the same date in another year isn't today (#17).
+    val isToday : Boolean = day.date ==
+            Clock.System.now().toLocalDateTime(kotlinx.datetime.TimeZone.currentSystemDefault()).date
 
     Box(
         modifier = Modifier
