@@ -2,6 +2,7 @@ package ca.stefanm.ca.stefanm.ibus.gui.generalSettings.pico
 
 import androidx.compose.runtime.Composable
 import ca.stefanm.e39.proto.ConfigProtoKt
+import ca.stefanm.e39.proto.ConfigProtoOuterClass.ConfigProto
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.menu.MenuWindow
@@ -55,9 +56,48 @@ interface PicoConfigSettingsScreen {
     fun provideMenuEntry(navigationNodeTraverser: NavigationNodeTraverser) : TextMenuItem
 }
 
+//TODO the accessors need a base config
+//TODO need an interface to provide the dirty config to each subscreen
+
+class ConfigProtoInstanceManager @Inject constructor(
+
+) {
+
+    private val deviceProto : ConfigProto? = null
+    private val dirtyProto : ConfigProto? = null
+    private var isDirtyPersisted  = false
+
+    suspend fun readConfig() : Boolean {
+        //TODO send a ConfigStatusRequest and get a ConfigStatusResponse
+        //TODO save the received config from the ConfigStatusResponse to deviceProto
+
+        //TODO return true if success
+        //TODO return false if timed out.
+    }
+
+    suspend fun getConfigForEditing() : ConfigProtoKt.Dsl? {
+        //TODO
+
+    }
+
+    suspend fun saveChangedDirtyConfigProto(configProto: ConfigProto) {
+        //TODO save to dirty proto
+    }
+
+    suspend fun sendConfigToPico() : Boolean {
+        //TODO send a config push
+        //TODO wait a bit
+        //TODO do a readConfig
+        //TODO save the read config to deviceProto
+        //TODO if deviceProto == dirtyProto, then the write was successful
+        //TODO return true if success.
+    }
+}
+
 abstract class PicoEnumSettingsScreen<E : Enum<E>> constructor(
     open val shortLabel : String,
     open val description : String? = null,
+    open val values : List<E>,
     open val accessor : ConfigProtoKt.Dsl.() -> E,
     open val mutator : ConfigProtoKt.Dsl.(new : E) -> Unit,
 ) : NavigationNode<PicoEnumSettingsScreen.Result>, PicoConfigSettingsScreen {
@@ -116,8 +156,21 @@ abstract class PicoEnumSettingsScreen<E : Enum<E>> constructor(
                             onClicked = {}
                         )
                     )
-                    //TODO loop through all E and add an entry.
-                    
+                    values
+                        .filter { it.name != "UNRECOGNIZED" }
+                        .forEach { value ->
+                            add(
+                                TextMenuItem(
+                                    title = value.name,
+                                    onClicked = {
+                                        context.navigationNodeTraverser().setResultAndGoBack(
+                                            thisClass,
+                                            Result.NewValueSelected(value)
+                                        )
+                                    }
+                                )
+                            )
+                        }
                 }
             )
         }
@@ -260,4 +313,15 @@ class IBusLogOutputEnabledSettingsScreen @Inject constructor(
     description = "When enabled, the PICO sends its logs to the PI as IBUS messages",
     accessor = { isIbusLogOutputEnabled },
     mutator = { isIbusLogOutputEnabled = it }
+)
+
+@AutoDiscover
+class VideoSourceOnBootSettingsScreen @Inject constructor(
+    override val thisClass: Class<out NavigationNode<Result>> =
+        VideoSourceOnBootSettingsScreen::class.java
+) : PicoEnumSettingsScreen<ConfigProto.VideoSource>(
+    shortLabel = "Video Source on Startup",
+    values = ConfigProto.VideoSource.entries,
+    accessor = { videoSourceOnBoot },
+    mutator = { videoSourceOnBoot = it }
 )
