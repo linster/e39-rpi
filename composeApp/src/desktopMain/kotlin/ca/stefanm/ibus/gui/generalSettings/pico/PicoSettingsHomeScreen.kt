@@ -19,6 +19,7 @@ import ca.stefanm.ibus.gui.menu.widgets.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreen
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.CheckBoxMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.pim.accounts.views.AddMailAccountScreen
 import ca.stefanm.ibus.lib.logging.Logger
@@ -253,10 +254,10 @@ abstract class PicoSettingsSubScreen<T>(
 
                     choices.forEach { value ->
                         add(
-                            TextMenuItem(
+                            CheckBoxMenuItem(
                                 title = labelFor(value),
-                                isSelected = value == current,
-                                onClicked = {
+                                isChecked = value == current,
+                                onCheckChanged = {
                                     manager.edit { mutator(value) }
                                     context.navigationNodeTraverser().goBack()
                                 }

@@ -77,11 +77,17 @@ def link(hmi, label):
     raise HmiError(f"No {label!r} link on {hmi.state().screen}; texts: {[t.text for t in hmi.texts()]}")
 
 
+def choice(value, checked=None):
+    """A choice on a setting's screen (CheckBoxMenuItem: " [X] CLOCK"); `checked` None: either."""
+    box = {None: r"\[[ X]\]", True: r"\[X\]", False: r"\[ \]"}[checked]
+    return rf"^\s*{box} {re.escape(value)}$"
+
+
 def choose(hmi, label, value):
     """From the home screen: opens the setting, picks `value`, and is back on the home screen."""
     hmi.select(rf"^{re.escape(label)}: ")
     hmi.wait_for_screen(SCREENS[label])
-    hmi.select(rf"^{re.escape(value)}$", ignore_case=False)
+    hmi.select(choice(value), ignore_case=False)
     hmi.wait_for_screen(HOME)
 
 
@@ -162,6 +168,9 @@ def test_go_back_without_changes_changes_nothing(hmi, pico):
     hmi.select(r"^Video Source on Startup: ")
     hmi.wait_for_screen(SCREENS["Video Source on Startup"])
     hmi.expect_text(rf"^Current value: {before[0]}$")
+    # The current value is the one checked, and only it.
+    checked = [t.text for t in hmi.texts() if re.match(r"^\s*\[X\] ", t.text)]
+    assert len(checked) == 1 and re.match(choice(before[0], checked=True), checked[0]), checked
     hmi.shot("subscreen")
     hmi.select(r"^Go back without changes$")
     hmi.wait_for_screen(HOME)
