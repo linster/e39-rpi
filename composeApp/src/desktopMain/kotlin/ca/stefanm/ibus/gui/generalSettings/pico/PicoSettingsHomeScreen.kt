@@ -63,6 +63,12 @@ class PicoSettingsHomeScreen @Inject constructor(
     alwaysTurnOnRpi : AlwaysTurnOnRpiOnStartupSettingsScreen,
     screenOnIbusActivity : AlwaysTurnScreenOnIbusActivitySettingsScreen,
     videoSourceOnBoot : VideoSourceOnBootSettingsScreen,
+    ibusLogLevel : IBusLogLevelSettingsScreen,
+    printfLogLevel : PrintfLogLevelSettingsScreen,
+    scanProgramOnBoot : ScanProgramOnBootSettingsScreen,
+    sendBmbtEncodingOnBoot : SendBMBTEncodingPacketOnBootupSettingsScreen,
+    videoEncoding : VideoEncodingSettingsScreen,
+    aspectRatio : AspectRatioSettingsScreen,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -78,6 +84,12 @@ class PicoSettingsHomeScreen @Inject constructor(
         alwaysTurnOnRpi,
         screenOnIbusActivity,
         videoSourceOnBoot,
+        ibusLogLevel,
+        printfLogLevel,
+        scanProgramOnBoot,
+        sendBmbtEncodingOnBoot,
+        videoEncoding,
+        aspectRatio,
     )
 
     override fun provideMainContent(): @Composable ((incomingResult: Navigator.IncomingResult?) -> Unit) = {
@@ -489,4 +501,103 @@ class VideoSourceOnBootSettingsScreen @Inject constructor(
         VideoSourceOnBootSettingsScreen::class.java
 }
 
+/**
+ *   LoggingLevels enabledMaxLogLevelForIbusLog = 3;
+ */
+@AutoDiscover
+class IBusLogLevelSettingsScreen @Inject constructor(
+    override val manager : ConfigProtoInstanceManager
+) : PicoEnumSettingsScreen<ConfigProto.LoggingLevels>(
+    shortLabel = "IBUS Log Level",
+    description = "The most verbose log level the Pico sends to the Pi as IBUS messages",
+    values = ConfigProto.LoggingLevels.entries,
+    accessor = { enabledMaxLogLevelForIbusLog },
+    mutator = { enabledMaxLogLevelForIbusLog = it }
+) {
+    override val thisClass: Class<out NavigationNode<Nothing>> =
+        IBusLogLevelSettingsScreen::class.java
+}
 
+/**
+ *   LoggingLevels enabledMaxLogLevelForPrintfLog = 4;
+ */
+@AutoDiscover
+class PrintfLogLevelSettingsScreen @Inject constructor(
+    override val manager : ConfigProtoInstanceManager
+) : PicoEnumSettingsScreen<ConfigProto.LoggingLevels>(
+    shortLabel = "Printf Log Level",
+    description = "The most verbose log level the Pico prints to its UART",
+    values = ConfigProto.LoggingLevels.entries,
+    accessor = { enabledMaxLogLevelForPrintfLog },
+    mutator = { enabledMaxLogLevelForPrintfLog = it }
+) {
+    override val thisClass: Class<out NavigationNode<Nothing>> =
+        PrintfLogLevelSettingsScreen::class.java
+}
+
+/**
+ *   ScanProgram scanProgramOnBoot = 7;
+ */
+@AutoDiscover
+class ScanProgramOnBootSettingsScreen @Inject constructor(
+    override val manager : ConfigProtoInstanceManager
+) : PicoEnumSettingsScreen<ConfigProto.ScanProgram>(
+    shortLabel = "Bootsplash",
+    description = "What the Pico draws on the screen when it starts up",
+    values = ConfigProto.ScanProgram.entries,
+    accessor = { scanProgramOnBoot },
+    mutator = { scanProgramOnBoot = it }
+) {
+    override val thisClass: Class<out NavigationNode<Nothing>> =
+        ScanProgramOnBootSettingsScreen::class.java
+}
+
+/**
+ *   //    https://github.com/piersholt/wilhelm-docs/blob/master/bmbt/4f.md
+ *   bool sendBMBTEncodingPacketOnBootup = 9;
+ */
+@AutoDiscover
+class SendBMBTEncodingPacketOnBootupSettingsScreen @Inject constructor(
+    override val manager : ConfigProtoInstanceManager
+) : PicoBooleanSettingsScreen(
+    shortLabel = "Send BMBT encoding packet on startup",
+    description = "When enabled, the Pico tells the BMBT which video encoding " +
+            "and aspect ratio to use when it starts up",
+    accessor = { sendBMBTEncodingPacketOnBootup },
+    mutator = { sendBMBTEncodingPacketOnBootup = it }
+) {
+    override val thisClass: Class<out NavigationNode<Nothing>> =
+        SendBMBTEncodingPacketOnBootupSettingsScreen::class.java
+}
+
+/**
+ *   VideoEncoding videoEncoding = 10;
+ */
+@AutoDiscover
+class VideoEncodingSettingsScreen @Inject constructor(
+    override val manager : ConfigProtoInstanceManager
+) : PicoEnumSettingsScreen<ConfigProto.VideoEncoding>(
+    shortLabel = "Video Encoding",
+    values = ConfigProto.VideoEncoding.entries,
+    accessor = { videoEncoding },
+    mutator = { videoEncoding = it }
+) {
+    override val thisClass: Class<out NavigationNode<Nothing>> =
+        VideoEncodingSettingsScreen::class.java
+}
+
+/**
+ *   AspectRatio aspectRatio = 11;
+ */
+@AutoDiscover
+class AspectRatioSettingsScreen @Inject constructor(
+    override val manager : ConfigProtoInstanceManager
+) : PicoEnumSettingsScreen<ConfigProto.AspectRatio>(
+    shortLabel = "Aspect Ratio",
+    values = ConfigProto.AspectRatio.entries,
+    accessor = { aspectRatio },
+    mutator = { aspectRatio = it }
+) {
+    override val thisClass: Class<out NavigationNode<Nothing>> =
+        AspectRatioSettingsScreen::class.java
+}
