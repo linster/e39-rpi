@@ -17,6 +17,8 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreen
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreenCustomViews
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambda
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.CheckBoxMenuItem
@@ -102,7 +104,7 @@ class PicoSettingsHomeScreen @Inject constructor(
 
         val hasChanges = dirtyConfig != null && dirtyConfig != deviceConfig
 
-        SmoothScroll.MenuWindowSmoothScrollContext(TAG).OneColumnSmoothScreen(
+        SmoothScroll.MenuWindowSmoothScrollContext(TAG).OneColumnSmoothScreenCustomViews(
             header = "Pico Config",
             logTag = TAG,
             items = buildList<MenuItem> {
@@ -159,7 +161,7 @@ class PicoSettingsHomeScreen @Inject constructor(
                         )
                     )
                 }
-            }
+            }.toPicoDynamicLambdas()
         )
     }
 }
@@ -212,7 +214,7 @@ abstract class PicoSettingsSubScreen<T>(
 
         val context = SmoothScroll.MenuWindowSmoothScrollContext()
         with (context) {
-            OneColumnSmoothScreen(
+            OneColumnSmoothScreenCustomViews(
                 header = shortLabel,
                 logTag = thisClass.simpleName,
                 prependGoBackEntry = false,
@@ -264,10 +266,18 @@ abstract class PicoSettingsSubScreen<T>(
                             )
                         )
                     }
-                }
+                }.toPicoDynamicLambdas()
             )
         }
     }
+}
+
+/**
+ * Rows that aren't selectable (the status line, descriptions, the current value) get no
+ * chip; the rest are drawn as usual.
+ */
+private fun List<MenuItem>.toPicoDynamicLambdas() = map {
+    if (it is TextMenuItem) it.toDynamicLambda(noChipWhenNotSelectable = true) else it.toDynamicLambda()
 }
 
 abstract class PicoEnumSettingsScreen<E : Enum<E>>(
