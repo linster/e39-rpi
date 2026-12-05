@@ -58,6 +58,17 @@ import ca.stefanm.ibus.gui.debug.hmiScreens.*
 import ca.stefanm.ibus.gui.debug.hmiScreens.SmoothScrollTest
 import ca.stefanm.ibus.gui.generalSettings.BrightnessCompensationScreen
 import ca.stefanm.ibus.gui.generalSettings.CarPlatformConfigScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.PicoSettingsHomeScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.IBusLogOutputEnabledSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.AlwaysTurnOnRpiOnStartupSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.AlwaysTurnScreenOnIbusActivitySettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.VideoSourceOnBootSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.IBusLogLevelSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.PrintfLogLevelSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.ScanProgramOnBootSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.SendBMBTEncodingPacketOnBootupSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.VideoEncodingSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.pico.AspectRatioSettingsScreen
 import ca.stefanm.ibus.gui.map.guidance.setupScreens.GuidanceSetupScreen
 import ca.stefanm.ibus.gui.map.guidance.setupScreens.InGuidanceSubScreen
 import ca.stefanm.ibus.gui.map.guidance.setupScreens.RouteTerminatedSubScreen
@@ -253,6 +264,17 @@ class NavigationModule {
         contactsScreen: ContactsScreen,
         contactDetailsScreen: ContactDetailsScreen,
         contactEditScreen: ContactEditScreen,
+        picoSettingsHomeScreen: PicoSettingsHomeScreen,
+        iBusLogOutputEnabledSettingsScreen: IBusLogOutputEnabledSettingsScreen,
+        alwaysTurnOnRpiOnStartupSettingsScreen: AlwaysTurnOnRpiOnStartupSettingsScreen,
+        alwaysTurnScreenOnIbusActivitySettingsScreen: AlwaysTurnScreenOnIbusActivitySettingsScreen,
+        videoSourceOnBootSettingsScreen: VideoSourceOnBootSettingsScreen,
+        iBusLogLevelSettingsScreen: IBusLogLevelSettingsScreen,
+        printfLogLevelSettingsScreen: PrintfLogLevelSettingsScreen,
+        scanProgramOnBootSettingsScreen: ScanProgramOnBootSettingsScreen,
+        sendBMBTEncodingPacketOnBootupSettingsScreen: SendBMBTEncodingPacketOnBootupSettingsScreen,
+        videoEncodingSettingsScreen: VideoEncodingSettingsScreen,
+        aspectRatioSettingsScreen: AspectRatioSettingsScreen,
     ) : Set<NavigationNode<*>> = setOf(
         bluetoothpairingmenu,
         bluetoothPinConfirmationScreen,
@@ -373,6 +395,17 @@ class NavigationModule {
         contactsScreen,
         contactDetailsScreen,
         contactEditScreen,
+        picoSettingsHomeScreen,
+        iBusLogOutputEnabledSettingsScreen,
+        alwaysTurnOnRpiOnStartupSettingsScreen,
+        alwaysTurnScreenOnIbusActivitySettingsScreen,
+        videoSourceOnBootSettingsScreen,
+        iBusLogLevelSettingsScreen,
+        printfLogLevelSettingsScreen,
+        scanProgramOnBootSettingsScreen,
+        sendBMBTEncodingPacketOnBootupSettingsScreen,
+        videoEncodingSettingsScreen,
+        aspectRatioSettingsScreen,
     )
 }
 

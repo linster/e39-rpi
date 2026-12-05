@@ -42,6 +42,10 @@ def pytest_addoption(parser):
     g.addoption("--ssh-port", type=int, default=None, help="device/qemu: ssh port (default 22 / 2222)")
     g.addoption("--probe-port", type=int, default=50199, help="device/qemu: the probe's port on the device")
     g.addoption("--no-restart", action="store_true", help="device/qemu: don't restart the HMI (it already runs with the probe)")
+    g.addoption("--pico", choices=["none", "fake", "real"], default="none",
+                help="the Pico config tests (tests/pico): none: skipped (default); fake: a fake Pico on the "
+                     "local target's IBus pty, and the tests check what reached it; real: the target's Pico "
+                     "(qemu/device), checked through the screens")
     g.addoption("--out", default=None, help="where screenshots and logs go (default: uitest/out/<date-time>)")
 
 
@@ -51,6 +55,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "fake_contacts: needs sample contacts (skipped otherwise)")
     config.addinivalue_line("markers", "fake_accounts: needs sample accounts (skipped otherwise)")
     config.addinivalue_line("markers", "fake_geocode: needs the sample geocoder (skipped otherwise)")
+    config.addinivalue_line("markers", "pico: needs a Pico, real or fake (--pico; skipped otherwise)")
     config.addinivalue_line("markers", "maps_backend: needs the maps backend (local target: --maps-backend reachable)")
 
 
@@ -80,7 +85,9 @@ def target(pytestconfig, out_dir):
     kind = opt("--target")
     if kind == "local":
         t = LocalTarget(out_dir, jar=opt("--jar"), fake_mail=opt("--mail") == "fake", bridge=opt("--bridge"),
-                        ibus=opt("--input") == "ibus", show=opt("--show"), maps_backend=opt("--maps-backend"))
+                        # The fake Pico talks to the HMI over the IBus pty, so it needs the serial services too.
+                        ibus=opt("--input") == "ibus" or opt("--pico") == "fake",
+                        show=opt("--show"), maps_backend=opt("--maps-backend"))
     elif kind == "qemu":
         state = qemu_state(opt("--qemu-state"))
         t = RemoteTarget(out_dir, "localhost", ssh_port=opt("--ssh-port") or 2222, probe_port=opt("--probe-port"),
@@ -93,6 +100,32 @@ def target(pytestconfig, out_dir):
     t.start()
     yield t
     t.stop()
+
+
+@pytest.fixture(scope="session")
+def pico_session(pytestconfig, target):
+    """--pico fake: the FakePico on the local target's IBus pty; --pico real: None (the target's own Pico)."""
+    kind = pytestconfig.getoption("--pico")
+    if kind == "none":
+        pytest.skip("needs a Pico: --pico fake (local target) or --pico real (qemu/device with a Pico)")
+    if kind == "real":
+        yield None
+        return
+    if pytestconfig.getoption("--target") != "local" or not target.ibus_path:
+        pytest.exit("--pico fake needs the local target (it sits on the HMI's IBus pty)")
+    from e39ui.fake_pico import FakePico  # generates the Pico protos: only when asked for
+    fake = FakePico(target.ibus_path)
+    fake.start()
+    yield fake
+    fake.stop()
+
+
+@pytest.fixture
+def pico(pico_session):
+    """The FakePico, reset (default config, nothing recorded) for this test; None with --pico real."""
+    if pico_session is not None:
+        pico_session.reset()
+    return pico_session
 
 
 @pytest.fixture(scope="session")

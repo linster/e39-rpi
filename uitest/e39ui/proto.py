@@ -40,3 +40,27 @@ def load():
     pb2 = importlib.import_module("e39hmi_test.v1.probe_pb2")
     grpc_pb2 = importlib.import_module("e39hmi_test.v1.probe_pb2_grpc")
     return pb2, grpc_pb2
+
+
+PICO_PROTO_ROOT = os.path.join(PROTO_ROOT, "pico")
+PICO_PROTOS = ["ConfigProto.proto", "PiToPico.proto", "PicoToPi.proto"]
+PICO_GEN = os.path.join(GEN, "pico")
+
+
+def load_pico():
+    """(ConfigProto_pb2, PiToPico_pb2, PicoToPi_pb2): the Pi<->Pico messages, generated like the probe's.
+
+    The pico protos import each other by bare file name ("ConfigProto.proto"), so they're
+    generated flat into .gen/pico/, which goes on sys.path."""
+    newest_source = max(os.path.getmtime(os.path.join(PICO_PROTO_ROOT, p)) for p in PICO_PROTOS)
+    outs = [os.path.join(PICO_GEN, p.replace(".proto", "_pb2.py")) for p in PICO_PROTOS]
+    if any(not os.path.exists(o) or os.path.getmtime(o) < newest_source for o in outs):
+        from grpc_tools import protoc
+        os.makedirs(PICO_GEN, exist_ok=True)
+        args = ["protoc", f"-I{PICO_PROTO_ROOT}", f"--python_out={PICO_GEN}"] + \
+               [os.path.join(PICO_PROTO_ROOT, p) for p in PICO_PROTOS]
+        if protoc.main(args) != 0:
+            raise RuntimeError(f"protoc failed for {PICO_PROTOS} in {PICO_PROTO_ROOT}")
+    if PICO_GEN not in sys.path:
+        sys.path.insert(0, PICO_GEN)
+    return tuple(importlib.import_module(p.replace(".proto", "_pb2")) for p in PICO_PROTOS)
