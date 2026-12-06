@@ -196,6 +196,18 @@ class EventSplitterTest {
         assertEquals(2, placed.size)
     }
 
+    // --- the times on an event's box ---
+
+    @Test
+    fun `minutes under ten have a leading zero`() {
+        assertEquals("10:05 - 11:30", event(dt(2026, 11, 16, 10, 5), dt(2026, 11, 16, 11, 30)).getBodyText())
+    }
+
+    @Test
+    fun `whole hours are shown as just the hour`() {
+        assertEquals("9 - 17", event(dt(2026, 11, 16, 9), dt(2026, 11, 16, 17)).getBodyText())
+    }
+
     // --- #15: which days of the agenda an event is on ---
 
     @Test

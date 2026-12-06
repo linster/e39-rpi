@@ -90,7 +90,7 @@ data class AgendaCalendarEventData(
         return if (minute == 0) {
             hour.toString(10)
         } else {
-            "${hour}:$minute"
+            "${hour}:${minute.toString().padStart(2, '0')}"
         }
     }
 
