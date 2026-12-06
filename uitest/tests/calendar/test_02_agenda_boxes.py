@@ -100,8 +100,25 @@ def test_short_late_and_all_day_boxes(hmi, calendar_bridge):
 
     scroll_down(hmi, 9)
     hmi.shot("coffee")
-    # Not scrolled to "Late": the 11 PM row can't be scrolled into view (#94), and the knob
-    # leaves ⏷ by itself after ~20 presses (#95).
+
+    # Scroll all the way to the bottom (#95): knob must stay on ⏷ the whole way (before,
+    # Holiday's bottom hit DayHeaderChip's chipHighlights border and fooled the probe).
+    scroll_down(hmi, 13)
+    assert hmi.selected() == "⏷"
+    hmi.shot("bottom-of-scroll")
+
+    # Selecting an off-screen event ("UI Coffee" at 10:00 while scrolled to the bottom) reports it
+    # selected via semantics and scrolls it back into view; turning back to ⏷ highlights ⏷ again.
+    hmi.select(r"^UI Coffee, ", press=False)
+    assert hmi.selected() == "UI Coffee, 10:00 - 10:30"
+    coffee_after = find(hmi, r"^UI Coffee, ")
+    assert 0 <= coffee_after.y and coffee_after.y + coffee_after.height <= 468, \
+        f"Expected UI Coffee to be scrolled into view, got y={coffee_after.y} h={coffee_after.height}"
+    hmi.shot("coffee-selected")
+
+    hmi.select(r"^⏷$", press=False)
+    assert hmi.selected() == "⏷"
+    # The 11 PM row itself still sits under the day chips and status bar at max scroll (#94).
 
 
 def test_multi_day_events_are_split_across_columns(hmi, calendar_bridge):

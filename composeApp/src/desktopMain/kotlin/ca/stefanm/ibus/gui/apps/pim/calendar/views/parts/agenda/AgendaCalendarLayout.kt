@@ -53,6 +53,7 @@ fun AgendaCalendarLayout(
     startHour : Int,
 
     onDayScroll : (minHour : Int, maxHour : Int) -> Unit = { _, _ -> },
+    onScrollToHour : (hour : Int) -> Unit = {},
     onCalendarItemSelectedChange : (event : AgendaCalendarEventData) -> Unit = {}
 ) {
 
@@ -246,9 +247,22 @@ fun AgendaCalendarLayout(
 
             val ref = createRef()
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                val isSelected = allocatedIndex == currentIndex
 
-                if (allocatedIndex == currentIndex) {
-                    onCalendarItemSelectedChange(piece)
+                LaunchedEffect(isSelected, piece) {
+                    if (isSelected) {
+                        onCalendarItemSelectedChange(piece)
+                        if (scrollState.viewportSize > 0) {
+                            val slotHeight = (scrollState.maxValue + scrollState.viewportSize) / 24f
+                            val eventTop = piece.getStartHour() * slotHeight
+                            val eventBottom = piece.getEndHour() * slotHeight
+                            val viewTop = scrollState.value.toFloat()
+                            val viewBottom = (scrollState.value + scrollState.viewportSize).toFloat()
+                            if (eventBottom <= viewTop || eventTop >= viewBottom) {
+                                onScrollToHour(piece.getStartHour().coerceIn(0 until 23))
+                            }
+                        }
+                    }
                 }
 
                 CalendarEventBox(
@@ -264,7 +278,7 @@ fun AgendaCalendarLayout(
                     },
                     header = piece.headerText,
                     body = piece.getBodyText(),
-                    isSelected = allocatedIndex == currentIndex,
+                    isSelected = isSelected,
                     baseColor = piece.color,
                     onClick = CallWhen(currentIndexIs = allocatedIndex) {
                         piece.onClick(piece)

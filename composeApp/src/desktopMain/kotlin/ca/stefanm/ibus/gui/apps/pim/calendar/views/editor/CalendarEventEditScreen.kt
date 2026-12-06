@@ -45,6 +45,7 @@ import ca.stefanm.ibus.gui.pim.calendar.repo.backend.PimBackendException
 import androidx.compose.ui.text.font.FontWeight
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -537,6 +538,7 @@ class CalendarEventEditScreen @Inject constructor(
                 "Edit event: ${eventToEdit?.headerText}"
             }
             val singleLineHeaderPreview = remember { mutableStateOf("") }
+            var headerPreviewJob by remember { mutableStateOf<Job?>(null) }
             if (singleLineHeaderIsPreview.value) {
                 BmwSingleLineHeader(singleLineHeaderPreview.value)
             } else {
@@ -553,7 +555,8 @@ class CalendarEventEditScreen @Inject constructor(
                         startHour = calendarStartHour,
                         onCalendarItemSelectedChange = {
                             singleLineHeaderPreview.value = "${it.headerText} ${it.getBodyText()}"
-                            scope.launch {
+                            headerPreviewJob?.cancel()
+                            headerPreviewJob = scope.launch {
                                 singleLineHeaderIsPreview.value = true
                                 delay(2.seconds)
                                 singleLineHeaderIsPreview.value = false

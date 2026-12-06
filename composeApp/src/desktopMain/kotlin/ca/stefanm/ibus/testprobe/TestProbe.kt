@@ -548,14 +548,24 @@ class TestProbe @Inject constructor(
             }
             val texts = withContext(Dispatchers.Main) { screenTexts(windowNamed("")) }
             // An item that says whether it's the knob's is taken at its word. Only
-            // the rest (drawn without ChipMenuViews, e.g. the calendar's) are
+            // the rest (drawn without ChipMenuViews, e.g. custom widgets) are
             // looked for in a screenshot: a frame in the selection colour.
-            if (texts.none { it.clickable && !it.selectable }) return getTextsResponse { this.texts.addAll(texts) }
+            // Skip pixel-scanning any layer that already has a semantically selected
+            // item, so decorative borders (like DayHeaderChip's chipHighlights) can't
+            // false-positive over it.
+            val layersWithSelected = texts.filter { it.selectable && it.selected }.mapTo(mutableSetOf()) { it.layer }
+            if (texts.none { it.clickable && !it.selectable && it.layer !in layersWithSelected }) {
+                return getTextsResponse { this.texts.addAll(texts) }
+            }
             val shot = capture()
             val c = themeStorage.get().getTheme().first().colors
             val selected = listOf(c.selectedColor, c.chipColor, c.chipHighlights)
             val marked = texts.map { t ->
-                if (t.clickable && !t.selectable && isHighlighted(shot, t, selected)) t.toBuilder().setSelected(true).build() else t
+                if (t.clickable && !t.selectable && t.layer !in layersWithSelected && isHighlighted(shot, t, selected)) {
+                    t.toBuilder().setSelected(true).build()
+                } else {
+                    t
+                }
             }
             return getTextsResponse { this.texts.addAll(marked) }
         }
