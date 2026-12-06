@@ -194,6 +194,54 @@ class EventSplitterTest {
         assertEquals(2, placed.size)
     }
 
+    // --- the hours an event covers: every hour it touches ---
+
+    private fun slots(startHour: Int, startMinute: Int, endHour: Int, endMinute: Int) =
+        event(
+            LocalDateTime(2026, NOVEMBER, 16, startHour, startMinute),
+            LocalDateTime(2026, NOVEMBER, 16, endHour, endMinute),
+        ).getConstituentSlots()
+
+    @Test
+    fun `an event within one hour covers that hour`() {
+        assertEquals(setOf(10), slots(10, 0, 10, 30))
+    }
+
+    @Test
+    fun `an event starting and ending partway through hours covers both hours`() {
+        assertEquals(setOf(10, 11), slots(10, 30, 11, 15))
+    }
+
+    @Test
+    fun `a zero-length event covers its hour`() {
+        assertEquals(setOf(10), slots(10, 0, 10, 0))
+    }
+
+    @Test
+    fun `an event of whole hours covers just those hours`() {
+        assertEquals(setOf(9, 10, 11), slots(9, 0, 12, 0))
+    }
+
+    @Test
+    fun `the pieces of a split event cover their hours to the end of the day`() {
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 20, 0), LocalDateTime(2026, NOVEMBER, 17, 2, 0)).splitToMultipleEvents()
+        assertEquals(listOf(setOf(20, 21, 22, 23), setOf(0, 1)), pieces.map { it.getConstituentSlots() })
+    }
+
+    @Test
+    fun `the agenda's subdivisions can be worked out with events shorter than an hour`() {
+        val calculator = SubdivisionCalculator(logger, maxSubdivisionsPerDay = 4)
+        val meeting = event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2026, NOVEMBER, 16, 10, 30))
+        val overlapping = event(LocalDateTime(2026, NOVEMBER, 16, 10, 15), LocalDateTime(2026, NOVEMBER, 16, 10, 45))
+        val zeroLength = event(LocalDateTime(2026, NOVEMBER, 16, 14, 0), LocalDateTime(2026, NOVEMBER, 16, 14, 0))
+        listOf(meeting, overlapping, zeroLength).forEach { calculator.contributeEventToCalculation(it) }
+        // Threw NoSuchElementException on their empty slots.
+        val placed = calculator.calculateAllSubdivisions()
+        assertEquals(3, placed.size)
+        // The two meetings overlap in hour 10, so they're side by side, not on top of each other.
+        assertTrue(placed[meeting] != placed[overlapping])
+    }
+
     // --- the times on an event's box ---
 
     @Test
