@@ -462,4 +462,44 @@ class EventSplitterTest {
             .splitToMultipleEvents()
         assertEquals(listOf(1, 2), pieces.map { it.dayColumn(LocalDate(2026, DECEMBER, 30), numberOfDays = 3) })
     }
+
+    // --- #12: multi-day events in SubdivisionCalculator and visible-piece filtering ---
+
+    @Test
+    fun `visible pieces of a multi-day event spanning before and past the view all have subdivisions`() {
+        val conference = event(LocalDateTime(2026, NOVEMBER, 13, 9, 0), LocalDateTime(2026, NOVEMBER, 16, 12, 0))
+        val nightDrive = event(LocalDateTime(2026, NOVEMBER, 15, 22, 0), LocalDateTime(2026, NOVEMBER, 16, 2, 0))
+        val startDay = LocalDate(2026, NOVEMBER, 14)
+        val numberOfDays = 2 // Nov 14, Nov 15
+
+        val visiblePieces = listOf(conference, nightDrive)
+            .flatMap { it.splitToMultipleEvents() }
+            .filter { it.dayColumn(startDay, numberOfDays) != null }
+
+        assertEquals(3, visiblePieces.size) // conference day 2 & 3, nightDrive day 1
+        assertEquals(listOf(0, 1, 1), visiblePieces.map { it.dayColumn(startDay, numberOfDays) })
+
+        val calculator = SubdivisionCalculator(logger, maxSubdivisionsPerDay = 4)
+        visiblePieces.forEach { calculator.contributeEventToCalculation(it) }
+        val placed = calculator.calculateAllSubdivisions()
+
+        visiblePieces.forEach { piece ->
+            assertTrue("Expected placement for $piece", piece in placed)
+        }
+        // Conference day 3 (all day Nov 15) and nightDrive day 1 (22:00-23:59 Nov 15) overlap on Nov 15.
+        assertTrue(placed[visiblePieces[1]] != placed[visiblePieces[2]])
+    }
+
+    @Test
+    fun `SubdivisionCalculator skips a corrupt multi-day event whose end is before start`() {
+        val broken = event(LocalDateTime(2026, NOVEMBER, 17, 10, 0), LocalDateTime(2026, NOVEMBER, 16, 9, 0))
+        val good = event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2026, NOVEMBER, 16, 11, 0))
+        val calculator = SubdivisionCalculator(logger, maxSubdivisionsPerDay = 4)
+        calculator.contributeEventToCalculation(broken)
+        calculator.contributeEventToCalculation(good)
+
+        val placed = calculator.calculateAllSubdivisions()
+        assertEquals(1, placed.size)
+        assertTrue(good in placed)
+    }
 }

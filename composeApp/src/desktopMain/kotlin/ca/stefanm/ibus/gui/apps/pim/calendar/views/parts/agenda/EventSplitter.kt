@@ -205,7 +205,16 @@ class SubdivisionCalculator(
 
     fun calculateAllSubdivisions() : MutableMap<AgendaCalendarEventData, IntRange> {
 
-        val allEventsSplitToSingleDayEvents = rawEvents.map { it.splitToMultipleEvents() }.flatten()
+        val allEventsSplitToSingleDayEvents = rawEvents
+            .flatMap { it.splitToMultipleEvents() }
+            .filter { event ->
+                if (event.getConstituentSlots().isEmpty()) {
+                    logger.w("SubdivisionCalculator", "Skipping event with no hour slots: ${event.headerText}")
+                    false
+                } else {
+                    true
+                }
+            }
 
         val eventsByStartDate = allEventsSplitToSingleDayEvents.groupBy(
             keySelector = { it.getStartLocalDate() },

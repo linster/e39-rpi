@@ -214,48 +214,62 @@ fun AgendaCalendarLayout(
         )
 
 
-        events.forEach { event ->
-            subdivisionCalculator.contributeEventToCalculation(event)
+        val visiblePieces = events
+            .flatMap { it.splitToMultipleEvents() }
+            .filter { it.dayColumn(startDay, numberOfDays) != null }
+
+        visiblePieces.forEach { piece ->
+            subdivisionCalculator.contributeEventToCalculation(piece)
         }
 
-        // TODO BUG: result is keyed by the single-day pieces of split
-        //  events, but looked up below with the unsplit event, so events
-        //  spanning several days crash (NPE on result[event]!!). See
-        //  calendar/CALENDAR_BUGS.md, bug 1.
         val result = subdivisionCalculator.calculateAllSubdivisions()
 
-        events.forEach { event ->
-            val dayNumber = event.dayColumn(startDay, numberOfDays)
-            if (dayNumber != null) {
-                val ref = createRef()
-                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+        visiblePieces.forEach { piece ->
+            val dayNumber = piece.dayColumn(startDay, numberOfDays) ?: return@forEach
+            val placement = result[piece]
+            if (placement == null) {
+                logger.w("AgendaCalendarLayout", "Skipping event with no subdivision placement: ${piece.headerText}")
+                return@forEach
+            }
+            val startBar = slotBarRefs[piece.getStartHour()]
+            val endBar = slotBarRefs[piece.getEndHour()]
+            val startDayRef = dayRefs[(dayNumber * subdivisionsPerDay) + placement.first]
+            val endDayRef = dayRefs[(dayNumber * subdivisionsPerDay) + placement.last]
+            if (startBar == null || endBar == null || startDayRef == null || endDayRef == null) {
+                logger.w(
+                    "AgendaCalendarLayout",
+                    "Skipping event with out-of-range bounds: ${piece.headerText} " +
+                        "(day=$dayNumber, hours=${piece.getStartHour()}..${piece.getEndHour()}, subdivisions=$placement)"
+                )
+                return@forEach
+            }
 
-                    if (allocatedIndex == currentIndex) {
-                        onCalendarItemSelectedChange(event)
-                    }
+            val ref = createRef()
+            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
 
-                    CalendarEventBox(
-                        modifier = Modifier.constrainAs(ref) {
-
-                            top.linkTo(slotBarRefs[event.getStartHour()]!!.bottom)
-                            bottom.linkTo(slotBarRefs[event.getEndHour()]!!.top)
-                            height = Dimension.fillToConstraints
-
-                            // start.linkTo(dayRefs[(dayNumber * subdivisionsPerDay)]!!.end)
-                            // end.linkTo(dayRefs[((dayNumber + 1) * subdivisionsPerDay)]!!.start)
-                            start.linkTo(dayRefs[(dayNumber * subdivisionsPerDay) + result[event]!!.first]!!.start)
-                            end.linkTo(dayRefs[(dayNumber * subdivisionsPerDay) + result[event]!!.last]!!.end)
-                            width = Dimension.fillToConstraints
-                        },
-                        header = event.headerText,
-                        body = event.getBodyText(),
-                        isSelected = allocatedIndex == currentIndex,
-                        baseColor = event.color,
-                        onClick = CallWhen(currentIndexIs = allocatedIndex) {
-                            event.onClick(event)
-                        }
-                    )
+                if (allocatedIndex == currentIndex) {
+                    onCalendarItemSelectedChange(piece)
                 }
+
+                CalendarEventBox(
+                    modifier = Modifier.constrainAs(ref) {
+
+                        top.linkTo(startBar.bottom)
+                        bottom.linkTo(endBar.top)
+                        height = Dimension.fillToConstraints
+
+                        start.linkTo(startDayRef.start)
+                        end.linkTo(endDayRef.end)
+                        width = Dimension.fillToConstraints
+                    },
+                    header = piece.headerText,
+                    body = piece.getBodyText(),
+                    isSelected = allocatedIndex == currentIndex,
+                    baseColor = piece.color,
+                    onClick = CallWhen(currentIndexIs = allocatedIndex) {
+                        piece.onClick(piece)
+                    }
+                )
             }
         }
     }
