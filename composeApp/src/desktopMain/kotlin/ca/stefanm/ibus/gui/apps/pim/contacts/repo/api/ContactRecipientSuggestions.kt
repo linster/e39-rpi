@@ -35,25 +35,25 @@ class ContactRecipientSuggestions @Inject constructor(
         fun fold(text: String) = Normalizer.normalize(text, Normalizer.Form.NFKD).replace(Regex("\\p{Mn}"), "").lowercase().trim()
     }
 
-    private data class Candidate(val address: MailAddress, val book: String)
+    private data class Candidate(val address: MailAddress, val book: String, val initial: Char)
 
     private suspend fun fromContacts(q: String, query: String): List<Candidate> {
         val books = contacts.addressBooks().first().associate { it.id to it.name }
         return if (q.isEmpty()) {
             contacts.allContacts().first().contacts
                 .filter { it.primaryEmail.isNotBlank() }
-                .map { Candidate(MailAddress(it.displayName, it.primaryEmail), books[it.addressBookId] ?: "") }
+                .map { Candidate(MailAddress(it.displayName, it.primaryEmail), books[it.addressBookId] ?: "", it.initial.uppercaseChar()) }
         } else {
             val found = contacts.search(query.trim(), limit = SEARCHED).getOrNull()?.contacts.orEmpty()
             found.flatMap { summary ->
                 val emails = if (summary.primaryEmail.isBlank()) emptyList()
                 else contacts.getContact(summary.id).getOrNull()?.emails?.map { it.address } ?: listOf(summary.primaryEmail)
-                emails.map { Candidate(MailAddress(summary.displayName, it), books[summary.addressBookId] ?: "") }
+                emails.map { Candidate(MailAddress(summary.displayName, it), books[summary.addressBookId] ?: "", summary.initial.uppercaseChar()) }
             }
         }
     }
 
-    override suspend fun suggest(query: String, limit: Int): Suggestions {
+    override suspend fun suggest(query: String, limit: Int, offset: Int): Suggestions {
         val q = fold(query)
         val fromContacts: List<Candidate> = withTimeoutOrNull(CONTACTS_TIMEOUT_MS) { fromContacts(q, query) } ?: emptyList()
         val byEmail = fromContacts.groupBy { it.address.email.lowercase() }
@@ -68,8 +68,10 @@ class ContactRecipientSuggestions @Inject constructor(
         }
         val listed = recents.map { it.address.email.lowercase() }.toMutableSet()
         val others = fromContacts.filter { listed.add(it.address.email.lowercase()) }
-            .map { Recipient(it.address, it.book, recent = false) }
+            .map { Recipient(it.address, it.book, recent = false, initial = it.initial) }
         val all = recents + others
-        return Suggestions(all.take(limit), (all.size - limit).coerceAtLeast(0))
+        val start = offset.coerceIn(0, all.size)
+        val page = all.drop(start).take(limit.coerceAtLeast(0))
+        return Suggestions(page, (all.size - start - page.size).coerceAtLeast(0))
     }
 }

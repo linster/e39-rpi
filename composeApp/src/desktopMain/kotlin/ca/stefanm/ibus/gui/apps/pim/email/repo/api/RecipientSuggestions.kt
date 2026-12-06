@@ -12,6 +12,8 @@ data class Recipient(
     /** Where they're from: "Recent", the address book ("Personal"), or both ("Recent · Personal"). */
     val detail: String,
     val recent: Boolean,
+    /** A–Z (or '#') for A–Z jumps in the contact picker; null for recent correspondents or when unknown. */
+    val initial: Char? = null,
 )
 
 /** [recipients], and how many more matched than are listed. */
@@ -22,8 +24,8 @@ data class Suggestions(val recipients: List<Recipient>, val more: Int = 0)
  * ContactRecipientSuggestions (the address book and recent mail).
  */
 interface RecipientSuggestions {
-    /** Matching [query] in name or address (all if blank), best first, at most [limit]. */
-    suspend fun suggest(query: String = "", limit: Int = 100): Suggestions
+    /** Matching [query] in name or address (all if blank), best first, at most [limit] starting at [offset]. */
+    suspend fun suggest(query: String = "", limit: Int = 100, offset: Int = 0): Suggestions
 }
 
 /** The people in recent mail: senders in the inboxes, recipients in sent mail; newest first, without the user. */
