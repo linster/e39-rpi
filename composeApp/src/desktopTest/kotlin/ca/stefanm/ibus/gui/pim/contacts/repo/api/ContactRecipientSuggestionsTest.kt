@@ -37,14 +37,34 @@ internal class ContactRecipientSuggestionsTest {
 
         val others = s.recipients.dropWhile { it.recent }
         assertTrue(others.isNotEmpty() && others.none { it.recent })
-        // By name, with their address book.
+        // By name, with their address book and A–Z initial.
         assertEquals("Alex Abbott", others.first().address.name)
         assertEquals("Members", others.first().detail)
-        assertTrue(others.any { it.address.name == "Zoë Adams" && it.detail == "Personal" })
+        assertEquals('A', others.first().initial)
+        assertTrue(recent.all { it.initial == null })
+        assertTrue(others.any { it.address.name == "Zoë Adams" && it.detail == "Personal" && it.initial == 'A' })
         // 255 contacts with addresses + recent people not in contacts, beyond the 100.
         assertEquals(s.recipients.size, 100)
         assertTrue(s.more > 150)
-        assertEquals(s.more + 100, suggestions.suggest(limit = 1000).recipients.size)
+        val full = suggestions.suggest(limit = 1000)
+        assertEquals(s.more + 100, full.recipients.size)
+        assertEquals(0, full.more)
+
+        // Offset paging matches slices of the full list.
+        val page1 = suggestions.suggest(limit = 50, offset = 0)
+        val page2 = suggestions.suggest(limit = 50, offset = 50)
+        val last = suggestions.suggest(limit = 50, offset = full.recipients.size - 10)
+        val pastEnd = suggestions.suggest(limit = 50, offset = full.recipients.size + 5)
+        assertEquals(full.recipients.take(50), page1.recipients)
+        assertEquals(full.recipients.size - 50, page1.more)
+        assertEquals(full.recipients.drop(50).take(50), page2.recipients)
+        assertEquals(full.recipients.size - 100, page2.more)
+        assertEquals(full.recipients.takeLast(10), last.recipients)
+        assertEquals(0, last.more)
+        assertEquals("Jon Young", last.recipients.last().address.name)
+        assertEquals('Y', last.recipients.last().initial)
+        assertTrue(pastEnd.recipients.isEmpty())
+        assertEquals(0, pastEnd.more)
     }
 
     @Test
