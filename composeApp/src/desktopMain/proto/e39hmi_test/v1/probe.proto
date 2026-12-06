@@ -256,6 +256,10 @@ message ScreenText {
   // e.g. ChipMenuViews' items and keyboard keys), so selected is that, not
   // a guess from pixels.
   bool selectable = 10;
+  // Compose's semantics contentDescription (the accessible description), e.g.
+  // "Today" on the month view's day. A node with only a description (no text
+  // of its own, e.g. a cell around a label) is listed too, with text "".
+  string description = 11;
 }
 
 message GetTextsResponse {
