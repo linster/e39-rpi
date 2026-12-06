@@ -181,7 +181,7 @@ backend's gRPC API (e39-rpi-maps `scripts/run-backend.sh`; `--maps-backend`,
 default `localhost:50051`, written into the local target's configuration),
 and are skipped when it isn't reachable.
 
-Calendar tests that need events (`tests/calendar/test_02_*`) are marked
+Calendar tests that need events (`tests/calendar/test_02_*`, `test_03_*`) are marked
 `@pytest.mark.pim_bridge`: they make their own events in the PIM bridge's
 "Test calendar" (e39-rpi-pim `scripts/run-dev.sh --test-calendar`; `--bridge`,
 default `localhost:50052`) through `calendar_bridge` (`e39ui/pim_bridge.py`),

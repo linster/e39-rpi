@@ -99,9 +99,9 @@ class CalendarBridge:
         event.end.FromDatetime(_utc(end))
         return self._create(event)
 
-    def create_all_day(self, summary, day):
-        """An all-day event on `day` (a date)."""
-        end = day + datetime.timedelta(days=1)
+    def create_all_day(self, summary, day, days=1):
+        """An all-day event starting on `day` (a date) and lasting `days` day(s)."""
+        end = day + datetime.timedelta(days=days)
         event = self.pb2.Event(summary=summary, all_day=True)
         event.start_date.year, event.start_date.month, event.start_date.day = day.year, day.month, day.day
         event.end_date.year, event.end_date.month, event.end_date.day = end.year, end.month, end.day
