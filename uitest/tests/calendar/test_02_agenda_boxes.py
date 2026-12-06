@@ -79,25 +79,28 @@ def test_short_late_and_all_day_boxes(hmi, calendar_bridge):
     if over_days:
         pytest.skip(f"the week view crashes on events over several days (#12): {over_days}")
 
-    b.create_timed("Coffee", b.at(days[1], 10), b.at(days[1], 10, 30))
-    b.create_timed("Late", b.at(days[0], 23), b.at(days[0], 23, 30))
-    b.create_all_day("Holiday", days[2])
+    b.create_timed("UI Coffee", b.at(days[1], 10), b.at(days[1], 10, 30))
+    b.create_timed("UI Late", b.at(days[0], 23), b.at(days[0], 23, 30))
+    b.create_all_day("UI Holiday", days[2])
 
     hmi.go(WEEK)
-    coffee = wait_find(hmi, r"^Coffee, ")
-    late = find(hmi, r"^Late, ")
-    holiday = find(hmi, r"^Holiday, ")
+    coffee = wait_find(hmi, r"^UI Coffee, ")
+    late = wait_find(hmi, r"^UI Late, ")
+    holiday = wait_find(hmi, r"^UI Holiday, ")
     hmi.shot("week")
 
     # Shorter than an hour: one hour's row (its bottom was above its top: no height).
-    assert coffee.text == "Coffee, 10:00 - 10:30"
+    assert coffee.text == "UI Coffee, 10:00 - 10:30"
     assert_box(hmi, coffee, 10, 1)
     # In the last hour: one row, ending at the divider after hour 23 (getEndHour() 24).
-    assert late.text == "Late, 23:00 - 23:30"
+    assert late.text == "UI Late, 23:00 - 23:30"
     assert_box(hmi, late, 23, 1)
     # All day: the whole day, midnight to the divider after hour 23.
-    assert holiday.text == "Holiday, 00:00 - 23:59"
+    assert holiday.text == "UI Holiday, 00:00 - 23:59"
     assert_box(hmi, holiday, 0, 24)
+    # Placed in their respective day columns: Late (day 0), Coffee (day 1), Holiday (day 2).
+    assert late.x + late.width <= coffee.x + SLACK, f"Late ({late.x}+{late.width}) should be left of Coffee ({coffee.x})"
+    assert coffee.x + coffee.width <= holiday.x + SLACK, f"Coffee ({coffee.x}+{coffee.width}) should be left of Holiday ({holiday.x})"
 
     scroll_down(hmi, 9)
     hmi.shot("coffee")

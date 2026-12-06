@@ -41,9 +41,20 @@ def load_pim():
 
 
 def local_zone():
-    """(ZoneInfo, IANA name) of this machine's zone (/etc/localtime)."""
-    name = os.path.realpath("/etc/localtime").split("zoneinfo/", 1)[1]
-    return ZoneInfo(name), name
+    """(ZoneInfo, IANA name) of this machine's zone ($TZ, /etc/localtime, or /etc/timezone)."""
+    tz = os.environ.get("TZ", "").lstrip(":")
+    if tz:
+        return ZoneInfo(tz), tz
+    path = os.path.realpath("/etc/localtime")
+    if "zoneinfo/" in path:
+        name = path.split("zoneinfo/", 1)[1]
+        return ZoneInfo(name), name
+    if os.path.exists("/etc/timezone"):
+        with open("/etc/timezone") as f:
+            name = f.read().strip()
+        if name:
+            return ZoneInfo(name), name
+    raise RuntimeError("Can't determine local IANA time zone (set TZ or link /etc/localtime into zoneinfo/)")
 
 
 def _utc(dt):
@@ -104,18 +115,19 @@ class CalendarBridge:
         return list(self.stub.ListEvents(request, timeout=10).occurrences)
 
     def spans_days(self, occurrence):
-        """Whether an occurrence covers more than one day (in this machine's zone)."""
+        """Whether an occurrence's start and end fall on different local dates (which triggers #12
+        in the week view, including timed events ending at 00:00 the next day)."""
         if occurrence.all_day:
             start = datetime.date(occurrence.start_date.year, occurrence.start_date.month, occurrence.start_date.day)
             end = datetime.date(occurrence.end_date.year, occurrence.end_date.month, occurrence.end_date.day)
             return (end - start).days > 1
         start = occurrence.start.ToDatetime(tzinfo=datetime.timezone.utc).astimezone(self.zone)
         end = occurrence.end.ToDatetime(tzinfo=datetime.timezone.utc).astimezone(self.zone)
-        # Ending at exactly midnight still ends on the start's day.
-        return (end - datetime.timedelta(microseconds=1)).date() > start.date()
+        return end.date() > start.date()
 
     def delete_created(self):
         """Deletes the events this made, newest first; already gone is fine."""
+        errors = []
         while self.created:
             event = self.created.pop()
             try:
@@ -124,11 +136,17 @@ class CalendarBridge:
             except grpc.RpcError as e:
                 if e.code() == grpc.StatusCode.ABORTED:
                     # Changed since (e.g. a sync): delete the current revision.
-                    current = self.stub.GetEvent(self.pb2.GetEventRequest(event_id=event.event_id), timeout=10)
-                    self.stub.DeleteEvent(
-                        self.pb2.DeleteEventRequest(event_id=event.event_id, revision=current.revision), timeout=10)
+                    try:
+                        current = self.stub.GetEvent(self.pb2.GetEventRequest(event_id=event.event_id), timeout=10)
+                        self.stub.DeleteEvent(
+                            self.pb2.DeleteEventRequest(event_id=event.event_id, revision=current.revision), timeout=10)
+                    except grpc.RpcError as e2:
+                        if e2.code() != grpc.StatusCode.NOT_FOUND:
+                            errors.append(e2)
                 elif e.code() != grpc.StatusCode.NOT_FOUND:
-                    raise
+                    errors.append(e)
+        if errors:
+            raise errors[0]
 
     def close(self):
         self.channel.close()
