@@ -111,9 +111,14 @@ data class AgendaCalendarEventData(
 
     /** The event as one piece per day it's on, each with its number and the number of pieces. */
     fun splitToMultipleEvents() : List<AgendaCalendarEventData> {
+        if (isAllOnOneDay()) {
+            return listOf(this)
+        }
         // An event ending at exactly midnight leaves an empty 00:00-00:00 piece on the next day.
         val pieces = splitIntoDays().filter { it.end > it.start }.ifEmpty { listOf(this) }
-        return pieces.map { it.copy(multiDayTotalParts = pieces.size) }
+        return pieces.mapIndexed { index, piece ->
+            piece.copy(multiDayThisPart = index + 1, multiDayTotalParts = pieces.size)
+        }
     }
 
     /** One piece per day, numbered from [multiDayThisPart]; the total isn't set. */

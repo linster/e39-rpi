@@ -165,6 +165,36 @@ class EventSplitterTest {
         assertEquals(1, pieces.single().multiDayTotalParts)
     }
 
+    @Test
+    fun `splitting a piece again keeps its part number and total`() {
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 20, 0), LocalDateTime(2026, NOVEMBER, 18, 10, 0)).splitToMultipleEvents()
+        pieces.forEach { piece ->
+            assertEquals(listOf(piece), piece.splitToMultipleEvents())
+        }
+    }
+
+    @Test
+    fun `subdivisions can be looked up by already-split pieces`() {
+        // CalendarEventEditScreen (and the future #12 layout fix) splits events before passing them
+        // to AgendaCalendarLayout, which then feeds them to SubdivisionCalculator and looks up result[piece].
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 20, 0), LocalDateTime(2026, NOVEMBER, 18, 10, 0)).splitToMultipleEvents()
+        val calculator = SubdivisionCalculator(logger, maxSubdivisionsPerDay = 4)
+        pieces.forEach { calculator.contributeEventToCalculation(it) }
+        val placed = calculator.calculateAllSubdivisions()
+        pieces.forEach { piece ->
+            assertTrue("Expected SubdivisionCalculator result to contain $piece", piece in placed)
+        }
+    }
+
+    @Test
+    fun `pieces dropped at the start still number remaining pieces from 1`() {
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 23, 59, 59), LocalDateTime(2026, NOVEMBER, 17, 1, 0))
+            .splitToMultipleEvents()
+        assertEquals(1, pieces.size)
+        assertEquals(1, pieces.single().multiDayThisPart)
+        assertEquals(1, pieces.single().multiDayTotalParts)
+    }
+
     // --- an event that ends at midnight ---
 
     @Test
