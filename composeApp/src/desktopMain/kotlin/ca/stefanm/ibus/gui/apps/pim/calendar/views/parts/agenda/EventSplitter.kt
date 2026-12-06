@@ -75,7 +75,7 @@ data class AgendaCalendarEventData(
 
     fun isAllOnOneDay() : Boolean {
         //You could have an event < 24 hours, but span two days, so don't just use the Period.
-        return startTime.dayOfYear == endTime.dayOfYear
+        return getStartLocalDate() == getEndLocalDate()
     }
 
     fun getBodyText() : String {
