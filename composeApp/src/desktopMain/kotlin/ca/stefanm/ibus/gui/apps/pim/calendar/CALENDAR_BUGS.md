@@ -150,14 +150,14 @@ marked fixed still fail:
 
 ## 4. Smaller things
 
-- **Year boundaries in the agenda layout** (#15).
-  `AgendaCalendarEventData.isVisibleOnCalendar` and the layout's
-  `dayNumber = (event.startTime.dayOfYear - startDay.dayOfYear)` compare
-  `dayOfYear`, so a range crossing New Year (e.g. Dec 30 – Jan 2) misplaces
-  or hides January's events. Use
-  `startDay.daysUntil(event.startTime.date)` (kotlinx-datetime) instead.
-  The layout also clamps `dayNumber` with `coerceIn(0..numberOfDays)`; the
-  last valid day index is `numberOfDays - 1`.
+- **Year boundaries in the agenda layout** (#15) — fixed.
+  `isVisibleOnCalendar` and the layout's column compared `dayOfYear`, so
+  a range crossing New Year (e.g. Dec 30 – Jan 2) misplaced or hid
+  January's events, and the column was clamped with
+  `coerceIn(0..numberOfDays)` (one past the last). Now
+  `AgendaCalendarEventData.dayColumn()` is `startDay.daysUntil(...)`, null
+  outside the view, and an event is visible if any of its pieces has a
+  column. Tested in `EventSplitterTest`.
 - **Event editor preview draws the edited event twice** (#16).
   `CalendarEventEditScreen` shows today's events from `WeekViewRepo` plus
   `eventToEdit.splitToMultipleEvents()`, and today's events already contain
