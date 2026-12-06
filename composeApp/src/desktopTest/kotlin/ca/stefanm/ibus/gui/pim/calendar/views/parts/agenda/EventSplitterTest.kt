@@ -4,7 +4,8 @@ import androidx.compose.ui.graphics.Color
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
+import kotlinx.datetime.Month.*
+import kotlinx.datetime.atTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
@@ -42,9 +43,6 @@ class EventSplitterTest {
         color = Color.Red,
     )
 
-    private fun dt(year: Int, month: Int, day: Int, hour: Int = 0, minute: Int = 0, second: Int = 0) =
-        LocalDateTime(year, month, day, hour, minute, second)
-
     /** Each piece as "start .. end", local time. */
     private fun List<AgendaCalendarEventData>.spans() = map {
         "${it.start.toLocalDateTime(zone)} .. ${it.end.toLocalDateTime(zone)}"
@@ -63,7 +61,7 @@ class EventSplitterTest {
 
     /** An event from 22:00 on [lastDay] to 02:00 the next day, split in two. */
     private fun assertSplitsOvernight(lastDay: LocalDate, nextDay: LocalDate) {
-        val e = event(LocalDateTime(lastDay, LocalTime(22, 0)), LocalDateTime(nextDay, LocalTime(2, 0)))
+        val e = event(lastDay.atTime(22, 0), nextDay.atTime(2, 0))
         assertEquals(
             listOf(
                 "${lastDay}T22:00 .. ${lastDay}T23:59:59",
@@ -75,35 +73,35 @@ class EventSplitterTest {
 
     @Test
     fun `splits an event in the middle of a month`() =
-        assertSplitsOvernight(LocalDate(2026, 11, 16), LocalDate(2026, 11, 17))
+        assertSplitsOvernight(LocalDate(2026, NOVEMBER, 16), LocalDate(2026, NOVEMBER, 17))
 
     @Test
     fun `splits an event across the end of a 30-day month`() =
-        assertSplitsOvernight(LocalDate(2026, 11, 30), LocalDate(2026, 12, 1))
+        assertSplitsOvernight(LocalDate(2026, NOVEMBER, 30), LocalDate(2026, DECEMBER, 1))
 
     @Test
     fun `splits an event across the end of a 31-day month`() =
-        assertSplitsOvernight(LocalDate(2027, 1, 31), LocalDate(2027, 2, 1))
+        assertSplitsOvernight(LocalDate(2027, JANUARY, 31), LocalDate(2027, FEBRUARY, 1))
 
     @Test
     fun `splits an event across the end of February`() =
-        assertSplitsOvernight(LocalDate(2027, 2, 28), LocalDate(2027, 3, 1))
+        assertSplitsOvernight(LocalDate(2027, FEBRUARY, 28), LocalDate(2027, MARCH, 1))
 
     @Test
     fun `splits an event into Feb 29 in a leap year`() =
-        assertSplitsOvernight(LocalDate(2028, 2, 28), LocalDate(2028, 2, 29))
+        assertSplitsOvernight(LocalDate(2028, FEBRUARY, 28), LocalDate(2028, FEBRUARY, 29))
 
     @Test
     fun `splits an event across the end of February in a leap year`() =
-        assertSplitsOvernight(LocalDate(2028, 2, 29), LocalDate(2028, 3, 1))
+        assertSplitsOvernight(LocalDate(2028, FEBRUARY, 29), LocalDate(2028, MARCH, 1))
 
     @Test
     fun `splits an event across New Year`() =
-        assertSplitsOvernight(LocalDate(2026, 12, 31), LocalDate(2027, 1, 1))
+        assertSplitsOvernight(LocalDate(2026, DECEMBER, 31), LocalDate(2027, JANUARY, 1))
 
     @Test
     fun `splits a week-long event across a month end into a piece per day`() {
-        val e = event(dt(2026, 11, 28, 9), dt(2026, 12, 4, 17))
+        val e = event(LocalDateTime(2026, NOVEMBER, 28, 9, 0), LocalDateTime(2026, DECEMBER, 4, 17, 0))
         val pieces = e.splitToMultipleEvents()
         assertEquals(
             listOf(
@@ -123,14 +121,14 @@ class EventSplitterTest {
 
     @Test
     fun `an event on the same date a year later isn't all on one day`() {
-        val e = event(dt(2026, 11, 16, 10), dt(2027, 11, 16, 11))
+        val e = event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2027, NOVEMBER, 16, 11, 0))
         assertFalse(e.isAllOnOneDay())
     }
 
     @Test
     fun `an event a year long is split into a piece per day`() {
         // 2026-11-16 to 2027-11-16: 365 days later, so 366 days with a piece.
-        val pieces = event(dt(2026, 11, 16, 10), dt(2027, 11, 16, 11)).splitToMultipleEvents()
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2027, NOVEMBER, 16, 11, 0)).splitToMultipleEvents()
         assertEquals(366, pieces.size)
         assertEquals("2026-11-16T10:00 .. 2026-11-16T23:59:59", listOf(pieces.first()).spans().single())
         assertEquals("2027-11-16T00:00 .. 2027-11-16T11:00", listOf(pieces.last()).spans().single())
@@ -138,7 +136,7 @@ class EventSplitterTest {
 
     @Test
     fun `an event inside one day is all on one day`() {
-        assertTrue(event(dt(2026, 11, 16, 10), dt(2026, 11, 16, 11)).isAllOnOneDay())
+        assertTrue(event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2026, NOVEMBER, 16, 11, 0)).isAllOnOneDay())
     }
 
     // --- the piece numbers ---
@@ -146,21 +144,21 @@ class EventSplitterTest {
     @Test
     fun `each piece knows its number and how many pieces there are`() {
         // Not across a month end, so this doesn't hit #14.
-        val pieces = event(dt(2026, 11, 16, 20), dt(2026, 11, 18, 10)).splitToMultipleEvents()
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 20, 0), LocalDateTime(2026, NOVEMBER, 18, 10, 0)).splitToMultipleEvents()
         assertEquals(listOf(1, 2, 3), pieces.map { it.multiDayThisPart })
         assertEquals(listOf(3, 3, 3), pieces.map { it.multiDayTotalParts })
     }
 
     @Test
     fun `an event of two pieces says so on both`() {
-        val pieces = event(dt(2026, 11, 16, 20), dt(2026, 11, 17, 2)).splitToMultipleEvents()
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 20, 0), LocalDateTime(2026, NOVEMBER, 17, 2, 0)).splitToMultipleEvents()
         assertEquals(listOf(1, 2), pieces.map { it.multiDayThisPart })
         assertEquals(listOf(2, 2), pieces.map { it.multiDayTotalParts })
     }
 
     @Test
     fun `an event on one day is one piece of one`() {
-        val pieces = event(dt(2026, 11, 16, 10), dt(2026, 11, 16, 11)).splitToMultipleEvents()
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2026, NOVEMBER, 16, 11, 0)).splitToMultipleEvents()
         assertEquals(1, pieces.size)
         assertEquals(1, pieces.single().multiDayThisPart)
         assertEquals(1, pieces.single().multiDayTotalParts)
@@ -171,17 +169,17 @@ class EventSplitterTest {
     @Test
     fun `an event ending at midnight has no empty piece on the next day`() {
         // Not across a month end, so this doesn't hit #14.
-        val pieces = event(dt(2026, 11, 16, 10), dt(2026, 11, 17, 0)).splitToMultipleEvents()
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2026, NOVEMBER, 17, 0, 0)).splitToMultipleEvents()
         assertEquals(1, pieces.size)
-        assertEquals(LocalDate(2026, 11, 16), pieces.single().getStartLocalDate())
+        assertEquals(LocalDate(2026, NOVEMBER, 16), pieces.single().getStartLocalDate())
         assertEquals(1, pieces.single().multiDayTotalParts)
     }
 
     @Test
     fun `an event of several days ending at midnight has a piece per day it's on`() {
-        val pieces = event(dt(2026, 11, 16, 10), dt(2026, 11, 18, 0)).splitToMultipleEvents()
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2026, NOVEMBER, 18, 0, 0)).splitToMultipleEvents()
         assertEquals(
-            listOf(LocalDate(2026, 11, 16), LocalDate(2026, 11, 17)),
+            listOf(LocalDate(2026, NOVEMBER, 16), LocalDate(2026, NOVEMBER, 17)),
             pieces.map { it.getStartLocalDate() }
         )
     }
@@ -189,8 +187,8 @@ class EventSplitterTest {
     @Test
     fun `the agenda's subdivisions can be worked out with an event ending at midnight`() {
         val calculator = SubdivisionCalculator(logger, maxSubdivisionsPerDay = 4)
-        calculator.contributeEventToCalculation(event(dt(2026, 11, 16, 10), dt(2026, 11, 17, 0)))
-        calculator.contributeEventToCalculation(event(dt(2026, 11, 17, 9), dt(2026, 11, 17, 10)))
+        calculator.contributeEventToCalculation(event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2026, NOVEMBER, 17, 0, 0)))
+        calculator.contributeEventToCalculation(event(LocalDateTime(2026, NOVEMBER, 17, 9, 0), LocalDateTime(2026, NOVEMBER, 17, 10, 0)))
         // Threw NoSuchElementException on the empty piece's slots.
         val placed = calculator.calculateAllSubdivisions()
         assertEquals(2, placed.size)
@@ -200,50 +198,50 @@ class EventSplitterTest {
 
     @Test
     fun `minutes under ten have a leading zero`() {
-        assertEquals("10:05 - 11:30", event(dt(2026, 11, 16, 10, 5), dt(2026, 11, 16, 11, 30)).getBodyText())
+        assertEquals("10:05 - 11:30", event(LocalDateTime(2026, NOVEMBER, 16, 10, 5), LocalDateTime(2026, NOVEMBER, 16, 11, 30)).getBodyText())
     }
 
     @Test
     fun `whole hours are shown as just the hour`() {
-        assertEquals("9 - 17", event(dt(2026, 11, 16, 9), dt(2026, 11, 16, 17)).getBodyText())
+        assertEquals("9 - 17", event(LocalDateTime(2026, NOVEMBER, 16, 9, 0), LocalDateTime(2026, NOVEMBER, 16, 17, 0)).getBodyText())
     }
 
     // --- #15: which days of the agenda an event is on ---
 
     @Test
     fun `an event on New Year's Day is visible in a view starting before New Year`() {
-        val e = event(dt(2027, 1, 1, 10), dt(2027, 1, 1, 11))
-        assertTrue(e.isVisibleOnCalendar(LocalDate(2026, 12, 30), numberOfDaysVisible = 3))
+        val e = event(LocalDateTime(2027, JANUARY, 1, 10, 0), LocalDateTime(2027, JANUARY, 1, 11, 0))
+        assertTrue(e.isVisibleOnCalendar(LocalDate(2026, DECEMBER, 30), numberOfDaysVisible = 3))
     }
 
     @Test
     fun `an event on Dec 31 is visible in a view starting Dec 30`() {
-        val e = event(dt(2026, 12, 31, 10), dt(2026, 12, 31, 11))
-        assertTrue(e.isVisibleOnCalendar(LocalDate(2026, 12, 30), numberOfDaysVisible = 3))
+        val e = event(LocalDateTime(2026, DECEMBER, 31, 10, 0), LocalDateTime(2026, DECEMBER, 31, 11, 0))
+        assertTrue(e.isVisibleOnCalendar(LocalDate(2026, DECEMBER, 30), numberOfDaysVisible = 3))
     }
 
     @Test
     fun `an event on the same days a year later isn't visible`() {
-        val e = event(dt(2027, 11, 17, 10), dt(2027, 11, 17, 11))
-        assertFalse(e.isVisibleOnCalendar(LocalDate(2026, 11, 16), numberOfDaysVisible = 3))
+        val e = event(LocalDateTime(2027, NOVEMBER, 17, 10, 0), LocalDateTime(2027, NOVEMBER, 17, 11, 0))
+        assertFalse(e.isVisibleOnCalendar(LocalDate(2026, NOVEMBER, 16), numberOfDaysVisible = 3))
     }
 
     @Test
     fun `an event the day after the view isn't visible`() {
-        val e = event(dt(2026, 11, 19, 10), dt(2026, 11, 19, 11))
-        assertFalse(e.isVisibleOnCalendar(LocalDate(2026, 11, 16), numberOfDaysVisible = 3))
+        val e = event(LocalDateTime(2026, NOVEMBER, 19, 10, 0), LocalDateTime(2026, NOVEMBER, 19, 11, 0))
+        assertFalse(e.isVisibleOnCalendar(LocalDate(2026, NOVEMBER, 16), numberOfDaysVisible = 3))
     }
 
     @Test
     fun `a multi-day event over New Year is visible in a view starting on New Year's Day`() {
         // Crosses Dec 31, so it also needs #14 fixed.
-        val e = event(dt(2026, 12, 31, 20), dt(2027, 1, 1, 2))
-        assertTrue(e.isVisibleOnCalendar(LocalDate(2027, 1, 1), numberOfDaysVisible = 3))
+        val e = event(LocalDateTime(2026, DECEMBER, 31, 20, 0), LocalDateTime(2027, JANUARY, 1, 2, 0))
+        assertTrue(e.isVisibleOnCalendar(LocalDate(2027, JANUARY, 1), numberOfDaysVisible = 3))
     }
 
     @Test
     fun `a multi-day event on the same days a year later isn't visible`() {
-        val e = event(dt(2027, 11, 16, 20), dt(2027, 11, 17, 2))
-        assertFalse(e.isVisibleOnCalendar(LocalDate(2026, 11, 16), numberOfDaysVisible = 3))
+        val e = event(LocalDateTime(2027, NOVEMBER, 16, 20, 0), LocalDateTime(2027, NOVEMBER, 17, 2, 0))
+        assertFalse(e.isVisibleOnCalendar(LocalDate(2026, NOVEMBER, 16), numberOfDaysVisible = 3))
     }
 }
