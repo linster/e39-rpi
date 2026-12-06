@@ -104,16 +104,28 @@ The header's label also seems off by one day: `getLabelForDateRange` shows
 `start` to `start + numberOfDays` (e.g. 3 days from the 12th shows
 "12 Nov - 15 Nov"), but the last day shown is `start + numberOfDays - 1`.
 
-## 3. Day splitter breaks at the end of a month (#14)
+## 3. Day splitter breaks at the end of a month (#14) — fixed
 
-Already marked in `EventSplitter.kt` (`splitToMultipleEvents()`, a `TODO BUG`
-comment). The next day's piece is built with
+The next day's piece was built with
 `LocalDateTime(startTime.year, startTime.month, startTime.day + 1, ...)`,
-which throws `IllegalArgumentException` on the last day of a month (day 32,
-or Feb 29/30) instead of rolling over. Fix: use
-`startTime.date.plus(1, DateTimeUnit.DAY)` and build the next start from
-that date at 00:00. With bug 1 fixed every multi-day event is split, so this
-would be hit by any event crossing a month boundary.
+which threw `IllegalArgumentException` on the last day of a month (day 32,
+or Feb 29/30). It now starts at
+`startTime.date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(...)`. Tested in
+`desktopTest`, `EventSplitterTest` (month ends, Feb in leap and other years,
+New Year).
+
+`EventSplitterTest` also has failing tests for more splitter bugs, still
+open:
+
+- `isAllOnOneDay()` compares `dayOfYear`, so an event to the same date a
+  year later counts as one day and isn't split. Compare the dates. Once
+  fixed, the splitter recurses once per day of an event: an event of many
+  years could overflow the stack; split in a loop if so.
+- `multiDayTotalParts` is never filled in: `it.all { isAllOnOneDay() }`
+  asks the unsplit event, not each piece, so pieces read "(2 / 1)".
+- An event ending at exactly midnight gets an empty piece on the next day
+  (00:00–00:00); `SubdivisionCalculator` throws `NoSuchElementException` on
+  its empty slots (`getConstituentSlots().min()`).
 
 ## 4. Smaller things
 
@@ -131,10 +143,10 @@ would be hit by any event crossing a month boundary.
   the event being edited, so it appears twice side by side (the narrow
   "W W" boxes). Leave out the event being edited from the repo's list, e.g.
   by matching `eventRef?.eventId` and `eventRef?.recurrenceId`.
-- **Month view "today" ignores the year** (#17). `CalendarDay` in
-  `views/MonthScreen.kt` compares `dayOfYear` only, so Nov 12 of next or
-  last year (visible when scrolling months) is also drawn as today. Compare
-  the whole `LocalDate`.
+- **Month view "today" ignores the year** (#17) — fixed. `CalendarDay` in
+  `views/MonthScreen.kt` compared `dayOfYear` only, so Nov 12 of next or
+  last year (visible when scrolling months) was also drawn as today. It now
+  compares the whole `LocalDate` (UI test: `uitest/tests/calendar/test_01_month_today.py`).
 - **`TwoWeekScreen` is empty** (#18). Its `provideMainContent` has no content;
   Calendar's "Two Week" view shows a blank screen. It could be `WeekScreen`
   with 14 days, or removed from the view list.
