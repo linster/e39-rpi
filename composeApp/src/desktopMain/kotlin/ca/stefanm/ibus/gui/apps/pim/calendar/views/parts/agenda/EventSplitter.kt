@@ -104,9 +104,11 @@ data class AgendaCalendarEventData(
         if (!isAllOnOneDay()) {
             return 23
         }
-        // An end exactly on the hour doesn't touch that hour, unless the event has no length.
+        // An end exactly on the hour doesn't touch that hour, unless the event has no length
+        // or a DST fall-back puts endTime in the same (or earlier) wall-clock hour.
         val endsOnTheHour = endTime.time == LocalTime(endTime.hour, 0)
-        return if (endsOnTheHour && end > start) endTime.hour - 1 else endTime.hour
+        val last = if (endsOnTheHour && endTime.hour > startTime.hour) endTime.hour - 1 else endTime.hour
+        return maxOf(startTime.hour, last)
     }
 
     /** The event as one piece per day it's on, each with its number and the number of pieces. */

@@ -15,6 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
 
 /**
@@ -274,6 +275,25 @@ class EventSplitterTest {
     @Test
     fun `a zero-length event covers its hour`() {
         assertEquals(setOf(10), slots(10, 0, 10, 0))
+    }
+
+    @Test
+    fun `an event ending on the hour during a DST fall-back still covers its hour`() {
+        val previous = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Toronto"))
+            // 2026-11-01 01:30 EDT (05:30Z) -> 01:00 EST (06:00Z): end > start, same wall-clock hour 1.
+            val fallBack = AgendaCalendarEventData(
+                headerText = "DST fall-back",
+                start = Instant.parse("2026-11-01T05:30:00Z"),
+                end = Instant.parse("2026-11-01T06:00:00Z"),
+                color = Color.Red,
+            )
+            assertEquals(setOf(1), fallBack.getConstituentSlots())
+            assertEquals(1 to 2, fallBack.getStartHour() to fallBack.getEndHour())
+        } finally {
+            java.util.TimeZone.setDefault(previous)
+        }
     }
 
     @Test
