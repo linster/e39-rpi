@@ -208,6 +208,14 @@ class EventSplitterTest {
     }
 
     @Test
+    fun `a 10-00 to 10-30 event's box runs from hour 10's divider to hour 11's`() {
+        // The layout draws a box from below bar[getStartHour()] to above bar[getEndHour()];
+        // with both 10, its bottom would be above its top.
+        val meeting = event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2026, NOVEMBER, 16, 10, 30))
+        assertEquals(10 to 11, meeting.getStartHour() to meeting.getEndHour())
+    }
+
+    @Test
     fun `an event starting and ending partway through hours covers both hours`() {
         assertEquals(setOf(10, 11), slots(10, 30, 11, 15))
     }
