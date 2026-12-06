@@ -122,8 +122,11 @@ marked fixed still fail:
   dates. The splitter now recurses once per day of an event (a year is
   fine); an event of many years could overflow the stack; split in a loop
   if so.
-- `multiDayTotalParts` is never filled in: `it.all { isAllOnOneDay() }`
-  asks the unsplit event, not each piece, so pieces read "(2 / 1)".
+- `multiDayTotalParts` was never filled in: `it.all { isAllOnOneDay() }`
+  asked the unsplit event, not each piece. Fixed: `splitToMultipleEvents()`
+  sets the total once, and pieces show "(n / m)" with their own times as
+  HH:MM (the last piece ends at the event's end, not 23:59). Seen in the
+  event editor's preview, which splits the edited event.
 - An event ending at exactly midnight gets an empty piece on the next day
   (00:00–00:00); `SubdivisionCalculator` throws `NoSuchElementException` on
   its empty slots (`getConstituentSlots().min()`).
