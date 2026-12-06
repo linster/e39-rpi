@@ -64,11 +64,6 @@ data class AgendaCalendarEventData(
         return endTime.date
     }
 
-    //If the event spans more than one day, set an "endTimeToday" for when today's part of the event ends
-    private fun getEndTimeToday() : LocalDateTime {
-        return LocalDateTime(startTime.date, LocalTime(hour = 23, minute = 59, second = 59))
-    }
-
     fun getLengthInHours() : Int {
         return start.periodUntil(end, TimeZone.currentSystemDefault()).hours
     }
@@ -95,12 +90,23 @@ data class AgendaCalendarEventData(
         return startTime.hour
     }
 
+    /**
+     * The hour after the last one the event touches: its box ends at that hour's divider.
+     * 10:00-10:30 is 11, 09:00-12:00 is 12, and 24 (the end of the day) for a piece ending
+     * at 23:59:59 or an event running into the next day.
+     */
     fun getEndHour() : Int {
-        return if (isAllOnOneDay()) {
-            endTime.hour
-        } else {
-            getEndTimeToday().hour
+        return lastHourTouched() + 1
+    }
+
+    /** The last hour (0-23) of its start day that the event touches. */
+    private fun lastHourTouched() : Int {
+        if (!isAllOnOneDay()) {
+            return 23
         }
+        // An end exactly on the hour doesn't touch that hour, unless the event has no length.
+        val endsOnTheHour = endTime.time == LocalTime(endTime.hour, 0)
+        return if (endsOnTheHour && end > start) endTime.hour - 1 else endTime.hour
     }
 
     /** The event as one piece per day it's on, each with its number and the number of pieces. */
@@ -196,11 +202,7 @@ data class AgendaCalendarEventData(
         if (!isAllOnOneDay()) {
             return emptySet()
         }
-
-        // An end exactly on the hour doesn't touch that hour, unless the event has no length.
-        val endsOnTheHour = endTime.time == LocalTime(endTime.hour, 0)
-        val lastHour = if (endsOnTheHour && end > start) endTime.hour - 1 else endTime.hour
-        return (startTime.hour..lastHour).toSet()
+        return (startTime.hour..lastHourTouched()).toSet()
     }
 }
 

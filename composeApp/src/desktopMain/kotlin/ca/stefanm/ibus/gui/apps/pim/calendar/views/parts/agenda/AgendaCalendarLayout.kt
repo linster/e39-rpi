@@ -125,6 +125,14 @@ fun AgendaCalendarLayout(
 
         }
 
+        // A divider under the last hour, for boxes that run to the end of the day (getEndHour() 24).
+        slotBarRefs[maxHour + 1] = createRef()
+        SlotDivider(Modifier.constrainAs(slotBarRefs[maxHour + 1]!!) {
+            start.linkTo(parent.start)
+            end.linkTo(parent.end)
+            top.linkTo(slotLabelRefs[maxHour]!!.bottom, margin = 8.dp)
+        })
+
         //Create a barrier to the right of the time slot labels
         val slotLabelBarrier = createEndBarrier(*slotLabelRefs.values.toTypedArray(), margin = 8.dp)
 
