@@ -39,7 +39,7 @@ data class AgendaCalendarEventData(
     val allDayEvent : Boolean = false,
 
     val multiDayThisPart : Int = 1,
-    val multiDayTotalParts : Int = 1, //TODO actually calculate this by subtracting the LocaleDate day numbers.
+    val multiDayTotalParts : Int = 1,
 
     // The event in the PIM bridge this shows; null for events not from it.
     val eventRef : CalendarEventRef? = null,

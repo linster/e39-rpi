@@ -114,14 +114,13 @@ or Feb 29/30). It now starts at
 `desktopTest`, `EventSplitterTest` (month ends, Feb in leap and other years,
 New Year).
 
-`EventSplitterTest` also has tests for more splitter bugs; the ones not
-marked fixed still fail:
+More splitter bugs found and fixed alongside #14 (all tested in
+`EventSplitterTest`):
 
 - `isAllOnOneDay()` compared `dayOfYear`, so an event to the same date a
   year later counted as one day and wasn't split. Fixed: it compares the
-  dates. The splitter now recurses once per day of an event (a year is
-  fine); an event of many years could overflow the stack; split in a loop
-  if so.
+  dates, and `splitIntoDays()` runs iteratively in a loop so multi-year
+  events don't overflow the stack.
 - `multiDayTotalParts` was never filled in: `it.all { isAllOnOneDay() }`
   asked the unsplit event, not each piece. Fixed: `splitToMultipleEvents()`
   sets the total once, and pieces show "(n / m)" with their own times as

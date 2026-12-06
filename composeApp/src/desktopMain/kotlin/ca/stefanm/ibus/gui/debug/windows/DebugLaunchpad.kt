@@ -126,6 +126,10 @@ class DebugLaunchpad @Inject constructor(
             Button(onClick = { windowManager.openDebugWindow(themeDesignerDebugWindow)}) {
                 Text("Theme Designer")
             }
+
+            Button(onClick = { windowManager.openDebugWindow(agendaPartsDebugWindow)}) {
+                Text("Agenda Parts Debug")
+            }
         }
     }
 }

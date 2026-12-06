@@ -19,16 +19,18 @@ import kotlin.time.Instant
 import kotlin.uuid.ExperimentalUuidApi
 
 /**
- * [AgendaCalendarEventData]: splitting multi-day events into one piece per day, and which
- * days of the agenda an event is on. In the system time zone, as the HMI runs.
+ * [AgendaCalendarEventData]: splitting multi-day events into one piece per day, hour slots and
+ * box bounds, time labels, and which days/columns of the agenda an event is on. Runs in the
+ * system time zone, as the HMI does.
  *
- * - #14: the next day's piece is built with `day + 1`, which throws on the last day of a month.
- * - `isAllOnOneDay()` compares only the day of the year.
- * - The piece count (`multiDayTotalParts`) is never filled in.
- * - An event ending at exactly midnight gets an empty last piece, which `SubdivisionCalculator`
- *   throws on.
- * - #15: `isVisibleOnCalendar` compares days of the year, so it's wrong across New Year and
- *   for the same days in another year.
+ * Covers:
+ * - #14: month ends, leap years, New Year, and multi-decade iterative splitting.
+ * - `isAllOnOneDay()` comparing full dates rather than `dayOfYear`.
+ * - Piece numbering (`multiDayThisPart` / `multiDayTotalParts`), HH:MM labels, and idempotent re-splitting.
+ * - Events ending at midnight (no empty next-day piece).
+ * - Hour slots (`getConstituentSlots`) and box bounds (`getStartHour` / `getEndHour`), including
+ *   sub-hour, zero-length, end-of-day, and DST fall-back events.
+ * - #15: `isVisibleOnCalendar` and `dayColumn` across New Year and year boundaries.
  */
 @OptIn(ExperimentalTime::class, ExperimentalUuidApi::class)
 class EventSplitterTest {
