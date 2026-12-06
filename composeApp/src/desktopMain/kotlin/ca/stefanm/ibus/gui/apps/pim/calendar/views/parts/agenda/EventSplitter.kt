@@ -195,6 +195,18 @@ data class AgendaCalendarEventData(
     }
 
     /**
+     * The column (0 = [startDay]) of a [numberOfDays]-day agenda that the event is drawn in,
+     * or null if it isn't in the view.
+     *
+     * TODO #15: still the layout's old expression: compares days of the year (wrong across
+     *  New Year and for other years) and clamps instead of returning null (an event a day
+     *  outside the view gets column 0 or numberOfDays, one past the last). Never null yet.
+     */
+    fun dayColumn(startDay: LocalDate, numberOfDays: Int) : Int? {
+        return (startTime.dayOfYear - startDay.dayOfYear).coerceIn(0..numberOfDays)
+    }
+
+    /**
      * The hours (0-23) the event touches: 10:00-10:30 is {10}, 10:30-11:15 is {10, 11},
      * 09:00-12:00 is {9, 10, 11}. Empty for an event over several days (split it first).
      */

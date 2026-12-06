@@ -11,6 +11,7 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.time.ExperimentalTime
@@ -332,5 +333,70 @@ class EventSplitterTest {
     fun `a multi-day event on the same days a year later isn't visible`() {
         val e = event(LocalDateTime(2027, NOVEMBER, 16, 20, 0), LocalDateTime(2027, NOVEMBER, 17, 2, 0))
         assertFalse(e.isVisibleOnCalendar(LocalDate(2026, NOVEMBER, 16), numberOfDaysVisible = 3))
+    }
+
+    @Test
+    fun `an event on Jan 2 is visible in a 4-day view from Dec 30`() {
+        val e = event(LocalDateTime(2027, JANUARY, 2, 10, 0), LocalDateTime(2027, JANUARY, 2, 11, 0))
+        assertTrue(e.isVisibleOnCalendar(LocalDate(2026, DECEMBER, 30), numberOfDaysVisible = 4))
+    }
+
+    @Test
+    fun `an event the day before the view isn't visible`() {
+        val e = event(LocalDateTime(2026, DECEMBER, 29, 10, 0), LocalDateTime(2026, DECEMBER, 29, 11, 0))
+        assertFalse(e.isVisibleOnCalendar(LocalDate(2026, DECEMBER, 30), numberOfDaysVisible = 3))
+    }
+
+    @Test
+    fun `a multi-day event starting before the view is visible on the days it reaches`() {
+        val e = event(LocalDateTime(2026, DECEMBER, 29, 20, 0), LocalDateTime(2026, DECEMBER, 30, 2, 0))
+        assertTrue(e.isVisibleOnCalendar(LocalDate(2026, DECEMBER, 30), numberOfDaysVisible = 3))
+    }
+
+    // --- #15: the column (0 = the view's first day) an event is drawn in, null if not in the view ---
+
+    @Test
+    fun `an event on the view's first day is in column 0`() {
+        val e = event(LocalDateTime(2026, DECEMBER, 30, 10, 0), LocalDateTime(2026, DECEMBER, 30, 11, 0))
+        assertEquals(0, e.dayColumn(LocalDate(2026, DECEMBER, 30), numberOfDays = 3))
+    }
+
+    @Test
+    fun `an event on New Year's Day is in column 2 of a view from Dec 30`() {
+        val e = event(LocalDateTime(2027, JANUARY, 1, 10, 0), LocalDateTime(2027, JANUARY, 1, 11, 0))
+        assertEquals(2, e.dayColumn(LocalDate(2026, DECEMBER, 30), numberOfDays = 3))
+    }
+
+    @Test
+    fun `an event on Jan 2 is in column 3 of a 4-day view from Dec 30`() {
+        val e = event(LocalDateTime(2027, JANUARY, 2, 10, 0), LocalDateTime(2027, JANUARY, 2, 11, 0))
+        assertEquals(3, e.dayColumn(LocalDate(2026, DECEMBER, 30), numberOfDays = 4))
+    }
+
+    @Test
+    fun `an event the day after the view has no column`() {
+        // Was clamped to numberOfDays: one past the last column.
+        val e = event(LocalDateTime(2026, NOVEMBER, 19, 10, 0), LocalDateTime(2026, NOVEMBER, 19, 11, 0))
+        assertNull(e.dayColumn(LocalDate(2026, NOVEMBER, 16), numberOfDays = 3))
+    }
+
+    @Test
+    fun `an event the day before the view has no column`() {
+        // Was clamped to 0: drawn on the view's first day.
+        val e = event(LocalDateTime(2026, NOVEMBER, 15, 10, 0), LocalDateTime(2026, NOVEMBER, 15, 11, 0))
+        assertNull(e.dayColumn(LocalDate(2026, NOVEMBER, 16), numberOfDays = 3))
+    }
+
+    @Test
+    fun `an event on the same day a year later has no column`() {
+        val e = event(LocalDateTime(2027, NOVEMBER, 16, 10, 0), LocalDateTime(2027, NOVEMBER, 16, 11, 0))
+        assertNull(e.dayColumn(LocalDate(2026, NOVEMBER, 16), numberOfDays = 3))
+    }
+
+    @Test
+    fun `the pieces of an event over New Year are in their days' columns`() {
+        val pieces = event(LocalDateTime(2026, DECEMBER, 31, 20, 0), LocalDateTime(2027, JANUARY, 1, 2, 0))
+            .splitToMultipleEvents()
+        assertEquals(listOf(1, 2), pieces.map { it.dayColumn(LocalDate(2026, DECEMBER, 30), numberOfDays = 3) })
     }
 }

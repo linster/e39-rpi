@@ -225,7 +225,8 @@ fun AgendaCalendarLayout(
         val result = subdivisionCalculator.calculateAllSubdivisions()
 
         events.forEach { event ->
-            if (event.isVisibleOnCalendar(startDay, numberOfDays)) {
+            val dayNumber = event.dayColumn(startDay, numberOfDays)
+            if (dayNumber != null && event.isVisibleOnCalendar(startDay, numberOfDays)) {
                 val ref = createRef()
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
 
@@ -239,9 +240,6 @@ fun AgendaCalendarLayout(
                             top.linkTo(slotBarRefs[event.getStartHour()]!!.bottom)
                             bottom.linkTo(slotBarRefs[event.getEndHour()]!!.top)
                             height = Dimension.fillToConstraints
-
-                            val dayNumber =
-                                (event.startTime.dayOfYear - startDay.dayOfYear).coerceIn(0..numberOfDays)
 
                             // start.linkTo(dayRefs[(dayNumber * subdivisionsPerDay)]!!.end)
                             // end.linkTo(dayRefs[((dayNumber + 1) * subdivisionsPerDay)]!!.start)
