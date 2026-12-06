@@ -101,5 +101,5 @@ def test_short_late_and_all_day_boxes(hmi, calendar_bridge):
 
     scroll_down(hmi, 9)
     hmi.shot("coffee")
-    # Not scrolled to "Late": the agenda can't be scrolled past 10 PM (the 11 PM row stays under
-    # the status bar), and the knob leaves ⏷ by itself after ~20 presses.
+    # Not scrolled to "Late": the 11 PM row can't be scrolled into view (#94), and the knob
+    # leaves ⏷ by itself after ~20 presses (#95).

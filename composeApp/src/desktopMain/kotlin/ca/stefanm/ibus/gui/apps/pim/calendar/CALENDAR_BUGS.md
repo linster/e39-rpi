@@ -139,13 +139,14 @@ marked fixed still fail:
   hour 11 and a piece ending at 23:59:59 missed hour 23. Fixed: an event
   covers every hour it touches. Overlap is still by whole hours:
   10:00–10:30 and 10:30–11:00 are drawn side by side.
-- Open: an event's box is drawn from below hour `getStartHour()`'s divider
-  to above `getEndHour()`'s (`AgendaCalendarLayout`). For 10:00–10:30 both
-  are 10, so the box's bottom is above its top (what ConstraintLayout then
-  draws hasn't been looked at); a piece ending at 23:59:59 stops above
-  hour 23. `getEndHour()` should be the last hour touched plus one, and
-  the layout has no divider after hour 23 to end on. Failing test:
-  `a 10-00 to 10-30 event's box runs from hour 10's divider to hour 11's`.
+- An event's box is drawn from below hour `getStartHour()`'s divider to
+  above `getEndHour()`'s (`AgendaCalendarLayout`). For 10:00–10:30 both
+  were 10, so the box's bottom was above its top (no height); a piece
+  ending at 23:59:59 stopped above hour 23. Fixed: `getEndHour()` is the
+  hour after the last one touched (24 for all-day events and pieces to
+  the end of the day), and the layout has a divider under hour 23 for
+  them. UI test: `uitest/tests/calendar/test_02_agenda_boxes.py` (with
+  the PIM bridge).
 
 ## 4. Smaller things
 
@@ -167,6 +168,13 @@ marked fixed still fail:
   `views/MonthScreen.kt` compared `dayOfYear` only, so Nov 12 of next or
   last year (visible when scrolling months) was also drawn as today. It now
   compares the whole `LocalDate` (UI test: `uitest/tests/calendar/test_01_month_today.py`).
+- **The agenda can't scroll to 11 PM** (#94). At the bottom of the
+  scroll the 11 PM row is under the day chips (pinned to the layout's
+  bottom) and the status bar; an event at 23:00 is laid out but can't be
+  seen.
+- **The agenda's knob leaves ⏷ by itself while scrolling** (#95). After
+  ~20 presses of ⏷ the probe reports another item selected (the screen
+  still draws ⏷); after turning back, nothing is highlighted.
 - **`TwoWeekScreen` is empty** (#18). Its `provideMainContent` has no content;
   Calendar's "Two Week" view shows a blank screen. It could be `WeekScreen`
   with 14 days, or removed from the view list.
