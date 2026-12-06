@@ -123,12 +123,8 @@ data class AgendaCalendarEventData(
         }
     }
 
-    /** One piece per day, numbered from [multiDayThisPart]; the total isn't set. */
+    /** One piece per day; part numbers and total are set by [splitToMultipleEvents]. */
     private fun splitIntoDays() : List<AgendaCalendarEventData> {
-        //start from the start, and see when we cross a dateline. truncate the event and add it to an accumulator. Repeat
-        //for what's left until done
-        //TODO
-
         if (isAllOnOneDay()) {
             return listOf(this)
         }
@@ -138,52 +134,27 @@ data class AgendaCalendarEventData(
             return listOf(this)
         }
 
-        //Take the first event, split the rest.
-        //We're going to assume the event starts at some point today, and runs over midnight to tomorrow. It might
-        //also run for another day too.
+        val zone = TimeZone.currentSystemDefault()
+        return buildList {
+            var remaining = this@AgendaCalendarEventData
+            while (!remaining.isAllOnOneDay()) {
+                val endOfDayToday = LocalDateTime(
+                    remaining.startTime.date,
+                    LocalTime(hour = 23, minute = 59, second = 59)
+                ).toInstant(zone)
 
-        //Take the start, set the time to midnight, then make it to an instant.
-        val endOfDayToday = LocalDateTime(startTime.date, LocalTime(hour = 23, minute = 59, second = 59)).toInstant(
-            TimeZone.currentSystemDefault())
+                if (remaining.end <= endOfDayToday) {
+                    break
+                }
 
-        if (end > endOfDayToday) {
-            // Make the "today" part of the event
-            val newEventToday = AgendaCalendarEventData(
-                headerText = headerText,
-                start = start,
-                end = endOfDayToday,
-                color = color,
-                onClick = onClick,
-                eventUuid = eventUuid,
-                eventRef = eventRef,
-                allDayEvent = allDayEvent,
-                multiDayThisPart = multiDayThisPart,
-                multiDayTotalParts = multiDayTotalParts
-            )
-            //Fabricate a new event that begins right after `endofDayToday` and runs until end.
+                add(remaining.copy(end = endOfDayToday))
 
-            //The start of the following day (rolls over into the next month and year: #14).
-            val newStart = startTime.date.plus(1, DateTimeUnit.DAY)
-                .atStartOfDayIn(TimeZone.currentSystemDefault())
-            val newEventSplittable = AgendaCalendarEventData(
-                headerText = headerText,
-                start = newStart,
-                end = end,
-                color = color,
-                onClick = onClick,
-                eventUuid = eventUuid,
-                eventRef = eventRef,
-                allDayEvent = allDayEvent,
-                multiDayThisPart = multiDayThisPart + 1,
-                multiDayTotalParts = multiDayTotalParts
-            )
-            return listOf(
-                newEventToday,
-                *newEventSplittable.splitIntoDays().toTypedArray()
-            )
+                // The start of the following day (rolls over into the next month and year: #14).
+                val newStart = remaining.startTime.date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+                remaining = remaining.copy(start = newStart)
+            }
+            add(remaining)
         }
-
-        return listOf(this)
     }
 
     /** Whether any day of the event is in the agenda's [numberOfDaysVisible] days from [startDayVisible]. */

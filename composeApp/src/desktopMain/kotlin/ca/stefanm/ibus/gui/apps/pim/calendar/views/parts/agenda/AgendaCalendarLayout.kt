@@ -226,7 +226,7 @@ fun AgendaCalendarLayout(
 
         events.forEach { event ->
             val dayNumber = event.dayColumn(startDay, numberOfDays)
-            if (dayNumber != null && event.isVisibleOnCalendar(startDay, numberOfDays)) {
+            if (dayNumber != null) {
                 val ref = createRef()
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
 

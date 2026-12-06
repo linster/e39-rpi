@@ -137,6 +137,17 @@ class EventSplitterTest {
     }
 
     @Test
+    fun `a multi-decade event splits iteratively without overflowing the stack`() {
+        // 2026-01-01 to 2046-01-01: 20 years (5 leap years: 2028, 2032, 2036, 2040, 2044) = 7305 days + 1.
+        val pieces = event(LocalDateTime(2026, JANUARY, 1, 9, 0), LocalDateTime(2046, JANUARY, 1, 10, 0))
+            .splitToMultipleEvents()
+        assertEquals(7306, pieces.size)
+        assertEquals(1, pieces.first().multiDayThisPart)
+        assertEquals(7306, pieces.last().multiDayThisPart)
+        assertEquals(7306, pieces.last().multiDayTotalParts)
+    }
+
+    @Test
     fun `an event inside one day is all on one day`() {
         assertTrue(event(LocalDateTime(2026, NOVEMBER, 16, 10, 0), LocalDateTime(2026, NOVEMBER, 16, 11, 0)).isAllOnOneDay())
     }
