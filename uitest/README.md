@@ -181,6 +181,13 @@ backend's gRPC API (e39-rpi-maps `scripts/run-backend.sh`; `--maps-backend`,
 default `localhost:50051`, written into the local target's configuration),
 and are skipped when it isn't reachable.
 
+Calendar tests that need events (`tests/calendar/test_02_*`) are marked
+`@pytest.mark.pim_bridge`: they make their own events in the PIM bridge's
+"Test calendar" (e39-rpi-pim `scripts/run-dev.sh --test-calendar`; `--bridge`,
+default `localhost:50052`) through `calendar_bridge` (`e39ui/pim_bridge.py`),
+which deletes them afterwards, and are skipped when the bridge isn't
+reachable. The local HMI reads its calendar from the same bridge.
+
 Mark tests that need sample mail `@pytest.mark.fake_mail`, sample contacts
 `@pytest.mark.fake_contacts`, sample accounts `@pytest.mark.fake_accounts`
 (`--mail` chooses all three: samples, or the bridge's). Tests live by app:
