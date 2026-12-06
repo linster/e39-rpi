@@ -79,19 +79,16 @@ data class AgendaCalendarEventData(
     }
 
     fun getBodyText() : String {
-        return if (isAllOnOneDay()) {
-            "${startTime.emitHourText()} - ${endTime.emitHourText()}"
+        val times = "${startTime.emitHourText()} - ${endTime.emitHourText()}"
+        return if (multiDayTotalParts > 1) {
+            "($multiDayThisPart / $multiDayTotalParts) $times"
         } else {
-            "(${multiDayThisPart} / ${multiDayTotalParts}) ${startTime.emitHourText()} - ${getEndTimeToday().emitHourText()}"
+            times
         }
     }
 
     private fun LocalDateTime.emitHourText() : String {
-        return if (minute == 0) {
-            hour.toString(10)
-        } else {
-            "${hour}:${minute.toString().padStart(2, '0')}"
-        }
+        return "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
     }
 
     fun getStartHour() : Int {
@@ -106,7 +103,14 @@ data class AgendaCalendarEventData(
         }
     }
 
+    /** The event as one piece per day it's on, each with its number and the number of pieces. */
     fun splitToMultipleEvents() : List<AgendaCalendarEventData> {
+        val pieces = splitIntoDays()
+        return pieces.map { it.copy(multiDayTotalParts = pieces.size) }
+    }
+
+    /** One piece per day, numbered from [multiDayThisPart]; the total isn't set. */
+    private fun splitIntoDays() : List<AgendaCalendarEventData> {
         //start from the start, and see when we cross a dateline. truncate the event and add it to an accumulator. Repeat
         //for what's left until done
         //TODO
@@ -161,17 +165,8 @@ data class AgendaCalendarEventData(
             )
             return listOf(
                 newEventToday,
-                *newEventSplittable.splitToMultipleEvents().toTypedArray()
-            ).let {
-                if (it.all { isAllOnOneDay() }) {
-                    val totalEvents = it.size
-                    it.map { event ->
-                        event.copy(multiDayTotalParts = totalEvents)
-                    }
-                } else {
-                    it
-                }
-            }
+                *newEventSplittable.splitIntoDays().toTypedArray()
+            )
         }
 
         return listOf(this)
