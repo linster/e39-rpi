@@ -202,8 +202,21 @@ class EventSplitterTest {
     }
 
     @Test
-    fun `whole hours are shown as just the hour`() {
-        assertEquals("9 - 17", event(LocalDateTime(2026, NOVEMBER, 16, 9, 0), LocalDateTime(2026, NOVEMBER, 16, 17, 0)).getBodyText())
+    fun `times are hours and minutes with two digits each`() {
+        assertEquals("09:00 - 17:00", event(LocalDateTime(2026, NOVEMBER, 16, 9, 0), LocalDateTime(2026, NOVEMBER, 16, 17, 0)).getBodyText())
+    }
+
+    @Test
+    fun `each piece of a split event shows its number and its own times`() {
+        val pieces = event(LocalDateTime(2026, NOVEMBER, 16, 20, 0), LocalDateTime(2026, NOVEMBER, 18, 10, 0)).splitToMultipleEvents()
+        assertEquals(
+            listOf(
+                "(1 / 3) 20:00 - 23:59",
+                "(2 / 3) 00:00 - 23:59",
+                "(3 / 3) 00:00 - 10:00",
+            ),
+            pieces.map { it.getBodyText() }
+        )
     }
 
     // --- #15: which days of the agenda an event is on ---
