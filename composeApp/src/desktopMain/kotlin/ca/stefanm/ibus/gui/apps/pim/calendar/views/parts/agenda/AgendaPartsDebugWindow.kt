@@ -224,6 +224,13 @@ class AgendaPartsDebugWindow @Inject constructor(
                             start = today.date.atTime(23, 0).toInstant(TimeZone.currentSystemDefault()),
                             end = today.date.atTime(23, 30).toInstant(TimeZone.currentSystemDefault()),
                             color = Color.Cyan
+                        ),
+                        // Overnight event split across two columns (#12).
+                        AgendaCalendarEventData(
+                            headerText = "Night drive",
+                            start = today.date.atTime(22, 0).toInstant(TimeZone.currentSystemDefault()),
+                            end = today.date.plus(1, DateTimeUnit.DAY).atTime(2, 0).toInstant(TimeZone.currentSystemDefault()),
+                            color = Color.Yellow
                         )
                     )
                 )
