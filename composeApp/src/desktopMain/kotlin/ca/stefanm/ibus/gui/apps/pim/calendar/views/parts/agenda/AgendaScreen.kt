@@ -10,6 +10,7 @@ import ca.stefanm.ibus.gui.pim.calendar.views.parts.NorthButtonRowWithScroll
 import ca.stefanm.ibus.lib.logging.Logger
 import com.kizitonwose.calendar.core.minusDays
 import com.kizitonwose.calendar.core.plusDays
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.*
@@ -57,6 +58,7 @@ fun AgendaScreen(
     val currentlySelectedEventLabel = remember { mutableStateOf("Event") }
 
     val agendaCalendarLayoutHeader = remember(timePeriodLabel.value) { mutableStateOf(timePeriodLabel.value) }
+    var headerResetJob by remember { mutableStateOf<Job?>(null) }
 
     val startHour = remember { mutableStateOf(0) }
 
@@ -87,9 +89,11 @@ fun AgendaScreen(
                 startDay = startDay.value,
                 events = eventData,
                 startHour = startHour.value,
+                onScrollToHour = { hour -> startHour.value = hour.coerceIn(0 until 23) },
                 onCalendarItemSelectedChange = { event ->
                     currentlySelectedEventLabel.value = "Event: ${event.headerText}, ${event.getBodyText()}"
-                    scope.launch {
+                    headerResetJob?.cancel()
+                    headerResetJob = scope.launch {
                         agendaCalendarLayoutHeader.value = currentlySelectedEventLabel.value
                         delay(2.seconds)
                         agendaCalendarLayoutHeader.value = timePeriodLabel.value

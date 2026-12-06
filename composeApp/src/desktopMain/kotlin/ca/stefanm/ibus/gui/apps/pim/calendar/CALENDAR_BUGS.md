@@ -129,9 +129,16 @@ More splitter bugs found and fixed alongside #14 (all tested in
   scroll the 11 PM row is under the day chips (pinned to the layout's
   bottom) and the status bar; an event at 23:00 is laid out but can't be
   seen.
-- **The agenda's knob leaves ⏷ by itself while scrolling** (#95). After
-  ~20 presses of ⏷ the probe reports another item selected (the screen
-  still draws ⏷); after turning back, nothing is highlighted.
+- **The agenda's knob leaves ⏷ by itself while scrolling** (#95) — fixed.
+  `CalendarEventBox` didn't set `.semantics { selected = isSelected }`, so
+  `TestProbe`'s screenshot fallback matched `DayHeaderChip`'s white
+  `chipHighlights` border across the bottom of an all-day event at the bottom
+  of the scroll and reported it ahead of `⏷` (and couldn't see off-screen
+  selected events). `CalendarEventBox` now sets `selected` semantics,
+  `TestProbe` skips pixel-scanning layers that already have a semantically
+  selected item, and `AgendaCalendarLayout` fires `onCalendarItemSelectedChange`
+  in `LaunchedEffect` and scrolls an off-screen selected event into view.
+  Tested in `uitest/tests/calendar/test_02_agenda_boxes.py`.
 - **`TwoWeekScreen` is empty** (#18). Its `provideMainContent` has no content;
   Calendar's "Two Week" view shows a blank screen. It could be `WeekScreen`
   with 14 days, or removed from the view list.

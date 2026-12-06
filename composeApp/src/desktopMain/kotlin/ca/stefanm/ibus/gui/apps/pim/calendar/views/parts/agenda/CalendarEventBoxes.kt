@@ -10,6 +10,8 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaCalendarEventData
@@ -42,6 +44,8 @@ fun CalendarEventBox(
         modifier = Modifier
             .border(5.dp, if (isSelected) theme.colors.selectedColor else baseColor, shape= RoundedCornerShape(10.dp))
             .clickable { onClick() }
+            // Expose knob selection to accessibility and the UI test probe (same as MenuItem).
+            .semantics { selected = isSelected }
             .then(modifier),
         verticalArrangement = Arrangement.Top
     ) {
