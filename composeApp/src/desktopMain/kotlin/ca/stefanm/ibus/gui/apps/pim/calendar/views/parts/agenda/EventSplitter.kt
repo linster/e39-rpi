@@ -179,31 +179,18 @@ data class AgendaCalendarEventData(
         return listOf(this)
     }
 
+    /** Whether any day of the event is in the agenda's [numberOfDaysVisible] days from [startDayVisible]. */
     fun isVisibleOnCalendar(startDayVisible: LocalDate, numberOfDaysVisible: Int) : Boolean {
-        //If the event is not visible based on the incoming start date and number of days visible, return false
-        if (isAllOnOneDay()) {
-            //Assume start and end are on the same day
-            return startTime.dayOfYear in (startDayVisible.dayOfYear until startDayVisible.dayOfYear + numberOfDaysVisible)
-        } else {
-            val startDays = splitToMultipleEvents().map { it.start.toLocalDateTime(TimeZone.currentSystemDefault()).dayOfYear }
-            return setOf(*startDays.toTypedArray())
-                .intersect(
-                    (startDayVisible.dayOfYear until startDayVisible.dayOfYear + numberOfDaysVisible).toSet()
-                )
-                .isNotEmpty()
-        }
+        return splitToMultipleEvents().any { it.dayColumn(startDayVisible, numberOfDaysVisible) != null }
     }
 
     /**
-     * The column (0 = [startDay]) of a [numberOfDays]-day agenda that the event is drawn in,
-     * or null if it isn't in the view.
-     *
-     * TODO #15: still the layout's old expression: compares days of the year (wrong across
-     *  New Year and for other years) and clamps instead of returning null (an event a day
-     *  outside the view gets column 0 or numberOfDays, one past the last). Never null yet.
+     * The column (0 = [startDay]) of a [numberOfDays]-day agenda that the event is drawn in
+     * (the day it starts on), or null if it isn't in the view.
      */
     fun dayColumn(startDay: LocalDate, numberOfDays: Int) : Int? {
-        return (startTime.dayOfYear - startDay.dayOfYear).coerceIn(0..numberOfDays)
+        val column = startDay.daysUntil(getStartLocalDate())
+        return if (column in 0 until numberOfDays) column else null
     }
 
     /**
