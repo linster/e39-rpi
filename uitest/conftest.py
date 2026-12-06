@@ -57,6 +57,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "fake_geocode: needs the sample geocoder (skipped otherwise)")
     config.addinivalue_line("markers", "pico: needs a Pico, real or fake (--pico; skipped otherwise)")
     config.addinivalue_line("markers", "maps_backend: needs the maps backend (local target: --maps-backend reachable)")
+    config.addinivalue_line("markers", "pim_bridge: needs the PIM bridge (--bridge reachable), e.g. for calendar data")
 
 
 @pytest.fixture(scope="session")
@@ -155,6 +156,25 @@ def pytest_runtest_makereport(item, call):
         with open(os.path.join(out, "failures.log"), "a") as f:
             f.write(f"===== {report.nodeid} ({report.when}) {datetime.datetime.now():%H:%M:%S}\n"
                     f"{report.longreprtext}\n\n")
+
+
+@pytest.fixture
+def calendar_bridge(pytestconfig):
+    """The PIM bridge's calendar API (e39ui/pim_bridge.py), for making events; deletes the ones the
+    test made afterwards. Skipped when the bridge (--bridge) isn't reachable."""
+    address = pytestconfig.getoption("--bridge")
+    host, _, port = address.partition(":")
+    try:
+        socket.create_connection((host, int(port or 50052)), timeout=2).close()
+    except OSError as e:
+        pytest.skip(f"needs the PIM bridge at {address} ({e}): e39-rpi-pim scripts/run-dev.sh --test-calendar")
+    from e39ui.pim_bridge import CalendarBridge
+    bridge = CalendarBridge(address)
+    try:
+        yield bridge
+    finally:
+        bridge.delete_created()
+        bridge.close()
 
 
 @pytest.fixture

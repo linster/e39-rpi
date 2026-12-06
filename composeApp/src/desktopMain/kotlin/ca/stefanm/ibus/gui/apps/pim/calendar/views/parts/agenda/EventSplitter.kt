@@ -39,7 +39,7 @@ data class AgendaCalendarEventData(
     val allDayEvent : Boolean = false,
 
     val multiDayThisPart : Int = 1,
-    val multiDayTotalParts : Int = 1, //TODO actually calculate this by subtracting the LocaleDate day numbers.
+    val multiDayTotalParts : Int = 1,
 
     // The event in the PIM bridge this shows; null for events not from it.
     val eventRef : CalendarEventRef? = null,
@@ -64,57 +64,67 @@ data class AgendaCalendarEventData(
         return endTime.date
     }
 
-    //If the event spans more than one day, set an "endTimeToday" for when today's part of the event ends
-    private fun getEndTimeToday() : LocalDateTime {
-        return LocalDateTime(startTime.date, LocalTime(hour = 23, minute = 59, second = 59))
-    }
-
     fun getLengthInHours() : Int {
         return start.periodUntil(end, TimeZone.currentSystemDefault()).hours
     }
 
     fun isAllOnOneDay() : Boolean {
         //You could have an event < 24 hours, but span two days, so don't just use the Period.
-        return startTime.dayOfYear == endTime.dayOfYear
+        return getStartLocalDate() == getEndLocalDate()
     }
 
     fun getBodyText() : String {
-        return if (isAllOnOneDay()) {
-            "${startTime.emitHourText()} - ${endTime.emitHourText()}"
+        val times = "${startTime.emitHourText()} - ${endTime.emitHourText()}"
+        return if (multiDayTotalParts > 1) {
+            "($multiDayThisPart / $multiDayTotalParts) $times"
         } else {
-            "(${multiDayThisPart} / ${multiDayTotalParts}) ${startTime.emitHourText()} - ${getEndTimeToday().emitHourText()}"
+            times
         }
     }
 
     private fun LocalDateTime.emitHourText() : String {
-        return if (minute == 0) {
-            hour.toString(10)
-        } else {
-            "${hour}:$minute"
-        }
+        return "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
     }
 
     fun getStartHour() : Int {
         return startTime.hour
     }
 
+    /**
+     * The hour after the last one the event touches: its box ends at that hour's divider.
+     * 10:00-10:30 is 11, 09:00-12:00 is 12, and 24 (the end of the day) for a piece ending
+     * at 23:59:59 or an event running into the next day.
+     */
     fun getEndHour() : Int {
-        return if (isAllOnOneDay()) {
-            endTime.hour
-        } else {
-            getEndTimeToday().hour
+        return lastHourTouched() + 1
+    }
+
+    /** The last hour (0-23) of its start day that the event touches. */
+    private fun lastHourTouched() : Int {
+        if (!isAllOnOneDay()) {
+            return 23
+        }
+        // An end exactly on the hour doesn't touch that hour, unless the event has no length
+        // or a DST fall-back puts endTime in the same (or earlier) wall-clock hour.
+        val endsOnTheHour = endTime.time == LocalTime(endTime.hour, 0)
+        val last = if (endsOnTheHour && endTime.hour > startTime.hour) endTime.hour - 1 else endTime.hour
+        return maxOf(startTime.hour, last)
+    }
+
+    /** The event as one piece per day it's on, each with its number and the number of pieces. */
+    fun splitToMultipleEvents() : List<AgendaCalendarEventData> {
+        if (isAllOnOneDay()) {
+            return listOf(this)
+        }
+        // An event ending at exactly midnight leaves an empty 00:00-00:00 piece on the next day.
+        val pieces = splitIntoDays().filter { it.end > it.start }.ifEmpty { listOf(this) }
+        return pieces.mapIndexed { index, piece ->
+            piece.copy(multiDayThisPart = index + 1, multiDayTotalParts = pieces.size)
         }
     }
 
-    // TODO BUG: the next day's part starts at LocalDateTime(year, month, day + 1),
-    // which throws on the last day of a month (e.g. day 31 + 1 = 32) instead of
-    // rolling over to the 1st of the next month. Multi-day events that cross a
-    // month boundary will crash the agenda. Use startTime.date.plus(1, DateTimeUnit.DAY).
-    fun splitToMultipleEvents() : List<AgendaCalendarEventData> {
-        //start from the start, and see when we cross a dateline. truncate the event and add it to an accumulator. Repeat
-        //for what's left until done
-        //TODO
-
+    /** One piece per day; part numbers and total are set by [splitToMultipleEvents]. */
+    private fun splitIntoDays() : List<AgendaCalendarEventData> {
         if (isAllOnOneDay()) {
             return listOf(this)
         }
@@ -124,86 +134,52 @@ data class AgendaCalendarEventData(
             return listOf(this)
         }
 
-        //Take the first event, split the rest.
-        //We're going to assume the event starts at some point today, and runs over midnight to tomorrow. It might
-        //also run for another day too.
+        val zone = TimeZone.currentSystemDefault()
+        return buildList {
+            var remaining = this@AgendaCalendarEventData
+            while (!remaining.isAllOnOneDay()) {
+                val endOfDayToday = LocalDateTime(
+                    remaining.startTime.date,
+                    LocalTime(hour = 23, minute = 59, second = 59)
+                ).toInstant(zone)
 
-        //Take the start, set the time to midnight, then make it to an instant.
-        val endOfDayToday = LocalDateTime(startTime.date, LocalTime(hour = 23, minute = 59, second = 59)).toInstant(
-            TimeZone.currentSystemDefault())
-
-        if (end > endOfDayToday) {
-            // Make the "today" part of the event
-            val newEventToday = AgendaCalendarEventData(
-                headerText = headerText,
-                start = start,
-                end = endOfDayToday,
-                color = color,
-                onClick = onClick,
-                eventUuid = eventUuid,
-                eventRef = eventRef,
-                allDayEvent = allDayEvent,
-                multiDayThisPart = multiDayThisPart,
-                multiDayTotalParts = multiDayTotalParts
-            )
-            //Fabricate a new event that begins right after `endofDayToday` and runs until end.
-
-            //Increment endOfDayToday to be the start of the following day.
-            //TODO BUG: day + 1 breaks at the end of a month; see splitToMultipleEvents().
-            val newStart = LocalDateTime(startTime.year, startTime.month, startTime.day + 1, hour = 0, minute = 0, second = 0)
-                .toInstant(TimeZone.currentSystemDefault())
-            val newEventSplittable = AgendaCalendarEventData(
-                headerText = headerText,
-                start = newStart,
-                end = end,
-                color = color,
-                onClick = onClick,
-                eventUuid = eventUuid,
-                eventRef = eventRef,
-                allDayEvent = allDayEvent,
-                multiDayThisPart = multiDayThisPart + 1,
-                multiDayTotalParts = multiDayTotalParts
-            )
-            return listOf(
-                newEventToday,
-                *newEventSplittable.splitToMultipleEvents().toTypedArray()
-            ).let {
-                if (it.all { isAllOnOneDay() }) {
-                    val totalEvents = it.size
-                    it.map { event ->
-                        event.copy(multiDayTotalParts = totalEvents)
-                    }
-                } else {
-                    it
+                if (remaining.end <= endOfDayToday) {
+                    break
                 }
+
+                add(remaining.copy(end = endOfDayToday))
+
+                // The start of the following day (rolls over into the next month and year: #14).
+                val newStart = remaining.startTime.date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+                remaining = remaining.copy(start = newStart)
             }
+            add(remaining)
         }
-
-        return listOf(this)
     }
 
+    /** Whether any day of the event is in the agenda's [numberOfDaysVisible] days from [startDayVisible]. */
     fun isVisibleOnCalendar(startDayVisible: LocalDate, numberOfDaysVisible: Int) : Boolean {
-        //If the event is not visible based on the incoming start date and number of days visible, return false
-        if (isAllOnOneDay()) {
-            //Assume start and end are on the same day
-            return startTime.dayOfYear in (startDayVisible.dayOfYear until startDayVisible.dayOfYear + numberOfDaysVisible)
-        } else {
-            val startDays = splitToMultipleEvents().map { it.start.toLocalDateTime(TimeZone.currentSystemDefault()).dayOfYear }
-            return setOf(*startDays.toTypedArray())
-                .intersect(
-                    (startDayVisible.dayOfYear until startDayVisible.dayOfYear + numberOfDaysVisible).toSet()
-                )
-                .isNotEmpty()
-        }
+        return splitToMultipleEvents().any { it.dayColumn(startDayVisible, numberOfDaysVisible) != null }
     }
 
-    /** Return a set of all the timeslots this event would modify */
+    /**
+     * The column (0 = [startDay]) of a [numberOfDays]-day agenda that the event is drawn in
+     * (the day it starts on), or null if it isn't in the view.
+     */
+    fun dayColumn(startDay: LocalDate, numberOfDays: Int) : Int? {
+        val column = startDay.daysUntil(getStartLocalDate())
+        return if (column in 0 until numberOfDays) column else null
+    }
+
+    /**
+     * The hours (0-23) the event touches: 10:00-10:30 is {10}, 10:30-11:15 is {10, 11},
+     * 09:00-12:00 is {9, 10, 11}. Empty for an event over several days (split it first).
+     */
     fun getConstituentSlots() : Set<Int> {
         if (!isAllOnOneDay()) {
             return emptySet()
         }
-
-        return (startTime.hour until  endTime.hour).toSet()
+        return (startTime.hour..lastHourTouched()).toSet()
     }
 }
 
@@ -229,7 +205,16 @@ class SubdivisionCalculator(
 
     fun calculateAllSubdivisions() : MutableMap<AgendaCalendarEventData, IntRange> {
 
-        val allEventsSplitToSingleDayEvents = rawEvents.map { it.splitToMultipleEvents() }.flatten()
+        val allEventsSplitToSingleDayEvents = rawEvents
+            .flatMap { it.splitToMultipleEvents() }
+            .filter { event ->
+                if (event.getConstituentSlots().isEmpty()) {
+                    logger.w("SubdivisionCalculator", "Skipping event with no hour slots: ${event.headerText}")
+                    false
+                } else {
+                    true
+                }
+            }
 
         val eventsByStartDate = allEventsSplitToSingleDayEvents.groupBy(
             keySelector = { it.getStartLocalDate() },
