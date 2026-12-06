@@ -215,6 +215,26 @@ class EventSplitterTest {
         assertEquals(10 to 11, meeting.getStartHour() to meeting.getEndHour())
     }
 
+    private fun boxHours(start: LocalDateTime, end: LocalDateTime) =
+        event(start, end).let { it.getStartHour() to it.getEndHour() }
+
+    @Test
+    fun `a box for whole hours ends at the divider of the hour it ends on`() {
+        assertEquals(9 to 12, boxHours(LocalDateTime(2026, NOVEMBER, 16, 9, 0), LocalDateTime(2026, NOVEMBER, 16, 12, 0)))
+    }
+
+    @Test
+    fun `a box ending partway through an hour runs to the next hour's divider`() {
+        assertEquals(10 to 12, boxHours(LocalDateTime(2026, NOVEMBER, 16, 10, 30), LocalDateTime(2026, NOVEMBER, 16, 11, 15)))
+    }
+
+    @Test
+    fun `the box of a piece running to the end of the day ends at hour 24`() {
+        val first = event(LocalDateTime(2026, NOVEMBER, 16, 20, 0), LocalDateTime(2026, NOVEMBER, 17, 2, 0))
+            .splitToMultipleEvents().first()
+        assertEquals(20 to 24, first.getStartHour() to first.getEndHour())
+    }
+
     @Test
     fun `an event starting and ending partway through hours covers both hours`() {
         assertEquals(setOf(10, 11), slots(10, 30, 11, 15))
