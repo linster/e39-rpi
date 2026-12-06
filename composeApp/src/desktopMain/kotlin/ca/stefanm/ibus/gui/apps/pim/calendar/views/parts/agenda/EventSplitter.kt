@@ -188,13 +188,19 @@ data class AgendaCalendarEventData(
         }
     }
 
-    /** Return a set of all the timeslots this event would modify */
+    /**
+     * The hours (0-23) the event touches: 10:00-10:30 is {10}, 10:30-11:15 is {10, 11},
+     * 09:00-12:00 is {9, 10, 11}. Empty for an event over several days (split it first).
+     */
     fun getConstituentSlots() : Set<Int> {
         if (!isAllOnOneDay()) {
             return emptySet()
         }
 
-        return (startTime.hour until  endTime.hour).toSet()
+        // An end exactly on the hour doesn't touch that hour, unless the event has no length.
+        val endsOnTheHour = endTime.time == LocalTime(endTime.hour, 0)
+        val lastHour = if (endsOnTheHour && end > start) endTime.hour - 1 else endTime.hour
+        return (startTime.hour..lastHour).toSet()
     }
 }
 
