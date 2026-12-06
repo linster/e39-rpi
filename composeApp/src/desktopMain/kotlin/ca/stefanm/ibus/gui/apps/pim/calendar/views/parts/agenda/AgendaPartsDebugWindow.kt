@@ -210,6 +210,20 @@ class AgendaPartsDebugWindow @Inject constructor(
                                 0
                             ).toInstant(TimeZone.currentSystemDefault()),
                             color = Color.Magenta
+                        ),
+                        // Shorter than an hour: its box runs to the next hour's divider.
+                        AgendaCalendarEventData(
+                            headerText = "Coffee",
+                            start = today.date.plus(1, DateTimeUnit.DAY).atTime(10, 0).toInstant(TimeZone.currentSystemDefault()),
+                            end = today.date.plus(1, DateTimeUnit.DAY).atTime(10, 30).toInstant(TimeZone.currentSystemDefault()),
+                            color = Color.Cyan
+                        ),
+                        // In the last hour: its box ends at the divider after hour 23 (getEndHour() 24).
+                        AgendaCalendarEventData(
+                            headerText = "Late",
+                            start = today.date.atTime(23, 0).toInstant(TimeZone.currentSystemDefault()),
+                            end = today.date.atTime(23, 30).toInstant(TimeZone.currentSystemDefault()),
+                            color = Color.Cyan
                         )
                     )
                 )
