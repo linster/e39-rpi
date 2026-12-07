@@ -33,6 +33,8 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.lib.logging.CompositeLogger
 import ca.stefanm.ibus.lib.logging.LogDistributionHub
 import dagger.Component
+import ca.stefanm.ibus.gui.apps.music.repo.MpdModule
+import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.AccountModule
 import ca.stefanm.ibus.gui.pim.contacts.repo.ContactsModule
 import ca.stefanm.ibus.gui.pim.email.repo.MailModule
@@ -64,6 +66,7 @@ annotation class ApplicationScope
     GeocodeModule::class,
     ContactsModule::class,
     AccountModule::class,
+    MpdModule::class,
 ])
 @ApplicationScope
 interface ApplicationComponent {
@@ -98,6 +101,7 @@ interface ApplicationComponent {
     fun notificationHub() : NotificationHub
     fun guidanceService() : GuidanceService
     fun locationRepository() : LocationRepository
+    fun mpdRepository() : MpdRepository
 //    @Named(ApplicationModule.INPUT_EVENTS) fun inputEvents() : SharedFlow<InputEvent>
 
 

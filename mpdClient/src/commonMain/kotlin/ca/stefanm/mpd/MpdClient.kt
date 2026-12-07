@@ -14,6 +14,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.yield
 import okio.Buffer
 import okio.Closeable
 import okio.IOException
@@ -282,6 +283,9 @@ class MpdClient(
     fun idleEvents(
         subsystems: Set<MpdSubsystem> = DEFAULT_IDLE_SUBSYSTEMS,
     ): Flow<MpdIdleEvent> = flow {
+        // Yield once so callers using collectLatest on the same dispatcher as ioDispatcher
+        // always finish starting the coroutine before the first blocking socket call.
+        yield()
         val idleCmd = MpdCommand("idle", subsystems.map { it.wireName })
         var backoff = minReconnectBackoff
         var wasConnected = false
