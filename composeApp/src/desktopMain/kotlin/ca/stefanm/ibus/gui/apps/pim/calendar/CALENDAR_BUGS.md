@@ -23,44 +23,11 @@ hour slots. Pieces keep the original `onClick` and `eventRef`, so clicking
 any piece opens the full event. Tested in `EventSplitterTest` and
 `uitest/tests/calendar/test_02_agenda_boxes.py`.
 
-## 2. Week view arrows don't load the days they move to (#13)
+## 2. Week view arrows don't load the days they move to (#13) — fixed
 
-**Symptom.** In Calendar → Week, the ◂/▸ arrows change the header (e.g.
-"12 Nov - 15 Nov" → "15 Nov - 18 Nov") and the columns, but the events stay
-the ones from the first range: the new days look empty.
+`WeekScreen` queried `weekViewRepo.getAgendaViewEvents(today, numberOfDays)` once from today while `AgendaScreen` kept its own `startDay` state, so pressing ⏴/⏵ moved the header and columns without loading the new range. `getLabelForDateRange` was also off by one (`start + numberOfDays` instead of `start + numberOfDays - 1`).
 
-**Cause.** Two separate "start day" states:
-
-- `views/WeekScreen.kt` (around line 96) queries once, from today:
-  ```kotlin
-  val events = remember(today, numberOfDays) {
-      weekViewRepo.getAgendaViewEvents(today, numberOfDays)
-  }.collectAsState(emptyList()).value
-  ```
-- `views/parts/agenda/AgendaScreen.kt` keeps its own
-  `val startDay = remember { mutableStateOf(<today>) }` and the arrows
-  (`onPreviousClicked`/`onNextClicked`) only change that one. WeekScreen
-  never hears about it, so it never queries the new range.
-
-**Fix idea.** Hoist the start day into `WeekScreen` (or have `AgendaScreen`
-take `startDay` and an `onStartDayChanged` callback) and key the query on
-it:
-
-```kotlin
-val startDay = remember { mutableStateOf(today) }
-val events = remember(startDay.value, numberOfDays) {
-    weekViewRepo.getAgendaViewEvents(startDay.value, numberOfDays)
-}.collectAsState(emptyList()).value
-AgendaScreen(..., startDay = startDay.value, onStartDayChanged = { startDay.value = it })
-```
-
-Keep `remember(...)` around the repo call: each call starts its own query
-and change stream. The flow keeps the previous list until the new range's
-first answer arrives, which avoids a flash of empty columns.
-
-The header's label also seems off by one day: `getLabelForDateRange` shows
-`start` to `start + numberOfDays` (e.g. 3 days from the 12th shows
-"12 Nov - 15 Nov"), but the last day shown is `start + numberOfDays - 1`.
+Fixed: `startDay` is hoisted into `WeekScreen`, `WeekScreen` keys `weekViewRepo.getAgendaViewEvents(startDay.value, numberOfDays)` on it, and `AgendaScreen` takes `startDay` and `onStartDayChanged`. `formatAgendaDateRange` now formats the inclusive last day (`start + numberOfDays - 1`). Tested in `AgendaDateRangeTest` and `uitest/tests/calendar/test_04_week_arrows_and_editor_preview.py`.
 
 ## 3. Day splitter breaks at the end of a month (#14) — fixed
 
@@ -115,12 +82,14 @@ More splitter bugs found and fixed alongside #14 (all tested in
   `AgendaCalendarEventData.dayColumn()` is `startDay.daysUntil(...)`, null
   outside the view, and an event is visible if any of its pieces has a
   column. Tested in `EventSplitterTest`.
-- **Event editor preview draws the edited event twice** (#16).
-  `CalendarEventEditScreen` shows today's events from `WeekViewRepo` plus
-  `eventToEdit.splitToMultipleEvents()`, and today's events already contain
-  the event being edited, so it appears twice side by side (the narrow
-  "W W" boxes). Leave out the event being edited from the repo's list, e.g.
-  by matching `eventRef?.eventId` and `eventRef?.recurrenceId`.
+- **Event editor preview draws the edited event twice** (#16) — fixed.
+  `CalendarEventEditScreen.previewEventsForEditor` now excludes the occurrence
+  being edited (matching `eventRef` by `eventId`/`recurrenceId`/`calendarId`,
+  or `eventUuid`) from the repo's events before adding the edited copy, and
+  loads surrounding events for the preview's visible range
+  (`calendarStartDate`, `calendarDaysVisible`). Tested in
+  `CalendarEventEditPreviewTest` and
+  `uitest/tests/calendar/test_04_week_arrows_and_editor_preview.py`.
 - **Month view "today" ignores the year** (#17) — fixed. `CalendarDay` in
   `views/MonthScreen.kt` compared `dayOfYear` only, so Nov 12 of next or
   last year (visible when scrolling months) was also drawn as today. It now

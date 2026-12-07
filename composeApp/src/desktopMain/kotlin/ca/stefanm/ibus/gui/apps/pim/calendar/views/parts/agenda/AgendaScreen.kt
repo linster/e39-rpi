@@ -20,13 +20,23 @@ import java.util.*
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 
+internal fun formatAgendaDateRange(start: LocalDate, numberOfDays: Int): String {
+    fun labelForDay(day: LocalDate) =
+        "${day.day} ${day.month.toJavaMonth().getDisplayName(TextStyle.SHORT_STANDALONE, Locale.CANADA)}"
+
+    val end = start.plusDays((numberOfDays - 1).coerceAtLeast(0))
+    return if (end == start) labelForDay(start) else "${labelForDay(start)} - ${labelForDay(end)}"
+}
+
 @Composable
 fun AgendaScreen(
     knobListenerService : KnobListenerService,
     logger : Logger,
     numberOfDays : Int,
     eventData: List<AgendaCalendarEventData>,
-    onMenuClicked : () -> Unit = {}
+    onMenuClicked : () -> Unit = {},
+    startDay : LocalDate? = null,
+    onStartDayChanged : ((LocalDate) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
 
@@ -36,31 +46,32 @@ fun AgendaScreen(
         "agendaScreen"
     )
 
-    val startDay = remember {
+    val fallbackStartDay = remember {
         mutableStateOf(
             Clock.System.now()
                 .toLocalDateTime(TimeZone.currentSystemDefault())
-                .toJavaLocalDateTime()
-                .toLocalDate()
-                .toKotlinLocalDate()
+                .date
         )
     }
+    val currentStartDay = startDay ?: fallbackStartDay.value
 
-    fun getLabelForDateRange(start : LocalDate, numberOfDays: Int) : String {
-        fun labelForDay(day : LocalDate) =
-            "${day.day} ${day.month.toJavaMonth().getDisplayName(TextStyle.SHORT_STANDALONE, Locale.CANADA)}"
-
-        return "${labelForDay(start)} - ${labelForDay(start.plusDays(numberOfDays))}"
-    }
-
-    val timePeriodLabel = remember { mutableStateOf(getLabelForDateRange(startDay.value, numberOfDays)) }
+    val timePeriodLabel = formatAgendaDateRange(currentStartDay, numberOfDays)
 
     val currentlySelectedEventLabel = remember { mutableStateOf("Event") }
 
-    val agendaCalendarLayoutHeader = remember(timePeriodLabel.value) { mutableStateOf(timePeriodLabel.value) }
+    val agendaCalendarLayoutHeader = remember(timePeriodLabel) { mutableStateOf(timePeriodLabel) }
     var headerResetJob by remember { mutableStateOf<Job?>(null) }
 
     val startHour = remember { mutableStateOf(0) }
+
+    fun moveStartDay(next: LocalDate) {
+        headerResetJob?.cancel()
+        if (onStartDayChanged != null) {
+            onStartDayChanged(next)
+        } else {
+            fallbackStartDay.value = next
+        }
+    }
 
     key(Unit) {
         Column {
@@ -68,12 +79,10 @@ fun AgendaScreen(
                 knobState = knobState,
                 timePeriodLabel = agendaCalendarLayoutHeader.value,
                 onPreviousClicked = {
-                    startDay.value = startDay.value.minusDays(1 * numberOfDays)
-                    timePeriodLabel.value = getLabelForDateRange(startDay.value, numberOfDays)
+                    moveStartDay(currentStartDay.minusDays(numberOfDays))
                 },
                 onNextClicked = {
-                    startDay.value = startDay.value.plusDays(1 * numberOfDays)
-                    timePeriodLabel.value = getLabelForDateRange(startDay.value, numberOfDays)
+                    moveStartDay(currentStartDay.plusDays(numberOfDays))
                 },
                 onMenuClicked = { onMenuClicked() },
                 onUpClicked = {
@@ -86,7 +95,7 @@ fun AgendaScreen(
             AgendaCalendarLayout(
                 knobState = knobState,
                 numberOfDays = numberOfDays,
-                startDay = startDay.value,
+                startDay = currentStartDay,
                 events = eventData,
                 startHour = startHour.value,
                 onScrollToHour = { hour -> startHour.value = hour.coerceIn(0 until 23) },
@@ -96,7 +105,7 @@ fun AgendaScreen(
                     headerResetJob = scope.launch {
                         agendaCalendarLayoutHeader.value = currentlySelectedEventLabel.value
                         delay(2.seconds)
-                        agendaCalendarLayoutHeader.value = timePeriodLabel.value
+                        agendaCalendarLayoutHeader.value = timePeriodLabel
                     }
                 }
             )

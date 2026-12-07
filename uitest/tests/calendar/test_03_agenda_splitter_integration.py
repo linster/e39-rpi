@@ -159,11 +159,10 @@ def test_multi_day_all_day_and_open_piece_in_editor(hmi, calendar_bridge):
     hmi.expect_text(rf"^✐ {days[2].strftime('%d %b')}$")
     hmi.expect_text(r"^✐ 10:00$")
     hmi.expect_text(r"^✐ 15:00$")
-    # CalendarEventEditScreen's preview starts at startDate - 1 for 3 days (shows pieces 1 and 2).
-    assert find_all(hmi, r"^UI Trip, \(1 / 3\) 10:00 - 23:59$"), \
-        f"Expected piece (1 / 3) in editor preview; texts: {[t.text for t in hmi.texts()]}"
-    assert find_all(hmi, r"^UI Trip, \(2 / 3\) 00:00 - 23:59$"), \
-        f"Expected piece (2 / 3) in editor preview; texts: {[t.text for t in hmi.texts()]}"
+    # CalendarEventEditScreen's preview starts at startDate - 1 for 3 days (shows pieces 1 and 2,
+    # each drawn once — #16).
+    find(hmi, r"^UI Trip, \(1 / 3\) 10:00 - 23:59$")
+    find(hmi, r"^UI Trip, \(2 / 3\) 00:00 - 23:59$")
     hmi.shot("editor-preview")
 
 

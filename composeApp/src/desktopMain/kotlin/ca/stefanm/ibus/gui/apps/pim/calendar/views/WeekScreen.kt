@@ -83,6 +83,7 @@ class WeekScreen @Inject constructor(
 
         val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
             .date
+        val startDay = remember { mutableStateOf(today) }
 
         val knobListenerService = MenuWindowKnobListener.current
 
@@ -93,11 +94,8 @@ class WeekScreen @Inject constructor(
         )
 
         // Remembered: each call queries the PIM bridge and watches it for changes.
-        // TODO BUG: queried once from today; AgendaScreen's ◂/▸ arrows move
-        //  their own start day and the new days aren't loaded. See
-        //  calendar/CALENDAR_BUGS.md, bug 2.
-        val events = remember(today, numberOfDays) {
-            weekViewRepo.getAgendaViewEvents(today, numberOfDays)
+        val events = remember(startDay.value, numberOfDays) {
+            weekViewRepo.getAgendaViewEvents(startDay.value, numberOfDays)
         }.collectAsState(emptyList()).value
 
         Column(Modifier
@@ -118,7 +116,9 @@ class WeekScreen @Inject constructor(
                 },
                 onMenuClicked = {
                     showMenu()
-                }
+                },
+                startDay = startDay.value,
+                onStartDayChanged = { startDay.value = it },
             )
         }
     }
