@@ -7,6 +7,7 @@ import ca.stefanm.ibus.lib.hardwareDrivers.ibus.IbusCommsDebugMessage
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeConfigurationStorage
 import ca.stefanm.ibus.CliMain
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
+import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
 import ca.stefanm.ibus.car.di.ConfiguredCarComponent
 import ca.stefanm.ibus.car.di.ConfiguredCarModule
 import ca.stefanm.ibus.lib.logging.Logger
@@ -102,6 +103,7 @@ interface ApplicationComponent {
     fun guidanceService() : GuidanceService
     fun locationRepository() : LocationRepository
     fun mpdRepository() : MpdRepository
+    fun trackButtonArbiter() : TrackButtonArbiter
 //    @Named(ApplicationModule.INPUT_EVENTS) fun inputEvents() : SharedFlow<InputEvent>
 
 
