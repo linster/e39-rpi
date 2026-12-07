@@ -6,6 +6,7 @@ digraph "partition-mail" {
     node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
     edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu [label="BMWMainMenu\n(root menu)", fillcolor="#2d5a27", color="#9be58a", penwidth=2.0];
     n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen [label="MailComposeScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_pim_email_views_MailScreen [label="MailScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_pim_email_views_MessageListScreen [label="MessageListScreen\n[↩ Back]"];
@@ -17,6 +18,7 @@ digraph "partition-mail" {
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen [label="PimAccountsScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
     n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen [label="ContactPickerScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_pim_email_views_MailScreen [label="Mail"];
     n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen -> n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen;
     n_ca_stefanm_ibus_gui_pim_email_views_MailScreen -> n_ca_stefanm_ibus_gui_pim_email_views_MessageListScreen;
     n_ca_stefanm_ibus_gui_pim_email_views_MailScreen -> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen;

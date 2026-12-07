@@ -4,6 +4,7 @@ Generated directly from `composeApp` using PR #106's kapt processor (`./gradlew 
 
 - **Coverage:** **131 / 131** concrete `NavigationNode` classes documented (**0 undocumented**)
 - **Result-returning screens (`NavigationNode<R>`):** **18** automatically inferred with sealed variants (purple `[[...]]` subroutine shapes)
+- **Root menu context:** Partitions reachable from `BMWMainMenu` or containing `@AllowsGoRoot` screens automatically render `BMWMainMenu (root menu)` in green
 - **Sub-screen panes (`@ScreenDoc.SubScreen`):** **20** (0 broken references, 0 unreferenced)
 - **Partitions:** **18 / 18** emitted and validated with Graphviz `dot -Tsvg`
 - **Full report:** [`report.md`](report.md)
@@ -108,6 +109,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen["GuidanceSetupScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen[["InGuidanceSubScreen<br/>[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]"]]:::resultScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen[["RouteTerminatedSubScreen<br/>[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]"]]:::resultScreen
@@ -149,6 +151,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_map_settings_MapTileSourceScreen["MapTileSourceScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_map_settings_MapsBackendSettingsScreen["MapsBackendSettingsScreen<br/>[↩ Back]"]:::screen
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"GPS-Navigation"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -->|"Setting up / ready"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -->|"In guidance"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -->|"Terminated"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen
@@ -193,6 +196,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     subgraph n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen_group["MapScreen"]
         n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen[["MapScreen<br/>[↩ returns MapScreenResult: PointSelectedResult] [⌂ Root]"]]:::resultScreen
         n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_modifyViewMenu(["modifyViewMenu<br/>[× Close parent]"]):::subScreen
@@ -222,6 +226,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen["GuidanceSetupScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen["PoiManagerScreen<br/><i>(other partition)</i>"]:::external
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"GPS-Navigation"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
     n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -->|"Guidance Setup"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen
     n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -->|"Manage POIs"| n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen
     n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -->|"Places Nearby"| n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen
@@ -374,6 +379,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_pim_accounts_views_AddMailAccountScreen["AddMailAccountScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PhoneLoginScreen["PhoneLoginScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen["PimAccountsScreen<br/>[↩ Back]"]:::screen
@@ -398,6 +404,9 @@ flowchart LR
     n_ca_stefanm_ibus_gui_pim_email_views_settings_MailSettingsScreen["MailSettingsScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_email_views_settings_QuickRepliesScreen["QuickRepliesScreen<br/>[↩ Back]"]:::screen
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Calendar"| n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Mail"| n_ca_stefanm_ibus_gui_pim_email_views_MailScreen
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Contacts"| n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen --> n_ca_stefanm_ibus_gui_pim_accounts_views_AddMailAccountScreen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen --> n_ca_stefanm_ibus_gui_pim_calendar_setup_views_AddCalDavAccountScreen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen --> n_ca_stefanm_ibus_gui_pim_accounts_views_PhoneLoginScreen
@@ -443,6 +452,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen["MailComposeScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_email_views_MailScreen["MailScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_email_views_MessageListScreen["MessageListScreen<br/>[↩ Back]"]:::screen
@@ -454,6 +464,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen["PimAccountsScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen["ContactPickerScreen<br/><i>(other partition)</i>"]:::external
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Mail"| n_ca_stefanm_ibus_gui_pim_email_views_MailScreen
     n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen --> n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen
     n_ca_stefanm_ibus_gui_pim_email_views_MailScreen --> n_ca_stefanm_ibus_gui_pim_email_views_MessageListScreen
     n_ca_stefanm_ibus_gui_pim_email_views_MailScreen --> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen
@@ -482,6 +493,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen["CalendarScreen<br/>[↩ Back] [⌂ Root]"]:::screen
     n_ca_stefanm_ibus_gui_pim_calendar_setup_views_AddCalDavAccountScreen["AddCalDavAccountScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen["CalendarSetupRootScreen<br/>[↩ Back]"]:::screen
@@ -494,6 +506,7 @@ flowchart LR
 
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen["PimAccountsScreen<br/><i>(other partition)</i>"]:::external
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Calendar"| n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen
     n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -->|"Month view"| n_ca_stefanm_ibus_gui_pim_calendar_views_MonthScreen
     n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -->|"1 / 3 / 5 Day view"| n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen
     n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -->|"Todo list"| n_ca_stefanm_ibus_gui_pim_calendar_views_TodoListScreen
@@ -522,6 +535,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen[["ContactPickerScreen<br/>[↩ returns ContactPickerScreen.Result: Picked]"]]:::resultScreen
     n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen["ContactDetailsScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen["ContactEditScreen<br/>[↩ Back]"]:::screen
@@ -529,6 +543,7 @@ flowchart LR
 
     n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen["MailComposeScreen<br/><i>(other partition)</i>"]:::external
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Contacts"| n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen
     n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen --> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen
     n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen --> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen
     n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen --> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen
@@ -553,6 +568,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen["ChatAppHomeScreen<br/>[↩ Back] [⌂ Root]"]:::screen
     n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen["ContactInfoScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_chat_screens_chat_CreateRoomScreen["CreateRoomScreen<br/>[↩ Back]"]:::screen
@@ -590,6 +606,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen["NotificationPreferencesScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen["VerificationSetupScreen<br/>[↩ Back]"]:::screen
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Matrix Chat"| n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"If not logged in"| n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Most recent room / DM"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
@@ -610,7 +627,7 @@ flowchart LR
 
 ## 12. Matrix Chat — Full Edges Mode (`-PscreenDocShowAllEdges=true`)
 
-Comparison showing explicit typed dashed return arrows. (`partition-matrixchat-all-edges.mmd`)
+Comparison showing explicit typed dashed return arrows and dotted `Root` edges to `BMWMainMenu`. (`partition-matrixchat-all-edges.mmd`)
 
 ```mermaid
 %% Partition: MatrixChat
@@ -623,6 +640,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen["ChatAppHomeScreen<br/>[↩ Back] [⌂ Root]"]:::screen
     n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen["ContactInfoScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_chat_screens_chat_CreateRoomScreen["CreateRoomScreen<br/>[↩ Back]"]:::screen
@@ -660,6 +678,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen["NotificationPreferencesScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen["VerificationSetupScreen<br/>[↩ Back]"]:::screen
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Matrix Chat"| n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"If not logged in"| n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Most recent room / DM"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
@@ -676,10 +695,14 @@ flowchart LR
     n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
 
     %% Explicit GoBack / GoRoot edges (screendoc.showAllEdges=true)
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_menu_BMWMainMenu
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -. "Root" .-> n_ca_stefanm_ibus_gui_menu_BMWMainMenu
     n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen
     n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen -. "Root" .-> n_ca_stefanm_ibus_gui_menu_BMWMainMenu
     n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -. "returns RoomSelectorResult (DmSelected | NoSelection | RoomSelected)" .-> n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
     n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -. "returns RoomSelectorResult (DmSelected | NoSelection | RoomSelected)" .-> n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -. "Root" .-> n_ca_stefanm_ibus_gui_menu_BMWMainMenu
     n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
     n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList
     n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen
@@ -687,6 +710,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
     n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen -. "returns LoginScreenResult (Success)" .-> n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
     n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen -. "returns LoginScreenResult (Success)" .-> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen -. "Root" .-> n_ca_stefanm_ibus_gui_menu_BMWMainMenu
     n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
     n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
 ```
@@ -708,6 +732,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen["FileManagerScreen<br/>[↩ Back] [⌂ Root]"]:::screen
     n_ca_stefanm_ibus_gui_apps_fileManager_impl_FileManagerSettingsScreen["FileManagerSettingsScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_DeleteFileScreen["DeleteFileScreen<br/>[↩ Back]"]:::screen
@@ -725,6 +750,10 @@ flowchart LR
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen["WeatherAppSettingsScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_audio_NowPlayingMenu["NowPlayingMenu<br/>[↩ Back]"]:::screen
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"PdfViewer"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"File manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Video Player"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen
     n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -->|"Delete"| n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_DeleteFileScreen
     n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -->|"Rename"| n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_RenameFileScreen
     n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -->|"Permissions"| n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_PermissionsModifierScreen
@@ -762,6 +791,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_generalSettings_AboutScreen["AboutScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_generalSettings_AudioOutputsScreen["AudioOutputsScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen["AudioSettingsScreen<br/>[↩ Back]"]:::screen
@@ -796,6 +826,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen["MapSettingsMainScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_networkInfo_NetworkInfoScreen["NetworkInfoScreen<br/><i>(other partition)</i>"]:::external
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Settings"| n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu
     n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen --> n_ca_stefanm_ibus_gui_generalSettings_AudioOutputsScreen
     n_ca_stefanm_ibus_gui_generalSettings_DateTimeScreen --> n_ca_stefanm_ibus_gui_generalSettings_TimeZoneScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Bluetooth"| n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu
@@ -908,6 +939,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu["BluetoothPairingMenu"]:::screen
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BluetoothPinConfirmationScreen[["BluetoothPinConfirmationScreen<br/>[↩ returns PinConfirmationResult]"]]:::resultScreen
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BtEmptyMenu["BtEmptyMenu"]:::screen
@@ -922,6 +954,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu -->|"View Connected Devices"| n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceChooser
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu -->|"Pair New Device"| n_ca_stefanm_ibus_gui_bluetoothPairing_ui_PairableDeviceChooser
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_PairableDeviceChooser -->|"Confirm pairing PIN"| n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BluetoothPinConfirmationScreen
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu -. "Root" .-> n_ca_stefanm_ibus_gui_menu_BMWMainMenu
 ```
 
 ---
@@ -941,6 +974,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_networkInfo_NetworkInfoScreen["NetworkInfoScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu["NetworkSetupMenu<br/>[⌂ Root]"]:::screen
     n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_ActivateConnectionScreen["ActivateConnectionScreen<br/>[↩ Back]"]:::screen
@@ -956,6 +990,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -->|"Set system hostname"| n_ca_stefanm_ibus_gui_networkSetup_ui_SetHostnameScreen
     n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -->|"Debug"| n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad
     n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_ActivateConnectionScreen -->|"Enter Wi-Fi password"| n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_PromptSecretScreen
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -. "Root" .-> n_ca_stefanm_ibus_gui_menu_BMWMainMenu
 ```
 
 ---

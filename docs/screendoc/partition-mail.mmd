@@ -8,6 +8,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen["MailComposeScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_email_views_MailScreen["MailScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_email_views_MessageListScreen["MessageListScreen<br/>[↩ Back]"]:::screen
@@ -19,6 +20,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen["PimAccountsScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen["ContactPickerScreen<br/><i>(other partition)</i>"]:::external
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Mail"| n_ca_stefanm_ibus_gui_pim_email_views_MailScreen
     n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen --> n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen
     n_ca_stefanm_ibus_gui_pim_email_views_MailScreen --> n_ca_stefanm_ibus_gui_pim_email_views_MessageListScreen
     n_ca_stefanm_ibus_gui_pim_email_views_MailScreen --> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen

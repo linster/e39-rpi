@@ -8,6 +8,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen["GuidanceSetupScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen[["InGuidanceSubScreen<br/>[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]"]]:::resultScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen[["RouteTerminatedSubScreen<br/>[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]"]]:::resultScreen
@@ -49,6 +50,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_map_settings_MapTileSourceScreen["MapTileSourceScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_map_settings_MapsBackendSettingsScreen["MapsBackendSettingsScreen<br/>[↩ Back]"]:::screen
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"GPS-Navigation"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -->|"Setting up / ready"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -->|"In guidance"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -->|"Terminated"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen

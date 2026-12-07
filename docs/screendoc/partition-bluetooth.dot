@@ -6,6 +6,7 @@ digraph "partition-bluetooth" {
     node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
     edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu [label="BMWMainMenu\n(root menu)", fillcolor="#2d5a27", color="#9be58a", penwidth=2.0];
     n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu [label="BluetoothPairingMenu"];
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BluetoothPinConfirmationScreen [label="BluetoothPinConfirmationScreen\n[↩ returns PinConfirmationResult]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BtEmptyMenu [label="BtEmptyMenu"];
@@ -20,4 +21,5 @@ digraph "partition-bluetooth" {
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceChooser [label="View Connected Devices"];
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_PairableDeviceChooser [label="Pair New Device"];
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_PairableDeviceChooser -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BluetoothPinConfirmationScreen [label="Confirm pairing PIN"];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu -> n_ca_stefanm_ibus_gui_menu_BMWMainMenu [label="Root", style=dotted, color="#888888", fontcolor="#666666"];
 }

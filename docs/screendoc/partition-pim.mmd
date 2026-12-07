@@ -8,6 +8,7 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
     n_ca_stefanm_ibus_gui_pim_accounts_views_AddMailAccountScreen["AddMailAccountScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PhoneLoginScreen["PhoneLoginScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen["PimAccountsScreen<br/>[↩ Back]"]:::screen
@@ -32,6 +33,9 @@ flowchart LR
     n_ca_stefanm_ibus_gui_pim_email_views_settings_MailSettingsScreen["MailSettingsScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_pim_email_views_settings_QuickRepliesScreen["QuickRepliesScreen<br/>[↩ Back]"]:::screen
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Calendar"| n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Mail"| n_ca_stefanm_ibus_gui_pim_email_views_MailScreen
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Contacts"| n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen --> n_ca_stefanm_ibus_gui_pim_accounts_views_AddMailAccountScreen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen --> n_ca_stefanm_ibus_gui_pim_calendar_setup_views_AddCalDavAccountScreen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen --> n_ca_stefanm_ibus_gui_pim_accounts_views_PhoneLoginScreen

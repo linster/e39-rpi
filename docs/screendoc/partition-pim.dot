@@ -6,6 +6,7 @@ digraph "partition-pim" {
     node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
     edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu [label="BMWMainMenu\n(root menu)", fillcolor="#2d5a27", color="#9be58a", penwidth=2.0];
     n_ca_stefanm_ibus_gui_pim_accounts_views_AddMailAccountScreen [label="AddMailAccountScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_pim_accounts_views_PhoneLoginScreen [label="PhoneLoginScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen [label="PimAccountsScreen\n[↩ Back]"];
@@ -30,6 +31,9 @@ digraph "partition-pim" {
     n_ca_stefanm_ibus_gui_pim_email_views_settings_MailSettingsScreen [label="MailSettingsScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_pim_email_views_settings_QuickRepliesScreen [label="QuickRepliesScreen\n[↩ Back]"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen [label="Calendar"];
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_pim_email_views_MailScreen [label="Mail"];
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen [label="Contacts"];
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen -> n_ca_stefanm_ibus_gui_pim_accounts_views_AddMailAccountScreen;
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen -> n_ca_stefanm_ibus_gui_pim_calendar_setup_views_AddCalDavAccountScreen;
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen -> n_ca_stefanm_ibus_gui_pim_accounts_views_PhoneLoginScreen;

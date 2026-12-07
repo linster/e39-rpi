@@ -6,6 +6,7 @@ digraph "partition-matrixchat" {
     node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
     edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu [label="BMWMainMenu\n(root menu)", fillcolor="#2d5a27", color="#9be58a", penwidth=2.0];
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen [label="ChatAppHomeScreen\n[↩ Back] [⌂ Root]"];
     n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen [label="ContactInfoScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_chat_screens_chat_CreateRoomScreen [label="CreateRoomScreen\n[↩ Back]"];
@@ -55,6 +56,7 @@ digraph "partition-matrixchat" {
     n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen [label="NotificationPreferencesScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen [label="VerificationSetupScreen\n[↩ Back]"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen [label="Matrix Chat"];
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -> n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen [label="If not logged in"];
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen [label="Most recent room / DM"];
     n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen [label="Select room"];

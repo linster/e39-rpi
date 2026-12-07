@@ -6,6 +6,7 @@ digraph "partition-navigation" {
     node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
     edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu [label="BMWMainMenu\n(root menu)", fillcolor="#2d5a27", color="#9be58a", penwidth=2.0];
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen [label="GuidanceSetupScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen [label="InGuidanceSubScreen\n[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen [label="RouteTerminatedSubScreen\n[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
@@ -59,6 +60,7 @@ digraph "partition-navigation" {
     n_ca_stefanm_ibus_gui_map_settings_MapTileSourceScreen [label="MapTileSourceScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_map_settings_MapsBackendSettingsScreen [label="MapsBackendSettingsScreen\n[↩ Back]"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="GPS-Navigation"];
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen [label="Setting up / ready"];
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen [label="In guidance"];
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen [label="Terminated"];

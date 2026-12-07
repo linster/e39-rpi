@@ -6,6 +6,7 @@ digraph "partition-map" {
     node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
     edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu [label="BMWMainMenu\n(root menu)", fillcolor="#2d5a27", color="#9be58a", penwidth=2.0];
     subgraph cluster_n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen {
         label="MapScreen";
         style="rounded,dashed";
@@ -41,6 +42,7 @@ digraph "partition-map" {
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen [label="GuidanceSetupScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
     n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen [label="PoiManagerScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
 
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="GPS-Navigation"];
     n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen [label="Guidance Setup"];
     n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -> n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen [label="Manage POIs"];
     n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -> n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen [label="Places Nearby"];
