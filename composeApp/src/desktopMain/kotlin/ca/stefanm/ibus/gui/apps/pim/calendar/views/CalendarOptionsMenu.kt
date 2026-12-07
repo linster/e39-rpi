@@ -47,7 +47,13 @@ class CalendarOptionsMenu @Inject constructor(
         modalMenuService.closeSidePaneOverlay(true)
         calendarViewConfigRepo.screenView.value = view
         navigationNodeTraverser.cleanupBackStackDescendentsOf(CalendarScreen::class.java)
-        navigationNodeTraverser.navigateToNode(CalendarScreen::class.java)
+        when (view) {
+            CalendarView.MonthCalendar -> navigationNodeTraverser.navigateToNode(MonthScreen::class.java)
+            CalendarView.OneWeekCalendar -> WeekScreen.openWithParameters(navigationNodeTraverser, WeekScreen.WeekScreenParameters(numberOfDays = 7))
+            CalendarView.TwoWeekCalendar -> navigationNodeTraverser.navigateToNode(TwoWeekScreen::class.java)
+            CalendarView.TodaysAgenda -> WeekScreen.openWithParameters(navigationNodeTraverser, WeekScreen.WeekScreenParameters(numberOfDays = 1))
+            CalendarView.TodoList -> navigationNodeTraverser.navigateToNode(TodoListScreen::class.java)
+        }
     }
 
 

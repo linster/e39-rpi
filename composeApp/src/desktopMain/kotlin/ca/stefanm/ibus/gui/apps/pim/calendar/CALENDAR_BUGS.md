@@ -112,9 +112,13 @@ More splitter bugs found and fixed alongside #14 (all tested in
   selected item, and `AgendaCalendarLayout` fires `onCalendarItemSelectedChange`
   in `LaunchedEffect` and scrolls an off-screen selected event into view.
   Tested in `uitest/tests/calendar/test_02_agenda_boxes.py`.
-- **`TwoWeekScreen` is empty** (#18). Its `provideMainContent` has no content;
-  Calendar's "Two Week" view shows a blank screen. It could be `WeekScreen`
-  with 14 days, or removed from the view list.
+- **`TwoWeekScreen` is empty** (#18) — fixed.
+  Implemented as a 4-week `SmoothScroll.GridScroll` (2 weeks visible at once,
+  Sun–Sat) with a narrow first column per row (`W<n> ▸`) opening that week's
+  7-day `WeekScreen`, and day cells showing all-day event strips and timed
+  events that open that day's 1-day `WeekScreen`. Also wired into
+  `CalendarScreen` and `CalendarOptionsMenu`. Tested in `TwoWeekScreenTest`
+  and `uitest/tests/calendar/test_06_two_week.py`.
 - **No error states on the calendar screens** (#19) — fixed.
   `RemoteCalendarRepository.status()` watches bridge availability, Akonadi's
   state, and whether any calendars exist; `CalendarStatusBanner` shows a

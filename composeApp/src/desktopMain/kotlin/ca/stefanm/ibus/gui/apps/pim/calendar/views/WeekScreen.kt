@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.gui.pim.calendar.CalendarScreen
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.WeekViewRepo
 import ca.stefanm.ibus.gui.pim.calendar.views.editor.TodoItemEditorScreen
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaScreen
@@ -29,6 +30,7 @@ import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.TimeSlotBars
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import javax.inject.Inject
@@ -68,7 +70,8 @@ class WeekScreen @Inject constructor(
     }
 
     data class WeekScreenParameters(
-        val numberOfDays: Int
+        val numberOfDays: Int,
+        val startDay: LocalDate? = null,
     )
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -76,15 +79,13 @@ class WeekScreen @Inject constructor(
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { params ->
 
-        var numberOfDays : Int = 3
-        if (params != null && params.requestParameters is WeekScreenParameters) {
-            numberOfDays = params.requestParameters.numberOfDays
-        }
-
+        val weekParams = params?.requestParameters as? WeekScreenParameters
+        val numberOfDays: Int = weekParams?.numberOfDays ?: 3
 
         val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
             .date
-        val startDay = remember { mutableStateOf(today) }
+        val initialStartDay = weekParams?.startDay ?: today
+        val startDay = remember(initialStartDay) { mutableStateOf(initialStartDay) }
 
         val knobListenerService = MenuWindowKnobListener.current
 
@@ -147,7 +148,8 @@ class WeekScreen @Inject constructor(
                     }),
                     TextMenuItem("Calendar Main Screen...", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
-                        navigationNodeTraverser.goBack()
+                        navigationNodeTraverser.cleanupBackStackDescendentsOf(CalendarScreen::class.java)
+                        navigationNodeTraverser.navigateToNode(CalendarScreen::class.java)
                     }),
                     TextMenuItem("Close Menu", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
