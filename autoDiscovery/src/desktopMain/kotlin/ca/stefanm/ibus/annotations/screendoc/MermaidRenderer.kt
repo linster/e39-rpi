@@ -24,6 +24,7 @@ object MermaidRenderer {
 
         // Class definitions for readable visual distinction
         appendLine("    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px")
+        appendLine("    classDef resultScreen fill:#3a2d5c,stroke:#c4a8f0,color:#ffffff,stroke-width:2px")
         appendLine("    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px")
         appendLine("    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2")
         appendLine("    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3")
@@ -35,13 +36,23 @@ object MermaidRenderer {
         for (screen in slice.screens) {
             val id = ScreenDocGraphBuilder.nodeId(screen.fqn)
             val label = formatScreenLabel(screen)
-            val styleClass = if (screen.fqn == slice.rootScreenFqn) "rootScreen" else "screen"
+            val styleClass = when {
+                screen.fqn == slice.rootScreenFqn -> "rootScreen"
+                screen.returnsResult -> "resultScreen"
+                else -> "screen"
+            }
+            // Subroutine shape [[...]] visually distinguishes result-returning screens (pickers/sub-flows).
+            val nodeDecl = if (screen.returnsResult) {
+                "$id[[\"$label\"]]:::$styleClass"
+            } else {
+                "$id[\"$label\"]:::$styleClass"
+            }
 
             if (screen.subScreens.isEmpty()) {
-                appendLine("    $id[\"$label\"]:::$styleClass")
+                appendLine("    $nodeDecl")
             } else {
                 appendLine("    subgraph ${id}_group[\"${escapeMermaid(screen.screenName)}\"]")
-                appendLine("        $id[\"$label\"]:::$styleClass")
+                appendLine("        $nodeDecl")
                 val declaredSubNames = screen.subScreens.map { it.name }.toSet()
                 for (sub in screen.subScreens) {
                     val subId = ScreenDocGraphBuilder.subScreenNodeId(screen.fqn, sub.name)
@@ -106,13 +117,9 @@ object MermaidRenderer {
             val rootId = slice.rootScreenFqn?.let { ScreenDocGraphBuilder.nodeId(it) }
             for (screen in slice.screens) {
                 val fromId = ScreenDocGraphBuilder.nodeId(screen.fqn)
-                if (screen.allowsGoBack) {
+                if (screen.allowsGoBack || screen.returnsResult) {
                     val callers = incomingCallers[screen.fqn].orEmpty().distinct()
-                    val backLabel = if (screen.goBackDescriptions.isEmpty()) {
-                        "Go Back"
-                    } else {
-                        escapeMermaid(screen.goBackDescriptions.joinToString(" / "))
-                    }
+                    val backLabel = formatReturnEdgeLabel(screen)
                     for (callerFqn in callers) {
                         if (callerFqn in screensByFqn) {
                             val callerId = ScreenDocGraphBuilder.nodeId(callerFqn)
@@ -129,7 +136,12 @@ object MermaidRenderer {
 
     private fun formatScreenLabel(screen: ScreenNode): String {
         val badges = buildList {
-            if (screen.allowsGoBack) {
+            if (screen.returnsResult) {
+                val variants = if (screen.resultVariants.isNotEmpty()) {
+                    ": ${screen.resultVariants.joinToString(" | ")}"
+                } else ""
+                add("[↩ returns ${screen.resultTypeName}$variants]")
+            } else if (screen.allowsGoBack) {
                 val extra = if (screen.goBackDescriptions.isNotEmpty()) {
                     ": ${screen.goBackDescriptions.joinToString(", ")}"
                 } else ""
@@ -144,6 +156,20 @@ object MermaidRenderer {
             title
         } else {
             "$title<br/>${escapeMermaid(badges.joinToString(" "))}"
+        }
+    }
+
+    private fun formatReturnEdgeLabel(screen: ScreenNode): String {
+        if (screen.returnsResult) {
+            val variants = if (screen.resultVariants.isNotEmpty()) {
+                " (${screen.resultVariants.joinToString(" | ")})"
+            } else ""
+            return escapeMermaid("returns ${screen.resultTypeName}$variants")
+        }
+        return if (screen.goBackDescriptions.isEmpty()) {
+            "Go Back"
+        } else {
+            escapeMermaid(screen.goBackDescriptions.joinToString(" / "))
         }
     }
 

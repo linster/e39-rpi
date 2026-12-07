@@ -30,6 +30,7 @@ Instead of going through `getAnnotation(...)` proxies and catching `MirroredType
 3. **Kotlin `@Repeatable` container unpacking:** When an element has **one** `@ScreenDoc.OpensSubScreen("a")`, `annotationMirrors` contains `...OpensSubScreen`. When it has **two or more**, Kotlin/javac wraps them inside a synthetic container annotation `...OpensSubScreen.Container(value = [...])`. The same applies to `AllowsGoBack`, `SubScreen`, `NavigateToSubscreen`, and `GraphPartition`. `findAnnotations(element, canonicalName)` handles both single mirrors and `.Container` lists uniformly.
 4. **Multi-round processing:** kapt calls `process(annotations, env)` across multiple rounds (round 1 has source classes, later rounds have Dagger-generated classes, and a final round has `env.processingOver() == true`). The processor accumulates discovered partitions, screens, and `NavigationNode`s across all non-final rounds and writes output files **once** when `env.processingOver()` is true. Returning `false` ensures we never prevent another processor from seeing any annotation.
 5. **Finding undocumented `NavigationNode`s:** Even screens without `@ScreenDoc` appear in `env.rootElements`. Checking `typeUtils.isAssignable(typeUtils.erasure(el.asType()), typeUtils.erasure(navNodeEl.asType()))` (skipping interfaces and `abstract` classes) finds every concrete `NavigationNode` subclass in `composeApp` so `report.md` can flag undocumented screens.
+6. **Inferring returned results from `NavigationNode<R>`:** Walking `typeUtils.directSupertypes(...)` to `NavigationNode<R>` extracts `R` directly from the class signature (`Nothing` / `java.lang.Void` = no return value). For sealed classes/interfaces, recursively inspecting `enclosedElements`, Java 17+ `permittedSubclasses`, and same-package root elements extracts all concrete variant names (`NothingSelected`, `PoiSelected`, `GO_BACK`, `STATE_CHANGED`, etc.) with zero manual annotations.
 
 ---
 
@@ -76,12 +77,14 @@ In KSP, you won't need `AnnotationMirror`, `getElementValuesWithDefaults`, or `.
 
 ---
 
-## 3. Back / Root Edge Clutter Control
+## 3. Back / Root Clutter Control & Returned Results
 
 Drawing an explicit arrow from every `@ScreenDoc.AllowsGoBack` screen back to every caller—and from every `@ScreenDoc.AllowsGoRoot` screen back to `BMWMainMenu`—quickly turns a 10+ node diagram into a spiderweb.
 
-- **Default (`screendoc.showAllEdges=false`):** `AllowsGoBack` and `AllowsGoRoot` render as compact **badges inside the screen node** (`[↩ Back]`, `[⌂ Root]`, plus any `extraEdgeDescriptions` such as `[↩ Back: Location Selected, No location selected]` on `PoiSelectorScreen`). Only forward `NavigateTo` and intra-screen `@SubScreen` arrows are drawn.
-- **Full edges (`screendoc.showAllEdges=true`):** Keeps the badges *and* emits explicit dashed `AllowsGoBack` arrows to every in-slice caller plus dotted `AllowsGoRoot` arrows to the root screen.
+- **Default (`screendoc.showAllEdges=false`):**
+  - `AllowsGoBack` and `AllowsGoRoot` render as compact **badges inside the screen node** (`[↩ Back]`, `[⌂ Root]`). Only forward `NavigateTo` and intra-screen `@SubScreen` arrows are drawn.
+  - Result-returning screens (`NavigationNode<R>` where `R != Nothing`) render with a **distinct visual style** (Mermaid subroutine shape `[[...]]` with purple fill/border; Graphviz `peripheries=2` double border) and a **`[↩ returns Type: Variant1 | Variant2]`** badge — keeping 1 edge per call while making pickers and sub-flows immediately recognizable.
+- **Full edges (`screendoc.showAllEdges=true`):** Keeps the badges *and* emits explicit dashed return edges (typed as `returns Type (Variant1 | Variant2)` for result-returning screens, or `Go Back` otherwise) plus dotted `AllowsGoRoot` arrows to the root screen.
 
 ---
 

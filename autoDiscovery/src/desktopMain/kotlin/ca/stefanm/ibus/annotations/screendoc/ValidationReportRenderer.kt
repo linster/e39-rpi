@@ -15,9 +15,11 @@ object ValidationReportRenderer {
         appendLine("|---|---:|")
         appendLine("| Total concrete `NavigationNode` classes | ${v.totalNavigationNodes} |")
         appendLine("| Documented with `@ScreenDoc` | ${v.documentedScreenCount} |")
+        appendLine("| Result-returning screens (`NavigationNode<R>`) | ${v.resultReturningScreenCount} |")
         appendLine("| Undocumented `NavigationNode` classes | ${v.undocumentedNavigationNodes.size} |")
         appendLine("| `@ScreenDoc.SubScreen` panes | ${v.subScreenCount} |")
         appendLine("| `@ScreenDoc.GraphPartition` slices emitted | ${built.partitionGraphs.size} (of ${v.partitionCount} defined) |")
+        appendLine("| Result-returning screens missing `@AllowsGoBack` | ${v.resultScreensMissingAllowsGoBack.size} |")
         appendLine("| Dead-end screens | ${v.deadEndScreens.size} |")
         appendLine("| Unreachable screens from root (`${built.fullGraph.rootScreenFqn?.substringAfterLast('.') ?: "none"}`) | ${v.unreachableScreens.size} |")
         appendLine("| `NavigateTo` targets missing `@ScreenDoc` | ${v.brokenNavigateTargets.size} |")
@@ -33,6 +35,28 @@ object ValidationReportRenderer {
             appendLine("- `${p.id}.mmd` / `${p.id}.dot` (${p.screens.size} screens) — ${p.description.replace('\n', ' ')}")
         }
         appendLine()
+
+        val resultScreens = built.fullGraph.screens.filter { it.returnsResult }
+        if (resultScreens.isNotEmpty()) {
+            appendLine("## Result-Returning Screens (`NavigationNode<R>`)")
+            appendLine()
+            appendLine("| Screen | Return Type | Sealed Variants |")
+            appendLine("|---|---|---|")
+            for (s in resultScreens) {
+                val variants = if (s.resultVariants.isEmpty()) "—" else s.resultVariants.joinToString(", ") { "`$it`" }
+                appendLine("| `${s.screenName}` | `${s.resultTypeName}` | $variants |")
+            }
+            appendLine()
+        }
+
+        if (v.resultScreensMissingAllowsGoBack.isNotEmpty()) {
+            appendLine("## Result-Returning Screens Missing `@ScreenDoc.AllowsGoBack`")
+            appendLine()
+            for (s in v.resultScreensMissingAllowsGoBack) {
+                appendLine("- `${s.screenName}` (`NavigationNode<${s.resultTypeName}>`)")
+            }
+            appendLine()
+        }
 
         if (v.brokenSubScreenRefs.isNotEmpty()) {
             appendLine("## Broken SubScreen References")

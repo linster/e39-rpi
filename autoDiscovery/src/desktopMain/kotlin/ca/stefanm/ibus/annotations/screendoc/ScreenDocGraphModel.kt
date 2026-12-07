@@ -48,7 +48,15 @@ data class ScreenNode(
     val directPartitionFqns: Set<String> = emptySet(),
     /** Optional parent screen FQN declared via `@ScreenDoc.SubScreen.SetParent`. */
     val setParentFqn: String? = null,
-)
+    /** Canonical FQN of `R` in `NavigationNode<R>`, or `null` when `R` is `Nothing` / `Void`. */
+    val resultTypeFqn: String? = null,
+    /** Short display name of `R` (e.g. `PoiSelectionResult` or `ContactPickerScreen.Result`). */
+    val resultTypeName: String? = null,
+    /** Concrete subclass names if `R` is a sealed class / sealed interface. */
+    val resultVariants: List<String> = emptyList(),
+) {
+    val returnsResult: Boolean get() = resultTypeName != null
+}
 
 data class ScreenDocInput(
     val screens: List<ScreenNode>,
@@ -90,11 +98,13 @@ data class GraphSlice(
 data class ValidationReport(
     val totalNavigationNodes: Int,
     val documentedScreenCount: Int,
+    val resultReturningScreenCount: Int,
     val subScreenCount: Int,
     val partitionCount: Int,
     val undocumentedNavigationNodes: List<String>,
     val deadEndScreens: List<ScreenNode>,
     val unreachableScreens: List<ScreenNode>,
+    val resultScreensMissingAllowsGoBack: List<ScreenNode>,
     val brokenNavigateTargets: List<Pair<ScreenNode, NavigateEdge>>,
     val brokenSubScreenRefs: List<Pair<ScreenNode, String>>,
     val unreferencedSubScreens: List<Pair<ScreenNode, String>>,
@@ -225,7 +235,11 @@ object ScreenDocGraphBuilder {
             .sorted()
 
         val deadEnds = sortedScreens.filter { s ->
-            s.navigatesTo.isEmpty() && !s.allowsGoBack && !s.allowsGoRoot && s.setParentFqn == null
+            s.navigatesTo.isEmpty() && !s.allowsGoBack && !s.allowsGoRoot && !s.returnsResult && s.setParentFqn == null
+        }
+
+        val resultMissingBack = sortedScreens.filter { s ->
+            s.returnsResult && !s.allowsGoBack
         }
 
         // BFS from root along NavigateTo + reverse SetParent edges
@@ -301,11 +315,13 @@ object ScreenDocGraphBuilder {
         return ValidationReport(
             totalNavigationNodes = maxOf(input.allNavigationNodeFqns.size, sortedScreens.size),
             documentedScreenCount = sortedScreens.size,
+            resultReturningScreenCount = sortedScreens.count { it.returnsResult },
             subScreenCount = sortedScreens.sumOf { it.subScreens.size },
             partitionCount = input.partitions.size,
             undocumentedNavigationNodes = undocumented,
             deadEndScreens = deadEnds,
             unreachableScreens = unreachable,
+            resultScreensMissingAllowsGoBack = resultMissingBack,
             brokenNavigateTargets = brokenTargets,
             brokenSubScreenRefs = brokenSubScreens,
             unreferencedSubScreens = unreferencedSubScreens,

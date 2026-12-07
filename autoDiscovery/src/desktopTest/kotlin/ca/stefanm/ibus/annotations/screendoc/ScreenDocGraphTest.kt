@@ -58,6 +58,9 @@ class ScreenDocGraphTest {
                 description = "Turn-by-turn setup",
                 allowsGoBack = true,
                 goBackDescriptions = listOf("Route selected", "Cancelled"),
+                resultTypeFqn = "test.GuidanceResult",
+                resultTypeName = "GuidanceResult",
+                resultVariants = listOf("Cancelled", "RouteSelected"),
                 opensSubScreens = listOf("confirmPane", "missingPane"),
                 subScreens = listOf(
                     SubScreenDef(
@@ -145,12 +148,14 @@ class ScreenDocGraphTest {
         assertTrue(mmd.contains("flowchart LR"))
         assertTrue(mmd.contains("[↩ Back]"))
         assertTrue(mmd.contains("[⌂ Root]"))
-        assertTrue(mmd.contains("[↩ Back: Route selected, Cancelled]"))
+        assertTrue(mmd.contains("[↩ returns GuidanceResult: Cancelled | RouteSelected]"))
+        assertTrue(mmd.contains("n_test_GuidanceScreen[[\"GuidanceScreen<br/>[↩ returns GuidanceResult: Cancelled | RouteSelected]\"]]:::resultScreen"))
         assertTrue(mmd.contains("subgraph n_test_GuidanceScreen_group"))
         assertTrue(mmd.contains("[× Close parent]"))
         assertTrue(mmd.contains("n_test_BMWMainMenu -->|\"GPS\"| n_test_MapScreen"))
         // Default mode must NOT draw dashed back or root arrows
         assertFalse(mmd.contains("-. \"Go Back\" .->"))
+        assertFalse(mmd.contains("-. \"returns GuidanceResult"))
         assertFalse(mmd.contains("-. \"Root\" .->"))
     }
 
@@ -160,7 +165,7 @@ class ScreenDocGraphTest {
         val mmd = MermaidRenderer.render(built.fullGraph, ScreenDocRenderOptions(showAllEdges = true))
 
         assertTrue(mmd.contains("n_test_MapScreen -. \"Go Back\" .-> n_test_BMWMainMenu"))
-        assertTrue(mmd.contains("n_test_GuidanceScreen -. \"Route selected / Cancelled\" .-> n_test_MapScreen"))
+        assertTrue(mmd.contains("n_test_GuidanceScreen -. \"returns GuidanceResult (Cancelled | RouteSelected)\" .-> n_test_MapScreen"))
         assertTrue(mmd.contains("n_test_MapScreen -. \"Root\" .-> n_test_BMWMainMenu"))
         // Root shouldn't draw a self-loop Root arrow to itself
         assertFalse(mmd.contains("n_test_BMWMainMenu -. \"Root\" .-> n_test_BMWMainMenu"))
@@ -175,12 +180,15 @@ class ScreenDocGraphTest {
         assertTrue(defaultDot.contains("digraph \"all-screens\""))
         assertTrue(defaultDot.contains("subgraph cluster_n_test_GuidanceScreen"))
         assertTrue(defaultDot.contains("[↩ Back]"))
+        assertTrue(defaultDot.contains("[↩ returns GuidanceResult: Cancelled | RouteSelected]"))
+        assertTrue(defaultDot.contains("peripheries=2"))
         assertFalse(defaultDot.contains("style=dashed, color=\"#888888\""))
+        assertFalse(defaultDot.contains("style=dashed, color=\"#7a5ca8\""))
         assertFalse(defaultDot.contains("style=dotted, color=\"#888888\""))
 
         val allEdgesDot = GraphvizRenderer.render(built.fullGraph, ScreenDocRenderOptions(showAllEdges = true))
         assertTrue(allEdgesDot.contains("n_test_MapScreen -> n_test_BMWMainMenu [label=\"Go Back\", style=dashed"))
-        assertTrue(allEdgesDot.contains("n_test_GuidanceScreen -> n_test_MapScreen [label=\"Route selected / Cancelled\", style=dashed"))
+        assertTrue(allEdgesDot.contains("n_test_GuidanceScreen -> n_test_MapScreen [label=\"returns GuidanceResult (Cancelled | RouteSelected)\", style=dashed"))
         assertTrue(allEdgesDot.contains("n_test_MapScreen -> n_test_BMWMainMenu [label=\"Root\", style=dotted"))
     }
 
@@ -190,9 +198,33 @@ class ScreenDocGraphTest {
         val md = ValidationReportRenderer.render(built)
 
         assertTrue(md.contains("# ScreenDoc Navigation Graph Report"))
+        assertTrue(md.contains("## Result-Returning Screens"))
+        assertTrue(md.contains("`GuidanceResult`"))
         assertTrue(md.contains("missingPane"))
         assertTrue(md.contains("orphanPane"))
         assertTrue(md.contains("test.UndocumentedScreen"))
         assertTrue(md.contains("test.OrphanDeadEnd"))
+    }
+
+    @Test
+    fun validation_flagsResultReturningScreenMissingAllowsGoBack() {
+        val input = ScreenDocInput(
+            screens = listOf(
+                ScreenNode(
+                    fqn = "test.PickerMissingBack",
+                    simpleName = "PickerMissingBack",
+                    screenName = "PickerMissingBack",
+                    description = "Returns a result without AllowsGoBack",
+                    allowsGoBack = false,
+                    resultTypeFqn = "test.PickResult",
+                    resultTypeName = "PickResult",
+                    resultVariants = listOf("Picked", "Cancelled"),
+                )
+            )
+        )
+        val built = ScreenDocGraphBuilder.build(input)
+        assertEquals(listOf("test.PickerMissingBack"), built.validation.resultScreensMissingAllowsGoBack.map { it.fqn })
+        // Not flagged as a dead-end because it returns a result to its caller
+        assertTrue(built.validation.deadEndScreens.isEmpty())
     }
 }

@@ -29,10 +29,10 @@ object GraphvizRenderer {
         for (screen in slice.screens) {
             val id = ScreenDocGraphBuilder.nodeId(screen.fqn)
             val label = formatScreenLabel(screen)
-            val extraAttrs = if (screen.fqn == slice.rootScreenFqn) {
-                ", fillcolor=\"#2d5a27\", color=\"#9be58a\", penwidth=2.0"
-            } else {
-                ""
+            val extraAttrs = when {
+                screen.fqn == slice.rootScreenFqn -> ", fillcolor=\"#2d5a27\", color=\"#9be58a\", penwidth=2.0"
+                screen.returnsResult -> ", fillcolor=\"#3a2d5c\", color=\"#c4a8f0\", peripheries=2"
+                else -> ""
             }
 
             if (screen.subScreens.isEmpty()) {
@@ -107,17 +107,14 @@ object GraphvizRenderer {
             val rootId = slice.rootScreenFqn?.let { ScreenDocGraphBuilder.nodeId(it) }
             for (screen in slice.screens) {
                 val fromId = ScreenDocGraphBuilder.nodeId(screen.fqn)
-                if (screen.allowsGoBack) {
+                if (screen.allowsGoBack || screen.returnsResult) {
                     val callers = incomingCallers[screen.fqn].orEmpty().distinct()
-                    val backLabel = if (screen.goBackDescriptions.isEmpty()) {
-                        "Go Back"
-                    } else {
-                        escapeDot(screen.goBackDescriptions.joinToString(" / "))
-                    }
+                    val backLabel = formatReturnEdgeLabel(screen)
+                    val edgeColor = if (screen.returnsResult) "#7a5ca8" else "#888888"
                     for (callerFqn in callers) {
                         if (callerFqn in screensByFqn) {
                             val callerId = ScreenDocGraphBuilder.nodeId(callerFqn)
-                            appendLine("    $fromId -> $callerId [label=\"$backLabel\", style=dashed, color=\"#888888\", fontcolor=\"#666666\"];")
+                            appendLine("    $fromId -> $callerId [label=\"$backLabel\", style=dashed, color=\"$edgeColor\", fontcolor=\"#555555\"];")
                         }
                     }
                 }
@@ -132,7 +129,12 @@ object GraphvizRenderer {
 
     private fun formatScreenLabel(screen: ScreenNode): String {
         val badges = buildList {
-            if (screen.allowsGoBack) {
+            if (screen.returnsResult) {
+                val variants = if (screen.resultVariants.isNotEmpty()) {
+                    ": ${screen.resultVariants.joinToString(" | ")}"
+                } else ""
+                add("[↩ returns ${screen.resultTypeName}$variants]")
+            } else if (screen.allowsGoBack) {
                 val extra = if (screen.goBackDescriptions.isNotEmpty()) {
                     ": ${screen.goBackDescriptions.joinToString(", ")}"
                 } else ""
@@ -144,6 +146,20 @@ object GraphvizRenderer {
         }
         val title = escapeDot(screen.screenName)
         return if (badges.isEmpty()) title else "$title\\n${escapeDot(badges.joinToString(" "))}"
+    }
+
+    private fun formatReturnEdgeLabel(screen: ScreenNode): String {
+        if (screen.returnsResult) {
+            val variants = if (screen.resultVariants.isNotEmpty()) {
+                " (${screen.resultVariants.joinToString(" | ")})"
+            } else ""
+            return escapeDot("returns ${screen.resultTypeName}$variants")
+        }
+        return if (screen.goBackDescriptions.isEmpty()) {
+            "Go Back"
+        } else {
+            escapeDot(screen.goBackDescriptions.joinToString(" / "))
+        }
     }
 
     private fun formatSubScreenLabel(sub: SubScreenDef): String {

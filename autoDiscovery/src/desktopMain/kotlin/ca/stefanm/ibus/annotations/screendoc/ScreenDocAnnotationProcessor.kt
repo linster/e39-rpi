@@ -192,6 +192,8 @@ class ScreenDocAnnotationProcessor : AbstractProcessor() {
                 .firstOrNull()
                 ?.classFqnArg("subscreenHolder")
 
+            val resultInfo = extractNavigationResultInfo(typeEl, env)
+
             discoveredScreens[fqn] = ScreenNode(
                 fqn = fqn,
                 simpleName = typeEl.simpleName.toString(),
@@ -205,8 +207,111 @@ class ScreenDocAnnotationProcessor : AbstractProcessor() {
                 subScreens = subScreens,
                 directPartitionFqns = directPartitions,
                 setParentFqn = setParentFqn,
+                resultTypeFqn = resultInfo?.fqn,
+                resultTypeName = resultInfo?.displayName,
+                resultVariants = resultInfo?.variants.orEmpty(),
             )
         }
+    }
+
+    private data class NavigationResultInfo(
+        val fqn: String,
+        val displayName: String,
+        val variants: List<String>,
+    )
+
+    /**
+     * Walks the supertype hierarchy of [typeEl] to find `NavigationNode<R>` and extracts
+     * `R` (ignoring `Nothing` / `java.lang.Void`) plus any concrete nested or sealed variants.
+     */
+    private fun extractNavigationResultInfo(
+        typeEl: TypeElement,
+        env: RoundEnvironment,
+    ): NavigationResultInfo? {
+        val navDeclared = findNavigationNodeSuperType(typeEl) ?: return null
+        val arg = navDeclared.typeArguments.firstOrNull() as? DeclaredType ?: return null
+        val resultEl = arg.asElement() as? TypeElement ?: return null
+        val fqn = resultEl.qualifiedName.toString()
+        if (fqn == "java.lang.Void" || fqn == "kotlin.Nothing" || fqn == "java.lang.Object") {
+            return null
+        }
+
+        val simple = resultEl.simpleName.toString()
+        val enclosing = resultEl.enclosingElement as? TypeElement
+        val displayName = if (simple == "Result" && enclosing != null) {
+            "${enclosing.simpleName}.$simple"
+        } else {
+            simple
+        }
+
+        val variants = collectConcreteSubtypes(resultEl, env)
+        return NavigationResultInfo(fqn = fqn, displayName = displayName, variants = variants)
+    }
+
+    private fun findNavigationNodeSuperType(typeEl: TypeElement): DeclaredType? {
+        val visited = mutableSetOf<String>()
+        val queue = ArrayDeque<DeclaredType>()
+        (typeEl.asType() as? DeclaredType)?.let { queue.add(it) }
+
+        while (queue.isNotEmpty()) {
+            val current = queue.removeFirst()
+            val el = current.asElement() as? TypeElement ?: continue
+            val fqn = el.qualifiedName.toString()
+            if (!visited.add(fqn)) continue
+            if (fqn == NAVIGATION_NODE_FQN) return current
+
+            for (sup in processingEnv.typeUtils.directSupertypes(current)) {
+                if (sup is DeclaredType) queue.add(sup)
+            }
+        }
+        return null
+    }
+
+    private fun collectConcreteSubtypes(resultEl: TypeElement, env: RoundEnvironment): List<String> {
+        val targetErasure = processingEnv.typeUtils.erasure(resultEl.asType())
+        val resultFqn = resultEl.qualifiedName.toString()
+        val found = linkedSetOf<String>()
+        val seenFqns = mutableSetOf<String>()
+
+        fun consider(candidate: TypeElement) {
+            val fqn = candidate.qualifiedName.toString()
+            if (!seenFqns.add(fqn)) return
+            if (candidate.simpleName.toString() == "Companion") return
+
+            val erasure = processingEnv.typeUtils.erasure(candidate.asType())
+            val isSubtype = fqn != resultFqn && processingEnv.typeUtils.isAssignable(erasure, targetErasure)
+            if (isSubtype && candidate.kind == ElementKind.CLASS && Modifier.ABSTRACT !in candidate.modifiers) {
+                found += candidate.simpleName.toString()
+            }
+
+            // Recurse into nested sealed hierarchies (e.g. VideoPlayerScreenResult -> ParameterError -> ...)
+            candidate.enclosedElements.filterIsInstance<TypeElement>().forEach(::consider)
+            runCatching {
+                candidate.permittedSubclasses
+                    .filterIsInstance<DeclaredType>()
+                    .mapNotNull { it.asElement() as? TypeElement }
+                    .forEach(::consider)
+            }
+        }
+
+        consider(resultEl)
+
+        // Also catch top-level sealed subclasses in the same package
+        val pkg = processingEnv.elementUtils.getPackageOf(resultEl)?.qualifiedName?.toString()
+        if (pkg != null) {
+            for (root in env.rootElements.filterIsInstance<TypeElement>()) {
+                if (processingEnv.elementUtils.getPackageOf(root)?.qualifiedName?.toString() == pkg) {
+                    val erasure = processingEnv.typeUtils.erasure(root.asType())
+                    if (root.qualifiedName.toString() != resultFqn &&
+                        processingEnv.typeUtils.isAssignable(erasure, targetErasure)
+                    ) {
+                        consider(root)
+                    }
+                }
+            }
+        }
+
+        return found.sorted()
     }
 
     private fun collectNavigationNodes(env: RoundEnvironment) {
