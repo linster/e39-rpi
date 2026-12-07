@@ -67,4 +67,11 @@ annotation class CarPlatformScreenDocPartition
 @BaseScreenDocPartition
 annotation class MusicScreenDocPartition
 
+@ScreenDoc.GraphPartition(
+    partitionName = "MatrixChat",
+    description = "Matrix chat client screens (rooms, messaging, members, setup, login)"
+)
+@BaseScreenDocPartition
+annotation class MatrixChatScreenDocPartition
+
 

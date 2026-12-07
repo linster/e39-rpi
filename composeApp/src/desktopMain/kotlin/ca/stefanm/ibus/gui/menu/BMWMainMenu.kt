@@ -43,10 +43,11 @@ import javax.inject.Inject
     screenName = "BMWMainMenu",
     description = "The main menu of the HMI",
     navigatesTo = [
-        ScreenDoc.NavigateTo(MapScreen::class),
-        ScreenDoc.NavigateTo(NowPlayingMenu::class),
-        ScreenDoc.NavigateTo(MusicPlayerScreen::class),
-        ScreenDoc.NavigateTo(SettingsRootMenu::class)
+        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "GPS-Navigation"),
+        ScreenDoc.NavigateTo(ChatAppHomeScreen::class, linkDescription = "Matrix Chat"),
+        ScreenDoc.NavigateTo(NowPlayingMenu::class, linkDescription = "Now Playing"),
+        ScreenDoc.NavigateTo(MusicPlayerScreen::class, linkDescription = "Music Player"),
+        ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Settings")
     ]
 )
 @ScreenDoc.AllowsGoRoot

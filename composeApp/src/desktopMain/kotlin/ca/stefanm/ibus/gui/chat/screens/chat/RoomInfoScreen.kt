@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -35,6 +36,7 @@ import javax.inject.Inject
 )
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class RoomInfoScreen @Inject constructor(
     private val logger: Logger,

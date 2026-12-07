@@ -1,12 +1,167 @@
-# Generated `@ScreenDoc` Navigation Graphs (Baseline Preview)
+# Generated `@ScreenDoc` Navigation Graphs
 
-Generated directly from the currently annotated screens in `composeApp` using PR #106's kapt processor (`./gradlew :composeApp:kaptKotlinDesktop`).
+Generated directly from `composeApp` using PR #106's kapt processor (`./gradlew :composeApp:kaptKotlinDesktop`).
 
-See [`report.md`](report.md) for the full coverage and drift report (**81 / 131** concrete `NavigationNode` classes documented, **11** result-returning screens inferred automatically from `NavigationNode<R>`).
+See [`report.md`](report.md) for the full coverage and drift report (**83 / 131** concrete `NavigationNode` classes documented, **11** result-returning screens inferred automatically from `NavigationNode<R>`, **16** `@SubScreen` panes).
 
 ---
 
-## 1. Partition: CarPlatform (`partition-carplatform.mmd`)
+## 1. Partition: MatrixChat — Default Badges Mode (`partition-matrixchat.mmd`)
+
+All 14 Matrix chat screens (`@MatrixChatScreenDocPartition`), including `NavigationNode<R>` subroutine shapes (`RoomSelectorScreen`, `LoginScreen`, `PersonPickerScreen`) and modal/side-pane `@SubScreen` clusters (`ChatRoomScreen`, `RoomSelectorScreen`, `RoomMembersListScreen`, `ChatSetupMenuRoot`).
+
+```mermaid
+%% Partition: MatrixChat
+%% Matrix chat client screens (rooms, messaging, members, setup, login)
+%% Mode: badges only (default)
+flowchart LR
+    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px
+    classDef resultScreen fill:#3a2d5c,stroke:#c4a8f0,color:#ffffff,stroke-width:2px
+    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px
+    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
+    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
+
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen["ChatAppHomeScreen<br/>[↩ Back] [⌂ Root]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen["ContactInfoScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_CreateRoomScreen["CreateRoomScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_PersonPickerScreen[["PersonPickerScreen<br/>[↩ returns PersonPickerResult: ChosenPerson | NoChoiceMade]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen["RoomInfoScreen<br/>[↩ Back] [⌂ Root]"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen_group["RoomSelectorScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen[["RoomSelectorScreen<br/>[↩ returns RoomSelectorResult: DmSelected | NoSelection | RoomSelected] [⌂ Root]"]]:::resultScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen__sub_roomSelectionMenu(["roomSelectionMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen__sub_roomSelectionMenu
+    end
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen_group["ChatRoomScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen["ChatRoomScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu(["roomPopupMenu<br/>[× Close parent]"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_writeMessage(["writeMessage"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_pollVoter(["pollVoter"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomSettings(["roomSettings"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_pollVoter
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_writeMessage
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomSettings
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen["PictureViewerScreen<br/>[↩ Back]"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen_group["RoomMembersListScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen["RoomMembersListScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen__sub_userInfoMenu(["userInfoMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen__sub_userInfoMenu
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList["RoomUploadsList"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot_group["ChatSetupMenuRoot"]
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot["ChatSetupMenuRoot<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot__sub_serviceControl(["serviceControl"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot --> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot__sub_serviceControl
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen[["LoginScreen<br/>[↩ returns LoginScreenResult: Success] [⌂ Root]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen["NotificationPreferencesScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen["VerificationSetupScreen<br/>[↩ Back]"]:::screen
+
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"If not logged in"| n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Most recent room / DM"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Settings"| n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -->|"More info..."| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -->|"Room Uploads List"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -->|"Room Members List"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen -->|"More info..."| n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList -->|"View picture (TODO)"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Login"| n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Notifications"| n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Verification"| n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen -->|"Login failed -> Matrix Settings"| n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
+```
+
+---
+
+## 2. Partition: MatrixChat — Full Edges Mode (`-PscreenDocShowAllEdges=true`)
+
+Same partition with explicit dashed return arrows (`returns RoomSelectorResult (...)`, `returns LoginScreenResult (...)`, `Go Back`).
+
+```mermaid
+%% Partition: MatrixChat
+%% Matrix chat client screens (rooms, messaging, members, setup, login)
+%% Mode: all edges
+flowchart LR
+    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px
+    classDef resultScreen fill:#3a2d5c,stroke:#c4a8f0,color:#ffffff,stroke-width:2px
+    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px
+    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
+    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
+
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen["ChatAppHomeScreen<br/>[↩ Back] [⌂ Root]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen["ContactInfoScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_CreateRoomScreen["CreateRoomScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_PersonPickerScreen[["PersonPickerScreen<br/>[↩ returns PersonPickerResult: ChosenPerson | NoChoiceMade]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen["RoomInfoScreen<br/>[↩ Back] [⌂ Root]"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen_group["RoomSelectorScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen[["RoomSelectorScreen<br/>[↩ returns RoomSelectorResult: DmSelected | NoSelection | RoomSelected] [⌂ Root]"]]:::resultScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen__sub_roomSelectionMenu(["roomSelectionMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen__sub_roomSelectionMenu
+    end
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen_group["ChatRoomScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen["ChatRoomScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu(["roomPopupMenu<br/>[× Close parent]"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_writeMessage(["writeMessage"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_pollVoter(["pollVoter"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomSettings(["roomSettings"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_pollVoter
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_writeMessage
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomSettings
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen["PictureViewerScreen<br/>[↩ Back]"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen_group["RoomMembersListScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen["RoomMembersListScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen__sub_userInfoMenu(["userInfoMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen__sub_userInfoMenu
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList["RoomUploadsList"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot_group["ChatSetupMenuRoot"]
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot["ChatSetupMenuRoot<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot__sub_serviceControl(["serviceControl"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot --> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot__sub_serviceControl
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen[["LoginScreen<br/>[↩ returns LoginScreenResult: Success] [⌂ Root]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen["NotificationPreferencesScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen["VerificationSetupScreen<br/>[↩ Back]"]:::screen
+
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"If not logged in"| n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Most recent room / DM"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Settings"| n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -->|"More info..."| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -->|"Room Uploads List"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -->|"Room Members List"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen -->|"More info..."| n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList -->|"View picture (TODO)"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Login"| n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Notifications"| n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Verification"| n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen -->|"Login failed -> Matrix Settings"| n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
+
+    %% Explicit GoBack / GoRoot edges (screendoc.showAllEdges=true)
+    n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -. "returns RoomSelectorResult (DmSelected | NoSelection | RoomSelected)" .-> n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -. "returns RoomSelectorResult (DmSelected | NoSelection | RoomSelected)" .-> n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen -. "returns LoginScreenResult (Success)" .-> n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen -. "returns LoginScreenResult (Success)" .-> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen -. "Go Back" .-> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+```
+
+---
+
+## 3. Partition: CarPlatform (`partition-carplatform.mmd`)
 
 ```mermaid
 %% Partition: CarPlatform
@@ -40,7 +195,7 @@ flowchart LR
 
 ---
 
-## 2. Partition: Guidance — Default Badges Mode (`partition-guidance.mmd`)
+## 4. Partition: Guidance — Default Badges Mode (`partition-guidance.mmd`)
 
 ```mermaid
 %% Partition: Guidance
@@ -74,7 +229,7 @@ flowchart LR
 
 ---
 
-## 3. Partition: Guidance — Full Edges Mode (`-PscreenDocShowAllEdges=true`)
+## 5. Partition: Guidance — Full Edges Mode (`-PscreenDocShowAllEdges=true`)
 
 ```mermaid
 %% Partition: Guidance
@@ -112,9 +267,9 @@ flowchart LR
 
 ---
 
-## 4. Partition: allPartitions (`partition-allpartitions.mmd`)
+## 6. Partition: allPartitions (`partition-allpartitions.mmd`)
 
-Transitive rollup of every partition annotated with `@BaseScreenDocPartition`.
+Transitive rollup of every partition annotated with `@BaseScreenDocPartition` (`CarPlatform`, `Guidance`, `MatrixChat`).
 
 ```mermaid
 %% Partition: allPartitions
@@ -127,6 +282,42 @@ flowchart LR
     classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
     classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
 
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen["ChatAppHomeScreen<br/>[↩ Back] [⌂ Root]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen["ContactInfoScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_CreateRoomScreen["CreateRoomScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_PersonPickerScreen[["PersonPickerScreen<br/>[↩ returns PersonPickerResult: ChosenPerson | NoChoiceMade]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen["RoomInfoScreen<br/>[↩ Back] [⌂ Root]"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen_group["RoomSelectorScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen[["RoomSelectorScreen<br/>[↩ returns RoomSelectorResult: DmSelected | NoSelection | RoomSelected] [⌂ Root]"]]:::resultScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen__sub_roomSelectionMenu(["roomSelectionMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen__sub_roomSelectionMenu
+    end
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen_group["ChatRoomScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen["ChatRoomScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu(["roomPopupMenu<br/>[× Close parent]"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_writeMessage(["writeMessage"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_pollVoter(["pollVoter"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomSettings(["roomSettings"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_pollVoter
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_writeMessage
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomSettings
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen["PictureViewerScreen<br/>[↩ Back]"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen_group["RoomMembersListScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen["RoomMembersListScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen__sub_userInfoMenu(["userInfoMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen__sub_userInfoMenu
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList["RoomUploadsList"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot_group["ChatSetupMenuRoot"]
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot["ChatSetupMenuRoot<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot__sub_serviceControl(["serviceControl"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot --> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot__sub_serviceControl
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen[["LoginScreen<br/>[↩ returns LoginScreenResult: Success] [⌂ Root]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen["NotificationPreferencesScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen["VerificationSetupScreen<br/>[↩ Back]"]:::screen
     subgraph n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen_group["CarPlatformConfigScreen"]
         n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen["CarPlatformConfigScreen<br/>[↩ Back]"]:::screen
         n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen__sub_serialPortPrompt(["serialPortPrompt"]):::subScreen
@@ -149,6 +340,20 @@ flowchart LR
     n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen["PicoSettingsHomeScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen["MapScreen<br/><i>(undocumented)</i>"]:::external
 
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"If not logged in"| n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Most recent room / DM"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Settings"| n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -->|"More info..."| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -->|"Room Uploads List"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -->|"Room Members List"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen -->|"More info..."| n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList -->|"View picture (TODO)"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Login"| n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Notifications"| n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Verification"| n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen -->|"Login failed -> Matrix Settings"| n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -->|"Screen to enable, disable, restart car services while running."| n_ca_stefanm_ibus_gui_generalSettings_CarServiceConfigScreen
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen --> n_ca_stefanm_ibus_gui_menu_HmiLogViewerScreen
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen --> n_ca_stefanm_ibus_gui_generalSettings_RelayToggleScreen
@@ -163,7 +368,7 @@ flowchart LR
 
 ---
 
-## 5. Full Graph — All 81 Annotated Screens (`all-screens.mmd`)
+## 7. Full Graph — All 83 Annotated Screens (`all-screens.mmd`)
 
 ```mermaid
 %% All Screens
@@ -190,10 +395,34 @@ flowchart LR
     n_ca_stefanm_ibus_gui_chat_screens_chat_CreateRoomScreen["CreateRoomScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_chat_screens_chat_PersonPickerScreen[["PersonPickerScreen<br/>[↩ returns PersonPickerResult: ChosenPerson | NoChoiceMade]"]]:::resultScreen
     n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen["RoomInfoScreen<br/>[↩ Back] [⌂ Root]"]:::screen
-    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen[["RoomSelectorScreen<br/>[↩ returns RoomSelectorResult: DmSelected | NoSelection | RoomSelected] [⌂ Root]"]]:::resultScreen
-    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen["ChatRoomScreen<br/>[↩ Back]"]:::screen
-    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen["RoomMembersListScreen"]:::screen
-    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot["ChatSetupMenuRoot<br/>[↩ Back]"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen_group["RoomSelectorScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen[["RoomSelectorScreen<br/>[↩ returns RoomSelectorResult: DmSelected | NoSelection | RoomSelected] [⌂ Root]"]]:::resultScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen__sub_roomSelectionMenu(["roomSelectionMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen__sub_roomSelectionMenu
+    end
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen_group["ChatRoomScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen["ChatRoomScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu(["roomPopupMenu<br/>[× Close parent]"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_writeMessage(["writeMessage"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_pollVoter(["pollVoter"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomSettings(["roomSettings"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_pollVoter
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_writeMessage
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomSettings
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen["PictureViewerScreen<br/>[↩ Back]"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen_group["RoomMembersListScreen"]
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen["RoomMembersListScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen__sub_userInfoMenu(["userInfoMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen__sub_userInfoMenu
+    end
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList["RoomUploadsList"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot_group["ChatSetupMenuRoot"]
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot["ChatSetupMenuRoot<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot__sub_serviceControl(["serviceControl"]):::subScreen
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot --> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot__sub_serviceControl
+    end
     n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen[["LoginScreen<br/>[↩ returns LoginScreenResult: Success] [⌂ Root]"]]:::resultScreen
     n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen["NotificationPreferencesScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen["VerificationSetupScreen<br/>[↩ Back]"]:::screen
@@ -292,18 +521,25 @@ flowchart LR
     n_ca_stefanm_ibus_gui_pim_email_views_settings_QuickRepliesScreen["QuickRepliesScreen<br/>[↩ Back]"]:::screen
 
     n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu["BluetoothPairingMenu<br/><i>(undocumented)</i>"]:::external
-    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList["RoomUploadsList<br/><i>(undocumented)</i>"]:::external
     n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen["MapScreen<br/><i>(undocumented)</i>"]:::external
     n_ca_stefanm_ibus_gui_map_poi_CreateOrEditPoiScreen["CreateOrEditPoiScreen<br/><i>(undocumented)</i>"]:::external
     n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen["MapSettingsMainScreen<br/><i>(undocumented)</i>"]:::external
     n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen["ThemeSelectorScreen<br/><i>(undocumented)</i>"]:::external
 
-    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_CreateRoomScreen
-    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList
-    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen
-    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen --> n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
-    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen --> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
-    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen --> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"If not logged in"| n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Most recent room / DM"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -->|"Settings"| n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -->|"More info..."| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -->|"Room Uploads List"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -->|"Room Members List"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen -->|"More info..."| n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList -->|"View picture (TODO)"| n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Login"| n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Notifications"| n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -->|"Verification"| n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen -->|"Login failed -> Matrix Settings"| n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot
+    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen -->|"Select room"| n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen
     n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen --> n_ca_stefanm_ibus_gui_generalSettings_AudioOutputsScreen
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -->|"Screen to enable, disable, restart car services while running."| n_ca_stefanm_ibus_gui_generalSettings_CarServiceConfigScreen
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen --> n_ca_stefanm_ibus_gui_menu_HmiLogViewerScreen
@@ -329,8 +565,9 @@ flowchart LR
     n_ca_stefanm_ibus_gui_map_places_PlacesListScreen --> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
     n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen --> n_ca_stefanm_ibus_gui_map_places_PlacesListScreen
     n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen --> n_ca_stefanm_ibus_gui_map_poi_CreateOrEditPoiScreen
-    n_ca_stefanm_ibus_gui_menu_BMWMainMenu --> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
-    n_ca_stefanm_ibus_gui_menu_BMWMainMenu --> n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"GPS-Navigation"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Matrix Chat"| n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Settings"| n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu
     n_ca_stefanm_ibus_gui_menu_EmptyMenu --> n_ca_stefanm_ibus_gui_menu_BMWMainMenu
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen --> n_ca_stefanm_ibus_gui_pim_accounts_views_AddMailAccountScreen
     n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen --> n_ca_stefanm_ibus_gui_pim_calendar_setup_views_AddCalDavAccountScreen

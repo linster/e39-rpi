@@ -6,6 +6,54 @@ digraph "partition-allpartitions" {
     node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
     edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
 
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen [label="ChatAppHomeScreen\n[↩ Back] [⌂ Root]"];
+    n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen [label="ContactInfoScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_chat_screens_chat_CreateRoomScreen [label="CreateRoomScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_chat_screens_chat_PersonPickerScreen [label="PersonPickerScreen\n[↩ returns PersonPickerResult: ChosenPerson | NoChoiceMade]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen [label="RoomInfoScreen\n[↩ Back] [⌂ Root]"];
+    subgraph cluster_n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen {
+        label="RoomSelectorScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen [label="RoomSelectorScreen\n[↩ returns RoomSelectorResult: DmSelected | NoSelection | RoomSelected] [⌂ Root]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen__sub_roomSelectionMenu [label="roomSelectionMenu", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen__sub_roomSelectionMenu;
+    }
+    subgraph cluster_n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen {
+        label="ChatRoomScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen [label="ChatRoomScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu [label="roomPopupMenu\n[× Close parent]", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_writeMessage [label="writeMessage", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_pollVoter [label="pollVoter", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomSettings [label="roomSettings", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu;
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_pollVoter;
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu -> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_writeMessage;
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomPopupMenu -> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen__sub_roomSettings;
+    }
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen [label="PictureViewerScreen\n[↩ Back]"];
+    subgraph cluster_n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen {
+        label="RoomMembersListScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen [label="RoomMembersListScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen__sub_userInfoMenu [label="userInfoMenu", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen__sub_userInfoMenu;
+    }
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList [label="RoomUploadsList"];
+    subgraph cluster_n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot {
+        label="ChatSetupMenuRoot";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot [label="ChatSetupMenuRoot\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot__sub_serviceControl [label="serviceControl", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot__sub_serviceControl;
+    }
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen [label="LoginScreen\n[↩ returns LoginScreenResult: Success] [⌂ Root]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen [label="NotificationPreferencesScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen [label="VerificationSetupScreen\n[↩ Back]"];
     subgraph cluster_n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen {
         label="CarPlatformConfigScreen";
         style="rounded,dashed";
@@ -34,6 +82,20 @@ digraph "partition-allpartitions" {
     n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen [label="PicoSettingsHomeScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
     n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="MapScreen\n(undocumented)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
 
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -> n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen [label="If not logged in"];
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen [label="Most recent room / DM"];
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen [label="Select room"];
+    n_ca_stefanm_ibus_gui_chat_screens_ChatAppHomeScreen -> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot [label="Settings"];
+    n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomInfoScreen [label="More info..."];
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList [label="Room Uploads List"];
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_ChatRoomScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen [label="Room Members List"];
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomMembersListScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_ContactInfoScreen [label="More info..."];
+    n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_RoomUploadsList -> n_ca_stefanm_ibus_gui_chat_screens_chat_roomScreen_PictureViewerScreen [label="View picture (TODO)"];
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -> n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen [label="Login"];
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -> n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen [label="Notifications"];
+    n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot -> n_ca_stefanm_ibus_gui_chat_screens_setup_VerificationSetupScreen [label="Verification"];
+    n_ca_stefanm_ibus_gui_chat_screens_setup_LoginScreen -> n_ca_stefanm_ibus_gui_chat_screens_setup_ChatSetupMenuRoot [label="Login failed -> Matrix Settings"];
+    n_ca_stefanm_ibus_gui_chat_screens_setup_NotificationPreferencesScreen -> n_ca_stefanm_ibus_gui_chat_screens_chat_RoomSelectorScreen [label="Select room"];
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -> n_ca_stefanm_ibus_gui_generalSettings_CarServiceConfigScreen [label="Screen to enable, disable, restart car services while running."];
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -> n_ca_stefanm_ibus_gui_menu_HmiLogViewerScreen;
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -> n_ca_stefanm_ibus_gui_generalSettings_RelayToggleScreen;

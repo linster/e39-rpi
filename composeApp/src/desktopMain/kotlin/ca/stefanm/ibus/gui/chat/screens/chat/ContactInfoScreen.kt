@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.chat.screens.chat.RoomInfoScreen.RoomInfoScreenParameters
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -31,6 +32,7 @@ import javax.inject.Inject
     description = "Shows info about a contact"
 )
 @ScreenDoc.AllowsGoBack
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class ContactInfoScreen @Inject constructor(
     private val matrixService: MatrixService,

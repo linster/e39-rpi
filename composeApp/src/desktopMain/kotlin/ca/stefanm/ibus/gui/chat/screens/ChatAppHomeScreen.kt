@@ -13,6 +13,7 @@ import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.ChatRoomScreen
 import ca.stefanm.ibus.gui.chat.screens.setup.ChatSetupMenuRoot
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.chat.screens.chat.RoomInfoScreen
 import ca.stefanm.ibus.gui.chat.screens.chat.RoomSelectorScreen
 import ca.stefanm.ibus.gui.menu.BMWMainMenu
@@ -31,11 +32,15 @@ import javax.inject.Inject
     screenName = "ChatAppHomeScreen",
     description = "The main menu for the matrix chat client",
     navigatesTo = [
-        ScreenDoc.NavigateTo(CreateRoomScreen::class)
+        ScreenDoc.NavigateTo(LoginScreen::class, linkDescription = "If not logged in"),
+        ScreenDoc.NavigateTo(ChatRoomScreen::class, linkDescription = "Most recent room / DM"),
+        ScreenDoc.NavigateTo(RoomSelectorScreen::class, linkDescription = "Select room"),
+        ScreenDoc.NavigateTo(ChatSetupMenuRoot::class, linkDescription = "Settings"),
     ]
 )
 @ScreenDoc.AllowsGoRoot
 @ScreenDoc.AllowsGoBack
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class ChatAppHomeScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

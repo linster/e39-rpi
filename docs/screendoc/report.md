@@ -5,25 +5,26 @@
 | Metric | Count |
 |---|---:|
 | Total concrete `NavigationNode` classes | 131 |
-| Documented with `@ScreenDoc` | 81 |
+| Documented with `@ScreenDoc` | 83 |
 | Result-returning screens (`NavigationNode<R>`) | 11 |
-| Undocumented `NavigationNode` classes | 50 |
-| `@ScreenDoc.SubScreen` panes | 9 |
-| `@ScreenDoc.GraphPartition` slices emitted | 3 (of 7 defined) |
+| Undocumented `NavigationNode` classes | 48 |
+| `@ScreenDoc.SubScreen` panes | 16 |
+| `@ScreenDoc.GraphPartition` slices emitted | 4 (of 8 defined) |
 | Result-returning screens missing `@AllowsGoBack` | 1 |
-| Dead-end screens | 8 |
-| Unreachable screens from root (`BMWMainMenu`) | 66 |
-| `NavigateTo` targets missing `@ScreenDoc` | 10 |
+| Dead-end screens | 7 |
+| Unreachable screens from root (`BMWMainMenu`) | 56 |
+| `NavigateTo` targets missing `@ScreenDoc` | 9 |
 | Broken subscreen references | 1 |
 | Unreferenced `@SubScreen` functions | 1 |
 | Duplicate `screenName` values | 0 |
 
 ## Generated Graphs
 
-- `all-screens.mmd` / `all-screens.dot` (81 screens)
-- `partition-allpartitions.mmd` / `partition-allpartitions.dot` (9 screens) — A graph partition that contains all others.
+- `all-screens.mmd` / `all-screens.dot` (83 screens)
+- `partition-allpartitions.mmd` / `partition-allpartitions.dot` (23 screens) — A graph partition that contains all others.
 - `partition-carplatform.mmd` / `partition-carplatform.dot` (4 screens) — All screens for configuring the Car Platform
 - `partition-guidance.mmd` / `partition-guidance.dot` (5 screens) — Screens shown when setting up or in a route guidance
+- `partition-matrixchat.mmd` / `partition-matrixchat.dot` (14 screens) — Matrix chat client screens (rooms, messaging, members, setup, login)
 
 ## Result-Returning Screens (`NavigationNode<R>`)
 
@@ -55,7 +56,6 @@
 
 ## `NavigateTo` Targets Without `@ScreenDoc`
 
-- `ChatRoomScreen` -> `ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.RoomUploadsList`
 - `SettingsRootMenu` -> `ca.stefanm.ibus.gui.bluetoothPairing.BluetoothPairingMenu`
 - `SettingsRootMenu` -> `ca.stefanm.ibus.gui.map.settings.MapSettingsMainScreen`
 - `SettingsRootMenu` -> `ca.stefanm.ibus.gui.menu.widgets.themes.ThemeSelectorScreen`
@@ -75,11 +75,10 @@ Screens with no `navigatesTo`, no `@AllowsGoBack`, and no `@AllowsGoRoot`:
 - `RenameFileScreen` (`ca.stefanm.ibus.gui.apps.fileManager.impl.operation.RenameFileScreen`)
 - `WeatherAppHomeScreen` (`ca.stefanm.ibus.gui.apps.weather.WeatherAppHomeScreen`)
 - `WeatherAppSettingsScreen` (`ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherAppSettingsScreen`)
-- `RoomMembersListScreen` (`ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.RoomMembersListScreen`)
 - `HmiLogViewerScreen` (`ca.stefanm.ibus.gui.menu.HmiLogViewerScreen`)
 - `SnootPhoneMainMenu` (`ca.stefanm.ibus.gui.menu.SnootPhoneMainMenu`)
 
-## `NavigationNode` Classes Missing `@ScreenDoc` (50)
+## `NavigationNode` Classes Missing `@ScreenDoc` (48)
 
 - `ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerSettingsScreen`
 - `ca.stefanm.ibus.gui.apps.fileManager.impl.operation.DeleteFileScreen`
@@ -96,8 +95,6 @@ Screens with no `navigatesTo`, no `@AllowsGoBack`, and no `@AllowsGoRoot`:
 - `ca.stefanm.ibus.gui.bluetoothPairing.ui.CurrentDeviceViewer`
 - `ca.stefanm.ibus.gui.bluetoothPairing.ui.MainBtMenu`
 - `ca.stefanm.ibus.gui.bluetoothPairing.ui.PairableDeviceChooser`
-- `ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.PictureViewerScreen`
-- `ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.RoomUploadsList`
 - `ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiKeyboard`
 - `ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiMenuTest`
 - `ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiMenuTestOneColumn`
@@ -132,7 +129,7 @@ Screens with no `navigatesTo`, no `@AllowsGoBack`, and no `@AllowsGoRoot`:
 - `ca.stefanm.ibus.gui.networkSetup.debug.ui.NetworkManagerDebugLaunchpad`
 - `ca.stefanm.ibus.gui.pim.calendar.setup.views.CalendarSetupRootScreen`
 
-## Screens Unreachable From Root (66)
+## Screens Unreachable From Root (56)
 
 Often means the parent menu's `@ScreenDoc(navigatesTo = [...])` hasn't been updated yet:
 
@@ -145,18 +142,8 @@ Often means the parent menu's `@ScreenDoc(navigatesTo = [...])` hasn't been upda
 - `MultiCityListEditorScreen` (`ca.stefanm.ibus.gui.apps.weather.impl.views.MultiCityListEditorScreen`)
 - `WeatherAppSettingsScreen` (`ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherAppSettingsScreen`)
 - `NowPlayingMenu` (`ca.stefanm.ibus.gui.audio.NowPlayingMenu`)
-- `ChatAppHomeScreen` (`ca.stefanm.ibus.gui.chat.screens.ChatAppHomeScreen`)
-- `ContactInfoScreen` (`ca.stefanm.ibus.gui.chat.screens.chat.ContactInfoScreen`)
 - `CreateRoomScreen` (`ca.stefanm.ibus.gui.chat.screens.chat.CreateRoomScreen`)
 - `PersonPickerScreen` (`ca.stefanm.ibus.gui.chat.screens.chat.PersonPickerScreen`)
-- `RoomInfoScreen` (`ca.stefanm.ibus.gui.chat.screens.chat.RoomInfoScreen`)
-- `RoomSelectorScreen` (`ca.stefanm.ibus.gui.chat.screens.chat.RoomSelectorScreen`)
-- `ChatRoomScreen` (`ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.ChatRoomScreen`)
-- `RoomMembersListScreen` (`ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.RoomMembersListScreen`)
-- `ChatSetupMenuRoot` (`ca.stefanm.ibus.gui.chat.screens.setup.ChatSetupMenuRoot`)
-- `LoginScreen` (`ca.stefanm.ibus.gui.chat.screens.setup.LoginScreen`)
-- `NotificationPreferencesScreen` (`ca.stefanm.ibus.gui.chat.screens.setup.NotificationPreferencesScreen`)
-- `VerificationSetupScreen` (`ca.stefanm.ibus.gui.chat.screens.setup.VerificationSetupScreen`)
 - `GriffinPowermateConfigScreen` (`ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen`)
 - `GuidanceSetupScreen` (`ca.stefanm.ibus.gui.map.guidance.setupScreens.GuidanceSetupScreen`)
 - `InGuidanceSubScreen` (`ca.stefanm.ibus.gui.map.guidance.setupScreens.InGuidanceSubScreen`)
