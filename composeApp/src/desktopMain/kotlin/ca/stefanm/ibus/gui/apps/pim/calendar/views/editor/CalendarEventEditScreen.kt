@@ -92,6 +92,40 @@ class CalendarEventEditScreen @Inject constructor(
                 CreateCalendarEventEditScreenOpenMode.EditExisting(agendaCalendarEventData)
             )
         }
+
+        internal fun isSameEventOccurrence(a: AgendaCalendarEventData, b: AgendaCalendarEventData): Boolean {
+            val refA = a.eventRef
+            val refB = b.eventRef
+            if (refA != null && refB != null) {
+                return refA.eventId == refB.eventId &&
+                    refA.recurrenceId == refB.recurrenceId &&
+                    refA.calendarId == refB.calendarId
+            }
+            val uuidA = a.eventUuid
+            val uuidB = b.eventUuid
+            if (uuidA != null && uuidB != null) {
+                return uuidA == uuidB
+            }
+            return false
+        }
+
+        /**
+         * Events for the editor's agenda preview: the calendar's events without the
+         * occurrence being edited (so it isn't drawn twice, #16), plus the edited copy.
+         */
+        internal fun previewEventsForEditor(
+            repoEvents: List<AgendaCalendarEventData>,
+            eventToEdit: AgendaCalendarEventData?,
+        ): List<AgendaCalendarEventData> {
+            val others = repoEvents
+                .filterNot { candidate -> eventToEdit != null && isSameEventOccurrence(candidate, eventToEdit) }
+                .map { it.copy(onClick = {}) }
+            return if (eventToEdit != null) {
+                others + eventToEdit.copy(onClick = {}).splitToMultipleEvents()
+            } else {
+                others
+            }
+        }
     }
 
     /** Times shown (and used) for new events, and for all-day events given a time. */
@@ -107,17 +141,12 @@ class CalendarEventEditScreen @Inject constructor(
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = @Composable { params ->
 
-        var isNewEvent = false
-        val eventToEdit = remember { mutableStateOf<AgendaCalendarEventData?>(null) }
-        if (params != null && params.requestParameters is CreateCalendarEventEditScreenOpenMode) {
-            params.requestParameters
-            if (params.requestParameters is CreateCalendarEventEditScreenOpenMode.NewEvent) {
-                isNewEvent = true
-            }
-            if (params.requestParameters is CreateCalendarEventEditScreenOpenMode.EditExisting) {
-                eventToEdit.value = params.requestParameters.event
-            }
-        }
+        val isNewEvent = params?.requestParameters is CreateCalendarEventEditScreenOpenMode.NewEvent
+        // The event as opened (null for a new one). Fields that weren't
+        // entered show (and keep, on Save) its values; an all-day event stays
+        // all day until a time is entered.
+        val original = (params?.requestParameters as? CreateCalendarEventEditScreenOpenMode.EditExisting)?.event
+        val eventToEdit = remember(original) { mutableStateOf(original) }
 
 
         val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
@@ -150,10 +179,6 @@ class CalendarEventEditScreen @Inject constructor(
         val startLocalTime = remember { mutableStateOf<LocalTime?>(null) }
         val endLocalTime = remember { mutableStateOf<LocalTime?>(null) }
 
-        // The event as opened (null for a new one). Fields that weren't
-        // entered show (and keep, on Save) its values; an all-day event stays
-        // all day until a time is entered.
-        val original = (params?.requestParameters as? CreateCalendarEventEditScreenOpenMode.EditExisting)?.event
         val originalStart = original?.start?.toLocalDateTime(TimeZone.currentSystemDefault())
         val originalEnd = original?.end?.toLocalDateTime(TimeZone.currentSystemDefault())
         val staysAllDay = original?.allDayEvent == true && startLocalTime.value == null && endLocalTime.value == null
@@ -194,7 +219,12 @@ class CalendarEventEditScreen @Inject constructor(
         val calendarDaysVisible = remember { mutableStateOf(3) }
         val calendarStartHour = remember { mutableStateOf(0) }
 
-        val calendarStartDate = remember { mutableStateOf(today) }
+        val initialPreviewStart = (if (isNewEvent && !isNewEventComplete.value) {
+            today
+        } else {
+            eventToEdit.value?.getStartLocalDate() ?: today
+        }).minusDays(1)
+        val calendarStartDate = remember { mutableStateOf(initialPreviewStart) }
 
         LaunchedEffect(isNewEventComplete.value, eventToEdit.value) {
             calendarStartDate.value = if (isNewEvent && !isNewEventComplete.value) {
@@ -205,15 +235,15 @@ class CalendarEventEditScreen @Inject constructor(
         }
 
         // Remembered: each call queries the PIM bridge and watches it for changes.
-        val todaysEvents = remember(today) { weekViewRepo.getAgendaViewEvents(today, 1) }
-            .collectAsState(listOf()).value
-        val events = remember(todaysEvents, eventToEdit.value) {
-            val list = todaysEvents.map { event -> event.copy(onClick = {}) }
-            mutableStateOf(eventToEdit.value?.let { list.plus(it.splitToMultipleEvents()) } ?: list)
+        val previewEvents = remember(calendarStartDate.value, calendarDaysVisible.value) {
+            weekViewRepo.getAgendaViewEvents(calendarStartDate.value, calendarDaysVisible.value)
+        }.collectAsState(listOf()).value
+        val events = remember(previewEvents, eventToEdit.value) {
+            previewEventsForEditor(previewEvents, eventToEdit.value)
         }
 
         ContentLayout(
-            calendarEventList = events.value,
+            calendarEventList = events,
             knobState = knobState,
             isNewEvent = isNewEvent,
             isNewEventComplete = isNewEventComplete.value,

@@ -4,9 +4,6 @@ hour slots, getEndHour(), and AgendaCalendarLayout's piece splitting).
 
 Needs the PIM bridge with a writable "Test calendar" (e39-rpi-pim scripts/run-dev.sh
 --test-calendar): the test makes its own events there and deletes them afterwards.
-
-The week view shows today and the next 2 days, loaded once (its arrows don't load other days,
-#13).
 """
 
 import datetime
