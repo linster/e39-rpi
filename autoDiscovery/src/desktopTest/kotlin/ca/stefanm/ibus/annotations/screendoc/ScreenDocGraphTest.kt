@@ -227,4 +227,50 @@ class ScreenDocGraphTest {
         // Not flagged as a dead-end because it returns a result to its caller
         assertTrue(built.validation.deadEndScreens.isEmpty())
     }
+
+    @Test
+    fun partitionSlice_drawsExternalRootMenuWhenLinkedFromRootOrAllowsGoRoot() {
+        val built = ScreenDocGraphBuilder.build(sampleInput)
+        // Map partition: BMWMainMenu -> MapScreen ("GPS"), and MapScreen has allowsGoRoot=true
+        val mapSlice = built.partitionGraphs.first { it.id == "partition-map" }
+        assertEquals("test.BMWMainMenu", mapSlice.externalRoot?.rootFqn)
+        assertEquals(listOf("test.MapScreen"), mapSlice.externalRoot?.incomingEdges?.map { it.targetFqn })
+
+        val mapMmdDefault = MermaidRenderer.render(mapSlice, ScreenDocRenderOptions(showAllEdges = false))
+        assertTrue(mapMmdDefault.contains("n_test_BMWMainMenu[\"BMWMainMenu<br/><i>(root menu)</i>\"]:::rootScreen"))
+        assertTrue(mapMmdDefault.contains("n_test_BMWMainMenu -->|\"GPS\"| n_test_MapScreen"))
+        assertFalse(mapMmdDefault.contains("-. \"Root\" .->"))
+
+        val mapMmdAll = MermaidRenderer.render(mapSlice, ScreenDocRenderOptions(showAllEdges = true))
+        assertTrue(mapMmdAll.contains("n_test_MapScreen -. \"Root\" .-> n_test_BMWMainMenu"))
+        assertTrue(mapMmdAll.contains("n_test_MapScreen -. \"Go Back\" .-> n_test_BMWMainMenu"))
+
+        val mapDot = GraphvizRenderer.render(mapSlice, ScreenDocRenderOptions(showAllEdges = false))
+        assertTrue(mapDot.contains("n_test_BMWMainMenu [label=\"BMWMainMenu\\n(root menu)\""))
+        assertTrue(mapDot.contains("n_test_BMWMainMenu -> n_test_MapScreen [label=\"GPS\"];"))
+
+        // Partition with ONLY an @AllowsGoRoot screen (no forward edge from root) still draws root + dotted Root edge
+        val goRootOnlyInput = ScreenDocInput(
+            screens = listOf(
+                ScreenNode(fqn = "test.BMWMainMenu", simpleName = "BMWMainMenu", screenName = "BMWMainMenu", description = "Root", allowsGoRoot = true),
+                ScreenNode(fqn = "test.BtMain", simpleName = "BtMain", screenName = "BtMain", description = "BT", allowsGoRoot = true, directPartitionFqns = setOf("test.BtPart")),
+                ScreenNode(fqn = "test.Leaf", simpleName = "Leaf", screenName = "Leaf", description = "Leaf", allowsGoBack = true, directPartitionFqns = setOf("test.LeafPart")),
+            ),
+            partitions = listOf(
+                PartitionDef("test.BtPart", "Bt", "BT screens"),
+                PartitionDef("test.LeafPart", "Leaf", "Leaf screens"),
+            ),
+        )
+        val built2 = ScreenDocGraphBuilder.build(goRootOnlyInput)
+        val btSlice = built2.partitionGraphs.first { it.id == "partition-bt" }
+        val btMmd = MermaidRenderer.render(btSlice, ScreenDocRenderOptions(showAllEdges = false))
+        assertTrue(btMmd.contains("n_test_BMWMainMenu[\"BMWMainMenu<br/><i>(root menu)</i>\"]:::rootScreen"))
+        assertTrue(btMmd.contains("n_test_BtMain -. \"Root\" .-> n_test_BMWMainMenu"))
+
+        // Partition with neither forward link nor AllowsGoRoot omits root
+        val leafSlice = built2.partitionGraphs.first { it.id == "partition-leaf" }
+        assertEquals(null, leafSlice.externalRoot)
+        val leafMmd = MermaidRenderer.render(leafSlice, ScreenDocRenderOptions(showAllEdges = false))
+        assertFalse(leafMmd.contains("BMWMainMenu"))
+    }
 }

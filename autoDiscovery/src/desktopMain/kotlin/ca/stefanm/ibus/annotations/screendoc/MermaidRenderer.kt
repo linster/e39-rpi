@@ -32,6 +32,12 @@ object MermaidRenderer {
 
         val screensByFqn = slice.screens.associateBy { it.fqn }
 
+        // 0. Emit external root menu node when this partition connects to/from the root screen
+        slice.externalRoot?.let { extRoot ->
+            val rootId = ScreenDocGraphBuilder.nodeId(extRoot.rootFqn)
+            appendLine("    $rootId[\"${escapeMermaid(extRoot.rootName)}<br/><i>(root menu)</i>\"]:::rootScreen")
+        }
+
         // 1. Emit documented screens (and subscreen subgraphs)
         for (screen in slice.screens) {
             val id = ScreenDocGraphBuilder.nodeId(screen.fqn)
@@ -88,9 +94,22 @@ object MermaidRenderer {
             }
         }
 
-        // 3. Emit forward NavigateTo & SetParent edges
+        // 3. Emit forward NavigateTo & SetParent edges (plus incoming edges from external root)
         appendLine()
         val incomingCallers = linkedMapOf<String, MutableList<String>>()
+        slice.externalRoot?.let { extRoot ->
+            val rootId = ScreenDocGraphBuilder.nodeId(extRoot.rootFqn)
+            for (edge in extRoot.incomingEdges) {
+                val toId = ScreenDocGraphBuilder.nodeId(edge.targetFqn)
+                val edgeLabel = formatEdgeLabel(edge)
+                if (edgeLabel != null) {
+                    appendLine("    $rootId -->|\"$edgeLabel\"| $toId")
+                } else {
+                    appendLine("    $rootId --> $toId")
+                }
+                incomingCallers.getOrPut(edge.targetFqn) { mutableListOf() }.add(extRoot.rootFqn)
+            }
+        }
         for (screen in slice.screens) {
             val fromId = ScreenDocGraphBuilder.nodeId(screen.fqn)
             for (edge in screen.navigatesTo) {
@@ -111,23 +130,32 @@ object MermaidRenderer {
         }
 
         // 4. Optional explicit dashed AllowsGoBack & AllowsGoRoot edges
+        // (When externalRoot has no forward edges into this slice, emit its GoRoot arrows even in default mode so root isn't disconnected.)
+        val rootId = slice.rootScreenFqn?.let { ScreenDocGraphBuilder.nodeId(it) }
         if (options.showAllEdges) {
             appendLine()
             appendLine("    %% Explicit GoBack / GoRoot edges (screendoc.showAllEdges=true)")
-            val rootId = slice.rootScreenFqn?.let { ScreenDocGraphBuilder.nodeId(it) }
+            val validCallerFqns = screensByFqn.keys + listOfNotNull(slice.externalRoot?.rootFqn)
             for (screen in slice.screens) {
                 val fromId = ScreenDocGraphBuilder.nodeId(screen.fqn)
                 if (screen.allowsGoBack || screen.returnsResult) {
                     val callers = incomingCallers[screen.fqn].orEmpty().distinct()
                     val backLabel = formatReturnEdgeLabel(screen)
                     for (callerFqn in callers) {
-                        if (callerFqn in screensByFqn) {
+                        if (callerFqn in validCallerFqns) {
                             val callerId = ScreenDocGraphBuilder.nodeId(callerFqn)
                             appendLine("    $fromId -. \"$backLabel\" .-> $callerId")
                         }
                     }
                 }
                 if (screen.allowsGoRoot && rootId != null && screen.fqn != slice.rootScreenFqn) {
+                    appendLine("    $fromId -. \"Root\" .-> $rootId")
+                }
+            }
+        } else if (slice.externalRoot != null && slice.externalRoot.incomingEdges.isEmpty() && rootId != null) {
+            for (screen in slice.screens) {
+                if (screen.allowsGoRoot) {
+                    val fromId = ScreenDocGraphBuilder.nodeId(screen.fqn)
                     appendLine("    $fromId -. \"Root\" .-> $rootId")
                 }
             }

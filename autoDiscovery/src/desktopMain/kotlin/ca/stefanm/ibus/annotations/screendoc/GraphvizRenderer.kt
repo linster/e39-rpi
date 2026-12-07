@@ -25,6 +25,12 @@ object GraphvizRenderer {
 
         val screensByFqn = slice.screens.associateBy { it.fqn }
 
+        // 0. External root menu node when this partition connects to/from the root screen
+        slice.externalRoot?.let { extRoot ->
+            val rootId = ScreenDocGraphBuilder.nodeId(extRoot.rootFqn)
+            appendLine("    $rootId [label=\"${escapeDot(extRoot.rootName)}\\n(root menu)\", fillcolor=\"#2d5a27\", color=\"#9be58a\", penwidth=2.0];")
+        }
+
         // 1. Documented screens & subscreen clusters
         for (screen in slice.screens) {
             val id = ScreenDocGraphBuilder.nodeId(screen.fqn)
@@ -78,9 +84,22 @@ object GraphvizRenderer {
             }
         }
 
-        // 3. Forward NavigateTo & SetParent edges
+        // 3. Forward NavigateTo & SetParent edges (plus incoming edges from external root)
         appendLine()
         val incomingCallers = linkedMapOf<String, MutableList<String>>()
+        slice.externalRoot?.let { extRoot ->
+            val rootId = ScreenDocGraphBuilder.nodeId(extRoot.rootFqn)
+            for (edge in extRoot.incomingEdges) {
+                val toId = ScreenDocGraphBuilder.nodeId(edge.targetFqn)
+                val edgeLabel = formatEdgeLabel(edge)
+                if (edgeLabel != null) {
+                    appendLine("    $rootId -> $toId [label=\"$edgeLabel\"];")
+                } else {
+                    appendLine("    $rootId -> $toId;")
+                }
+                incomingCallers.getOrPut(edge.targetFqn) { mutableListOf() }.add(extRoot.rootFqn)
+            }
+        }
         for (screen in slice.screens) {
             val fromId = ScreenDocGraphBuilder.nodeId(screen.fqn)
             for (edge in screen.navigatesTo) {
@@ -101,10 +120,11 @@ object GraphvizRenderer {
         }
 
         // 4. Optional explicit GoBack / GoRoot edges
+        val rootId = slice.rootScreenFqn?.let { ScreenDocGraphBuilder.nodeId(it) }
         if (options.showAllEdges) {
             appendLine()
             appendLine("    // Explicit GoBack / GoRoot edges (screendoc.showAllEdges=true)")
-            val rootId = slice.rootScreenFqn?.let { ScreenDocGraphBuilder.nodeId(it) }
+            val validCallerFqns = screensByFqn.keys + listOfNotNull(slice.externalRoot?.rootFqn)
             for (screen in slice.screens) {
                 val fromId = ScreenDocGraphBuilder.nodeId(screen.fqn)
                 if (screen.allowsGoBack || screen.returnsResult) {
@@ -112,13 +132,20 @@ object GraphvizRenderer {
                     val backLabel = formatReturnEdgeLabel(screen)
                     val edgeColor = if (screen.returnsResult) "#7a5ca8" else "#888888"
                     for (callerFqn in callers) {
-                        if (callerFqn in screensByFqn) {
+                        if (callerFqn in validCallerFqns) {
                             val callerId = ScreenDocGraphBuilder.nodeId(callerFqn)
                             appendLine("    $fromId -> $callerId [label=\"$backLabel\", style=dashed, color=\"$edgeColor\", fontcolor=\"#555555\"];")
                         }
                     }
                 }
                 if (screen.allowsGoRoot && rootId != null && screen.fqn != slice.rootScreenFqn) {
+                    appendLine("    $fromId -> $rootId [label=\"Root\", style=dotted, color=\"#888888\", fontcolor=\"#666666\"];")
+                }
+            }
+        } else if (slice.externalRoot != null && slice.externalRoot.incomingEdges.isEmpty() && rootId != null) {
+            for (screen in slice.screens) {
+                if (screen.allowsGoRoot) {
+                    val fromId = ScreenDocGraphBuilder.nodeId(screen.fqn)
                     appendLine("    $fromId -> $rootId [label=\"Root\", style=dotted, color=\"#888888\", fontcolor=\"#666666\"];")
                 }
             }

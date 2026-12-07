@@ -81,6 +81,18 @@ data class ExternalTarget(
     val isDocumented: Boolean,
 )
 
+/**
+ * Context for rendering the global root screen (e.g. `BMWMainMenu`) on a partition slice
+ * that doesn't directly belong to the root screen's own partition, whenever the root
+ * screen links forward into this slice or a screen in this slice declares `@AllowsGoRoot`.
+ */
+data class RootEntryContext(
+    val rootFqn: String,
+    val rootName: String,
+    val incomingEdges: List<NavigateEdge>,
+    val hasGoRootScreens: Boolean,
+)
+
 data class GraphSlice(
     val id: String,
     val title: String,
@@ -93,6 +105,11 @@ data class GraphSlice(
      * (either documented screens in another partition, or undocumented `NavigationNode`s).
      */
     val externalTargets: Map<String, ExternalTarget>,
+    /**
+     * Non-null when the global root screen lives outside [screens] yet links into this slice
+     * or receives `@AllowsGoRoot` jumps from it.
+     */
+    val externalRoot: RootEntryContext? = null,
 )
 
 data class ValidationReport(
@@ -147,7 +164,7 @@ object ScreenDocGraphBuilder {
             id = "all-screens",
             title = "All Screens",
             description = "Complete navigation graph across all @ScreenDoc-annotated screens",
-            rootFqn = rootFqn,
+            globalRootFqn = rootFqn,
             memberScreens = sortedScreens,
             allScreensByFqn = screensByFqn,
         )
@@ -163,7 +180,7 @@ object ScreenDocGraphBuilder {
                     id = "partition-${slugify(partition.name)}",
                     title = "Partition: ${partition.name}",
                     description = partition.description,
-                    rootFqn = rootFqn?.takeIf { fqn -> members.any { it.fqn == fqn } },
+                    globalRootFqn = rootFqn,
                     memberScreens = members,
                     allScreensByFqn = screensByFqn,
                 )
@@ -182,7 +199,7 @@ object ScreenDocGraphBuilder {
         id: String,
         title: String,
         description: String,
-        rootFqn: String?,
+        globalRootFqn: String?,
         memberScreens: List<ScreenNode>,
         allScreensByFqn: Map<String, ScreenNode>,
     ): GraphSlice {
@@ -207,13 +224,39 @@ object ScreenDocGraphBuilder {
                 )
             }
         }
+
+        val rootInSlice = globalRootFqn != null && globalRootFqn in memberFqns
+        val externalRoot = if (!rootInSlice && globalRootFqn != null) {
+            val rootScreen = allScreensByFqn[globalRootFqn]
+            if (rootScreen != null) {
+                val incomingFromRoot = rootScreen.navigatesTo.filter { it.targetFqn in memberFqns }
+                val hasGoRoot = memberScreens.any { it.allowsGoRoot }
+                if (incomingFromRoot.isNotEmpty() || hasGoRoot) {
+                    externalTargets.remove(globalRootFqn)
+                    RootEntryContext(
+                        rootFqn = globalRootFqn,
+                        rootName = rootScreen.screenName,
+                        incomingEdges = incomingFromRoot,
+                        hasGoRootScreens = hasGoRoot,
+                    )
+                } else null
+            } else null
+        } else null
+
+        val effectiveRootFqn = when {
+            rootInSlice -> globalRootFqn
+            externalRoot != null -> externalRoot.rootFqn
+            else -> null
+        }
+
         return GraphSlice(
             id = id,
             title = title,
             description = description,
-            rootScreenFqn = rootFqn,
+            rootScreenFqn = effectiveRootFqn,
             screens = memberScreens,
             externalTargets = externalTargets.toSortedMap(),
+            externalRoot = externalRoot,
         )
     }
 
