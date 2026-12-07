@@ -75,7 +75,11 @@ class MonthScreen @Inject constructor(
         get() = MonthScreen::class.java
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = {
-        Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
+        ) {
             MonthCalendar()
         }
     }
