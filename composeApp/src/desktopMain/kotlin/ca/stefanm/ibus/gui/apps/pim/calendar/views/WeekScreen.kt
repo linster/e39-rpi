@@ -24,6 +24,7 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.gui.pim.calendar.views.WeekScreen.WeekScreenParameters
 import ca.stefanm.ibus.gui.pim.calendar.views.editor.CalendarEventEditScreen
+import ca.stefanm.ibus.gui.pim.calendar.views.parts.calendarStatusMessage
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.TimeSlotBars
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.flow.map
@@ -97,6 +98,8 @@ class WeekScreen @Inject constructor(
         val events = remember(startDay.value, numberOfDays) {
             weekViewRepo.getAgendaViewEvents(startDay.value, numberOfDays)
         }.collectAsState(emptyList()).value
+        val status = remember { weekViewRepo.status() }.collectAsState(null).value
+        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary) }
 
         Column(Modifier
             .fillMaxSize()
@@ -119,6 +122,7 @@ class WeekScreen @Inject constructor(
                 },
                 startDay = startDay.value,
                 onStartDayChanged = { startDay.value = it },
+                statusBanner = statusBanner,
             )
         }
     }

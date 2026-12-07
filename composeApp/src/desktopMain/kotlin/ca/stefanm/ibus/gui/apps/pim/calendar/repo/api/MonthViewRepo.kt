@@ -12,6 +12,9 @@ import kotlin.time.Duration.Companion.milliseconds
 class MonthViewRepo @Inject constructor(
     private val remoteCalendarRepository: RemoteCalendarRepository,
 ) {
+    /** Bridge and Akonadi status for the month screen's banner (#19). */
+    fun status(): Flow<RemoteCalendarRepository.CalendarStatus> = remoteCalendarRepository.status()
+
     /**
      * The events on each day from [firstDay] to [lastDay] (inclusive, local
      * time); an event spanning several days is on each of them. Days without

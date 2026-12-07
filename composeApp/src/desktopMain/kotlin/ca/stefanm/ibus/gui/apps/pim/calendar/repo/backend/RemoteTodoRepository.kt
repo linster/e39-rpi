@@ -40,6 +40,9 @@ class RemoteTodoRepository @Inject constructor(
         val RETRY_INTERVAL: Duration = 10.seconds
     }
 
+    /** Bridge and Akonadi status for the to-do screen's banner (#19). */
+    fun status(): Flow<RemoteCalendarRepository.CalendarStatus> = calendarRepository.status()
+
     /** Not completed first, then by due date, priority, summary. Remember the flow in composables. */
     fun todos(includeCompleted: Boolean = false): Flow<List<TodoItem>> = channelFlow {
         val reloads = Channel<Unit>(Channel.CONFLATED)
@@ -54,6 +57,9 @@ class RemoteTodoRepository @Inject constructor(
                 send(client.listTodos(includeCompleted).map { it.toTodoItem() })
             } catch (e: PimBackendException) {
                 logger.w(TAG, "To-dos: ${e.message}")
+                if (e is PimBackendException.Unavailable) {
+                    calendarRepository.reportUnavailable(e.message ?: e.toString())
+                }
                 retry = launch {
                     delay(RETRY_INTERVAL)
                     backendChannel.resetConnectBackoff()

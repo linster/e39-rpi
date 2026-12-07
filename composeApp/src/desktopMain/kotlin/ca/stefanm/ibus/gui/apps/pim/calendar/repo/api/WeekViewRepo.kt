@@ -17,6 +17,9 @@ class WeekViewRepo @Inject constructor(
         const val TAG = "WeekViewRepo"
     }
 
+    /** Bridge and Akonadi status for the week screen's banner (#19). */
+    fun status(): Flow<RemoteCalendarRepository.CalendarStatus> = remoteCalendarRepository.status()
+
     /**
      * Events from the start of [startDay] to the start of [endDate] (local
      * time). Emits again when they change in the calendar (sync, edits on

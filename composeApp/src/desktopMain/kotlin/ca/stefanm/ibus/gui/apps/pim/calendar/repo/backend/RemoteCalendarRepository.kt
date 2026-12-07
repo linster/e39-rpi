@@ -67,8 +67,56 @@ class RemoteCalendarRepository @Inject constructor(
         val akonadiRunning: Boolean get() = akonadiState == AkonadiState.AKONADI_STATE_RUNNING.name
     }
 
+    /** Connection and Akonadi status for the calendar screens' banner (#19). */
+    data class CalendarStatus(
+        val connectionState: ConnectionState,
+        val summary: BridgeSummary? = null,
+    )
+
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Connecting)
     val connectionState: StateFlow<ConnectionState> = _connectionState.asStateFlow()
+
+    /** Called by sibling repos (e.g. to-dos) when a bridge call sees it unavailable. */
+    internal fun reportUnavailable(reason: String) {
+        val target = settingsRepository.settings.value.target
+        _connectionState.value = ConnectionState.Unavailable(target, reason)
+    }
+
+    /**
+     * Watches whether the bridge and Akonadi are available (and whether any
+     * calendars exist). Re-checks when settings or calendars change, when
+     * another call sees the bridge go away, and every [RETRY_INTERVAL] while
+     * unavailable or while Akonadi isn't running yet.
+     */
+    fun status(): Flow<CalendarStatus> = channelFlow {
+        val reloads = Channel<Unit>(Channel.CONFLATED)
+        launch { changeStream.changes.collect { if (it.hasReady() || it.hasCalendarsChanged()) reloads.send(Unit) } }
+        launch { settingsRepository.settings.drop(1).collect { reloads.send(Unit) } }
+        launch {
+            var wasUnavailable = connectionState.value is ConnectionState.Unavailable
+            connectionState.drop(1).collect { state ->
+                val nowUnavailable = state is ConnectionState.Unavailable
+                if (nowUnavailable && !wasUnavailable) reloads.send(Unit)
+                wasUnavailable = nowUnavailable
+            }
+        }
+        reloads.send(Unit)
+
+        var retry: Job? = null
+        for (reload in reloads) {
+            retry?.cancel()
+            val result = checkConnection()
+            val state = connectionState.value
+            val summary = result.getOrNull()
+            send(CalendarStatus(state, summary))
+            if (summary == null || !summary.akonadiRunning) {
+                retry = launch {
+                    delay(RETRY_INTERVAL)
+                    reloads.send(Unit)
+                }
+            }
+        }
+    }.flowOn(Dispatchers.IO)
 
     /**
      * Occurrences overlapping [[start], [end]), in the bridge's order (by

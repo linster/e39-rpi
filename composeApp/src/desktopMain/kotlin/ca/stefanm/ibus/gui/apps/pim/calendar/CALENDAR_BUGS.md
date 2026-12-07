@@ -94,10 +94,14 @@ More splitter bugs found and fixed alongside #14 (all tested in
   `views/MonthScreen.kt` compared `dayOfYear` only, so Nov 12 of next or
   last year (visible when scrolling months) was also drawn as today. It now
   compares the whole `LocalDate` (UI test: `uitest/tests/calendar/test_01_month_today.py`).
-- **The agenda can't scroll to 11 PM** (#94). At the bottom of the
-  scroll the 11 PM row is under the day chips (pinned to the layout's
-  bottom) and the status bar; an event at 23:00 is laid out but can't be
-  seen.
+- **The agenda can't scroll to 11 PM** (#94) — fixed.
+  `DayHeaderChip`s now sit in a fixed header row above the scrollable hours
+  (aligned with the day columns and never covering 11 PM), and
+  `AgendaCalendarLayout` scrolls using the measured hour-divider positions
+  (`slotTops`, clamped to `0..scrollState.maxValue`, re-applied when
+  `maxValue` changes, with `maxScrollableStartHour` avoiding dead clicks past
+  the bottom). Tested in `AgendaScrollTest` and
+  `uitest/tests/calendar/test_02_agenda_boxes.py`.
 - **The agenda's knob leaves ⏷ by itself while scrolling** (#95) — fixed.
   `CalendarEventBox` didn't set `.semantics { selected = isSelected }`, so
   `TestProbe`'s screenshot fallback matched `DayHeaderChip`'s white
@@ -111,12 +115,13 @@ More splitter bugs found and fixed alongside #14 (all tested in
 - **`TwoWeekScreen` is empty** (#18). Its `provideMainContent` has no content;
   Calendar's "Two Week" view shows a blank screen. It could be `WeekScreen`
   with 14 days, or removed from the view list.
-- **No error states on the calendar screens** (#19). When the bridge isn't
-  reachable or Akonadi isn't running, the week/month/to-do screens just show
-  no events. `RemoteCalendarRepository.connectionState` (and
-  `checkConnection()` for Akonadi's state) say why; Calendar → Setup and the
-  Calendar debug window already show it. A one-line banner on the screens
-  would do.
+- **No error states on the calendar screens** (#19) — fixed.
+  `RemoteCalendarRepository.status()` watches bridge availability, Akonadi's
+  state, and whether any calendars exist; `CalendarStatusBanner` shows a
+  one-line banner on `WeekScreen`, `MonthScreen`, and `TodoListScreen` when
+  the bridge is unreachable, Akonadi isn't running yet or is broken, or no
+  calendars have been added. Tested in `CalendarStatusBannerTest` and
+  `uitest/tests/calendar/test_05_status_banner.py`.
 
 ## Shared widgets (found in phase 4, also not changed)
 

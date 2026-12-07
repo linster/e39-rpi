@@ -1,12 +1,14 @@
 package ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.gui.pim.calendar.views.parts.CalendarStatusBanner
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.NorthButtonRowWithScroll
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
-import ca.stefanm.ibus.gui.pim.calendar.views.parts.NorthButtonRowWithScroll
 import ca.stefanm.ibus.lib.logging.Logger
 import com.kizitonwose.calendar.core.minusDays
 import com.kizitonwose.calendar.core.plusDays
@@ -37,6 +39,7 @@ fun AgendaScreen(
     onMenuClicked : () -> Unit = {},
     startDay : LocalDate? = null,
     onStartDayChanged : ((LocalDate) -> Unit)? = null,
+    statusBanner : String? = null,
 ) {
     val scope = rememberCoroutineScope()
 
@@ -63,6 +66,7 @@ fun AgendaScreen(
     var headerResetJob by remember { mutableStateOf<Job?>(null) }
 
     val startHour = remember { mutableStateOf(0) }
+    val maxStartHour = remember { mutableStateOf(23) }
 
     fun moveStartDay(next: LocalDate) {
         headerResetJob?.cancel()
@@ -74,7 +78,7 @@ fun AgendaScreen(
     }
 
     key(Unit) {
-        Column {
+        Column(Modifier.fillMaxSize()) {
             NorthButtonRowWithScroll(
                 knobState = knobState,
                 timePeriodLabel = agendaCalendarLayoutHeader.value,
@@ -86,19 +90,25 @@ fun AgendaScreen(
                 },
                 onMenuClicked = { onMenuClicked() },
                 onUpClicked = {
-                    startHour.value = (startHour.value - 1).coerceIn(0 until 23)
+                    startHour.value = (startHour.value - 1).coerceIn(0..maxStartHour.value)
                 },
                 onDownClicked = {
-                    startHour.value = (startHour.value + 1).coerceIn(0 until 23)
+                    startHour.value = (startHour.value + 1).coerceIn(0..maxStartHour.value)
                 }
             )
+            CalendarStatusBanner(statusBanner)
             AgendaCalendarLayout(
+                modifier = Modifier.weight(1f),
                 knobState = knobState,
                 numberOfDays = numberOfDays,
                 startDay = currentStartDay,
                 events = eventData,
                 startHour = startHour.value,
-                onScrollToHour = { hour -> startHour.value = hour.coerceIn(0 until 23) },
+                onScrollToHour = { hour -> startHour.value = hour.coerceIn(0..maxStartHour.value) },
+                onMaxStartHourChanged = { max ->
+                    maxStartHour.value = max
+                    if (startHour.value > max) startHour.value = max
+                },
                 onCalendarItemSelectedChange = { event ->
                     currentlySelectedEventLabel.value = "Event: ${event.headerText}, ${event.getBodyText()}"
                     headerResetJob?.cancel()

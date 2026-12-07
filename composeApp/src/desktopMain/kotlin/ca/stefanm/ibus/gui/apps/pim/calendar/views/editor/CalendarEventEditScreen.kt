@@ -218,6 +218,7 @@ class CalendarEventEditScreen @Inject constructor(
 
         val calendarDaysVisible = remember { mutableStateOf(3) }
         val calendarStartHour = remember { mutableStateOf(0) }
+        val calendarMaxStartHour = remember { mutableStateOf(23) }
 
         val initialPreviewStart = (if (isNewEvent && !isNewEventComplete.value) {
             today
@@ -322,10 +323,17 @@ class CalendarEventEditScreen @Inject constructor(
 
             calendarStartHour = calendarStartHour.value,
             onCalendarScrollUp = {
-                calendarStartHour.value = (calendarStartHour.value - 1).coerceIn(0 until 23)
+                calendarStartHour.value = (calendarStartHour.value - 1).coerceIn(0..calendarMaxStartHour.value)
             },
             onCalendarScrollDown = {
-                calendarStartHour.value = (calendarStartHour.value + 1).coerceIn(0 until 23)
+                calendarStartHour.value = (calendarStartHour.value + 1).coerceIn(0..calendarMaxStartHour.value)
+            },
+            onCalendarScrollToHour = { hour ->
+                calendarStartHour.value = hour.coerceIn(0..calendarMaxStartHour.value)
+            },
+            onCalendarMaxStartHourChanged = { max ->
+                calendarMaxStartHour.value = max
+                if (calendarStartHour.value > max) calendarStartHour.value = max
             },
 
             calendarDaysVisible = calendarDaysVisible.value,
@@ -549,6 +557,8 @@ class CalendarEventEditScreen @Inject constructor(
         onCalendarScrollRight : () -> Unit,
         onCalendarScrollUp : () -> Unit,
         onCalendarScrollDown : () -> Unit,
+        onCalendarScrollToHour : (Int) -> Unit = {},
+        onCalendarMaxStartHourChanged : (Int) -> Unit = {},
         calendarDaysVisible : Int,
         onCalendarDaysVisibleChanged : (Int) -> Unit,
     ) {
@@ -583,6 +593,8 @@ class CalendarEventEditScreen @Inject constructor(
                         startDay = calendarStartDate,
                         events = calendarEventList,
                         startHour = calendarStartHour,
+                        onScrollToHour = onCalendarScrollToHour,
+                        onMaxStartHourChanged = onCalendarMaxStartHourChanged,
                         onCalendarItemSelectedChange = {
                             singleLineHeaderPreview.value = "${it.headerText} ${it.getBodyText()}"
                             headerPreviewJob?.cancel()

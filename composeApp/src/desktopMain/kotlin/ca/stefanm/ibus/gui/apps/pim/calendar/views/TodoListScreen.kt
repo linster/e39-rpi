@@ -1,11 +1,15 @@
 package ca.stefanm.ibus.gui.pim.calendar.views
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.di.ApplicationModule
@@ -14,20 +18,24 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
+import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambda
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.Keyboard
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.CheckBoxMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
-import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreen
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.TodoItem
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.PimBackendException
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteTodoRepository
 import ca.stefanm.ibus.gui.pim.calendar.views.editor.TodoItemEditorScreen
+import ca.stefanm.ibus.gui.pim.calendar.views.parts.CalendarStatusBanner
+import ca.stefanm.ibus.gui.pim.calendar.views.parts.calendarStatusMessage
 import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.CoroutineScope
@@ -72,6 +80,8 @@ class TodoListScreen @Inject constructor(
         // Remembered: each call queries the PIM bridge and watches it for changes.
         val todos = remember(showCompleted.value) { todoRepository.todos(showCompleted.value) }
             .collectAsState(null).value
+        val status = remember { todoRepository.status() }.collectAsState(null).value
+        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary) }
         val scope = rememberCoroutineScope()
 
         val items: List<MenuItem> = buildList {
@@ -82,7 +92,8 @@ class TodoListScreen @Inject constructor(
                 onCheckChanged = { showCompleted.value = it }
             ))
             when {
-                todos == null -> add(TextMenuItem("Loading...", isSelectable = false, onClicked = {}))
+                todos == null && statusBanner == null -> add(TextMenuItem("Loading...", isSelectable = false, onClicked = {}))
+                todos == null -> Unit
                 todos.isEmpty() -> add(TextMenuItem("Nothing to do", isSelectable = false, onClicked = {}))
                 else -> todos.forEach { todo ->
                     add(CheckBoxMenuItem(
@@ -96,14 +107,26 @@ class TodoListScreen @Inject constructor(
             }
         }
 
-        // The number of entries changes as to-dos are added and completed;
-        // SmoothScroll allocates knob positions once, so rebuild it then.
-        key(items.size) {
-            SmoothScroll.MenuWindowSmoothScrollContext(TAG).OneColumnSmoothScreen(
-                header = "To-do List",
-                prependGoBackEntry = true,
-                items = items,
-            )
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
+        ) {
+            BmwSingleLineHeader("To-do List")
+            CalendarStatusBanner(statusBanner)
+            // The number of entries changes as to-dos are added and completed;
+            // SmoothScroll allocates knob positions once, so rebuild it then.
+            key(items.size) {
+                SmoothScroll.SmoothScroll(
+                    modifier = Modifier.fillMaxSize(),
+                    knobListenerService = knobListenerService,
+                    tag = TAG,
+                    logger = logger,
+                    prependGoBackEntry = true,
+                    navigationNodeTraverser = navigationNodeTraverser,
+                    items = items.map { it.toDynamicLambda() },
+                )
+            }
         }
     }
 
