@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.gui.pim.calendar.CalendarScreen
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.WeekViewRepo
 import ca.stefanm.ibus.gui.pim.calendar.views.editor.TodoItemEditorScreen
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaScreen
@@ -147,7 +148,8 @@ class WeekScreen @Inject constructor(
                     }),
                     TextMenuItem("Calendar Main Screen...", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
-                        navigationNodeTraverser.goBack()
+                        navigationNodeTraverser.cleanupBackStackDescendentsOf(CalendarScreen::class.java)
+                        navigationNodeTraverser.navigateToNode(CalendarScreen::class.java)
                     }),
                     TextMenuItem("Close Menu", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)

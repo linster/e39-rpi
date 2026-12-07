@@ -120,3 +120,13 @@ def test_two_week_grid_events_scroll_and_drill_down(hmi, calendar_bridge):
     hmi.select(r"^⏵$")
     hmi.expect_text(rf"^{re.escape(format_range(grid_start + datetime.timedelta(days=14), 28))}$")
     hmi.shot("two-week-next")
+
+    # Drill into a week from TwoWeekScreen, then use Menu -> Calendar Main Screen... to return
+    # directly to CalendarScreen (not back to TwoWeekScreen).
+    openers_next = [t for t in hmi.items() if re.match(r"^W\d+, ▸$", t.text)]
+    hmi.select(rf"^{re.escape(openers_next[0].text)}$")
+    hmi.wait_for_screen(WEEK)
+    hmi.select(r"^Menu$")
+    hmi.wait_for(lambda s: s.side_pane_open, "Week View menu")
+    hmi.select(r"^Calendar Main Screen\.\.\.$")
+    hmi.wait_for_screen("CalendarScreen")
