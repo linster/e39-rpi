@@ -1,0 +1,29 @@
+// Partition: Guidance
+// Screens shown when setting up or in a route guidance
+digraph "partition-guidance" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: Guidance", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen [label="GuidanceSetupScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen [label="InGuidanceSubScreen\n[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen [label="RouteTerminatedSubScreen\n[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    subgraph cluster_n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen {
+        label="SetupRouteSubScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen [label="SetupRouteSubScreen\n[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+        n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen__sub__v [label="v", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+    }
+    n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen [label="PoiSelectorScreen\n[↩ returns PoiSelectionResult: NothingSelected | PoiSelected]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="MapScreen\n(undocumented)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="Back to Map"];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen;
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="Select Start Location"];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="Select End Location"];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen [label="Select Start Location"];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen [label="Select End Location"];
+}

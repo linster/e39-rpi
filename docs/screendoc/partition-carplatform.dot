@@ -1,0 +1,29 @@
+// Partition: CarPlatform
+// All screens for configuring the Car Platform
+digraph "partition-carplatform" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: CarPlatform", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    subgraph cluster_n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen {
+        label="CarPlatformConfigScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen [label="CarPlatformConfigScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen__sub_serialPortPrompt [label="serialPortPrompt", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen__sub_restartCarPlatformPrompt [label="restartCarPlatformPrompt", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -> n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen__sub_serialPortPrompt;
+        n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -> n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen__sub_restartCarPlatformPrompt;
+    }
+    n_ca_stefanm_ibus_gui_generalSettings_CarServiceConfigScreen [label="CarServiceConfigScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_RelayToggleScreen [label="RelayToggleScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_menu_HmiLogViewerScreen [label="HmiLogViewerScreen"];
+
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen [label="PicoSettingsHomeScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+
+    n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -> n_ca_stefanm_ibus_gui_generalSettings_CarServiceConfigScreen [label="Screen to enable, disable, restart car services while running."];
+    n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -> n_ca_stefanm_ibus_gui_menu_HmiLogViewerScreen;
+    n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -> n_ca_stefanm_ibus_gui_generalSettings_RelayToggleScreen;
+    n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen;
+}

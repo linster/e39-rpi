@@ -1,0 +1,42 @@
+%% Partition: allPartitions
+%% A graph partition that contains all others.
+%% Mode: badges only (default)
+flowchart LR
+    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px
+    classDef resultScreen fill:#3a2d5c,stroke:#c4a8f0,color:#ffffff,stroke-width:2px
+    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px
+    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
+    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
+
+    subgraph n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen_group["CarPlatformConfigScreen"]
+        n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen["CarPlatformConfigScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen__sub_serialPortPrompt(["serialPortPrompt"]):::subScreen
+        n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen__sub_restartCarPlatformPrompt(["restartCarPlatformPrompt"]):::subScreen
+        n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen --> n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen__sub_serialPortPrompt
+        n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen --> n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen__sub_restartCarPlatformPrompt
+    end
+    n_ca_stefanm_ibus_gui_generalSettings_CarServiceConfigScreen["CarServiceConfigScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_generalSettings_RelayToggleScreen["RelayToggleScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen["GuidanceSetupScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen[["InGuidanceSubScreen<br/>[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen[["RouteTerminatedSubScreen<br/>[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]"]]:::resultScreen
+    subgraph n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen_group["SetupRouteSubScreen"]
+        n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen[["SetupRouteSubScreen<br/>[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]"]]:::resultScreen
+        n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen__sub__v(["v"]):::subScreen
+    end
+    n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen[["PoiSelectorScreen<br/>[↩ returns PoiSelectionResult: NothingSelected | PoiSelected]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_menu_HmiLogViewerScreen["HmiLogViewerScreen"]:::screen
+
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen["PicoSettingsHomeScreen<br/><i>(other partition)</i>"]:::external
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen["MapScreen<br/><i>(undocumented)</i>"]:::external
+
+    n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen -->|"Screen to enable, disable, restart car services while running."| n_ca_stefanm_ibus_gui_generalSettings_CarServiceConfigScreen
+    n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen --> n_ca_stefanm_ibus_gui_menu_HmiLogViewerScreen
+    n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen --> n_ca_stefanm_ibus_gui_generalSettings_RelayToggleScreen
+    n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen --> n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen -->|"Back to Map"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen --> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select Start Location"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select End Location"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select Start Location"| n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select End Location"| n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen
