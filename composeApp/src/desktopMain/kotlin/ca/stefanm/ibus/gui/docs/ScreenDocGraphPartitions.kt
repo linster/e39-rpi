@@ -22,35 +22,31 @@ annotation class BluetoothScreenDocPartition
 /*** Navigation Screen Partitions */
 
 @ScreenDoc.GraphPartition(
-    partitionName = "POI",
-    description = "Points of Interest management screens"
-)
-@BaseScreenDocPartition
-annotation class PoiScreenDocPartition
-
-
-@ScreenDoc.GraphPartition(
-    partitionName = "Map",
-    description = "Map Screens"
-)
-@BaseScreenDocPartition
-annotation class MapScreenDocPartition
-
-
-@PoiScreenDocPartition
-@MapScreenDocPartition
-@ScreenDoc.GraphPartition(
     partitionName = "Navigation",
-    description = "All screens related to navigation"
+    description = "All screens related to navigation (Map, POI, Guidance)"
 )
 @BaseScreenDocPartition
 annotation class NavigationScreenDocPartition
 
 @ScreenDoc.GraphPartition(
+    partitionName = "POI",
+    description = "Points of Interest management screens"
+)
+@NavigationScreenDocPartition
+annotation class PoiScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = "Map",
+    description = "Map, Places, and Map Settings screens"
+)
+@NavigationScreenDocPartition
+annotation class MapScreenDocPartition
+
+@ScreenDoc.GraphPartition(
     partitionName = "Guidance",
     description = "Screens shown when setting up or in a route guidance"
 )
-@BaseScreenDocPartition
+@NavigationScreenDocPartition
 annotation class GuidanceScreenDocPartition
 
 @ScreenDoc.GraphPartition(
@@ -68,10 +64,80 @@ annotation class CarPlatformScreenDocPartition
 annotation class MusicScreenDocPartition
 
 @ScreenDoc.GraphPartition(
+    partitionName = "PicoSettings",
+    description = "Raspberry Pi Pico video switcher and hardware configuration screens"
+)
+@BaseScreenDocPartition
+annotation class PicoSettingsScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = "Settings",
+    description = "General HMI settings screens (audio, display, clock, theme, about)"
+)
+@BaseScreenDocPartition
+annotation class SettingsScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = "Network",
+    description = "Network info and NetworkManager Wi-Fi / connection configuration screens"
+)
+@BaseScreenDocPartition
+annotation class NetworkScreenDocPartition
+
+@ScreenDoc.GraphPartition(
     partitionName = "MatrixChat",
     description = "Matrix chat client screens (rooms, messaging, members, setup, login)"
 )
 @BaseScreenDocPartition
 annotation class MatrixChatScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = "PIM",
+    description = "Personal Information Manager screens (Mail, Calendar, Contacts, Accounts)"
+)
+@BaseScreenDocPartition
+annotation class PimScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = "Mail",
+    description = "PIM Email screens (mailboxes, reading, composing, mail settings)"
+)
+@PimScreenDocPartition
+annotation class MailScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = "Calendar",
+    description = "PIM Calendar and Todo list screens"
+)
+@PimScreenDocPartition
+annotation class CalendarScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = "Contacts",
+    description = "PIM Contacts directory, editor, and picker screens"
+)
+@PimScreenDocPartition
+annotation class ContactsScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = "Apps",
+    description = "Media and utility apps (File Manager, Gallery, PDF Viewer, Video Player, Weather, Audio)"
+)
+@BaseScreenDocPartition
+annotation class AppsScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = "MainMenus",
+    description = "Top-level HMI launcher menus (BMWMainMenu and SnootPhoneMainMenu)"
+)
+@BaseScreenDocPartition
+annotation class MainMenusScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = "Debug",
+    description = "Developer and HMI debug/test screens"
+)
+@BaseScreenDocPartition
+annotation class DebugScreenDocPartition
 
 

@@ -5,188 +5,87 @@
 | Metric | Count |
 |---|---:|
 | Total concrete `NavigationNode` classes | 131 |
-| Documented with `@ScreenDoc` | 83 |
-| Result-returning screens (`NavigationNode<R>`) | 11 |
-| Undocumented `NavigationNode` classes | 48 |
-| `@ScreenDoc.SubScreen` panes | 16 |
-| `@ScreenDoc.GraphPartition` slices emitted | 4 (of 8 defined) |
-| Result-returning screens missing `@AllowsGoBack` | 1 |
-| Dead-end screens | 7 |
-| Unreachable screens from root (`BMWMainMenu`) | 56 |
-| `NavigateTo` targets missing `@ScreenDoc` | 9 |
-| Broken subscreen references | 1 |
-| Unreferenced `@SubScreen` functions | 1 |
+| Documented with `@ScreenDoc` | 131 |
+| Result-returning screens (`NavigationNode<R>`) | 18 |
+| Undocumented `NavigationNode` classes | 0 |
+| `@ScreenDoc.SubScreen` panes | 20 |
+| `@ScreenDoc.GraphPartition` slices emitted | 18 (of 18 defined) |
+| Result-returning screens missing `@AllowsGoBack` | 0 |
+| Dead-end screens | 1 |
+| Unreachable screens from root (`BMWMainMenu`) | 15 |
+| `NavigateTo` targets missing `@ScreenDoc` | 0 |
+| Broken subscreen references | 0 |
+| Unreferenced `@SubScreen` functions | 0 |
 | Duplicate `screenName` values | 0 |
 
 ## Generated Graphs
 
-- `all-screens.mmd` / `all-screens.dot` (83 screens)
-- `partition-allpartitions.mmd` / `partition-allpartitions.dot` (23 screens) — A graph partition that contains all others.
+- `all-screens.mmd` / `all-screens.dot` (131 screens)
+- `partition-allpartitions.mmd` / `partition-allpartitions.dot` (131 screens) — A graph partition that contains all others.
+- `partition-apps.mmd` / `partition-apps.dot` (16 screens) — Media and utility apps (File Manager, Gallery, PDF Viewer, Video Player, Weather, Audio)
+- `partition-bluetooth.mmd` / `partition-bluetooth.dot` (7 screens) — Screens for configuring Bluetooth Pairing to a phone.
+- `partition-calendar.mmd` / `partition-calendar.dot` (9 screens) — PIM Calendar and Todo list screens
 - `partition-carplatform.mmd` / `partition-carplatform.dot` (4 screens) — All screens for configuring the Car Platform
+- `partition-contacts.mmd` / `partition-contacts.dot` (4 screens) — PIM Contacts directory, editor, and picker screens
+- `partition-debug.mmd` / `partition-debug.dot` (19 screens) — Developer and HMI debug/test screens
 - `partition-guidance.mmd` / `partition-guidance.dot` (5 screens) — Screens shown when setting up or in a route guidance
+- `partition-mail.mmd` / `partition-mail.dot` (7 screens) — PIM Email screens (mailboxes, reading, composing, mail settings)
+- `partition-mainmenus.mmd` / `partition-mainmenus.dot` (3 screens) — Top-level HMI launcher menus (BMWMainMenu and SnootPhoneMainMenu)
+- `partition-map.mmd` / `partition-map.dot` (11 screens) — Map, Places, and Map Settings screens
 - `partition-matrixchat.mmd` / `partition-matrixchat.dot` (14 screens) — Matrix chat client screens (rooms, messaging, members, setup, login)
+- `partition-navigation.mmd` / `partition-navigation.dot` (18 screens) — All screens related to navigation (Map, POI, Guidance)
+- `partition-network.mmd` / `partition-network.dot` (6 screens) — Network info and NetworkManager Wi-Fi / connection configuration screens
+- `partition-picosettings.mmd` / `partition-picosettings.dot` (11 screens) — Raspberry Pi Pico video switcher and hardware configuration screens
+- `partition-pim.mmd` / `partition-pim.dot` (23 screens) — Personal Information Manager screens (Mail, Calendar, Contacts, Accounts)
+- `partition-poi.mmd` / `partition-poi.dot` (3 screens) — Points of Interest management screens
+- `partition-settings.mmd` / `partition-settings.dot` (10 screens) — General HMI settings screens (audio, display, clock, theme, about)
 
 ## Result-Returning Screens (`NavigationNode<R>`)
 
 | Screen | Return Type | Sealed Variants |
 |---|---|---|
 | `PdfPageSelectorScreen` | `PageSelectorResult` | `NoSelection`, `PageSelected` |
+| `VideoPlayerScreen` | `VideoPlayerScreenResult` | `ClosedDueToParameterError`, `ClosedWithoutPlayback`, `PlaybackCompleted` |
 | `MultiCityListEditorScreen` | `MultiCityListEditorScreen.Result` | `InsertionRequested`, `NewOrderRequested`, `NoChangesRequested` |
+| `BluetoothPinConfirmationScreen` | `PinConfirmationResult` | — |
+| `CurrentDeviceChooser` | `CurrentDeviceChooserResult` | `Cancelled`, `RequestViewDevice` |
+| `CurrentDeviceViewer` | `ViewResult` | `Cancelled`, `ConnectDevice`, `DisconnectDevice`, `ForgetDevice`, `SetDeviceForCarPlatform` |
+| `PairableDeviceChooser` | `PairableDeviceChooserResult` | `Cancelled`, `RequestPairToDevice` |
 | `PersonPickerScreen` | `PersonPickerResult` | `ChosenPerson`, `NoChoiceMade` |
 | `RoomSelectorScreen` | `RoomSelectorResult` | `DmSelected`, `NoSelection`, `RoomSelected` |
 | `LoginScreen` | `LoginScreenResult` | `Success` |
+| `OptionPromptTest` | `Boolean` | — |
 | `InGuidanceSubScreen` | `SubScreenResult` | `GO_BACK`, `STATE_CHANGED` |
 | `RouteTerminatedSubScreen` | `SubScreenResult` | `GO_BACK`, `STATE_CHANGED` |
 | `SetupRouteSubScreen` | `SubScreenResult` | `GO_BACK`, `STATE_CHANGED` |
+| `MapScreen` | `MapScreenResult` | `PointSelectedResult` |
 | `PoiSelectorScreen` | `PoiSelectionResult` | `NothingSelected`, `PoiSelected` |
 | `PromptSecretScreen` | `PromptSecretResult` | `Cancelled`, `SecretEntered` |
 | `ContactPickerScreen` | `ContactPickerScreen.Result` | `Picked` |
-
-## Result-Returning Screens Missing `@ScreenDoc.AllowsGoBack`
-
-- `RouteTerminatedSubScreen` (`NavigationNode<SubScreenResult>`)
-
-## Broken SubScreen References
-
-- `SetupRouteSubScreen` (`ca.stefanm.ibus.gui.map.guidance.setupScreens.SetupRouteSubScreen`): references unknown subscreen `openLocatonChooser`
-
-## Unreferenced `@ScreenDoc.SubScreen` Functions
-
-- `SetupRouteSubScreen` (`ca.stefanm.ibus.gui.map.guidance.setupScreens.SetupRouteSubScreen`): ` v` is never opened via `@OpensSubScreen` or `@NavigateToSubscreen`
-
-## `NavigateTo` Targets Without `@ScreenDoc`
-
-- `SettingsRootMenu` -> `ca.stefanm.ibus.gui.bluetoothPairing.BluetoothPairingMenu`
-- `SettingsRootMenu` -> `ca.stefanm.ibus.gui.map.settings.MapSettingsMainScreen`
-- `SettingsRootMenu` -> `ca.stefanm.ibus.gui.menu.widgets.themes.ThemeSelectorScreen`
-- `InGuidanceSubScreen` -> `ca.stefanm.ibus.gui.map.mapScreen.MapScreen`
-- `SetupRouteSubScreen` -> `ca.stefanm.ibus.gui.map.mapScreen.MapScreen`
-- `SetupRouteSubScreen` -> `ca.stefanm.ibus.gui.map.mapScreen.MapScreen`
-- `PlacesListScreen` -> `ca.stefanm.ibus.gui.map.mapScreen.MapScreen`
-- `PoiManagerScreen` -> `ca.stefanm.ibus.gui.map.poi.CreateOrEditPoiScreen`
-- `BMWMainMenu` -> `ca.stefanm.ibus.gui.map.mapScreen.MapScreen`
 
 ## Potential Dead-End Screens
 
 Screens with no `navigatesTo`, no `@AllowsGoBack`, and no `@AllowsGoRoot`:
 
-- `FileManagerScreen` (`ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen`)
-- `FilePaneDebugScreen` (`ca.stefanm.ibus.gui.apps.fileManager.impl.debug.screens.FilePaneDebugScreen`)
-- `RenameFileScreen` (`ca.stefanm.ibus.gui.apps.fileManager.impl.operation.RenameFileScreen`)
 - `WeatherAppHomeScreen` (`ca.stefanm.ibus.gui.apps.weather.WeatherAppHomeScreen`)
-- `WeatherAppSettingsScreen` (`ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherAppSettingsScreen`)
-- `HmiLogViewerScreen` (`ca.stefanm.ibus.gui.menu.HmiLogViewerScreen`)
-- `SnootPhoneMainMenu` (`ca.stefanm.ibus.gui.menu.SnootPhoneMainMenu`)
 
-## `NavigationNode` Classes Missing `@ScreenDoc` (48)
-
-- `ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerSettingsScreen`
-- `ca.stefanm.ibus.gui.apps.fileManager.impl.operation.DeleteFileScreen`
-- `ca.stefanm.ibus.gui.apps.fileManager.impl.operation.MultiStepOperationProgressScreen`
-- `ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen`
-- `ca.stefanm.ibus.gui.apps.gallery.SlideShowAppHomeScreen`
-- `ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen`
-- `ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen`
-- `ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen`
-- `ca.stefanm.ibus.gui.bluetoothPairing.BluetoothPairingMenu`
-- `ca.stefanm.ibus.gui.bluetoothPairing.ui.BluetoothPinConfirmationScreen`
-- `ca.stefanm.ibus.gui.bluetoothPairing.ui.BtEmptyMenu`
-- `ca.stefanm.ibus.gui.bluetoothPairing.ui.CurrentDeviceChooser`
-- `ca.stefanm.ibus.gui.bluetoothPairing.ui.CurrentDeviceViewer`
-- `ca.stefanm.ibus.gui.bluetoothPairing.ui.MainBtMenu`
-- `ca.stefanm.ibus.gui.bluetoothPairing.ui.PairableDeviceChooser`
-- `ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiKeyboard`
-- `ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiMenuTest`
-- `ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiMenuTestOneColumn`
-- `ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiMenuTestTwoColumn`
-- `ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiRoot`
-- `ca.stefanm.ibus.gui.debug.hmiScreens.OptionPromptTest`
-- `ca.stefanm.ibus.gui.debug.hmiScreens.SmoothGridScrollTest`
-- `ca.stefanm.ibus.gui.debug.hmiScreens.SmoothScrollTest`
-- `ca.stefanm.ibus.gui.debug.hmiScreens.SmoothScrollToolbarTest`
-- `ca.stefanm.ibus.gui.generalSettings.pico.AlwaysTurnOnRpiOnStartupSettingsScreen`
-- `ca.stefanm.ibus.gui.generalSettings.pico.AlwaysTurnScreenOnIbusActivitySettingsScreen`
-- `ca.stefanm.ibus.gui.generalSettings.pico.AspectRatioSettingsScreen`
-- `ca.stefanm.ibus.gui.generalSettings.pico.IBusLogLevelSettingsScreen`
-- `ca.stefanm.ibus.gui.generalSettings.pico.IBusLogOutputEnabledSettingsScreen`
-- `ca.stefanm.ibus.gui.generalSettings.pico.PrintfLogLevelSettingsScreen`
-- `ca.stefanm.ibus.gui.generalSettings.pico.ScanProgramOnBootSettingsScreen`
-- `ca.stefanm.ibus.gui.generalSettings.pico.SendBMBTEncodingPacketOnBootupSettingsScreen`
-- `ca.stefanm.ibus.gui.generalSettings.pico.VideoEncodingSettingsScreen`
-- `ca.stefanm.ibus.gui.generalSettings.pico.VideoSourceOnBootSettingsScreen`
-- `ca.stefanm.ibus.gui.map.mapScreen.MapScreen`
-- `ca.stefanm.ibus.gui.map.poi.CreateOrEditPoiScreen`
-- `ca.stefanm.ibus.gui.map.settings.MapCenterSettingsScreen`
-- `ca.stefanm.ibus.gui.map.settings.MapSettingsMainScreen`
-- `ca.stefanm.ibus.gui.map.settings.MapTileDownloaderScreen`
-- `ca.stefanm.ibus.gui.map.settings.MapTileSourceScreen`
-- `ca.stefanm.ibus.gui.map.settings.MapsBackendSettingsScreen`
-- `ca.stefanm.ibus.gui.menu.ComposeDebugMenu`
-- `ca.stefanm.ibus.gui.menu.widgets.themes.ThemeSelectorScreen`
-- `ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.FilterConnectionsListForDevicesUseCaseDebugScreen`
-- `ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.GetConnectionListUseCaseDebugScreen`
-- `ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.GetConnectionsForApsUseCaseDebugScreen`
-- `ca.stefanm.ibus.gui.networkSetup.debug.ui.NetworkManagerDebugLaunchpad`
-- `ca.stefanm.ibus.gui.pim.calendar.setup.views.CalendarSetupRootScreen`
-
-## Screens Unreachable From Root (56)
+## Screens Unreachable From Root (15)
 
 Often means the parent menu's `@ScreenDoc(navigatesTo = [...])` hasn't been updated yet:
 
-- `FileManagerScreen` (`ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen`)
 - `FilePaneDebugScreen` (`ca.stefanm.ibus.gui.apps.fileManager.impl.debug.screens.FilePaneDebugScreen`)
-- `PermissionsModifierScreen` (`ca.stefanm.ibus.gui.apps.fileManager.impl.operation.PermissionsModifierScreen`)
-- `RenameFileScreen` (`ca.stefanm.ibus.gui.apps.fileManager.impl.operation.RenameFileScreen`)
-- `PdfPageSelectorScreen` (`ca.stefanm.ibus.gui.apps.pdfViewer.impl.PdfPageSelectorScreen`)
-- `WeatherAppHomeScreen` (`ca.stefanm.ibus.gui.apps.weather.WeatherAppHomeScreen`)
-- `MultiCityListEditorScreen` (`ca.stefanm.ibus.gui.apps.weather.impl.views.MultiCityListEditorScreen`)
-- `WeatherAppSettingsScreen` (`ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherAppSettingsScreen`)
-- `NowPlayingMenu` (`ca.stefanm.ibus.gui.audio.NowPlayingMenu`)
 - `CreateRoomScreen` (`ca.stefanm.ibus.gui.chat.screens.chat.CreateRoomScreen`)
 - `PersonPickerScreen` (`ca.stefanm.ibus.gui.chat.screens.chat.PersonPickerScreen`)
-- `GriffinPowermateConfigScreen` (`ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen`)
-- `GuidanceSetupScreen` (`ca.stefanm.ibus.gui.map.guidance.setupScreens.GuidanceSetupScreen`)
-- `InGuidanceSubScreen` (`ca.stefanm.ibus.gui.map.guidance.setupScreens.InGuidanceSubScreen`)
-- `RouteTerminatedSubScreen` (`ca.stefanm.ibus.gui.map.guidance.setupScreens.RouteTerminatedSubScreen`)
-- `SetupRouteSubScreen` (`ca.stefanm.ibus.gui.map.guidance.setupScreens.SetupRouteSubScreen`)
-- `PlacesListScreen` (`ca.stefanm.ibus.gui.map.places.PlacesListScreen`)
-- `PlacesNearbyScreen` (`ca.stefanm.ibus.gui.map.places.PlacesNearbyScreen`)
-- `PoiManagerScreen` (`ca.stefanm.ibus.gui.map.poi.PoiManagerScreen`)
-- `PoiSelectorScreen` (`ca.stefanm.ibus.gui.map.poi.PoiSelectorScreen`)
-- `GpsSettingsScreen` (`ca.stefanm.ibus.gui.map.settings.GpsSettingsScreen`)
-- `GuidanceInstructionSettingsScreen` (`ca.stefanm.ibus.gui.map.settings.GuidanceInstructionSettingsScreen`)
-- `MapFollowGpsSettingsScreen` (`ca.stefanm.ibus.gui.map.settings.MapFollowGpsSettingsScreen`)
+- `DebugHmiKeyboard` (`ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiKeyboard`)
+- `DebugHmiMenuTest` (`ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiMenuTest`)
+- `DebugHmiMenuTestOneColumn` (`ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiMenuTestOneColumn`)
+- `DebugHmiMenuTestTwoColumn` (`ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiMenuTestTwoColumn`)
+- `DebugHmiRoot` (`ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiRoot`)
+- `OptionPromptTest` (`ca.stefanm.ibus.gui.debug.hmiScreens.OptionPromptTest`)
+- `SmoothGridScrollTest` (`ca.stefanm.ibus.gui.debug.hmiScreens.SmoothGridScrollTest`)
+- `SmoothScrollTest` (`ca.stefanm.ibus.gui.debug.hmiScreens.SmoothScrollTest`)
+- `SmoothScrollToolbarTest` (`ca.stefanm.ibus.gui.debug.hmiScreens.SmoothScrollToolbarTest`)
+- `ComposeDebugMenu` (`ca.stefanm.ibus.gui.menu.ComposeDebugMenu`)
 - `EmptyMenu` (`ca.stefanm.ibus.gui.menu.EmptyMenu`)
-- `SnootPhoneMainMenu` (`ca.stefanm.ibus.gui.menu.SnootPhoneMainMenu`)
-- `NetworkSetupMenu` (`ca.stefanm.ibus.gui.networkSetup.NetworkSetupMenu`)
-- `ActivateConnectionScreen` (`ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.ActivateConnectionScreen`)
-- `PromptSecretScreen` (`ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.PromptSecretScreen`)
-- `GetActiveConnectionsUseCaseDebugScreen` (`ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.GetActiveConnectionsUseCaseDebugScreen`)
-- `GetConnectionsUseCaseDebugScreen` (`ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.GetConnectionsUseCaseDebugScreen`)
-- `GetDevicesUseCaseDebugScreen` (`ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.GetDevicesUseCaseDebugScreen`)
-- `DummyConnectionListScreen` (`ca.stefanm.ibus.gui.networkSetup.debug.ui.DummyConnectionListScreen`)
-- `EditConnectionScreen` (`ca.stefanm.ibus.gui.networkSetup.editConnection.screens.EditConnectionScreen`)
-- `SetHostnameScreen` (`ca.stefanm.ibus.gui.networkSetup.ui.SetHostnameScreen`)
-- `AddMailAccountScreen` (`ca.stefanm.ibus.gui.pim.accounts.views.AddMailAccountScreen`)
-- `PhoneLoginScreen` (`ca.stefanm.ibus.gui.pim.accounts.views.PhoneLoginScreen`)
-- `PimAccountsScreen` (`ca.stefanm.ibus.gui.pim.accounts.views.PimAccountsScreen`)
-- `CalendarScreen` (`ca.stefanm.ibus.gui.pim.calendar.CalendarScreen`)
-- `AddCalDavAccountScreen` (`ca.stefanm.ibus.gui.pim.calendar.setup.views.AddCalDavAccountScreen`)
-- `MonthScreen` (`ca.stefanm.ibus.gui.pim.calendar.views.MonthScreen`)
-- `TodoListScreen` (`ca.stefanm.ibus.gui.pim.calendar.views.TodoListScreen`)
 - `TwoWeekScreen` (`ca.stefanm.ibus.gui.pim.calendar.views.TwoWeekScreen`)
-- `WeekScreen` (`ca.stefanm.ibus.gui.pim.calendar.views.WeekScreen`)
-- `CalendarEventEditScreen` (`ca.stefanm.ibus.gui.pim.calendar.views.editor.CalendarEventEditScreen`)
-- `TodoItemEditorScreen` (`ca.stefanm.ibus.gui.pim.calendar.views.editor.TodoItemEditorScreen`)
-- `ContactPickerScreen` (`ca.stefanm.ibus.gui.pim.contacts.picker.ContactPickerScreen`)
-- `ContactDetailsScreen` (`ca.stefanm.ibus.gui.pim.contacts.views.ContactDetailsScreen`)
-- `ContactEditScreen` (`ca.stefanm.ibus.gui.pim.contacts.views.ContactEditScreen`)
-- `ContactsScreen` (`ca.stefanm.ibus.gui.pim.contacts.views.ContactsScreen`)
-- `MailComposeScreen` (`ca.stefanm.ibus.gui.pim.email.views.MailComposeScreen`)
-- `MailScreen` (`ca.stefanm.ibus.gui.pim.email.views.MailScreen`)
-- `MessageListScreen` (`ca.stefanm.ibus.gui.pim.email.views.MessageListScreen`)
-- `MessageReaderScreen` (`ca.stefanm.ibus.gui.pim.email.views.MessageReaderScreen`)
-- `MailMuteScreen` (`ca.stefanm.ibus.gui.pim.email.views.settings.MailMuteScreen`)
-- `MailSettingsScreen` (`ca.stefanm.ibus.gui.pim.email.views.settings.MailSettingsScreen`)
-- `QuickRepliesScreen` (`ca.stefanm.ibus.gui.pim.email.views.settings.QuickRepliesScreen`)
 

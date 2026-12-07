@@ -3,6 +3,7 @@ package ca.stefanm.ibus.gui.menu
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.MainMenusScreenDocPartition
 import ca.stefanm.ibus.gui.map.poi.CreateOrEditPoiScreen
 import ca.stefanm.ibus.gui.map.poi.PoiManagerScreen
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
@@ -20,11 +21,12 @@ import javax.inject.Inject
 //that the root menu that needs one works well.
 @ScreenDoc(
     screenName = "EmptyMenu",
-    description = "The GUI entrypoint. Immediately goe to BMWMainMenu",
+    description = "The GUI entrypoint. Immediately goes to BMWMainMenu",
     navigatesTo = [
-        ScreenDoc.NavigateTo(BMWMainMenu::class)
+        ScreenDoc.NavigateTo(BMWMainMenu::class, linkDescription = "Auto-redirect on launch")
     ]
 )
+@MainMenusScreenDocPartition
 @AutoDiscover
 class EmptyMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser

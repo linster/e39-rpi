@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.menu.Notification
@@ -39,6 +40,7 @@ import javax.inject.Inject
     ]
 )
 @ScreenDoc.AllowsGoBack
+@SettingsScreenDocPartition
 @AutoDiscover
 class AudioSettingsScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -132,6 +134,7 @@ class AudioSettingsScreen @Inject constructor(
             "set the volume with the knob, mute, or make it the default output."
 )
 @ScreenDoc.AllowsGoBack
+@SettingsScreenDocPartition
 @AutoDiscover
 class AudioOutputsScreen @Inject constructor(
     private val modalMenuService: ModalMenuService,

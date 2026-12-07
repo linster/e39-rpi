@@ -14,16 +14,20 @@ digraph "partition-guidance" {
         style="rounded,dashed";
         color="#79b5dc";
         n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen [label="SetupRouteSubScreen\n[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
-        n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen__sub__v [label="v", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen__sub_openLocationChooser [label="openLocationChooser", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen__sub_openLocationChooser;
     }
     n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen [label="PoiSelectorScreen\n[↩ returns PoiSelectionResult: NothingSelected | PoiSelected]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
 
-    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="MapScreen\n(undocumented)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="MapScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen [label="PlacesNearbyScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
 
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen [label="Setting up / ready"];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen [label="In guidance"];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen [label="Terminated"];
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="Back to Map"];
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen;
-    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="Select Start Location"];
-    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="Select End Location"];
-    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen [label="Select Start Location"];
-    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen [label="Select End Location"];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="Select Start / End on Map"];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen [label="Select Start / End from POIs"];
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -> n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen [label="Select from POI Search"];
 }

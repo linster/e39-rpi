@@ -15,7 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import ca.stefanm.ibus.gui.apps.gallery.impl.ImageViewerToolbars
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -36,6 +38,13 @@ import javax.inject.Inject
 import javax.inject.Named
 import kotlin.time.Duration
 
+@ScreenDoc(
+    screenName = "ImageViewerScreen",
+    description = "Displays a single image or slideshow image with zoom controls and metadata",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@AppsScreenDocPartition
 @AutoDiscover
 class ImageViewerScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

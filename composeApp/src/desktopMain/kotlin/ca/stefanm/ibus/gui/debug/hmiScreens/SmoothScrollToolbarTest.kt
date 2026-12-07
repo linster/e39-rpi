@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -27,6 +29,13 @@ import ca.stefanm.ibus.lib.logging.Logger
 import javax.inject.Inject
 import javax.inject.Named
 
+@ScreenDoc(
+    screenName = "SmoothScrollToolbarTest",
+    description = "Debug test screen exercising smooth-scrolling menus with a toolbar",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class SmoothScrollToolbarTest @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

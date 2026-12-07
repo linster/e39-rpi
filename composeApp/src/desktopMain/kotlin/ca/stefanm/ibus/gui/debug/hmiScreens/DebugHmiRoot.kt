@@ -6,7 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.debug.hmiScreens.SmoothScrollToolbarTest
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -22,6 +24,18 @@ import ca.stefanm.ibus.lib.logging.Logger
 import javax.inject.Inject
 import javax.inject.Named
 
+@ScreenDoc(
+    screenName = "DebugHmiRoot",
+    description = "Root menu for HMI widget and scroll-test debug screens",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(DebugHmiMenuTest::class, linkDescription = "DebugHmiMenuTests"),
+        ScreenDoc.NavigateTo(SmoothScrollTest::class, linkDescription = "Smooth Scroll test"),
+        ScreenDoc.NavigateTo(SmoothGridScrollTest::class, linkDescription = "Smooth Grid Scroll test"),
+        ScreenDoc.NavigateTo(SmoothScrollToolbarTest::class, linkDescription = "Smooth Scroll Toolbar test"),
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @ApplicationScope
 @Stable
 @AutoDiscover

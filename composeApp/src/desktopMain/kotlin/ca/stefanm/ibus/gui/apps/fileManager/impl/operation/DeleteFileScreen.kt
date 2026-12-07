@@ -4,7 +4,9 @@ import androidx.compose.runtime.Composable
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerSettingsScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.settings.FileManagerSettings
 import ca.stefanm.ibus.gui.apps.fileManager.impl.settings.FileManagerSettingsOverridesRepo
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -23,6 +25,13 @@ import javax.inject.Inject
 import javax.inject.Named
 
 
+@ScreenDoc(
+    screenName = "DeleteFileScreen",
+    description = "Confirms and deletes a selected file or directory from the filesystem",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@AppsScreenDocPartition
 @AutoDiscover
 class DeleteFileScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

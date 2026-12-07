@@ -15,7 +15,9 @@ import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.GetConn
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.GetConnectionsForApsUseCaseDebugScreen
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.GetConnectionsUseCaseDebugScreen
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.GetDevicesUseCaseDebugScreen
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -29,6 +31,21 @@ import ca.stefanm.ibus.lib.logging.Logger
 import javax.inject.Inject
 import javax.inject.Named
 
+@ScreenDoc(
+    screenName = "NetworkManagerDebugLaunchpad",
+    description = "Debug launchpad listing NetworkManager DBus use-case inspection screens",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(GetActiveConnectionsUseCaseDebugScreen::class, linkDescription = "Active Connections"),
+        ScreenDoc.NavigateTo(GetConnectionsUseCaseDebugScreen::class, linkDescription = "Connections"),
+        ScreenDoc.NavigateTo(GetDevicesUseCaseDebugScreen::class, linkDescription = "Devices"),
+        ScreenDoc.NavigateTo(GetConnectionsForApsUseCaseDebugScreen::class, linkDescription = "Connections for APs"),
+        ScreenDoc.NavigateTo(FilterConnectionsListForDevicesUseCaseDebugScreen::class, linkDescription = "Filtered Connections"),
+        ScreenDoc.NavigateTo(GetConnectionListUseCaseDebugScreen::class, linkDescription = "Connection List"),
+        ScreenDoc.NavigateTo(DummyConnectionListScreen::class, linkDescription = "Dummy Connection List"),
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class NetworkManagerDebugLaunchpad @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

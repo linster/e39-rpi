@@ -11,7 +11,9 @@ import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.prereq.devices.p
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.prereq.devices.populate.GetConnectionsForDeviceUseCase
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.prereq.connections.get.all.GetConnectionsUseCase
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.prereq.devices.get.all.GetDevicesUseCase
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -23,6 +25,13 @@ import ca.stefanm.ibus.lib.logging.Logger
 import javax.inject.Inject
 import javax.inject.Named
 
+@ScreenDoc(
+    screenName = "FilterConnectionsListForDevicesUseCaseDebugScreen",
+    description = "Debug screen showing filtered NetworkManager connections per device",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class FilterConnectionsListForDevicesUseCaseDebugScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

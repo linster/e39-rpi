@@ -1,0 +1,59 @@
+// Partition: PIM
+// Personal Information Manager screens (Mail, Calendar, Contacts, Accounts)
+digraph "partition-pim" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: PIM", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    n_ca_stefanm_ibus_gui_pim_accounts_views_AddMailAccountScreen [label="AddMailAccountScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_accounts_views_PhoneLoginScreen [label="PhoneLoginScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen [label="PimAccountsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen [label="CalendarScreen\n[↩ Back] [⌂ Root]"];
+    n_ca_stefanm_ibus_gui_pim_calendar_setup_views_AddCalDavAccountScreen [label="AddCalDavAccountScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen [label="CalendarSetupRootScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_MonthScreen [label="MonthScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_TodoListScreen [label="TodoListScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_TwoWeekScreen [label="TwoWeekScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen [label="WeekScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_editor_CalendarEventEditScreen [label="CalendarEventEditScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen [label="TodoItemEditorScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen [label="ContactPickerScreen\n[↩ returns ContactPickerScreen.Result: Picked]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen [label="ContactDetailsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen [label="ContactEditScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen [label="ContactsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen [label="MailComposeScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_email_views_MailScreen [label="MailScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_email_views_MessageListScreen [label="MessageListScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_email_views_MessageReaderScreen [label="MessageReaderScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_email_views_settings_MailMuteScreen [label="MailMuteScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_email_views_settings_MailSettingsScreen [label="MailSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_email_views_settings_QuickRepliesScreen [label="QuickRepliesScreen\n[↩ Back]"];
+
+    n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen -> n_ca_stefanm_ibus_gui_pim_accounts_views_AddMailAccountScreen;
+    n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen -> n_ca_stefanm_ibus_gui_pim_calendar_setup_views_AddCalDavAccountScreen;
+    n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen -> n_ca_stefanm_ibus_gui_pim_accounts_views_PhoneLoginScreen;
+    n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_MonthScreen [label="Month view"];
+    n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen [label="1 / 3 / 5 Day view"];
+    n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_TodoListScreen [label="Todo list"];
+    n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_editor_CalendarEventEditScreen [label="New Event"];
+    n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -> n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen [label="Calendar Setup"];
+    n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen -> n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen [label="Accounts"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_TodoListScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen [label="Create / edit to-do"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_editor_CalendarEventEditScreen [label="Create / edit event"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen [label="New to-do"];
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen -> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen;
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen;
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen;
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen;
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen;
+    n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen -> n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen;
+    n_ca_stefanm_ibus_gui_pim_email_views_MailScreen -> n_ca_stefanm_ibus_gui_pim_email_views_MessageListScreen;
+    n_ca_stefanm_ibus_gui_pim_email_views_MailScreen -> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen;
+    n_ca_stefanm_ibus_gui_pim_email_views_MailScreen -> n_ca_stefanm_ibus_gui_pim_email_views_settings_MailSettingsScreen;
+    n_ca_stefanm_ibus_gui_pim_email_views_MessageListScreen -> n_ca_stefanm_ibus_gui_pim_email_views_MessageReaderScreen;
+    n_ca_stefanm_ibus_gui_pim_email_views_MessageReaderScreen -> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen;
+    n_ca_stefanm_ibus_gui_pim_email_views_settings_MailSettingsScreen -> n_ca_stefanm_ibus_gui_pim_email_views_settings_MailMuteScreen;
+    n_ca_stefanm_ibus_gui_pim_email_views_settings_MailSettingsScreen -> n_ca_stefanm_ibus_gui_pim_email_views_settings_QuickRepliesScreen;
+    n_ca_stefanm_ibus_gui_pim_email_views_settings_MailSettingsScreen -> n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen;
+}

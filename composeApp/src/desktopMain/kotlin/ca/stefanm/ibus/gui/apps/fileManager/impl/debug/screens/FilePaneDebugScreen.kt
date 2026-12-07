@@ -5,6 +5,7 @@ import ca.stefanm.ibus.gui.apps.fileManager.impl.views.parts.FileSidebar
 import ca.stefanm.ibus.gui.apps.fileManager.impl.views.parts.FolderSidebar
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -25,6 +26,8 @@ import javax.inject.Named
     screenName = "FilePaneDebugScreen",
     description = "A screen for debugging the file panes"
 )
+@ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class FilePaneDebugScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

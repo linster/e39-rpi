@@ -1,0 +1,22 @@
+%% Partition: Contacts
+%% PIM Contacts directory, editor, and picker screens
+%% Mode: badges only (default)
+flowchart LR
+    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px
+    classDef resultScreen fill:#3a2d5c,stroke:#c4a8f0,color:#ffffff,stroke-width:2px
+    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px
+    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
+    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
+
+    n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen[["ContactPickerScreen<br/>[↩ returns ContactPickerScreen.Result: Picked]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen["ContactDetailsScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen["ContactEditScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen["ContactsScreen<br/>[↩ Back]"]:::screen
+
+    n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen["MailComposeScreen<br/><i>(other partition)</i>"]:::external
+
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen --> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen --> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen --> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen --> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen --> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen

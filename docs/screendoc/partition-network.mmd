@@ -1,0 +1,25 @@
+%% Partition: Network
+%% Network info and NetworkManager Wi-Fi / connection configuration screens
+%% Mode: badges only (default)
+flowchart LR
+    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px
+    classDef resultScreen fill:#3a2d5c,stroke:#c4a8f0,color:#ffffff,stroke-width:2px
+    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px
+    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
+    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
+
+    n_ca_stefanm_ibus_gui_networkInfo_NetworkInfoScreen["NetworkInfoScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu["NetworkSetupMenu<br/>[⌂ Root]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_ActivateConnectionScreen["ActivateConnectionScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_PromptSecretScreen[["PromptSecretScreen<br/>[↩ returns PromptSecretResult: Cancelled | SecretEntered]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_networkSetup_editConnection_screens_EditConnectionScreen["EditConnectionScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_ui_SetHostnameScreen["SetHostnameScreen<br/>[↩ Back]"]:::screen
+
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad["NetworkManagerDebugLaunchpad<br/><i>(other partition)</i>"]:::external
+
+    n_ca_stefanm_ibus_gui_networkInfo_NetworkInfoScreen -->|"Network Setup"| n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -->|"Edit a connection"| n_ca_stefanm_ibus_gui_networkSetup_editConnection_screens_EditConnectionScreen
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -->|"Activate a connection"| n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_ActivateConnectionScreen
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -->|"Set system hostname"| n_ca_stefanm_ibus_gui_networkSetup_ui_SetHostnameScreen
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -->|"Debug"| n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_ActivateConnectionScreen -->|"Enter Wi-Fi password"| n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_PromptSecretScreen

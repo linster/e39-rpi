@@ -20,6 +20,7 @@ import ca.stefanm.ibus.gui.pim.calendar.views.parts.calendarStatusMessage
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.CalendarScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
@@ -56,6 +57,7 @@ import kotlin.time.Clock
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@CalendarScreenDocPartition
 @AutoDiscover
 class MonthScreen @Inject constructor(
     private val logger: Logger,

@@ -1,0 +1,58 @@
+// Partition: Map
+// Map, Places, and Map Settings screens
+digraph "partition-map" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: Map", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    subgraph cluster_n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen {
+        label="MapScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="MapScreen\n[↩ returns MapScreenResult: PointSelectedResult] [⌂ Root]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_modifyViewMenu [label="modifyViewMenu\n[× Close parent]", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_guidanceMenu [label="guidanceMenu", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_poiOverlayMenu [label="poiOverlayMenu", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_selectablePoiSideMenu [label="selectablePoiSideMenu", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_modifyViewMenu;
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_guidanceMenu;
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_poiOverlayMenu;
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_selectablePoiSideMenu;
+    }
+    subgraph cluster_n_ca_stefanm_ibus_gui_map_places_PlacesListScreen {
+        label="PlacesListScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_map_places_PlacesListScreen [label="PlacesListScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_map_places_PlacesListScreen__sub_placePane [label="placePane", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_map_places_PlacesListScreen -> n_ca_stefanm_ibus_gui_map_places_PlacesListScreen__sub_placePane;
+    }
+    n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen [label="PlacesNearbyScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_map_settings_GpsSettingsScreen [label="GpsSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_map_settings_GuidanceInstructionSettingsScreen [label="GuidanceInstructionSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_map_settings_MapCenterSettingsScreen [label="MapCenterSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_map_settings_MapFollowGpsSettingsScreen [label="MapFollowGpsSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen [label="MapSettingsMainScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_map_settings_MapTileDownloaderScreen [label="MapTileDownloaderScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_map_settings_MapTileSourceScreen [label="MapTileSourceScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_map_settings_MapsBackendSettingsScreen [label="MapsBackendSettingsScreen\n[↩ Back]"];
+
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen [label="GuidanceSetupScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen [label="PoiManagerScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen [label="Guidance Setup"];
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -> n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen [label="Manage POIs"];
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -> n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen [label="Places Nearby"];
+    n_ca_stefanm_ibus_gui_map_places_PlacesListScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen;
+    n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen -> n_ca_stefanm_ibus_gui_map_places_PlacesListScreen;
+    n_ca_stefanm_ibus_gui_map_settings_MapCenterSettingsScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="Pick Default Center..."];
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -> n_ca_stefanm_ibus_gui_map_settings_MapTileSourceScreen [label="Map Tile Source"];
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -> n_ca_stefanm_ibus_gui_map_settings_MapTileDownloaderScreen [label="Download Map Tiles"];
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -> n_ca_stefanm_ibus_gui_map_settings_MapCenterSettingsScreen [label="Set Default Center"];
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -> n_ca_stefanm_ibus_gui_map_settings_MapFollowGpsSettingsScreen [label="Follow GPS"];
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -> n_ca_stefanm_ibus_gui_map_settings_GpsSettingsScreen [label="GPS"];
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -> n_ca_stefanm_ibus_gui_map_settings_MapsBackendSettingsScreen [label="Maps Backend"];
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -> n_ca_stefanm_ibus_gui_map_settings_GuidanceInstructionSettingsScreen [label="Guidance Instructions"];
+    n_ca_stefanm_ibus_gui_map_settings_MapTileDownloaderScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="Pick download center"];
+}

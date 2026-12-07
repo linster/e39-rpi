@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.MailScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -59,6 +60,7 @@ import javax.inject.Inject
     ]
 )
 @ScreenDoc.AllowsGoBack
+@MailScreenDocPartition
 @AutoDiscover
 class MailComposeScreen @Inject constructor(
     private val logger: Logger,

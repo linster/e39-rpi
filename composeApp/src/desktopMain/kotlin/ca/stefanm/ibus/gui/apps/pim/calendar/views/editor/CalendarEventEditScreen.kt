@@ -15,6 +15,7 @@ import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaCalendarEventDa
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaCalendarLayout
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.CalendarScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.di.ApplicationComponent
 import ca.stefanm.ibus.di.ApplicationModule
@@ -65,6 +66,7 @@ import kotlin.time.Duration.Companion.seconds
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@CalendarScreenDocPartition
 @AutoDiscover
 class CalendarEventEditScreen @Inject constructor(
     private val logger: Logger,

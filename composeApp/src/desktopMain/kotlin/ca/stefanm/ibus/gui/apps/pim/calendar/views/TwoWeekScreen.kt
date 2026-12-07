@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.CalendarScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -94,6 +95,7 @@ internal data class TwoWeekDayCellModel(
     ]
 )
 @ScreenDoc.AllowsGoBack
+@CalendarScreenDocPartition
 @AutoDiscover
 class TwoWeekScreen @Inject constructor(
     private val logger: Logger,

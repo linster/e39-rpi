@@ -2,7 +2,9 @@ package ca.stefanm.ibus.gui.menu.widgets.themes
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -13,6 +15,13 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import javax.inject.Inject
 
+@ScreenDoc(
+    screenName = "ThemeSelectorScreen",
+    description = "Selects the active HMI color theme from built-in and custom theme files",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@SettingsScreenDocPartition
 @AutoDiscover
 class ThemeSelectorScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

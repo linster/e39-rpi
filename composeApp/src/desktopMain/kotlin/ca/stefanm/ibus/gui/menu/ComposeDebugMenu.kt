@@ -5,7 +5,9 @@ import androidx.compose.material.Button
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.unit.IntOffset
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiRoot
 import ca.stefanm.ibus.gui.bluetoothPairing.BluetoothPairingMenu
@@ -20,6 +22,15 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.lib.logging.Logger
 import javax.inject.Inject
 
+@ScreenDoc(
+    screenName = "ComposeDebugMenu",
+    description = "Developer debug screen to test Compose buttons, modals, Bluetooth pairing, and HMI test screens",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(BluetoothPairingMenu::class, linkDescription = "Go to bt"),
+        ScreenDoc.NavigateTo(DebugHmiRoot::class, linkDescription = "Debug 2 with passed in listener"),
+    ]
+)
+@DebugScreenDocPartition
 @ApplicationScope
 @AutoDiscover
 class ComposeDebugMenu @Inject constructor(

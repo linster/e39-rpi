@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.PimScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
@@ -63,6 +64,7 @@ import javax.inject.Inject
     ]
 )
 @ScreenDoc.AllowsGoBack
+@PimScreenDocPartition
 @AutoDiscover
 class PimAccountsScreen @Inject constructor(
     private val logger: Logger,

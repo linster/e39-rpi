@@ -9,7 +9,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.BluetoothScreenDocPartition
 import ca.stefanm.ibus.gui.bluetoothPairing.stateMachine.PairingManager
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -23,6 +25,13 @@ fun NavigationNodeTraverser.requestPinConfirmation(params : BluetoothPinConfirma
     this.navigateToNodeWithParameters(BluetoothPinConfirmationScreen::class.java, params)
 }
 
+@ScreenDoc(
+    screenName = "BluetoothPinConfirmationScreen",
+    description = "Yes/No prompt displaying a Bluetooth pairing PIN for user confirmation",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@BluetoothScreenDocPartition
 @AutoDiscover
 class BluetoothPinConfirmationScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

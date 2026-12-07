@@ -14,7 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.CalendarScreenDocPartition
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -40,6 +42,15 @@ import javax.inject.Inject
  * Akonadi behind it are running, and which calendars it has; the accounts
  * the calendars come from are on the shared accounts screen (PimAccountsScreen).
  */
+@ScreenDoc(
+    screenName = "CalendarSetupRootScreen",
+    description = "Configures the PIM bridge backend host/port, checks Akonadi/calendar status, and links to PIM Accounts",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(PimAccountsScreen::class, linkDescription = "Accounts")
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@CalendarScreenDocPartition
 @AutoDiscover
 class CalendarSetupRootScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

@@ -1,0 +1,24 @@
+// Partition: Network
+// Network info and NetworkManager Wi-Fi / connection configuration screens
+digraph "partition-network" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: Network", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    n_ca_stefanm_ibus_gui_networkInfo_NetworkInfoScreen [label="NetworkInfoScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu [label="NetworkSetupMenu\n[⌂ Root]"];
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_ActivateConnectionScreen [label="ActivateConnectionScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_PromptSecretScreen [label="PromptSecretScreen\n[↩ returns PromptSecretResult: Cancelled | SecretEntered]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_networkSetup_editConnection_screens_EditConnectionScreen [label="EditConnectionScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_networkSetup_ui_SetHostnameScreen [label="SetHostnameScreen\n[↩ Back]"];
+
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad [label="NetworkManagerDebugLaunchpad\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+
+    n_ca_stefanm_ibus_gui_networkInfo_NetworkInfoScreen -> n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu [label="Network Setup"];
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -> n_ca_stefanm_ibus_gui_networkSetup_editConnection_screens_EditConnectionScreen [label="Edit a connection"];
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -> n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_ActivateConnectionScreen [label="Activate a connection"];
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -> n_ca_stefanm_ibus_gui_networkSetup_ui_SetHostnameScreen [label="Set system hostname"];
+    n_ca_stefanm_ibus_gui_networkSetup_NetworkSetupMenu -> n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad [label="Debug"];
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_ActivateConnectionScreen -> n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_PromptSecretScreen [label="Enter Wi-Fi password"];
+}

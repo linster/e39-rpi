@@ -10,7 +10,9 @@ import androidx.compose.runtime.remember
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.settings.FileManagerSettings
 import ca.stefanm.ibus.gui.apps.fileManager.impl.settings.FileManagerSettingsOverridesRepo
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -38,6 +40,15 @@ import kotlin.time.Clock
 import kotlin.time.Instant
 import kotlin.time.TimeMark
 
+@ScreenDoc(
+    screenName = "FileManagerSettingsScreen",
+    description = "Configures File Manager defaults (home directory, filesystem modification permissions, hidden files)",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "Pick default folder")
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@AppsScreenDocPartition
 @AutoDiscover
 class FileManagerSettingsScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

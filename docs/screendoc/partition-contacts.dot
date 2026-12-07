@@ -1,0 +1,21 @@
+// Partition: Contacts
+// PIM Contacts directory, editor, and picker screens
+digraph "partition-contacts" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: Contacts", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    n_ca_stefanm_ibus_gui_pim_contacts_picker_ContactPickerScreen [label="ContactPickerScreen\n[↩ returns ContactPickerScreen.Result: Picked]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen [label="ContactDetailsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen [label="ContactEditScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen [label="ContactsScreen\n[↩ Back]"];
+
+    n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen [label="MailComposeScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen -> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen;
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen;
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen;
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen;
+    n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactEditScreen;
+}

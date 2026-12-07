@@ -34,6 +34,7 @@ import kotlin.math.E
     screenName = "HmiLogViewerScreen",
     description = "Views the logger output onto the screen."
 )
+@ScreenDoc.AllowsGoBack
 @CarPlatformScreenDocPartition
 @AutoDiscover
 @ApplicationScope

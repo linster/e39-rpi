@@ -3,6 +3,7 @@ package ca.stefanm.ibus.gui.apps.weather
 import androidx.compose.runtime.Composable
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -14,8 +15,9 @@ import javax.inject.Named
 
 @ScreenDoc(
     screenName = "WeatherAppHomeScreen",
-    description = "Home screen for the weather app"
+    description = "Home screen for the weather app (WIP)"
 )
+@AppsScreenDocPartition
 @AutoDiscover
 class WeatherAppHomeScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

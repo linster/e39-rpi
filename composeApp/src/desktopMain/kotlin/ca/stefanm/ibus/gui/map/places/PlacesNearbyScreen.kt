@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MapScreenDocPartition
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.di.ApplicationScope
@@ -34,6 +35,7 @@ import javax.inject.Inject
     ]
 )
 @ScreenDoc.AllowsGoBack
+@MapScreenDocPartition
 @AutoDiscover
 @ApplicationScope
 class PlacesNearbyScreen @Inject constructor(

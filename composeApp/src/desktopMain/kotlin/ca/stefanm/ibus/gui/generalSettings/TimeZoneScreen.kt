@@ -7,6 +7,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -38,6 +39,7 @@ import javax.inject.Inject
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@SettingsScreenDocPartition
 @AutoDiscover
 class TimeZoneScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

@@ -10,7 +10,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshots.SnapshotStateList
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreenCustomViews
@@ -48,6 +50,15 @@ import kotlin.time.Instant
 
 //After the multi step operation is built up with the builder,
 //Navigate here to see it's progress
+@ScreenDoc(
+    screenName = "MultiStepOperationProgressScreen",
+    description = "Executes and displays progress for multi-step file operations (copy/move)",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "Return to File Manager")
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@AppsScreenDocPartition
 @AutoDiscover
 class MultiStepOperationProgressScreen @Inject internal constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

@@ -3,6 +3,7 @@ package ca.stefanm.ibus.gui.apps.fileManager.impl.operation
 import androidx.compose.runtime.Composable
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -20,6 +21,7 @@ import javax.inject.Named
     description = "A screen that shows the permissions for a file and lets the user modify them",
 )
 @ScreenDoc.AllowsGoBack
+@AppsScreenDocPartition
 @AutoDiscover
 class PermissionsModifierScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

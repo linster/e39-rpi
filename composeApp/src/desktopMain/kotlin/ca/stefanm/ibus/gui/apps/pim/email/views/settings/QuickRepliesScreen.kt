@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.MailScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -28,6 +29,7 @@ import javax.inject.Inject
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@MailScreenDocPartition
 @AutoDiscover
 class QuickRepliesScreen @Inject constructor(
     private val settings: MailSettingsRepository,

@@ -6,6 +6,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.ContactsScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -44,6 +45,7 @@ import javax.inject.Inject
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@ContactsScreenDocPartition
 @AutoDiscover
 class ContactPickerScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

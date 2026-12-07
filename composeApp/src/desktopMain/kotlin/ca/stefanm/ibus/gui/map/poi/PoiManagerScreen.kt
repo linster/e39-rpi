@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.IntOffset
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.PoiScreenDocPartition
 import ca.stefanm.ibus.gui.map.widget.MapScale
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -24,12 +25,14 @@ import javax.inject.Inject
     screenName = "PoiManagerScreen",
     description = "List, Create, Edit, Delete, NavigateTo all the POIs.",
     navigatesTo = [
-        ScreenDoc.NavigateTo(CreateOrEditPoiScreen::class)
+        ScreenDoc.NavigateTo(CreateOrEditPoiScreen::class, linkDescription = "Create / Edit POI"),
+        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "View on map"),
     ]
 )
 
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("viewPoi")
+@PoiScreenDocPartition
 @AutoDiscover
 class PoiManagerScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

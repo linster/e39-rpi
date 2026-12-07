@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.MailScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.Notification
@@ -61,6 +62,7 @@ import javax.inject.Named
     ]
 )
 @ScreenDoc.AllowsGoBack
+@MailScreenDocPartition
 @AutoDiscover
 class MessageListScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

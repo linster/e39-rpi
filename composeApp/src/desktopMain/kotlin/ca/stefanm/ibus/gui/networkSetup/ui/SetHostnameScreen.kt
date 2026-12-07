@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.NetworkScreenDocPartition
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -45,6 +46,7 @@ import javax.inject.Inject
     description = "Set the system hostname"
 )
 @ScreenDoc.AllowsGoBack
+@NetworkScreenDocPartition
 @AutoDiscover
 class SetHostnameScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

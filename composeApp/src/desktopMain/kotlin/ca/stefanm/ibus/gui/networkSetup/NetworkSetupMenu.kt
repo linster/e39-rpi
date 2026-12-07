@@ -12,6 +12,7 @@ import ca.stefanm.ibus.gui.networkSetup.ui.SetHostnameScreen
 import ca.stefanm.ibus.gui.networkSetup.editConnection.screens.EditConnectionScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.NetworkScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -23,9 +24,16 @@ import javax.inject.Inject
 
 @ScreenDoc(
     screenName = "NetworkSetupMenu",
-    description = "The root menu for the network-manager based setup"
+    description = "The root menu for the network-manager based setup",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(EditConnectionScreen::class, linkDescription = "Edit a connection"),
+        ScreenDoc.NavigateTo(ActivateConnectionScreen::class, linkDescription = "Activate a connection"),
+        ScreenDoc.NavigateTo(SetHostnameScreen::class, linkDescription = "Set system hostname"),
+        ScreenDoc.NavigateTo(NetworkManagerDebugLaunchpad::class, linkDescription = "Debug"),
+    ]
 )
 @ScreenDoc.AllowsGoRoot
+@NetworkScreenDocPartition
 @AutoDiscover
 class NetworkSetupMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

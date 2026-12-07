@@ -14,6 +14,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
@@ -40,6 +41,7 @@ import javax.inject.Inject
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("introductionScreen")
 @ScreenDoc.OpensSubScreen("brightnessTestingScreen")
+@SettingsScreenDocPartition
 @AutoDiscover
 class BrightnessCompensationScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

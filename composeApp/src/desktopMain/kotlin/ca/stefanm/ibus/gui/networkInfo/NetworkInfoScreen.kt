@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.networkSetup.NetworkSetupMenu
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.NetworkScreenDocPartition
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -26,9 +27,13 @@ import javax.inject.Inject
 
 @ScreenDoc(
     screenName = "NetworkInfoScreen",
-    description = "Shows the current IP Address of the Rpi so the user can SSH in"
+    description = "Shows the current IP Address of the Rpi so the user can SSH in",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(NetworkSetupMenu::class, linkDescription = "Network Setup")
+    ]
 )
 @ScreenDoc.AllowsGoBack
+@NetworkScreenDocPartition
 @AutoDiscover
 class NetworkInfoScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

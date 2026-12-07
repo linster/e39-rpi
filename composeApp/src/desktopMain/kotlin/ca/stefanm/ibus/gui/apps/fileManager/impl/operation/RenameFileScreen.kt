@@ -8,6 +8,7 @@ import ca.stefanm.ibus.gui.apps.fileManager.impl.settings.FileManagerSettings
 import ca.stefanm.ibus.gui.apps.fileManager.impl.settings.FileManagerSettingsOverridesRepo
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.menu.Notification
@@ -36,8 +37,14 @@ import javax.inject.Named
 
 @ScreenDoc(
     screenName = "RenameFileScreen",
-    description = "A screen that prompts the user to rename a file"
+    description = "A screen that prompts the user to rename a file",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "After rename")
+    ]
 )
+@ScreenDoc.AllowsGoBack
+@ScreenDoc.AllowsGoRoot
+@AppsScreenDocPartition
 @AutoDiscover
 class RenameFileScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

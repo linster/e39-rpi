@@ -1,0 +1,44 @@
+// Partition: Apps
+// Media and utility apps (File Manager, Gallery, PDF Viewer, Video Player, Weather, Audio)
+digraph "partition-apps" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: Apps", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="FileManagerScreen\n[↩ Back] [⌂ Root]"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_FileManagerSettingsScreen [label="FileManagerSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_DeleteFileScreen [label="DeleteFileScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_MultiStepOperationProgressScreen [label="MultiStepOperationProgressScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_PermissionsModifierScreen [label="PermissionsModifierScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_RenameFileScreen [label="RenameFileScreen\n[↩ Back] [⌂ Root]"];
+    n_ca_stefanm_ibus_gui_apps_gallery_ImageViewerScreen [label="ImageViewerScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen [label="SlideShowAppHomeScreen\n[⌂ Root]"];
+    n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen [label="PdfViewerScreen\n[⌂ Root]"];
+    n_ca_stefanm_ibus_gui_apps_pdfViewer_impl_PdfPageSelectorScreen [label="PdfPageSelectorScreen\n[↩ returns PageSelectorResult: NoSelection | PageSelected]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen [label="VideoPlayerAppHomeScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen [label="VideoPlayerScreen\n[↩ returns VideoPlayerScreenResult: ClosedDueToParameterError | ClosedWithoutPlayback | PlaybackCompleted] [⌂ Root]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_apps_weather_WeatherAppHomeScreen [label="WeatherAppHomeScreen"];
+    n_ca_stefanm_ibus_gui_apps_weather_impl_views_MultiCityListEditorScreen [label="MultiCityListEditorScreen\n[↩ returns MultiCityListEditorScreen.Result: InsertionRequested | NewOrderRequested | NoChangesRequested]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen [label="WeatherAppSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu [label="NowPlayingMenu\n[↩ Back]"];
+
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_DeleteFileScreen [label="Delete"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_RenameFileScreen [label="Rename"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_PermissionsModifierScreen [label="Permissions"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_MultiStepOperationProgressScreen [label="Copy / Move progress"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -> n_ca_stefanm_ibus_gui_apps_gallery_ImageViewerScreen [label="Open image"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -> n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen [label="Open PDF"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -> n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen [label="Open video"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_FileManagerSettingsScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="Pick default folder"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_MultiStepOperationProgressScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="Return to File Manager"];
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_RenameFileScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="After rename"];
+    n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="Pick slideshow folder"];
+    n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_gallery_ImageViewerScreen [label="Show image slide"];
+    n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen [label="Play video slide"];
+    n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="Open PDF file"];
+    n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen -> n_ca_stefanm_ibus_gui_apps_pdfViewer_impl_PdfPageSelectorScreen [label="Jump to page"];
+    n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="Open File Picker"];
+    n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen [label="Play selected video"];
+    n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen -> n_ca_stefanm_ibus_gui_apps_weather_impl_views_MultiCityListEditorScreen [label="Re-order Multi-City List"];
+}

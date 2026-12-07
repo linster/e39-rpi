@@ -13,15 +13,19 @@ flowchart LR
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen[["RouteTerminatedSubScreen<br/>[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]"]]:::resultScreen
     subgraph n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen_group["SetupRouteSubScreen"]
         n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen[["SetupRouteSubScreen<br/>[↩ returns SubScreenResult: GO_BACK | STATE_CHANGED]"]]:::resultScreen
-        n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen__sub__v(["v"]):::subScreen
+        n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen__sub_openLocationChooser(["openLocationChooser"]):::subScreen
+        n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen --> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen__sub_openLocationChooser
     end
     n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen[["PoiSelectorScreen<br/>[↩ returns PoiSelectionResult: NothingSelected | PoiSelected]"]]:::resultScreen
 
-    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen["MapScreen<br/><i>(undocumented)</i>"]:::external
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen["MapScreen<br/><i>(other partition)</i>"]:::external
+    n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen["PlacesNearbyScreen<br/><i>(other partition)</i>"]:::external
 
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -->|"Setting up / ready"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -->|"In guidance"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen -->|"Terminated"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_InGuidanceSubScreen -->|"Back to Map"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
     n_ca_stefanm_ibus_gui_map_guidance_setupScreens_RouteTerminatedSubScreen --> n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen
-    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select Start Location"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
-    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select End Location"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
-    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select Start Location"| n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen
-    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select End Location"| n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select Start / End on Map"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select Start / End from POIs"| n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_SetupRouteSubScreen -->|"Select from POI Search"| n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen

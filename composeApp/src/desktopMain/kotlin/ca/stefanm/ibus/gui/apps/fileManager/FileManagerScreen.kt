@@ -46,6 +46,10 @@ import ca.stefanm.ibus.gui.apps.fileManager.impl.views.parts.PreviewProvider
 import ca.stefanm.ibus.gui.apps.fileManager.impl.views.parts.ToolbarViews
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
+import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
+import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.fileManager.impl.settings.FileManagerSettings
 import ca.stefanm.ibus.gui.apps.fileManager.impl.settings.FileManagerSettingsOverridesRepo
@@ -71,8 +75,20 @@ import javax.inject.Named
 
 @ScreenDoc(
     screenName = "FileManagerScreen",
-    description = "The main screen for the file manager app."
+    description = "The main screen for the file manager app (also used as file/folder picker by other apps).",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(DeleteFileScreen::class, linkDescription = "Delete"),
+        ScreenDoc.NavigateTo(RenameFileScreen::class, linkDescription = "Rename"),
+        ScreenDoc.NavigateTo(PermissionsModifierScreen::class, linkDescription = "Permissions"),
+        ScreenDoc.NavigateTo(MultiStepOperationProgressScreen::class, linkDescription = "Copy / Move progress"),
+        ScreenDoc.NavigateTo(ImageViewerScreen::class, linkDescription = "Open image"),
+        ScreenDoc.NavigateTo(PdfViewerScreen::class, linkDescription = "Open PDF"),
+        ScreenDoc.NavigateTo(VideoPlayerScreen::class, linkDescription = "Open video"),
+    ]
 )
+@ScreenDoc.AllowsGoBack
+@ScreenDoc.AllowsGoRoot
+@AppsScreenDocPartition
 @AutoDiscover
 class FileManagerScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

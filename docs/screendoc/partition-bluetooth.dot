@@ -1,0 +1,23 @@
+// Partition: Bluetooth
+// Screens for configuring Bluetooth Pairing to a phone.
+digraph "partition-bluetooth" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: Bluetooth", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu [label="BluetoothPairingMenu"];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BluetoothPinConfirmationScreen [label="BluetoothPinConfirmationScreen\n[↩ returns PinConfirmationResult]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BtEmptyMenu [label="BtEmptyMenu"];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceChooser [label="CurrentDeviceChooser\n[↩ returns CurrentDeviceChooserResult: Cancelled | RequestViewDevice]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceViewer [label="CurrentDeviceViewer\n[↩ returns ViewResult: Cancelled | ConnectDevice | DisconnectDevice | ForgetDevice | SetDeviceForCarPlatform]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu [label="MainBtMenu\n[⌂ Root]"];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_PairableDeviceChooser [label="PairableDeviceChooser\n[↩ returns PairableDeviceChooserResult: Cancelled | RequestPairToDevice]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+
+    n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BtEmptyMenu [label="Initial load"];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BtEmptyMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu [label="PairingManager init"];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceChooser -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceViewer [label="Inspect device"];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceChooser [label="View Connected Devices"];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_PairableDeviceChooser [label="Pair New Device"];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_ui_PairableDeviceChooser -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BluetoothPinConfirmationScreen [label="Confirm pairing PIN"];
+}

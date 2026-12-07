@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MapScreenDocPartition
 import ca.stefanm.ibus.gui.map.repo.MapsBackendSettings
 import ca.stefanm.ibus.gui.map.repo.MapsBackendSettingsRepository
 import ca.stefanm.ibus.gui.map.repo.RemotePoiRepository
@@ -28,6 +30,13 @@ import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import javax.inject.Inject
 
 /** Host and port of the maps backend (POIs, routes), and whether it's reachable. */
+@ScreenDoc(
+    screenName = "MapsBackendSettingsScreen",
+    description = "Configures the host and port of the e39-rpi-maps backend server and displays connection status",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@MapScreenDocPartition
 @AutoDiscover
 class MapsBackendSettingsScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

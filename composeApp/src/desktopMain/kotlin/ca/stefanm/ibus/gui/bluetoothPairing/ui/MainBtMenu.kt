@@ -2,7 +2,9 @@ package ca.stefanm.ibus.gui.bluetoothPairing.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.BluetoothScreenDocPartition
 import ca.stefanm.ibus.car.platform.ConfigurablePlatform
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration
 import ca.stefanm.ibus.gui.bluetoothPairing.stateMachine.PairingManager
@@ -18,6 +20,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import javax.inject.Inject
 
+@ScreenDoc(
+    screenName = "MainBtMenu",
+    description = "Bluetooth main menu showing current BMBT paired phone and actions to inspect or pair devices",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(CurrentDeviceChooser::class, linkDescription = "View Connected Devices"),
+        ScreenDoc.NavigateTo(PairableDeviceChooser::class, linkDescription = "Pair New Device"),
+    ]
+)
+@ScreenDoc.AllowsGoRoot
+@BluetoothScreenDocPartition
 @AutoDiscover
 class MainBtMenu @Inject constructor(
     private val pairingManager: PairingManager,

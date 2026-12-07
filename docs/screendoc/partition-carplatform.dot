@@ -18,7 +18,7 @@ digraph "partition-carplatform" {
     }
     n_ca_stefanm_ibus_gui_generalSettings_CarServiceConfigScreen [label="CarServiceConfigScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_generalSettings_RelayToggleScreen [label="RelayToggleScreen\n[↩ Back]"];
-    n_ca_stefanm_ibus_gui_menu_HmiLogViewerScreen [label="HmiLogViewerScreen"];
+    n_ca_stefanm_ibus_gui_menu_HmiLogViewerScreen [label="HmiLogViewerScreen\n[↩ Back]"];
 
     n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen [label="PicoSettingsHomeScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
 

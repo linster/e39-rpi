@@ -20,6 +20,7 @@ import ca.stefanm.ibus.gui.networkSetup.activateConnection.ui.connectionList.Con
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.ui.connectionList.Throbbers
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.NetworkScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -55,9 +56,13 @@ import kotlin.time.Duration.Companion.seconds
 
 @ScreenDoc(
     screenName = "ActivateConnectionScreen",
-    description = "Allows a connection to be activated and deactivated."
+    description = "Allows a connection to be activated and deactivated.",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(PromptSecretScreen::class, linkDescription = "Enter Wi-Fi password")
+    ]
 )
 @ScreenDoc.AllowsGoBack
+@NetworkScreenDocPartition
 @AutoDiscover
 class ActivateConnectionScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)
