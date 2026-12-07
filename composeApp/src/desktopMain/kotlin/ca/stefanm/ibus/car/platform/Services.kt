@@ -23,6 +23,7 @@ abstract class LongRunningService constructor(
     override var jobToJoin : Job? = null
 
     override fun onCreate() {
+        if (jobToJoin?.isActive == true) return
         jobToJoin = coroutineScope.launch(parsingDispatcher) {
             doWork()
         }
