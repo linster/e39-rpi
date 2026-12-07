@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -25,6 +26,7 @@ import ca.stefanm.ibus.gui.menu.MenuWindow
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
@@ -503,6 +505,112 @@ object SmoothScroll {
                 )
             )
 
+        }
+    }
+
+    /**
+     * A scrollable grid with explicit [columnWeights] per row (e.g. a narrow
+     * first column followed by 7 equal day columns). Each row is
+     * [rowHeightFraction] of the viewport height, and turning the knob onto an
+     * off-screen row scrolls it into view. Safe to place below a toolbar
+     * sharing the same [knobState].
+     */
+    @Composable
+    fun GridScroll(
+        modifier: Modifier = Modifier,
+        knobState: KnobObserverBuilderState,
+        tag: String? = null,
+        logger: Logger,
+        @FloatRange(0.0, 1.0)
+        rowHeightFraction: Float,
+        columnWeights: List<Float>,
+        items: List<@Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit>,
+    ) {
+        if (items.isEmpty() || columnWeights.isEmpty()) {
+            return
+        }
+
+        val scrollState = rememberScrollState(0)
+        val childIndexToPixelsFromTop = remember { mutableMapOf<Int, Int>() }
+        val childIndexToHeight = remember { mutableMapOf<Int, Int>() }
+
+        val scrollbarWidth = 14.dp.halveIfNotPixelDoubled()
+        val scrollbarGap = 4.dp.halveIfNotPixelDoubled()
+
+        BoxWithConstraints(modifier = modifier) {
+            val viewPortHeight = maxHeight
+            val gridWidth = (maxWidth - scrollbarWidth - scrollbarGap).coerceAtLeast(1.dp)
+            val rowHeight = (viewPortHeight.value * rowHeightFraction).dp
+            val totalWeight = columnWeights.sum()
+            val colCount = columnWeights.size
+
+            SubcomposeLayout(
+                modifier = Modifier
+                    .padding(end = scrollbarWidth + scrollbarGap)
+                    .verticalScroll(state = scrollState, enabled = true)
+            ) { constraints ->
+                val measurables = items.flatMapIndexed { index, item ->
+                    val col = index % colCount
+                    val cellWidth = (gridWidth.value * (columnWeights[col] / totalWeight)).dp
+                    subcompose(slotId = index) {
+                        Box(Modifier.width(cellWidth).height(rowHeight)) {
+                            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                                item(allocatedIndex, currentIndex)
+                                LaunchedEffect(allocatedIndex, currentIndex) {
+                                    if (allocatedIndex == currentIndex && scrollState.viewportSize > 0) {
+                                        val top = childIndexToPixelsFromTop[index] ?: return@LaunchedEffect
+                                        val height = childIndexToHeight[index] ?: return@LaunchedEffect
+                                        val viewTop = scrollState.value
+                                        val viewBottom = scrollState.value + scrollState.viewportSize
+                                        if (top < viewTop) {
+                                            scrollState.scrollTo(top.coerceIn(0, scrollState.maxValue))
+                                        } else if (top + height > viewBottom) {
+                                            scrollState.scrollTo((top + height - scrollState.viewportSize).coerceIn(0, scrollState.maxValue))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val cellConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+                val placeables = measurables.map { it.measure(cellConstraints) }
+                val rows = placeables.chunked(colCount)
+                val layoutHeight = rows.sumOf { row -> row.maxOfOrNull { it.height } ?: 0 }
+
+                layout(width = gridWidth.roundToPx(), height = layoutHeight) {
+                    var y = 0
+                    var index = 0
+                    rows.forEach { row ->
+                        var x = 0
+                        val rowH = row.maxOfOrNull { it.height } ?: 0
+                        row.forEach { placeable ->
+                            placeable.placeRelative(x = x, y = y)
+                            childIndexToPixelsFromTop[index] = y
+                            childIndexToHeight[index] = rowH
+                            x += placeable.width
+                            index++
+                        }
+                        y += rowH
+                    }
+                }
+            }
+
+            VerticalScrollbar(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .align(Alignment.TopEnd),
+                adapter = ScrollbarAdapter(scrollState),
+                style = ScrollbarStyle(
+                    minimalHeight = 16.dp.halveIfNotPixelDoubled(),
+                    thickness = scrollbarWidth,
+                    shape = RoundedCornerShape(8.dp),
+                    hoverDurationMillis = 300,
+                    unhoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,
+                    hoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,
+                )
+            )
         }
     }
 

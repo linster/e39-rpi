@@ -66,6 +66,12 @@ class CalendarScreen @Inject constructor(
                         }
                     ),
                     TextMenuItem(
+                        "Two Week",
+                        onClicked = {
+                            navigationNodeTraverser.navigateToNode(TwoWeekScreen::class.java)
+                        }
+                    ),
+                    TextMenuItem(
                         "Week (1 day)",
                         onClicked = { WeekScreen.openWithParameters(navigationNodeTraverser, WeekScreen.WeekScreenParameters(numberOfDays = 1)) }
                     ),

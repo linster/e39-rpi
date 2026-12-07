@@ -29,6 +29,7 @@ import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.TimeSlotBars
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import javax.inject.Inject
@@ -68,7 +69,8 @@ class WeekScreen @Inject constructor(
     }
 
     data class WeekScreenParameters(
-        val numberOfDays: Int
+        val numberOfDays: Int,
+        val startDay: LocalDate? = null,
     )
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -76,15 +78,13 @@ class WeekScreen @Inject constructor(
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { params ->
 
-        var numberOfDays : Int = 3
-        if (params != null && params.requestParameters is WeekScreenParameters) {
-            numberOfDays = params.requestParameters.numberOfDays
-        }
-
+        val weekParams = params?.requestParameters as? WeekScreenParameters
+        val numberOfDays: Int = weekParams?.numberOfDays ?: 3
 
         val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
             .date
-        val startDay = remember { mutableStateOf(today) }
+        val initialStartDay = weekParams?.startDay ?: today
+        val startDay = remember(initialStartDay) { mutableStateOf(initialStartDay) }
 
         val knobListenerService = MenuWindowKnobListener.current
 
