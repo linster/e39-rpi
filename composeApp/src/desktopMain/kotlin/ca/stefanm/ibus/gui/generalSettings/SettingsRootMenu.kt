@@ -39,6 +39,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(ThemeSelectorScreen::class),
         ScreenDoc.NavigateTo(NetworkInfoScreen::class),
         ScreenDoc.NavigateTo(BrightnessCompensationScreen::class),
+        ScreenDoc.NavigateTo(DisplayColorTestScreen::class),
         ScreenDoc.NavigateTo(DateTimeScreen::class),
         ScreenDoc.NavigateTo(AboutScreen::class),
 
@@ -75,6 +76,7 @@ class SettingsRootMenu @Inject constructor(
                 "Theme"         to  { navigateToNode(ThemeSelectorScreen::class.java) },
                 "Network Info"  to  { navigateToNode(NetworkInfoScreen::class.java) },
                 "Brightness"    to  { navigateToNode(BrightnessCompensationScreen::class.java) },
+                "Display Color Test" to { navigateToNode(DisplayColorTestScreen::class.java) },
                 "Griffin Powermate Sensitivity" to  { navigateToNode(GriffinPowermateConfigScreen::class.java) },
                 "File Manager Settings" to { navigateToNode(FileManagerSettingsScreen::class.java) },
                 "Weather App Settings" to { navigateToNode(WeatherAppSettingsScreen::class.java) },
