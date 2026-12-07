@@ -1,0 +1,170 @@
+package ca.stefanm.ibus.annotations.screendoc
+
+/**
+ * Renders a [GraphSlice] as a Mermaid `flowchart LR` diagram (`.mmd`), ready to
+ * embed directly in `e39-rpi-book` or GitHub Markdown.
+ *
+ * By default ([ScreenDocRenderOptions.showAllEdges] = `false`), `AllowsGoBack`
+ * and `AllowsGoRoot` are rendered as compact badges on each screen node so the
+ * diagram stays readable. Setting `showAllEdges = true` also emits explicit
+ * dashed back/root edges.
+ */
+object MermaidRenderer {
+
+    fun render(
+        slice: GraphSlice,
+        options: ScreenDocRenderOptions = ScreenDocRenderOptions(),
+    ): String = buildString {
+        appendLine("%% ${slice.title}")
+        if (slice.description.isNotBlank()) {
+            appendLine("%% ${slice.description.replace('\n', ' ')}")
+        }
+        appendLine("%% Mode: ${if (options.showAllEdges) "all edges" else "badges only (default)"}")
+        appendLine("flowchart LR")
+
+        // Class definitions for readable visual distinction
+        appendLine("    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px")
+        appendLine("    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px")
+        appendLine("    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2")
+        appendLine("    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3")
+        appendLine()
+
+        val screensByFqn = slice.screens.associateBy { it.fqn }
+
+        // 1. Emit documented screens (and subscreen subgraphs)
+        for (screen in slice.screens) {
+            val id = ScreenDocGraphBuilder.nodeId(screen.fqn)
+            val label = formatScreenLabel(screen)
+            val styleClass = if (screen.fqn == slice.rootScreenFqn) "rootScreen" else "screen"
+
+            if (screen.subScreens.isEmpty()) {
+                appendLine("    $id[\"$label\"]:::$styleClass")
+            } else {
+                appendLine("    subgraph ${id}_group[\"${escapeMermaid(screen.screenName)}\"]")
+                appendLine("        $id[\"$label\"]:::$styleClass")
+                val declaredSubNames = screen.subScreens.map { it.name }.toSet()
+                for (sub in screen.subScreens) {
+                    val subId = ScreenDocGraphBuilder.subScreenNodeId(screen.fqn, sub.name)
+                    val subLabel = formatSubScreenLabel(sub)
+                    appendLine("        $subId([\"$subLabel\"]):::subScreen")
+                }
+                for (opened in screen.opensSubScreens.distinct()) {
+                    if (opened in declaredSubNames) {
+                        val subId = ScreenDocGraphBuilder.subScreenNodeId(screen.fqn, opened)
+                        appendLine("        $id --> $subId")
+                    }
+                }
+                for (sub in screen.subScreens) {
+                    val fromId = ScreenDocGraphBuilder.subScreenNodeId(screen.fqn, sub.name)
+                    for (target in sub.navigatesToSubscreens.distinct()) {
+                        if (target in declaredSubNames) {
+                            val toId = ScreenDocGraphBuilder.subScreenNodeId(screen.fqn, target)
+                            appendLine("        $fromId --> $toId")
+                        }
+                    }
+                }
+                appendLine("    end")
+            }
+        }
+
+        // 2. Emit external targets referenced by screens in this slice
+        if (slice.externalTargets.isNotEmpty()) {
+            appendLine()
+            for ((fqn, target) in slice.externalTargets) {
+                val id = ScreenDocGraphBuilder.nodeId(fqn)
+                val tag = if (target.isDocumented) "other partition" else "undocumented"
+                appendLine("    $id[\"${escapeMermaid(target.name)}<br/><i>($tag)</i>\"]:::external")
+            }
+        }
+
+        // 3. Emit forward NavigateTo & SetParent edges
+        appendLine()
+        val incomingCallers = linkedMapOf<String, MutableList<String>>()
+        for (screen in slice.screens) {
+            val fromId = ScreenDocGraphBuilder.nodeId(screen.fqn)
+            for (edge in screen.navigatesTo) {
+                val toId = ScreenDocGraphBuilder.nodeId(edge.targetFqn)
+                val edgeLabel = formatEdgeLabel(edge)
+                if (edgeLabel != null) {
+                    appendLine("    $fromId -->|\"$edgeLabel\"| $toId")
+                } else {
+                    appendLine("    $fromId --> $toId")
+                }
+                incomingCallers.getOrPut(edge.targetFqn) { mutableListOf() }.add(screen.fqn)
+            }
+            if (screen.setParentFqn != null) {
+                val parentId = ScreenDocGraphBuilder.nodeId(screen.setParentFqn)
+                appendLine("    $parentId -->|\"subscreen\"| $fromId")
+                incomingCallers.getOrPut(screen.fqn) { mutableListOf() }.add(screen.setParentFqn)
+            }
+        }
+
+        // 4. Optional explicit dashed AllowsGoBack & AllowsGoRoot edges
+        if (options.showAllEdges) {
+            appendLine()
+            appendLine("    %% Explicit GoBack / GoRoot edges (screendoc.showAllEdges=true)")
+            val rootId = slice.rootScreenFqn?.let { ScreenDocGraphBuilder.nodeId(it) }
+            for (screen in slice.screens) {
+                val fromId = ScreenDocGraphBuilder.nodeId(screen.fqn)
+                if (screen.allowsGoBack) {
+                    val callers = incomingCallers[screen.fqn].orEmpty().distinct()
+                    val backLabel = if (screen.goBackDescriptions.isEmpty()) {
+                        "Go Back"
+                    } else {
+                        escapeMermaid(screen.goBackDescriptions.joinToString(" / "))
+                    }
+                    for (callerFqn in callers) {
+                        if (callerFqn in screensByFqn) {
+                            val callerId = ScreenDocGraphBuilder.nodeId(callerFqn)
+                            appendLine("    $fromId -. \"$backLabel\" .-> $callerId")
+                        }
+                    }
+                }
+                if (screen.allowsGoRoot && rootId != null && screen.fqn != slice.rootScreenFqn) {
+                    appendLine("    $fromId -. \"Root\" .-> $rootId")
+                }
+            }
+        }
+    }
+
+    private fun formatScreenLabel(screen: ScreenNode): String {
+        val badges = buildList {
+            if (screen.allowsGoBack) {
+                val extra = if (screen.goBackDescriptions.isNotEmpty()) {
+                    ": ${screen.goBackDescriptions.joinToString(", ")}"
+                } else ""
+                add("[↩ Back$extra]")
+            }
+            if (screen.allowsGoRoot) {
+                add("[⌂ Root]")
+            }
+        }
+        val title = escapeMermaid(screen.screenName)
+        return if (badges.isEmpty()) {
+            title
+        } else {
+            "$title<br/>${escapeMermaid(badges.joinToString(" "))}"
+        }
+    }
+
+    private fun formatSubScreenLabel(sub: SubScreenDef): String {
+        val badges = buildList {
+            if (sub.isDynamic) add("[dynamic]")
+            if (sub.allowsCloseParent) add("[× Close parent]")
+        }
+        val title = escapeMermaid(sub.name)
+        return if (badges.isEmpty()) title else "$title<br/>${escapeMermaid(badges.joinToString(" "))}"
+    }
+
+    private fun formatEdgeLabel(edge: NavigateEdge): String? {
+        val parts = listOf(edge.linkDescription, edge.targetDescription).filter { it.isNotBlank() }
+        if (parts.isEmpty()) return null
+        return escapeMermaid(parts.joinToString(" — "))
+    }
+
+    private fun escapeMermaid(text: String): String =
+        text.replace("\"", "&quot;")
+            .replace("\r\n", " ")
+            .replace("\n", " ")
+            .trim()
+}

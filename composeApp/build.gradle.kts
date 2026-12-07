@@ -398,3 +398,13 @@ kotlin.sourceSets.getByName("desktopMain").kotlin.srcDir(generateProtos.map { ge
 java.sourceSets.getByName("main").java.srcDir(generateProtos.map { generatedProtoDir })
 tasks.matching { it.name.startsWith("compile") && it.name.contains("Desktop") || it.name.startsWith("kapt") || it.name == "compileJava" }
     .configureEach { dependsOn(generateProtos) }
+
+// Pass @ScreenDoc graph generator options to ScreenDocAnnotationProcessor (kapt).
+// Default renders AllowsGoBack / AllowsGoRoot as compact node badges; pass
+// -PscreenDocShowAllEdges=true to emit explicit dashed back/root edges too.
+kapt {
+    arguments {
+        arg("screendoc.outputDir", layout.buildDirectory.dir("generated/screendoc").get().asFile.absolutePath)
+        arg("screendoc.showAllEdges", providers.gradleProperty("screenDocShowAllEdges").orElse("false").get())
+    }
+}
