@@ -14,7 +14,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import ca.stefanm.ibus.gui.pim.calendar.views.parts.CalendarStatusBanner
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.NorthButtonRow
+import ca.stefanm.ibus.gui.pim.calendar.views.parts.calendarStatusMessage
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
@@ -73,7 +75,11 @@ class MonthScreen @Inject constructor(
         get() = MonthScreen::class.java
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = {
-        Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
+        ) {
             MonthCalendar()
         }
     }
@@ -97,6 +103,8 @@ class MonthScreen @Inject constructor(
                 lastDay = firstOfMonth.plus(1, DateTimeUnit.MONTH).plus(13, DateTimeUnit.DAY),
             )
         }.collectAsState(emptyMap()).value
+        val status = remember { monthViewRepo.status() }.collectAsState(null).value
+        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary) }
 
         val state = rememberCalendarState(
             startMonth = startMonth,
@@ -144,6 +152,8 @@ class MonthScreen @Inject constructor(
                     }
                 }
             )
+
+            CalendarStatusBanner(statusBanner)
 
             Row(
                 modifier = Modifier

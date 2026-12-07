@@ -82,6 +82,11 @@ def test_short_late_and_all_day_boxes(hmi, calendar_bridge):
     holiday = wait_find(hmi, r"^UI Holiday, ")
     hmi.shot("week")
 
+    # Day chips sit in a fixed header row above the hours (#94), never over 11 PM.
+    day_chip = find(hmi, rf"^{days[0].strftime('%a')} {days[0].day} {days[0].strftime('%b')}$")
+    assert day_chip.y + day_chip.height <= hour_top(hmi, 0) + SLACK, \
+        f"Day chip ({day_chip.y}+{day_chip.height}) should be above 12:00 AM ({hour_top(hmi, 0)})"
+
     # Shorter than an hour: one hour's row (its bottom was above its top: no height).
     assert coffee.text == "UI Coffee, 10:00 - 10:30"
     assert_box(hmi, coffee, 10, 1)
@@ -98,24 +103,42 @@ def test_short_late_and_all_day_boxes(hmi, calendar_bridge):
     scroll_down(hmi, 9)
     hmi.shot("coffee")
 
-    # Scroll all the way to the bottom (#95): knob must stay on ⏷ the whole way (before,
-    # Holiday's bottom hit DayHeaderChip's chipHighlights border and fooled the probe).
+    # Scroll all the way to the bottom (#94, #95): knob stays on ⏷ the whole way, and the
+    # 11:00 PM row ("UI Late") is completely visible below the day chips and above the status bar.
     scroll_down(hmi, 13)
     assert hmi.selected() == "⏷"
     hmi.shot("bottom-of-scroll")
+
+    status_bar_top = min(t.y for t in hmi.texts() if re.match(r"^\d{2}:\d{2} [AP]M$", t.text) and t.y > 400)
+    day_chip_bottom = find(hmi, rf"^{days[0].strftime('%a')} {days[0].day} {days[0].strftime('%b')}$")
+    late_bottom = find(hmi, r"^UI Late, ")
+    eleven_pm = find(hmi, r"^11:00 PM$")
+    assert day_chip_bottom.y + day_chip_bottom.height <= eleven_pm.y + SLACK, \
+        f"11:00 PM ({eleven_pm.y}) should be below day chip ({day_chip_bottom.y + day_chip_bottom.height})"
+    assert eleven_pm.y + eleven_pm.height <= status_bar_top + SLACK, \
+        f"11:00 PM ({eleven_pm.y}+{eleven_pm.height}) should be above status bar ({status_bar_top})"
+    assert day_chip_bottom.y + day_chip_bottom.height <= late_bottom.y + SLACK, \
+        f"UI Late ({late_bottom.y}) should be below day chip"
+    assert late_bottom.y + late_bottom.height <= status_bar_top + SLACK, \
+        f"UI Late ({late_bottom.y}+{late_bottom.height}) should be fully above status bar ({status_bar_top})"
+
+    # Pressing ⏶ once from the bottom scrolls up immediately (no dead clicks accumulated past max scroll).
+    hmi.select(r"^⏶$")
+    eleven_pm_after_up = find(hmi, r"^11:00 PM$")
+    assert eleven_pm_after_up.y > eleven_pm.y + 10, \
+        f"Expected 11:00 PM to move down after one ⏶ press (was {eleven_pm.y}, now {eleven_pm_after_up.y})"
 
     # Selecting an off-screen event ("UI Coffee" at 10:00 while scrolled to the bottom) reports it
     # selected via semantics and scrolls it back into view; turning back to ⏷ highlights ⏷ again.
     hmi.select(r"^UI Coffee, ", press=False)
     assert hmi.selected() == "UI Coffee, 10:00 - 10:30"
     coffee_after = find(hmi, r"^UI Coffee, ")
-    assert 0 <= coffee_after.y and coffee_after.y + coffee_after.height <= 468, \
+    assert day_chip_bottom.y + day_chip_bottom.height <= coffee_after.y + SLACK and coffee_after.y + coffee_after.height <= status_bar_top + SLACK, \
         f"Expected UI Coffee to be scrolled into view, got y={coffee_after.y} h={coffee_after.height}"
     hmi.shot("coffee-selected")
 
     hmi.select(r"^⏷$", press=False)
     assert hmi.selected() == "⏷"
-    # The 11 PM row itself still sits under the day chips and status bar at max scroll (#94).
 
 
 def test_multi_day_events_are_split_across_columns(hmi, calendar_bridge):
