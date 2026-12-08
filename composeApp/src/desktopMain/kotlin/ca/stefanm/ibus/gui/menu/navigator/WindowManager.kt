@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
+import java.awt.Insets
+import java.awt.event.ComponentAdapter
+import java.awt.event.ComponentEvent
 import ca.stefanm.ibus.car.desktop.input.griffinPowermate.NavigatorMapScreenListener
 import ca.stefanm.ibus.car.platform.ConfigurablePlatform
 import ca.stefanm.ibus.configuration.ConfigurationStorage
@@ -170,12 +173,6 @@ class WindowManager @Inject constructor(
                     WindowPlacement.Floating
                 }
             )
-            // Resize the live HMI window whenever the developer switches display profile or devZoom (#130).
-            LaunchedEffect(displayMetrics.windowSize, isPi) {
-                if (!isPi) {
-                    hmiComposeWindowState.size = displayMetrics.windowSize
-                }
-            }
             CompositionLocalProvider(
                 LocalWindowExceptionHandlerFactory provides crashHandler.exceptionHandlerFactory(HmiCrashHandler.CrashedWindow.HMI)
             ) {
@@ -190,6 +187,36 @@ class WindowManager @Inject constructor(
                         closeHmiMainWindow()
                     }
                 ) {
+                    // Compensate for WM titlebar & border insets on floating desktop windows so the
+                    // inner HMI content area matches displayMetrics.windowSize exactly (e.g. KWin's
+                    // 52 px titlebar on a scaled X11 desktop would otherwise steal 60 px of height).
+                    var frameInsets by remember { mutableStateOf(window.insets) }
+                    DisposableEffect(window) {
+                        val listener = object : ComponentAdapter() {
+                            override fun componentResized(e: ComponentEvent?) {
+                                val current = window.insets
+                                if (current != frameInsets) {
+                                    frameInsets = Insets(current.top, current.left, current.bottom, current.right)
+                                }
+                            }
+                            override fun componentShown(e: ComponentEvent?) {
+                                val current = window.insets
+                                if (current != frameInsets) {
+                                    frameInsets = Insets(current.top, current.left, current.bottom, current.right)
+                                }
+                            }
+                        }
+                        window.addComponentListener(listener)
+                        onDispose { window.removeComponentListener(listener) }
+                    }
+                    LaunchedEffect(displayMetrics.windowSize, frameInsets, isPi) {
+                        if (!isPi) {
+                            hmiComposeWindowState.size = DpSize(
+                                width = displayMetrics.windowSize.width + (frameInsets.left + frameInsets.right).dp,
+                                height = displayMetrics.windowSize.height + (frameInsets.top + frameInsets.bottom).dp,
+                            )
+                        }
+                    }
 
                     //1F means fully bright (because white on black in calibration)
                     val tint = configurationStorage.config[E39Config.WindowManagerConfig.brightnessCompensation]

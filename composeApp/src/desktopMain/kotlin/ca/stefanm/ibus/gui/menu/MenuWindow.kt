@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
@@ -86,29 +88,30 @@ class MenuWindow @Inject constructor(
 
     override fun content(): @Composable WindowScope.() -> Unit = {
         val displayMetrics by displayMetricsRepository.metrics.collectAsState()
-        CompositionLocalProvider(KeyboardWindowProvider.Window provides window) {
-            CompositionLocalProvider(MenuWindowKnobListener provides knobListenerServiceMain) {
-                CompositionLocalProvider(MenuWindowNavigationNodeTraverser provides navigationNodeTraverser) {
-                    CompositionLocalProvider(LocalDisplayMetrics provides displayMetrics) {
-                        // The map's tiles: the app's fetcher and settings, once
-                        // for the window (not a Dagger component per tile).
-                        CompositionLocalProvider(
-                            LocalMapTileServices provides remember { MapTileServices(tileFetcher, configurationStorage, logger) }
-                        ) {
-                            Box(
-                                Modifier
-                                    .fillMaxSize()
-                                    .onSizeChanged { size ->
-                                        if (displayMetrics.isKiosk && size.width > 0 && size.height > 0) {
-                                            displayMetricsRepository.updateActualScreenPx(size.width, size.height)
-                                        }
-                                    }
-                            ) {
-                                rootContent()
-                            }
+        val osDensity = LocalDensity.current
+        // Lock fontScale = 1f inside the HMI so desktop text-scaling-factor (e.g. X11 125%/175%)
+        // never inflates sp fonts relative to dp boxes (#130).
+        val hmiDensity = remember(osDensity.density) { Density(density = osDensity.density, fontScale = 1f) }
+        CompositionLocalProvider(
+            LocalDensity provides hmiDensity,
+            KeyboardWindowProvider.Window provides window,
+            MenuWindowKnobListener provides knobListenerServiceMain,
+            MenuWindowNavigationNodeTraverser provides navigationNodeTraverser,
+            LocalDisplayMetrics provides displayMetrics,
+            // The map's tiles: the app's fetcher and settings, once
+            // for the window (not a Dagger component per tile).
+            LocalMapTileServices provides remember { MapTileServices(tileFetcher, configurationStorage, logger) },
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { size ->
+                        if (size.width > 0 && size.height > 0) {
+                            displayMetricsRepository.updateActualScreenPx(size.width, size.height)
                         }
                     }
-                }
+            ) {
+                rootContent()
             }
         }
     }

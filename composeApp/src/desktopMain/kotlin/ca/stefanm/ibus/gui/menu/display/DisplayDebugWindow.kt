@@ -54,6 +54,8 @@ class DisplayDebugWindow @Inject constructor(
         val metrics by displayMetricsRepository.metrics.collectAsState()
         val saved by displayMetricsRepository.savedSettings.collectAsState()
         val preview by displayMetricsRepository.previewOverride.collectAsState()
+        val actualViewport by displayMetricsRepository.actualScreenPx.collectAsState()
+        val osDensity = androidx.compose.ui.platform.LocalDensity.current
         val active = preview ?: saved
         val hasUnsaved = preview != null && preview != saved
 
@@ -68,16 +70,19 @@ class DisplayDebugWindow @Inject constructor(
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            NestingCard {
+            NestingCard(Modifier.fillMaxWidth()) {
                 NestingCardHeader("Active Display Metrics")
                 Text("Profile: ${metrics.profile.label}" + if (hasUnsaved) " (preview, unsaved)" else " (saved)", fontWeight = FontWeight.Bold)
                 Text("Target hardware size: ${metrics.targetWidthPx} × ${metrics.targetHeightPx} px (${metrics.layoutClass})")
-                Text("Window size (desktop): ${metrics.windowSize.width.value.toInt()} × ${metrics.windowSize.height.value.toInt()} dp (devZoom ${metrics.devZoom}×)")
+                Text("Desired content size: ${metrics.windowSize.width.value.toInt()} × ${metrics.windowSize.height.value.toInt()} dp (devZoom ${metrics.devZoom}×)")
+                actualViewport?.let { (w, h) ->
+                    Text("Measured HMI viewport: $w × $h px (OS density ${osDensity.density}×, fontScale ${osDensity.fontScale}×)")
+                }
                 Text("Canonical logical size: ${"%.0f".format(metrics.logicalSize.width.value)} × ${"%.0f".format(metrics.logicalSize.height.value)} dp (uiScale ${metrics.uiScale}×, effective ${metrics.effectiveDensityScale}×)")
                 Text("Mode: ${if (metrics.isKiosk) "Kiosk (maximized)" else "Desktop dev (floating)"}")
             }
 
-            NestingCard {
+            NestingCard(Modifier.fillMaxWidth()) {
                 NestingCardHeader("Target Display Preset")
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -143,7 +148,7 @@ class DisplayDebugWindow @Inject constructor(
                 }
             }
 
-            NestingCard {
+            NestingCard(Modifier.fillMaxWidth()) {
                 NestingCardHeader("Developer Zoom (desktop only)")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DisplayMetrics.DEV_ZOOM_PRESETS.forEach { zoom ->
@@ -166,7 +171,7 @@ class DisplayDebugWindow @Inject constructor(
                 }
             }
 
-            NestingCard {
+            NestingCard(Modifier.fillMaxWidth()) {
                 NestingCardHeader("Saved Configuration")
                 Text("Saved: ${saved.profile.label}, ${saved.customSize.first}×${saved.customSize.second}, devZoom ${saved.devZoom}×")
                 displayMetricsRepository.configFile?.let { Text("File: ${it.absolutePath}") }

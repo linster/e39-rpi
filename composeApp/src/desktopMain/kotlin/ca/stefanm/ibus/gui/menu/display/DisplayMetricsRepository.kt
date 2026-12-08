@@ -50,6 +50,7 @@ class DisplayMetricsRepository internal constructor(
     val previewOverride: StateFlow<SavedDisplaySettings?> = _previewOverride.asStateFlow()
 
     private val _actualScreenPx = MutableStateFlow<Pair<Int, Int>?>(null)
+    val actualScreenPx: StateFlow<Pair<Int, Int>?> = _actualScreenPx.asStateFlow()
 
     private val _metrics = MutableStateFlow(computeMetrics())
     val metrics: StateFlow<DisplayMetrics> = _metrics.asStateFlow()
@@ -99,13 +100,15 @@ class DisplayMetricsRepository internal constructor(
         return saved
     }
 
-    /** Record the actual measured viewport in kiosk mode (e.g. after CardputerZero HDMI hotplug). */
+    /** Record the actual measured content viewport (used for kiosk auto-scale and debug readout). */
     fun updateActualScreenPx(widthPx: Int, heightPx: Int) {
         if (widthPx <= 0 || heightPx <= 0) return
         val next = widthPx to heightPx
         if (_actualScreenPx.value != next) {
             _actualScreenPx.value = next
-            recompute()
+            if (isKioskProvider()) {
+                recompute()
+            }
         }
     }
 
