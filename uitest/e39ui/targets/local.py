@@ -63,6 +63,12 @@ CONFIG = """e39Config {{
             port={maps_port}
         }}
     }}
+    mpdConfig {{
+        host="{mpd_host}"
+        port={mpd_port}
+        password=""
+        useFakeData={fake_music}
+    }}
 }}
 """
 
@@ -115,7 +121,8 @@ class LocalTarget:
     the runner writes to."""
 
     def __init__(self, out_dir, jar=None, fake_mail=True, bridge="localhost:50052", ibus=False,
-                 show=False, startup_timeout_s=120, maps_backend="localhost:50051", window_manager_config=None):
+                 show=False, startup_timeout_s=120, maps_backend="localhost:50051", window_manager_config=None,
+                 fake_music=True, mpd="localhost:6600"):
         self.out_dir = out_dir
         self.jar = jar or default_jar()
         if not self.jar or not os.path.exists(self.jar):
@@ -123,6 +130,8 @@ class LocalTarget:
                                "  ./gradlew :composeApp:packageUberJarForCurrentOS\n"
                                "or pass --jar")
         self.fake_mail = fake_mail
+        self.fake_music = fake_music
+        self.mpd = mpd
         self.bridge = bridge
         self.maps_backend = maps_backend
         # Extra windowManagerConfig settings, e.g. {"errorScreen": "true"}.
@@ -151,17 +160,20 @@ class LocalTarget:
         self._spawn(["socat", f"pty,raw,echo=0,link={hmi_end}", f"pty,raw,echo=0,link={test_end}"], "socat.log")
         self._wait(lambda: os.path.exists(hmi_end) and os.path.exists(test_end), "the IBus pty", 10)
         ibus_uri = os.path.realpath(hmi_end)
-        groups = ["Pim", "CliPrinters"]
+        groups = ["Pim", "Mpd", "CliPrinters"]
         if self.want_ibus:
             self.ibus_path = test_end
             groups.append("SerialInterface")
 
         host, _, port = self.bridge.partition(":")
         maps_host, _, maps_port = self.maps_backend.partition(":")
+        mpd_host, _, mpd_port = self.mpd.partition(":")
         with open(os.path.join(config_dir, "config.conf"), "w") as f:
             f.write(CONFIG.format(ibus_uri=ibus_uri, service_groups=", ".join(groups), bridge_host=host,
                                   bridge_port=int(port or 50052), fake_mail="true" if self.fake_mail else "false",
                                   maps_host=maps_host, maps_port=int(maps_port or 50051),
+                                  mpd_host=mpd_host, mpd_port=int(mpd_port or 6600),
+                                  fake_music="true" if self.fake_music else "false",
                                   window_manager_config="\n".join(
                                       f"        {k}={v}" for k, v in self.window_manager_config.items())))
         with open(os.path.join(config_dir, "theme.conf"), "w") as f:

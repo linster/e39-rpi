@@ -35,6 +35,10 @@ def pytest_addoption(parser):
                      "~/.local/share/e39pim-dev/share/local-mail), for tests that deliver mail into it")
     g.addoption("--maps-backend", default="localhost:50051",
                 help="local target: the maps backend's gRPC API (e39-rpi-maps run_grpc_server), for routes and POIs")
+    g.addoption("--music", choices=["fake", "mpd"], default="fake",
+                help="local target: sample music library (default) or live MPD (--mpd)")
+    g.addoption("--mpd", default="localhost:6600",
+                help="live MPD daemon (host:port) for --music mpd and @pytest.mark.mpd tests")
     g.addoption("--jar", default=None, help="local target: the HMI uber jar (default: the newest in composeApp/build/compose/jars)")
     g.addoption("--show", action="store_true", help="local target: on this display instead of a hidden one")
     g.addoption("--qemu-state", default=None, help="qemu target: run-qemu.sh's state file (default: the only one)")
@@ -58,6 +62,8 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "pico: needs a Pico, real or fake (--pico; skipped otherwise)")
     config.addinivalue_line("markers", "maps_backend: needs the maps backend (local target: --maps-backend reachable)")
     config.addinivalue_line("markers", "pim_bridge: needs the PIM bridge (--bridge reachable), e.g. for calendar data")
+    config.addinivalue_line("markers", "fake_music: needs sample music data (mpdConfig.useFakeData)")
+    config.addinivalue_line("markers", "mpd: needs a live MPD daemon (--music mpd / --mpd reachable)")
 
 
 @pytest.fixture(scope="session")
@@ -88,7 +94,8 @@ def target(pytestconfig, out_dir):
         t = LocalTarget(out_dir, jar=opt("--jar"), fake_mail=opt("--mail") == "fake", bridge=opt("--bridge"),
                         # The fake Pico talks to the HMI over the IBus pty, so it needs the serial services too.
                         ibus=opt("--input") == "ibus" or opt("--pico") == "fake",
-                        show=opt("--show"), maps_backend=opt("--maps-backend"))
+                        show=opt("--show"), maps_backend=opt("--maps-backend"),
+                        fake_music=opt("--music") == "fake", mpd=opt("--mpd"))
     elif kind == "qemu":
         state = qemu_state(opt("--qemu-state"))
         t = RemoteTarget(out_dir, "localhost", ssh_port=opt("--ssh-port") or 2222, probe_port=opt("--probe-port"),
@@ -178,6 +185,27 @@ def calendar_bridge(pytestconfig):
 
 
 @pytest.fixture
+def mpd(pytestconfig):
+    """Live MPD daemon test helper (e39ui/mpd.py). Skips when --mpd isn't reachable; restores queue/state afterwards."""
+    address = pytestconfig.getoption("--mpd")
+    host, _, port = address.partition(":")
+    from e39ui.mpd import MpdTestClient, MpdTestError
+    client = MpdTestClient(host, int(port or 6600))
+    try:
+        client.connect()
+    except (OSError, MpdTestError) as e:
+        pytest.skip(f"needs live MPD at {address} ({e})")
+    snap = client.save_state()
+    try:
+        yield client
+    finally:
+        try:
+            client.restore_state(snap)
+        finally:
+            client.close()
+
+
+@pytest.fixture
 def hmi(request, hmi_session, out_dir):
     """The HMI, reset for this test: overlays closed, the mail app as on a fresh start, on the root screen."""
     h = hmi_session
@@ -194,6 +222,10 @@ def hmi(request, hmi_session, out_dir):
         pytest.skip("needs the sample geocoder (mapConfig.geocode.useFakeData)")
     if request.node.get_closest_marker("fake_accounts") and not state.fake_accounts:
         pytest.skip("needs sample accounts (useFakeData)")
+    if request.node.get_closest_marker("fake_music") and not state.fake_music:
+        pytest.skip("needs sample music (mpdConfig.useFakeData)")
+    if request.node.get_closest_marker("mpd") and state.fake_music:
+        pytest.skip("needs live MPD (--music mpd)")
     if request.node.get_closest_marker("maps_backend") and request.config.getoption("--target") == "local":
         host, _, port = request.config.getoption("--maps-backend").partition(":")
         try:
@@ -205,6 +237,8 @@ def hmi(request, hmi_session, out_dir):
     h.reset_mail_app()
     h.reset_contacts_app()
     h.reset_accounts()
+    if state.fake_music:
+        h.reset_music_app()
     if state.fake_geocode:
         h.set_fake_geocoding(no_geocoding_data=False)
     yield h

@@ -70,6 +70,8 @@ service HmiTestProbe {
   // The accounts screens as on a fresh start (no form open); with sample
   // accounts, the sample accounts again.
   rpc ResetAccounts(ResetAccountsRequest) returns (ResetAccountsResponse);
+  // The music app as on a fresh start (FakeMpdRepository and default MPD settings when fake_music is true).
+  rpc ResetMusicApp(ResetMusicAppRequest) returns (ResetMusicAppResponse);
 
   // Guidance with no route: stops guidance if it runs, then clears the
   // session (GuidanceService.clearCurrentSession(), as "Clear Route").
@@ -159,6 +161,8 @@ message HmiState {
   // The shown theme's name as the Theme Selector lists it (its friendlyName,
   // e.g. "BMW Blue (2X)"), to choose it there again.
   string theme_name = 26;
+  // The music app uses sample MPD data (E39Config.MpdConfig.useFakeData).
+  bool fake_music = 27;
 }
 
 message BackStackEntry {
@@ -320,6 +324,9 @@ message ResetContactsAppResponse {}
 
 message ResetAccountsRequest {}
 message ResetAccountsResponse {}
+
+message ResetMusicAppRequest {}
+message ResetMusicAppResponse {}
 
 message ResetGuidanceRequest {}
 message ResetGuidanceResponse {}

@@ -41,6 +41,8 @@ pytest --mail bridge                                         # the PIM bridge's 
 pytest --target qemu                                         # a running e39-rpi-yocto scripts/run-qemu.sh
 pytest --target device --device e39-rpi.local                # a Pi
 pytest tests/guidance --maps-backend localhost:50051         # guidance, against this maps backend
+pytest tests/music                                           # music player, sample MPD library (FakeMpdRepository)
+pytest tests/music --music mpd --mpd localhost:6600          # music player against a live MPD daemon (e.g. QEMU)
 ```
 
 Results: screenshots of each step (`NN-name.png`), on failure

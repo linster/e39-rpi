@@ -40,6 +40,12 @@ import ca.stefanm.e39hmi.test.v1.ResetContactsAppRequest
 import ca.stefanm.e39hmi.test.v1.ResetAccountsRequest
 import ca.stefanm.e39hmi.test.v1.ResetAccountsResponse
 import ca.stefanm.e39hmi.test.v1.resetAccountsResponse
+import ca.stefanm.e39hmi.test.v1.ResetMusicAppRequest
+import ca.stefanm.e39hmi.test.v1.ResetMusicAppResponse
+import ca.stefanm.e39hmi.test.v1.resetMusicAppResponse
+import ca.stefanm.ibus.gui.apps.music.repo.FakeMpdRepository
+import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
+import ca.stefanm.ibus.gui.apps.music.repo.MpdSettingsRepository
 import ca.stefanm.e39hmi.test.v1.ResetContactsAppResponse
 import ca.stefanm.e39hmi.test.v1.resetContactsAppResponse
 import ca.stefanm.e39hmi.test.v1.ResetMailAppResponse
@@ -173,6 +179,8 @@ class TestProbe @Inject constructor(
     private val debugLaunchpad: Provider<DebugLaunchpad>,
     private val crashHandler: Provider<HmiCrashHandler>,
     private val geocodeRepository: Provider<GeocodeRepository>,
+    private val mpdRepository: Provider<MpdRepository>,
+    private val mpdSettingsRepository: Provider<MpdSettingsRepository>,
     private val logger: Logger,
 ) {
     companion object {
@@ -285,6 +293,7 @@ class TestProbe @Inject constructor(
             fakeContacts = contactsRepository.get() is FakeContactsRepository
             fakeAccounts = accountRepository.get() is FakeAccountRepository
             fakeGeocode = geocodeRepository.get() is FakeGeocodeRepository
+            fakeMusic = mpdRepository.get() is FakeMpdRepository
             themeStorage.get().shownTheme().let { shown ->
                 theme = shown.configFileName
                 themeName = shown.friendlyName
@@ -710,6 +719,17 @@ class TestProbe @Inject constructor(
                 (accountRepository.get() as? FakeAccountRepository)?.reset()
             }
             return resetAccountsResponse { }
+        }
+
+        override suspend fun resetMusicApp(request: ResetMusicAppRequest): ResetMusicAppResponse {
+            withContext(Dispatchers.Main) {
+                val repo = mpdRepository.get() as? FakeMpdRepository
+                if (repo != null) {
+                    mpdSettingsRepository.get().resetToDefaults()
+                    repo.reset()
+                }
+            }
+            return resetMusicAppResponse { }
         }
 
         override suspend fun setFakeGeocoding(request: SetFakeGeocodingRequest): SetFakeGeocodingResponse {
