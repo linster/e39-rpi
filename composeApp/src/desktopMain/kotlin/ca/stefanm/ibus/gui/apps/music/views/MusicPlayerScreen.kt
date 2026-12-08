@@ -57,6 +57,8 @@ import javax.inject.Inject
     description = "Standalone MPD Music Player with playback controls, artwork, seek bar, and options",
     navigatesTo = [
         ScreenDoc.NavigateTo(MusicQueueScreen::class),
+        ScreenDoc.NavigateTo(MusicLibraryScreen::class),
+        ScreenDoc.NavigateTo(MusicSettingsScreen::class),
     ]
 )
 @ScreenDoc.AllowsGoBack
@@ -125,10 +127,7 @@ class MusicPlayerScreen @Inject constructor(
             onNext = { scope.launch { mpdRepository.next() } },
             onGoBack = { navigationNodeTraverser.goBack() },
             onOpenQueue = { navigationNodeTraverser.navigateToNode(MusicQueueScreen::class.java) },
-            onOpenLibrary = {
-                // Wired to MusicLibraryScreen in #115.
-                logger.i(TAG, "Music Library screen not wired yet (#115)")
-            },
+            onOpenLibrary = { navigationNodeTraverser.navigateToNode(MusicLibraryScreen::class.java) },
             onOpenOptions = { showOptionsMenu(scope, playbackState) },
         )
     }
@@ -238,8 +237,7 @@ class MusicPlayerScreen @Inject constructor(
                     }),
                     TextMenuItem("Music Settings...", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
-                        // Wired to MusicSettingsScreen in #115.
-                        logger.i(TAG, "Music Settings screen not wired yet (#115)")
+                        navigationNodeTraverser.navigateToNode(MusicSettingsScreen::class.java)
                     }),
                 ),
             )
