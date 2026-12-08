@@ -62,6 +62,7 @@ class ThemeConfigurationStorage @Inject constructor(
 ) {
 
     private object ThemeConfigSpec : ConfigSpec() {
+        /** Deprecated (#88, #130): kept in the spec so existing theme.conf files parse, no longer mutates HmiWindowSize. */
         val themeOverridesWindowSize by optional(true, "Theme setting for windowsize takes precedence over main conf file")
         val themeName by optional(Themes.DEFAULT_THEME_NAME)
 
@@ -86,13 +87,6 @@ class ThemeConfigurationStorage @Inject constructor(
             if (item == ThemeConfigSpec.themeName) {
                 val theme = resolve(themeConfig[ThemeConfigSpec.themeName])
                 currentTheme.value = theme
-                if (themeConfig[ThemeConfigSpec.themeOverridesWindowSize]) {
-                    configurationStorage.config[E39Config.WindowManagerConfig.hmiWindowSize] =
-                        Pair(
-                            theme.windowSize.width.value.toInt(),
-                            theme.windowSize.height.value.toInt()
-                        )
-                }
             }
 
             themeConfig.toHocon.toFile(themeConfigFile)

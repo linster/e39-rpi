@@ -18,6 +18,7 @@ import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.gui.crash.ErrorScreenWindow.ErrorScreen
 import ca.stefanm.ibus.gui.crash.HmiCrashHandler
 import ca.stefanm.ibus.gui.menu.MenuWindow
+import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import javax.inject.Inject
@@ -32,6 +33,7 @@ class WindowManager @Inject constructor(
     private val configurationStorage: ConfigurationStorage,
     private val navigatorMapScreenListener: NavigatorMapScreenListener,
     private val crashHandler: HmiCrashHandler,
+    private val displayMetricsRepository: DisplayMetricsRepository,
 ) {
 
     companion object {
@@ -145,32 +147,40 @@ class WindowManager @Inject constructor(
 
 
         if (hmiWindowState.value.isHmiWindowOpen && crash == null) {
+            val displayMetrics by displayMetricsRepository.metrics.collectAsState()
+            val hmiComposeWindowState = rememberWindowState(
+                position = mainWindowState.position.let {
+                    if (configurationStorage.config[E39Config.WindowManagerConfig.hmiShiftRight]) {
+                        //This blows up on Matthias' machine, and I'm not sure why yet.
+                        //> Task :run
+                        //Exception in thread "main" java.lang.IllegalArgumentException: Cannot round NaN value.
+                        //at kotlin.math.MathKt__MathJVMKt.roundToInt(MathJVM.kt:1132)
+                        //at androidx.compose.ui.util.Windows_desktopKt.setPositionSafely(Windows.desktop.kt:102)
+                        //at androidx.compose.ui.util.Windows_desktopKt.setPositionSafely(Windows.desktop.kt:57)
+                        //at
+                        WindowPosition(it.x + 900.dp, it.y)
+                    } else {
+                        it
+                    }
+                },
+                size = displayMetrics.windowSize,
+                placement = if (isPi) {
+                    WindowPlacement.Maximized
+                } else {
+                    WindowPlacement.Floating
+                }
+            )
+            // Resize the live HMI window whenever the developer switches display profile or devZoom (#130).
+            LaunchedEffect(displayMetrics.windowSize, isPi) {
+                if (!isPi) {
+                    hmiComposeWindowState.size = displayMetrics.windowSize
+                }
+            }
             CompositionLocalProvider(
                 LocalWindowExceptionHandlerFactory provides crashHandler.exceptionHandlerFactory(HmiCrashHandler.CrashedWindow.HMI)
             ) {
                 Window(
-                    state = rememberWindowState(
-                        position = mainWindowState.position.let {
-                            if (configurationStorage.config[E39Config.WindowManagerConfig.hmiShiftRight]) {
-                                //This blows up on Matthias' machine, and I'm not sure why yet.
-                                //> Task :run
-                                //Exception in thread "main" java.lang.IllegalArgumentException: Cannot round NaN value.
-                                //at kotlin.math.MathKt__MathJVMKt.roundToInt(MathJVM.kt:1132)
-                                //at androidx.compose.ui.util.Windows_desktopKt.setPositionSafely(Windows.desktop.kt:102)
-                                //at androidx.compose.ui.util.Windows_desktopKt.setPositionSafely(Windows.desktop.kt:57)
-                                //at
-                                WindowPosition(it.x + 900.dp, it.y)
-                            } else {
-                                it
-                            }
-                        },
-                        size = hmiWindow.size,
-                        placement = if (isPi) {
-                            WindowPlacement.Maximized
-                        } else {
-                            WindowPlacement.Floating
-                        }
-                    ),
+                    state = hmiComposeWindowState,
                     title = "E39 Menu",
                     undecorated = isPi,
                     resizable = !isPi,

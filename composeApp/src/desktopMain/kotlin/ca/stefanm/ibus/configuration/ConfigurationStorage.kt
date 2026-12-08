@@ -44,7 +44,7 @@ class ConfigurationStorage @Inject constructor(
         val e39BaseFolder = File(System.getenv("E39_CONFIG_DIR")?.takeIf { it.isNotBlank() } ?: "/var/lib/e39")
     }
 
-    private val configFile = File(e39BaseFolder, "config.conf")
+    val configFile = File(e39BaseFolder, "config.conf")
     private val versionFile = File(e39BaseFolder, "version.conf")
 
     val config = Config { addSpec(E39Config) }
