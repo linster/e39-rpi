@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
+import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -35,6 +36,7 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
+import ca.stefanm.ibus.gui.menu.widgets.RegisterTrackButtonHandler
 import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
@@ -92,6 +94,7 @@ class MessageReaderScreen @Inject constructor(
     private val readerRepo: MessageReaderRepo,
     private val composeRepo: MailComposeRepo,
     private val contactEditRepo: ContactEditRepo,
+    private val trackButtonArbiter: TrackButtonArbiter,
 ) : NavigationNode<Nothing> {
     override val thisClass: Class<out NavigationNode<Nothing>> = this::class.java
 
@@ -144,6 +147,14 @@ class MessageReaderScreen @Inject constructor(
             )
         }
 
+        RegisterTrackButtonHandler(
+            arbiter = trackButtonArbiter,
+            name = TAG,
+            enabled = state.scrolling.value,
+            onNext = { scope.launch { scrollState.scrollBy(scrollState.viewportSize * 0.9f) } },
+            onPrev = { scope.launch { scrollState.scrollBy(-scrollState.viewportSize * 0.9f) } },
+        )
+
         // Scrolling: the aux listener has the knob, the main one (toolbar)
         // waits. A press goes back to the toolbar.
         LaunchedEffect(state.scrolling.value) {
@@ -154,13 +165,11 @@ class MessageReaderScreen @Inject constructor(
                 knobListenerServiceMainAux.disableListener()
                 knobListenerServiceMain.enableListener()
             }
-            knobListenerServiceMainAux.knobTurnEvents(false).collect { event ->
+            knobListenerServiceMainAux.knobTurnEvents(true).collect { event ->
                 if (!state.scrolling.value) return@collect
                 when (event) {
                     InputEvent.NavKnobPressed -> state.scrolling.value = false
                     is InputEvent.NavKnobTurned -> scrollState.scrollBy(60f * event.direction.toSign())
-                    InputEvent.NextTrack -> scrollState.scrollBy(scrollState.viewportSize * 0.9f)
-                    InputEvent.PrevTrack -> scrollState.scrollBy(-scrollState.viewportSize * 0.9f)
                     else -> {}
                 }
             }

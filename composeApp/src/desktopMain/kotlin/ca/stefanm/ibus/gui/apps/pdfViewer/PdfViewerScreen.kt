@@ -53,6 +53,7 @@ import ca.stefanm.ibus.gui.apps.pdfViewer.impl.PdfPageSelectorScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.ReaderUiState
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.SearchState
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
+import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -62,6 +63,7 @@ import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.CenterGradientWithEdgeHighlight
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.RegisterTrackButtonHandler
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
@@ -98,7 +100,8 @@ class PdfViewerScreen @Inject constructor(
     private val logger: Logger,
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val notificationHub: NotificationHub,
-    private val loaderUtils: LoaderUtils
+    private val loaderUtils: LoaderUtils,
+    private val trackButtonArbiter: TrackButtonArbiter,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -266,6 +269,34 @@ class PdfViewerScreen @Inject constructor(
         val scrollMode = remember { mutableStateOf(ScrollMode.SELECT)}
         val horizontalScrollState = rememberScrollState()
 
+        RegisterTrackButtonHandler(
+            arbiter = trackButtonArbiter,
+            name = TAG,
+            enabled = scrollMode.value != ScrollMode.SELECT,
+            onNext = {
+                when (scrollMode.value) {
+                    ScrollMode.SCROLL_LEFT_RIGHT -> {
+                        rootScope.launch { horizontalScrollState.scrollTo(horizontalScrollState.maxValue) }
+                    }
+                    ScrollMode.SCROLL_UP_DOWN -> {
+                        //TODO scroll to next page
+                    }
+                    else -> {}
+                }
+            },
+            onPrev = {
+                when (scrollMode.value) {
+                    ScrollMode.SCROLL_LEFT_RIGHT -> {
+                        rootScope.launch { horizontalScrollState.scrollTo(0) }
+                    }
+                    ScrollMode.SCROLL_UP_DOWN -> {
+                        //TODO scroll to prev page
+                    }
+                    else -> {}
+                }
+            },
+        )
+
         LaunchedEffect(scrollMode.value) {
             logger.d(TAG, "ScrollMode changing ${scrollMode.value}")
             when (scrollMode.value) {
@@ -281,7 +312,7 @@ class PdfViewerScreen @Inject constructor(
             }
 
             logger.d(TAG, "WAT knobListenerServiceMainAux")
-            knobListenerServiceMainAux.knobTurnEvents(false)
+            knobListenerServiceMainAux.knobTurnEvents(true)
                 .onStart {
                     logger.d(TAG, "knobListenerServiceMainAux subscription started")
                 }
@@ -311,37 +342,6 @@ class PdfViewerScreen @Inject constructor(
                                     val step = 10F * direction
                                     readerUiState.mainListState.scrollBy(step)
                                 }
-                                else -> {}
-                            }
-
-                        }
-
-                        InputEvent.NextTrack -> {
-                            //Scroll to end of scroll bar
-                            when (scrollMode.value) {
-                                ScrollMode.SCROLL_LEFT_RIGHT -> {
-                                    horizontalScrollState.scrollTo(horizontalScrollState.maxValue)
-                                }
-
-                                ScrollMode.SCROLL_UP_DOWN -> {
-                                    //TODO scroll to next page
-                                }
-
-                                else -> {}
-                            }
-                        }
-
-                        InputEvent.PrevTrack -> {
-                            //Scroll to beginning of scroll bar
-                            when (scrollMode.value) {
-                                ScrollMode.SCROLL_LEFT_RIGHT -> {
-                                    horizontalScrollState.scrollTo(0)
-                                }
-
-                                ScrollMode.SCROLL_UP_DOWN -> {
-                                    //TODO scroll to prev page
-                                }
-
                                 else -> {}
                             }
 
