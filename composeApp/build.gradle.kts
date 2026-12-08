@@ -83,6 +83,7 @@ kotlin {
 //            kapt(project(":autoDiscovery"))
             implementation(project(":autoDiscovery"))
             implementation(project(":autoDiscoveryAnnotations"))
+            implementation(project(":mpdClient"))
 
             implementation("com.google.dagger:dagger:2.54")
 

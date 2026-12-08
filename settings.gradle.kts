@@ -36,3 +36,4 @@ dependencyResolutionManagement {
 include(":composeApp")
 include(":autoDiscoveryAnnotations")
 include(":autoDiscovery")
+include(":mpdClient")
