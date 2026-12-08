@@ -46,7 +46,7 @@ class HmiCrashHandler internal constructor(
     ) : this(
         navigator, logger,
         enabled = {
-            configurationStorage.config[E39Config.CarPlatformConfigSpec._isPi] ||
+            E39Config.WindowManagerConfig.isKiosk(configurationStorage.config) ||
                     configurationStorage.config[E39Config.WindowManagerConfig.errorScreen]
         },
         countdown = { configurationStorage.config[E39Config.WindowManagerConfig.errorScreenSeconds] },
