@@ -417,4 +417,28 @@ object E39Config : ConfigSpec() {
         // Bluetooth speaker). Applied at start-up by BluetoothAudioRoleService.
         val bluetoothRole by optional("sink", "bluetoothRole", "Bluetooth audio role: sink or source")
     }
+
+    /** Music Player Daemon (MPD) settings for the Music Player app and MPD platform services. */
+    object MpdConfig : ConfigSpec() {
+        val host by optional(
+            "localhost",
+            "host",
+            "Host where MPD listens. localhost: the Pi's daemon or QEMU's forwarded port 6600."
+        )
+        val port by optional(
+            6600,
+            "port",
+            "Port where MPD listens (default 6600)."
+        )
+        val password by optional(
+            "",
+            "password",
+            "Optional MPD password (empty if MPD has no password configured)."
+        )
+        val useFakeData by optional(
+            false,
+            "useFakeData",
+            "Show sample music data instead of talking to MPD (for working on screens / UI tests). Takes effect after a restart."
+        )
+    }
 }
