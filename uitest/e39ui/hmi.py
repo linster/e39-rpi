@@ -293,6 +293,9 @@ class Hmi:
     def reset_contacts_app(self):
         self.stub.ResetContactsApp(pb2.ResetContactsAppRequest(), timeout=self.timeout_s)
 
+    def reset_music_app(self):
+        self.stub.ResetMusicApp(pb2.ResetMusicAppRequest(), timeout=self.timeout_s)
+
     def set_fake_geocoding(self, no_geocoding_data=False):
         """The sample geocoder: no_geocoding_data=True makes it answer as a map without geocoding data."""
         self.stub.SetFakeGeocoding(pb2.SetFakeGeocodingRequest(no_geocoding_data=no_geocoding_data),
