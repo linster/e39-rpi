@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
+import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen
 import ca.stefanm.ibus.gui.pim.calendar.CalendarScreen
@@ -93,6 +94,14 @@ class BMWMainMenu @Inject constructor(
                     onClicked = {
                         navigationNodeTraverser.navigateToNode(
                             NowPlayingMenu::class.java
+                        )
+                    }
+                ),
+                TextMenuItem(
+                    title = "Music Player",
+                    onClicked = {
+                        navigationNodeTraverser.navigateToNode(
+                            MusicPlayerScreen::class.java
                         )
                     }
                 ),

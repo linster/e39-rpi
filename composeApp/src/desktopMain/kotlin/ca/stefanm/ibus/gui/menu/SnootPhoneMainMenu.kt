@@ -2,6 +2,7 @@ package ca.stefanm.ibus.gui.menu
 
 import androidx.compose.runtime.Composable
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
+import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
@@ -57,6 +58,7 @@ class SnootPhoneMainMenu @Inject constructor(
                 "Mail" to { navigateToNode(MailScreen::class.java) },
                 "Contacts" to { navigateToNode(ContactsScreen::class.java) },
                 "Now Playing" to { navigateToNode(NowPlayingMenu::class.java) },
+                "Music Player" to { navigateToNode(MusicPlayerScreen::class.java) },
                 "PDF Viewer" to { navigateToNode(PdfViewerScreen::class.java) },
                 "File Manager" to { FileManagerScreen.openForBrowsing(navigationNodeTraverser) },
                 "Video Player" to { navigateToNode(VideoPlayerAppHomeScreen::class.java) },
