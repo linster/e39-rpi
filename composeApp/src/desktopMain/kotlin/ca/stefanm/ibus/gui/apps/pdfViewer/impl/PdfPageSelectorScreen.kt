@@ -30,7 +30,6 @@ import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
@@ -359,10 +358,10 @@ class PdfPageSelectorScreen @Inject constructor(
                     .fillMaxSize()
                     .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
                     .border(
-                        width = 4.dp.halveIfNotPixelDoubled(),
+                        width = 2.dp,
                         color = ThemeWrapper.ThemeHandle.current.colors.sideMenuBorder
                     )
-                    .shadow(4.dp.halveIfNotPixelDoubled(), RectangleShape),
+                    .shadow(2.dp, RectangleShape),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
 

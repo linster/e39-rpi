@@ -63,12 +63,9 @@ class IconProvider @Inject constructor(
                     is DirectoryRepo.DirectoryEntry.Directory -> when (
                         ThemeWrapper.ThemeHandle.current.configFileName
                     ) {
-                        Themes.BmwBlueNormalSize.configFileName,
-                        Themes.BmwBlueDoubledPixels.configFileName -> Res.drawable.folder_blue
-                        Themes.RevolutionOrangeNormalSize.configFileName,
-                        Themes.RevolutionOrangeDoubledPixels.configFileName -> Res.drawable.folder_orange
-                        Themes.GooseGreenNormalSize.configFileName,
-                        Themes.GooseGreenDoubledPixels.configFileName -> Res.drawable.folder_green
+                        Themes.BmwBlue.name -> Res.drawable.folder_blue
+                        Themes.RevolutionOrange.name -> Res.drawable.folder_orange
+                        Themes.GooseGreen.name -> Res.drawable.folder_green
                         else -> Res.drawable.folder_blue
                     }
                     is DirectoryRepo.DirectoryEntry.DirectoryFile -> when(fileType ?: mimeTools.getFileTypeForFile(entry.file)) {

@@ -63,7 +63,7 @@ class NowPlayingMenuTest {
     @Test
     fun `hides middle MPD controls when MPD is stopped and keeps bottom menu`() = runComposeUiTest {
         setContent {
-            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlueDoubledPixels) {
+            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme) {
                 NowPlayingMenuContent(
                     knobState = testKnobState(),
                     radioHeader = RadioTextFields(t0 = "FM1", t5 = "CBC RADIO"),
@@ -93,7 +93,7 @@ class NowPlayingMenuTest {
     fun `shows seek bar and MPD controls when MPD is playing and invokes callbacks`() = runComposeUiTest {
         val actions = mutableListOf<String>()
         setContent {
-            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlueDoubledPixels) {
+            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme) {
                 NowPlayingMenuContent(
                     knobState = testKnobState(),
                     radioHeader = RadioTextFields(t0 = "AUX", t5 = "One More Time", t6 = "Daft Punk"),

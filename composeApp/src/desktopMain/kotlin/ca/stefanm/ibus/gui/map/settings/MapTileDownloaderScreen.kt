@@ -90,7 +90,7 @@ class MapTileDownloaderScreen @Inject constructor(
                 Text(
                     text = text,
                     color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                    fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 20.sp else 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = weight
                 )
             }

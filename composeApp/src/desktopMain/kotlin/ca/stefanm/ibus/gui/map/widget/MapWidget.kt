@@ -29,7 +29,8 @@ import ca.stefanm.ibus.gui.map.widget.ExtentCalculator
 import ca.stefanm.ibus.gui.map.widget.MapScale
 import ca.stefanm.ibus.gui.map.widget.MapScaleWidget
 import ca.stefanm.ibus.gui.map.widget.tile.TileView
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
+import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
+import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
 import com.ginsberg.cirkle.circular
 import com.javadocmd.simplelatlng.LatLng
 import com.javadocmd.simplelatlng.LatLngTool
@@ -138,9 +139,9 @@ data class PoiOverlay(
                 //The way it's layed out in the overlay layer is that the icon gets centered: the center of this box must
                 //also be the location of the icon. We'll have to make a slightly larger fake box
 
-                val boxWidth = 384F.halveIfNotPixelDoubled()
-                val boxHeight = 96F.halveIfNotPixelDoubled()
-                val circleRadius = 16F.halveIfNotPixelDoubled()
+                val boxWidth = 192.dp
+                val boxHeight = 48.dp
+                val circleRadius = 8.dp
 
                 val selectedColor = ThemeWrapper.ThemeHandle.current.colors.selectedColor
                 val isSelected = allocatedIndex == currentIndex
@@ -155,8 +156,8 @@ data class PoiOverlay(
                 }
                 Box(
                     Modifier
-                        .width(boxWidth.dp)
-                        .height(boxHeight.dp)
+                        .width(boxWidth)
+                        .height(boxHeight)
                         //.border(1.dp, Color.Red)
                         .clickable { onPoiClicked(poi) }
                 ) {
@@ -189,15 +190,15 @@ data class PoiOverlay(
                         textMeasurer.measure(indexHint, style)
                     }
                     Canvas(Modifier
-                        .size((circleRadius * 2).dp)
+                        .size(circleRadius * 2)
                         .absoluteOffset(
-                            x = (boxWidth / 2).dp,
-                            y = (boxHeight / 2).dp
+                            x = boxWidth / 2,
+                            y = boxHeight / 2
                         )
                     ){
                         drawCircle(
                             center = Offset(size.width / 2, size.height / 2),
-                            radius = circleRadius,
+                            radius = circleRadius.toPx(),
                             color = circleColor,
                         )
                         drawText(
@@ -212,8 +213,8 @@ data class PoiOverlay(
                     if (showPoiNameBox) {
                         Box(
                             Modifier
-                                .height((boxHeight * 0.3).dp)
-                                .width((boxWidth * 0.5).dp)
+                                .height(boxHeight * 0.3f)
+                                .width(boxWidth * 0.5f)
                                 .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
 
                                 .clickable { onPoiClicked(poi) }
@@ -230,14 +231,14 @@ data class PoiOverlay(
                             )
                             if (isSelected) {
                                 //Draw the selection
-                                val highlightWidth = ThemeWrapper.ThemeHandle.current.smallItem.highlightWidth
+                                val highlightWidth = ThemeWrapper.ThemeHandle.current.smallItem.highlightWidth.dp
                                 Canvas(
                                     Modifier.fillMaxSize()
                                 ) {
                                     drawRect(
                                         color = selectedColor,
                                         style = Stroke(
-                                            width = highlightWidth
+                                            width = highlightWidth.toPx()
                                         )
                                     )
                                 }
@@ -248,10 +249,11 @@ data class PoiOverlay(
             }
 
             val ICON_BLUE_CIRCLE = @Composable {
+                val circleRadius = 16.dp
                 Canvas(Modifier.size(16.dp)){
                     drawCircle(
                         center = Offset(size.width / 2, size.height / 2),
-                        radius = 32F,
+                        radius = circleRadius.toPx(),
                         color = Color.Blue
                     )
                 }
@@ -264,11 +266,11 @@ data class PoiOverlay(
             //It's not a tax, it's a shift -- Stephane Dion
             //It's not a new function on the fly, it's calling the same one with a new parameter.
             val CIRCLE_COLOR : @Composable (color : Color) -> Unit = { color ->
-                val circleRadius = 32F.halveIfNotPixelDoubled()
+                val circleRadius = 16.dp
                 Canvas(Modifier.size(16.dp)){
                     drawCircle(
                         center = Offset(size.width / 2, size.height / 2),
-                        radius = circleRadius,
+                        radius = circleRadius.toPx(),
                         color = color
                     )
                 }
@@ -278,7 +280,7 @@ data class PoiOverlay(
                 Image(
                     painter = painterResource(iconFile),
                     contentDescription = null,
-                    modifier = Modifier.size(42.dp.halveIfNotPixelDoubled()),
+                    modifier = Modifier.size(21.dp),
                     colorFilter = tint?.let { ColorFilter.tint(tint, BlendMode.SrcAtop) }
                 )
             }
@@ -294,13 +296,12 @@ fun MapViewer(
     onCenterPositionUpdated : (newCenter : LatLng) -> Unit,
     /** The map's size on screen, in dp: what's left of the window (theme, bottom bar). */
     onViewportSizeChanged : (widthDp : Double, heightDp : Double) -> Unit = { _, _ -> },
+    modifier: Modifier = Modifier,
 ) {
+    val tileSizeDp = LocalDisplayMetrics.current.mapTileSizeDp
+    val tileSizeValue = tileSizeDp.value.toDouble()
 
-    Box(
-        modifier = Modifier
-            .width(800.dp)
-            .height(468.dp)
-    ) {
+    Box(modifier = modifier.fillMaxSize()) {
 
         BoxWithConstraints(
             Modifier.fillMaxSize()
@@ -313,26 +314,13 @@ fun MapViewer(
             }
 
 
-            //TODO have a big-ass box.
-            //TODO load a 20*20 grid of tiles in the box for the zoom level
-            //TODO use rememberScrollPosition for horizontal/vertical,
-            //TODO and then change that to get the extent center in the center of the viewport.
-
-
-            //TODO keep track of original extents, and then the panned extents.
-            //TODO use a side-effect to change the original extents when the panned extents
-            //TODO aren't fully contained in the original.
-            //TODO this should look like a LaunchedEffect?? followed by some derivedStateOf
-
             val stateVertical = rememberScrollState(0)
             val stateHorizontal = rememberScrollState(0)
             // Until the first scroll to the centre, the scroll position (0, 0)
             // isn't where the map is: its centre isn't reported.
             var scrolledToCenter by remember { mutableStateOf(false) }
 
-            // The tiles: the viewport's, plus one tile on each side. (Was six
-            // viewport widths each way, square: 81 tiles for a 400x234 map,
-            // 361 at 800x468, where about 2x1 / 4x2 are on the screen.) Panning
+            // The tiles: the viewport's, plus one tile on each side. Panning
             // moves the centre and rebuilds the grid around it.
             val zoom = extents.mapScaleState.mapZoomLevel
             val centerContainingTile = ExtentCalculator.getTileNumber(
@@ -340,19 +328,14 @@ fun MapViewer(
                 extents.centerState.longitude,
                 zoom
             )
-            val tilesEachSideX = ceil(viewportWidth.value / 2 / 256).toInt() + 1
-            val tilesEachSideY = ceil(viewportHeight.value / 2 / 256).toInt() + 1
+            val tilesEachSideX = ceil(viewportWidth.value / 2.0 / tileSizeValue).toInt() + 1
+            val tilesEachSideY = ceil(viewportHeight.value / 2.0 / tileSizeValue).toInt() + 1
             val startX = centerContainingTile.first - tilesEachSideX
             val endX = centerContainingTile.first + tilesEachSideX
             val startY = centerContainingTile.second - tilesEachSideY
             val endY = centerContainingTile.second + tilesEachSideY
 
-            // Pixels per dp: the tiles are 256 dp each, the overlays are
-            // placed in pixels. (Was a `var` set in a Canvas draw call,
-            // which runs after composition: the overlays always got its
-            // initial 2, so on a density-1 screen like QEMU's every POI
-            // and route point was placed twice as far from the grid's
-            // corner, off the screen.)
+            // Pixels per dp: tiles are [tileSizeDp] each, overlays are placed in pixels.
             val scaling = LocalDensity.current.density
             val viewportWidthPx = viewportWidth.value * scaling
             val viewportHeightPx = viewportHeight.value * scaling
@@ -365,12 +348,10 @@ fun MapViewer(
             ) {
 
                 // Scroll so the centre is in the middle of the viewport: its
-                // pixel on the grid, minus half the viewport. (Was a fraction
-                // of the scroll range, exact only for a point in the middle
-                // of a large grid.)
-                LaunchedEffect(extents.centerState, extents.mapScaleState, viewportWidthPx, viewportHeightPx) {
+                // pixel on the grid, minus half the viewport.
+                LaunchedEffect(extents.centerState, extents.mapScaleState, viewportWidthPx, viewportHeightPx, tileSizeValue) {
                     withFrameNanos { }   // the grid is laid out: the scroll range is known
-                    val center = latLngToPixels(extents.centerState, extents, startX, endX, startY, endY, zoom, scaling)
+                    val center = latLngToPixels(extents.centerState, extents, startX, endX, startY, endY, zoom, scaling, tileSizeValue)
                     stateVertical.scrollTo((center.fromTop - viewportHeightPx / 2).roundToInt())
                     stateHorizontal.scrollTo((center.fromLeft - viewportWidthPx / 2).roundToInt())
                     scrolledToCenter = true
@@ -380,32 +361,32 @@ fun MapViewer(
                 // "New POI on Center", Places Nearby, location selection.
                 // Keyed on scrolledToCenter too: a centre already in the
                 // middle doesn't scroll, but is reported once scrolled to.
-                LaunchedEffect(stateHorizontal.value, stateVertical.value, scrolledToCenter) {
+                LaunchedEffect(stateHorizontal.value, stateVertical.value, scrolledToCenter, tileSizeValue) {
                     if (!scrolledToCenter) return@LaunchedEffect
                     onCenterPositionUpdated(
                         pixelsToLatLng(
                             stateHorizontal.value + viewportWidthPx / 2.0,
                             stateVertical.value + viewportHeightPx / 2.0,
-                            startX, startY, zoom, scaling
+                            startX, startY, zoom, scaling, tileSizeValue
                         )
                     )
                 }
 
-                RawTileGrid(startX, endX, startY, endY, zoom = zoom)
+                RawTileGrid(startX, endX, startY, endY, zoom = zoom, tileSizeDp = tileSizeDp)
 
 
                 if (overlayProperties.poiOverlay != null) {
                     PoiOverlayLayer(
                         poiOverlay = overlayProperties.poiOverlay,
                         extents = extents,
-                        startX, endX, startY, endY, zoom, scaling
+                        startX, endX, startY, endY, zoom, scaling, tileSizeValue
                     )
                 }
 
                 if (overlayProperties.route != null) {
                     RouteLineLayer(
                         overlayProperties.route,
-                        extents, startX, endX, startY, endY, zoom, scaling
+                        extents, startX, endX, startY, endY, zoom, scaling, tileSizeValue
                     )
                 }
             }
@@ -414,7 +395,7 @@ fun MapViewer(
         if (overlayProperties.mapScaleVisible) {
             Box(Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp.halveIfNotPixelDoubled(), bottom = 16.dp.halveIfNotPixelDoubled())
+                .padding(start = 8.dp, bottom = 8.dp)
             ) {
                 MapScaleWidget(
                     extents.mapScaleState,
@@ -427,7 +408,7 @@ fun MapViewer(
         if (overlayProperties.gpsReceptionIconVisible && overlayProperties.gpsReceptionOverlayState != null) {
             Box(Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 16.dp.halveIfNotPixelDoubled(), end = 16.dp.halveIfNotPixelDoubled())
+                .padding(top = 8.dp, end = 8.dp)
             ) {
                 GpsReceptionIndicator(
                     overlayProperties.gpsReceptionOverlayState
@@ -438,10 +419,11 @@ fun MapViewer(
         // TODO add gps overlay indicator
 
         if (overlayProperties.centerCrossHairsVisible) {
-            val strokeWidth = 8F.halveIfNotPixelDoubled()
+            val strokeWidthDp = 4.dp
             Canvas(
                 modifier = Modifier.matchParentSize()
             ) {
+                val strokeWidth = strokeWidthDp.toPx()
                 drawLine(
                     color = Color.DarkGray,
                     strokeWidth = strokeWidth,
@@ -469,30 +451,32 @@ fun BoxWithConstraintsScope.RouteLineLayer(
     startY : Int,
     endY : Int,
     zoom : Int,
-    scaling : Float = 2F
+    scaling : Float = 2F,
+    tileSizeDp : Double = DisplayMetrics.DEFAULT_TILE_SIZE_DP.toDouble(),
 ) {
 
-    val canvasWidthPixels = ((endX + 1) - startX) * 256 * scaling
-    val canvasHeightPixels = ((endY + 1) - startY) * 256 * scaling
+    val canvasWidthPixels = ((endX + 1) - startX) * tileSizeDp * scaling
+    val canvasHeightPixels = ((endY + 1) - startY) * tileSizeDp * scaling
 
 
     Canvas(
         modifier = Modifier.matchParentSize()
     ) {
+        val strokeWidthPx = route.stroke.width.dp.toPx()
         route.path.windowed(2, 1, false).forEach {
             val from = it[0]
             val to = it[1]
 
             drawLine(
                 color = route.color,
-                strokeWidth = route.stroke.width,
-                start = latLngToPixels(from, extents, startX, endX, startY, endY, zoom, scaling).let {
+                strokeWidth = strokeWidthPx,
+                start = latLngToPixels(from, extents, startX, endX, startY, endY, zoom, scaling, tileSizeDp).let {
                     Offset(
                         x = it.fromLeft.toFloat().coerceIn(0F, canvasWidthPixels.toFloat()),
                         y = it.fromTop.toFloat().coerceIn(0F, canvasHeightPixels.toFloat())
                     )
                 },
-                end = latLngToPixels(to, extents, startX, endX, startY, endY, zoom, scaling).let {
+                end = latLngToPixels(to, extents, startX, endX, startY, endY, zoom, scaling, tileSizeDp).let {
                     Offset(
                         x = it.fromLeft.toFloat().coerceIn(0F, canvasWidthPixels.toFloat()),
                         y = it.fromTop.toFloat().coerceIn(0F, canvasHeightPixels.toFloat())
@@ -522,10 +506,8 @@ fun latLngToTile(latLng: LatLng, zoom: Int): Pair<Double, Double> {
 
 /**
  * [latLng]'s pixel on the tile grid whose top-left tile is ([startX],
- * [startY]): tiles are 256 dp, [scaling] pixels per dp. (Was proportional
- * to meters across the grid, which isn't how the Mercator tiles are drawn:
- * slightly off, more so on bigger grids.) [extents], [endX], [endY]: unused,
- * kept for the callers.
+ * [startY]): tiles are [tileSizeDp] dp, [scaling] pixels per dp.
+ * [extents], [endX], [endY]: unused, kept for the callers.
  */
 @Suppress("UNUSED_PARAMETER")
 fun latLngToPixels(
@@ -536,20 +518,29 @@ fun latLngToPixels(
     startY : Int,
     endY : Int,
     zoom : Int,
-    scaling : Float = 2F
+    scaling : Float = 2F,
+    tileSizeDp : Double = DisplayMetrics.DEFAULT_TILE_SIZE_DP.toDouble(),
 ) : DoublePixelOffset {
     val (x, y) = latLngToTile(latLng, zoom)
     return DoublePixelOffset(
-        fromLeft = (x - startX) * 256 * scaling,
-        fromTop = (y - startY) * 256 * scaling,
+        fromLeft = (x - startX) * tileSizeDp * scaling,
+        fromTop = (y - startY) * tileSizeDp * scaling,
     )
 }
 
 /** The inverse of [latLngToPixels]: the position at a pixel of the grid. */
-fun pixelsToLatLng(fromLeft: Double, fromTop: Double, startX: Int, startY: Int, zoom: Int, scaling: Float): LatLng {
+fun pixelsToLatLng(
+    fromLeft: Double,
+    fromTop: Double,
+    startX: Int,
+    startY: Int,
+    zoom: Int,
+    scaling: Float,
+    tileSizeDp: Double = DisplayMetrics.DEFAULT_TILE_SIZE_DP.toDouble(),
+): LatLng {
     val n = 2.0.pow(zoom)
-    val x = startX + fromLeft / (256 * scaling)
-    val y = startY + fromTop / (256 * scaling)
+    val x = startX + fromLeft / (tileSizeDp * scaling)
+    val y = startY + fromTop / (tileSizeDp * scaling)
     val lon = x / n * 360.0 - 180.0
     val lat = Math.toDegrees(atan(sinh(PI * (1 - 2 * y / n))))
     return LatLng(lat, lon)
@@ -564,12 +555,13 @@ fun BoxWithConstraintsScope.PoiOverlayLayer(
     startY : Int,
     endY : Int,
     zoom : Int,
-    scaling : Float = 2F
+    scaling : Float = 2F,
+    tileSizeDp : Double = DisplayMetrics.DEFAULT_TILE_SIZE_DP.toDouble(),
 ) {
     poiOverlay.pois.forEach { poi ->
         val (poiPixelsFromLeft, poiPixelsFromTop) = latLngToPixels(
             poi.position,
-            extents, startX, endX, startY, endY, zoom, scaling
+            extents, startX, endX, startY, endY, zoom, scaling, tileSizeDp
         )
 
         Layout(
@@ -603,6 +595,7 @@ fun RawTileGrid(
     startY : Int,
     endY : Int,
     zoom : Int,
+    tileSizeDp : Dp = DisplayMetrics.DEFAULT_TILE_SIZE_DP.dp,
 ) {
     // Tile numbers wrap around the date line.
     val tilesPerSide = 1 shl zoom
@@ -617,13 +610,13 @@ fun RawTileGrid(
     Column {
         for (y in rowIterations) {
             Row(
-                Modifier.height(256.dp)
+                Modifier.height(tileSizeDp)
             ) {
                 for (x in columnIterations) {
                     Column(
-                        Modifier.width(256.dp)
+                        Modifier.width(tileSizeDp)
                     ) {
-                        key(x, y) { TileView(x, y, zoom, debug, source) }
+                        key(x, y) { TileView(x, y, zoom, debug, source, tileSizeDp = tileSizeDp) }
                     }
                 }
             }

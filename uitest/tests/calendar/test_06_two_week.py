@@ -99,8 +99,9 @@ def test_two_week_grid_events_scroll_and_drill_down(hmi, calendar_bridge):
     wait_item(hmi, r"11:00 UI Service")
     hmi.select(r"11:00 UI Service", press=False)
     service_cell = wait_item(hmi, r"11:00 UI Service")
-    assert 0 <= service_cell.y and service_cell.y + service_cell.height <= 468, \
-        f"Expected Week 3 cell to scroll into view, got y={service_cell.y} h={service_cell.height}"
+    win_h = hmi.state().window_height
+    assert 0 <= service_cell.y and service_cell.y + service_cell.height <= win_h, \
+        f"Expected Week 3 cell to scroll into view, got y={service_cell.y} h={service_cell.height} (win_h={win_h})"
     hmi.shot("two-week-scrolled")
 
     # Pressing the day cell opens a 1-day WeekScreen for that exact day.

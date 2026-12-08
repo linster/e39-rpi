@@ -8,14 +8,13 @@ import ca.stefanm.ibus.gui.menu.widgets.themes.designer.ThemeColorRole.*
 
 
 /**
- * A theme's colours, written once: its 1X ([normalSize]) and 2X
- * ([doubledPixels]) themes are made from them, with the sizes, fonts and
- * padding in [Themes.make]. Built in ([Themes]) or from a theme file
- * (ThemeFiles).
+ * A theme's colours, written once: its [theme] pairs those colours with the
+ * canonical 1× measurements in [Themes.make] (display scaling is handled by
+ * `LocalDensity` via `DisplayMetrics`, #88 / #133). Built in ([Themes]) or
+ * from a theme file ([ThemeFiles]).
  *
- * [name] makes the themes' configFileNames ("BmwBlue": "BmwBlueNormalSize",
- * "BmwBlueDoubledPixels"); a theme file with a built-in scheme's name
- * replaces it.
+ * [name] is the theme's configFileName (e.g. "BmwBlue"); a theme file with a
+ * built-in scheme's name replaces it.
  */
 data class ThemeScheme(
     val name: String,
@@ -29,11 +28,7 @@ data class ThemeScheme(
         require(missing.isEmpty()) { "Theme $name has no colour for ${missing.joinToString { it.key }}" }
     }
 
-    val normalSize: Theme get() = Themes.make(name + Themes.NORMAL_SIZE, friendlyName, false, colors)
-    val doubledPixels: Theme get() = Themes.make(name + Themes.DOUBLED_PIXELS, "$friendlyName (2X)", true, colors)
-
-    /** 2X first, as the theme lists show them. */
-    val themes: List<Theme> get() = listOf(doubledPixels, normalSize)
+    val theme: Theme get() = Themes.make(name, friendlyName, colors)
 
     companion object {
         val NAME = Regex("[A-Za-z][A-Za-z0-9]*")
@@ -53,13 +48,7 @@ data class ThemeScheme(
 
 object Themes {
 
-    const val NORMAL_SIZE = "NormalSize"
-    const val DOUBLED_PIXELS = "DoubledPixels"
-
-    const val DEFAULT_THEME_NAME = "BmwBlueDoubledPixels"
-
-    val PixelDoubledWindowSize = DpSize(800.dp, 468.dp)
-    val NormalWindowSize = DpSize(400.dp, 234.dp)
+    const val DEFAULT_THEME_NAME = "BmwBlue"
 
     /** Every built-in theme shares these. */
     private val shared = mapOf(
@@ -119,30 +108,16 @@ object Themes {
 
     val builtInSchemes = listOf(BmwBlue, RevolutionOrange, GooseGreen) + bundledSchemes
 
-    val BmwBlueDoubledPixels = BmwBlue.doubledPixels
-    val BmwBlueNormalSize = BmwBlue.normalSize
-    val RevolutionOrangeDoubledPixels = RevolutionOrange.doubledPixels
-    val RevolutionOrangeNormalSize = RevolutionOrange.normalSize
-    val GooseGreenDoubledPixels = GooseGreen.doubledPixels
-    val GooseGreenNormalSize = GooseGreen.normalSize
-
-    /**
-     * The built-in themes, 2X ones first. ThemeRepository has these with the
-     * theme files' themes.
-     */
-    fun themesOf(schemes: List<ThemeScheme>): List<Theme> =
-        schemes.map { it.doubledPixels } + schemes.map { it.normalSize }
+    fun themesOf(schemes: List<ThemeScheme>): List<Theme> = schemes.map { it.theme }
 
     val builtInThemes: List<Theme> = themesOf(builtInSchemes)
 
-    /** A theme from its colours (every [ThemeColorRole]) and the 1X or 2X sizes. */
-    fun make(configFileName: String, friendlyName: String, isPixelDoubled: Boolean, colors: Map<ThemeColorRole, Color>): Theme {
+    /** A theme from its colours (every [ThemeColorRole]) and canonical 1× measurements. */
+    fun make(configFileName: String, friendlyName: String, colors: Map<ThemeColorRole, Color>): Theme {
         fun get(role: ThemeColorRole) = colors[role] ?: error("$configFileName has no ${role.key}")
         return Theme(
             configFileName = configFileName,
             friendlyName = friendlyName,
-            isPixelDoubled = isPixelDoubled,
-            windowSize = if (isPixelDoubled) PixelDoubledWindowSize else NormalWindowSize,
             colors = Theme.Colors(
                 menuBackground = get(MENU_BACKGROUND),
                 textMenuColorAccent = get(TEXT_MENU_COLOR_ACCENT),
@@ -155,21 +130,17 @@ object Themes {
                 chipHighlights = get(CHIP_HIGHLIGHTS),
                 sideMenuBorder = get(SIDE_MENU_BORDER),
             ),
-            smallItem = if (isPixelDoubled) Theme.MenuItemMeasurements.Companion.PixelDoubled.SMALL
-                        else Theme.MenuItemMeasurements.Companion.NormalSized.SMALL,
-            bigItem = if (isPixelDoubled) Theme.MenuItemMeasurements.Companion.PixelDoubled.BIG
-                      else Theme.MenuItemMeasurements.Companion.NormalSized.BIG,
+            smallItem = Theme.MenuItemMeasurements.SMALL,
+            bigItem = Theme.MenuItemMeasurements.BIG,
             hmiHeaderFooter = Theme.HmiHeaderFooter(
-                fontSize = if (isPixelDoubled) Theme.HmiHeaderFooter.PixelDoubledSize else Theme.HmiHeaderFooter.normalSize,
+                fontSize = Theme.HmiHeaderFooter.DefaultFontSize,
                 fontColor = get(HEADER_FONT),
-                headerPadding = if (isPixelDoubled) Theme.HmiHeaderFooter.PixelDoubledHeaderPadding
-                                else Theme.HmiHeaderFooter.NormalSizedHeaderPadding,
+                headerPadding = Theme.HmiHeaderFooter.DefaultHeaderPadding,
             ),
             centerGradientWithEdgeHighlight = Theme.CenterGradientWithEdgeHighlight(
                 backgroundGradientColorList = listOf(get(GRADIENT_EDGE), get(GRADIENT_CENTER), get(GRADIENT_EDGE)),
                 edgeHighlightColor = get(EDGE_HIGHLIGHT),
-                edgeHighlightHeight = if (isPixelDoubled) Theme.CenterGradientWithEdgeHighlight.edgeHighlightHeightPixelDoubled
-                                      else Theme.CenterGradientWithEdgeHighlight.edgeHighlightHeightNormalSize,
+                edgeHighlightHeight = Theme.CenterGradientWithEdgeHighlight.DefaultEdgeHighlightHeight,
             ),
         )
     }
@@ -178,8 +149,6 @@ object Themes {
 data class Theme(
     val configFileName : String,
     val friendlyName : String,
-    val isPixelDoubled : Boolean,
-    val windowSize : DpSize,
     val colors: Colors,
     val smallItem: MenuItemMeasurements,
     val bigItem: MenuItemMeasurements,
@@ -221,16 +190,9 @@ data class Theme(
         )
 
         companion object {
-            val PixelDoubledSize = 18.sp
-            val normalSize = 9.sp
+            val DefaultFontSize = 9.sp
 
-            val PixelDoubledHeaderPadding = HeaderPadding(
-                start = 12.dp,
-                end = 12.dp,
-                top = 8.dp,
-                bottom = 8.dp
-            )
-            val NormalSizedHeaderPadding = HeaderPadding(
+            val DefaultHeaderPadding = HeaderPadding(
                 start = 6.dp,
                 end = 6.dp,
                 top = 4.dp,
@@ -245,33 +207,17 @@ data class Theme(
         val fontSize: TextUnit
     ) {
         companion object {
-            object PixelDoubled {
-                // 800*468 window size
-                val BIG = MenuItemMeasurements(
-                    chipWidth = 16.0F,
-                    highlightWidth = 8.0F,
-                    fontSize = 30.sp
-                )
-                val SMALL = MenuItemMeasurements(
-                    chipWidth = 12.0F,
-                    highlightWidth = 6.0F,
-                    fontSize = 24.sp
-                )
-            }
-
-            object NormalSized {
-                //400*234 window size, for RPI
-                val BIG = MenuItemMeasurements(
-                    chipWidth = 8.0F,
-                    highlightWidth = 4.0F,
-                    fontSize = 15.sp
-                )
-                val SMALL = MenuItemMeasurements(
-                    chipWidth = 6.0F,
-                    highlightWidth = 3.0F,
-                    fontSize = 12.sp
-                )
-            }
+            // Canonical 1× (400×234 dp baseline); LocalDensity scales to the target display.
+            val BIG = MenuItemMeasurements(
+                chipWidth = 8.0F,
+                highlightWidth = 4.0F,
+                fontSize = 15.sp
+            )
+            val SMALL = MenuItemMeasurements(
+                chipWidth = 6.0F,
+                highlightWidth = 3.0F,
+                fontSize = 12.sp
+            )
         }
     }
 
@@ -281,8 +227,7 @@ data class Theme(
         val edgeHighlightHeight: Dp
     ) {
         companion object {
-            val edgeHighlightHeightPixelDoubled = 4.dp
-            val edgeHighlightHeightNormalSize = 2.dp
+            val DefaultEdgeHighlightHeight = 2.dp
         }
     }
 }

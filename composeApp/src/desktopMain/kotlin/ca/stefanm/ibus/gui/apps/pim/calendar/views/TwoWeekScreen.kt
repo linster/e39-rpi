@@ -36,7 +36,6 @@ import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
@@ -254,12 +253,12 @@ class TwoWeekScreen @Inject constructor(
     @Composable
     private fun WeekdayHeaderRow() {
         val theme = ThemeWrapper.ThemeHandle.current
-        val scrollbarReserve = 18.dp.halveIfNotPixelDoubled()
+        val scrollbarReserve = 9.dp
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(theme.colors.menuBackground)
-                .padding(end = scrollbarReserve, top = 2.dp.halveIfNotPixelDoubled(), bottom = 2.dp.halveIfNotPixelDoubled()),
+                .padding(end = scrollbarReserve, top = 1.dp, bottom = 1.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(WEEK_OPENER_WEIGHT), contentAlignment = Alignment.Center) {
@@ -304,10 +303,10 @@ class TwoWeekScreen @Inject constructor(
                 .clickable { onClicked() }
                 .background(theme.colors.sideMenuBorder.copy(alpha = 0.3f))
                 .border(
-                    width = if (isSelected) 3.dp.halveIfNotPixelDoubled() else 1.dp,
+                    width = if (isSelected) 1.5.dp else 0.5.dp,
                     color = if (isSelected) theme.colors.selectedColor else theme.colors.sideMenuBorder,
                 )
-                .padding(2.dp.halveIfNotPixelDoubled()),
+                .padding(1.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(
@@ -340,8 +339,8 @@ class TwoWeekScreen @Inject constructor(
         onClicked: () -> Unit,
     ) {
         val theme = ThemeWrapper.ThemeHandle.current
-        val pad = 4.dp.halveIfNotPixelDoubled()
-        val gap = 2.dp.halveIfNotPixelDoubled()
+        val pad = 2.dp
+        val gap = 1.dp
 
         Column(
             modifier = Modifier
@@ -353,7 +352,7 @@ class TwoWeekScreen @Inject constructor(
                 .clickable { onClicked() }
                 .background(theme.colors.menuBackground)
                 .border(
-                    width = if (isSelected) 3.dp.halveIfNotPixelDoubled() else 1.dp,
+                    width = if (isSelected) 1.5.dp else 0.5.dp,
                     color = if (isSelected) theme.colors.selectedColor else theme.colors.sideMenuBorder,
                 )
                 .padding(pad),
@@ -396,21 +395,21 @@ class TwoWeekScreen @Inject constructor(
     @Composable
     private fun AllDayEventStrip(event: TwoWeekCellEvent) {
         val theme = ThemeWrapper.ThemeHandle.current
-        val barWidth = 3.dp.halveIfNotPixelDoubled()
+        val barWidth = 1.5.dp
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(event.color.copy(alpha = 0.35f), RoundedCornerShape(3.dp))
-                .padding(end = 3.dp.halveIfNotPixelDoubled()),
+                .background(event.color.copy(alpha = 0.35f), RoundedCornerShape(1.5.dp))
+                .padding(end = 1.5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 Modifier
                     .width(barWidth)
-                    .height(14.dp.halveIfNotPixelDoubled())
+                    .height(7.dp)
                     .background(event.color)
             )
-            Spacer(Modifier.width(3.dp.halveIfNotPixelDoubled()))
+            Spacer(Modifier.width(1.5.dp))
             Text(
                 text = event.title,
                 color = theme.colors.TEXT_WHITE,
@@ -425,7 +424,7 @@ class TwoWeekScreen @Inject constructor(
     @Composable
     private fun TimedEventRow(event: TwoWeekCellEvent) {
         val theme = ThemeWrapper.ThemeHandle.current
-        val barWidth = 3.dp.halveIfNotPixelDoubled()
+        val barWidth = 1.5.dp
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -433,10 +432,10 @@ class TwoWeekScreen @Inject constructor(
             Box(
                 Modifier
                     .width(barWidth)
-                    .height(12.dp.halveIfNotPixelDoubled())
+                    .height(6.dp)
                     .background(event.color)
             )
-            Spacer(Modifier.width(3.dp.halveIfNotPixelDoubled()))
+            Spacer(Modifier.width(1.5.dp))
             Text(
                 text = "${event.timeLabel} ${event.title}",
                 color = theme.colors.TEXT_WHITE,

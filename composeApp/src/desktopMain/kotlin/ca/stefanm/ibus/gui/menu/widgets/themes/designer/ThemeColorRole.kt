@@ -48,10 +48,9 @@ enum class ThemeColorRole(val label: String, val description: String, val key: S
         }
 
         /**
-         * [base]'s sizes, fonts and padding (1X or 2X) with [colors]; a role
-         * missing from [colors] keeps [base]'s colour.
+         * [base]'s measurements with [colors]; a role missing from [colors] keeps [base]'s colour.
          */
         fun applyTo(base: Theme, colors: Map<ThemeColorRole, Color>, configFileName: String, friendlyName: String): Theme =
-            Themes.make(configFileName, friendlyName, base.isPixelDoubled, colorsOf(base) + colors)
+            Themes.make(configFileName, friendlyName, colorsOf(base) + colors)
     }
 }

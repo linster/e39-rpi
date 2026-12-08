@@ -8,10 +8,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowSize
+import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
+import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeConfigurationStorage
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
@@ -64,6 +69,7 @@ class MenuWindow @Inject constructor(
 
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val tileFetcher: TileFetcher,
+    private val displayMetricsRepository: DisplayMetricsRepository,
 ) : WindowManager.E39Window {
 
     companion object {
@@ -78,22 +84,42 @@ class MenuWindow @Inject constructor(
     override val defaultPosition: WindowManager.E39Window.DefaultPosition
         get() = WindowManager.E39Window.DefaultPosition.OVER_MAIN
 
-    override val size get() = configurationStorage.config[E39Config.WindowManagerConfig.hmiWindowSize].let {
-        DpSize(it.first.dp, it.second.dp)
-    }
+    override val size get() = displayMetricsRepository.metrics.value.windowSize
 
     override fun content(): @Composable WindowScope.() -> Unit = {
-        CompositionLocalProvider(KeyboardWindowProvider.Window provides window) {
-            CompositionLocalProvider(MenuWindowKnobListener provides knobListenerServiceMain) {
-                CompositionLocalProvider(MenuWindowNavigationNodeTraverser provides navigationNodeTraverser) {
-                    // The map's tiles: the app's fetcher and settings, once
-                    // for the window (not a Dagger component per tile).
-                    CompositionLocalProvider(
-                        LocalMapTileServices provides remember { MapTileServices(tileFetcher, configurationStorage, logger) }
-                    ) {
-                        rootContent()
+        val displayMetrics by displayMetricsRepository.metrics.collectAsState()
+        val osDensity = LocalDensity.current
+        // Scale the entire canonical 1x (400x234 dp) HMI via LocalDensity, locking fontScale = 1f
+        // so desktop text-scaling-factor (e.g. X11 125%/175%) never inflates sp relative to dp (#133).
+        val hmiDensity = remember(osDensity.density, displayMetrics.effectiveDensityScale) {
+            Density(
+                density = osDensity.density * displayMetrics.effectiveDensityScale,
+                fontScale = 1f,
+            )
+        }
+        CompositionLocalProvider(
+            LocalDensity provides hmiDensity,
+            KeyboardWindowProvider.Window provides window,
+            MenuWindowKnobListener provides knobListenerServiceMain,
+            MenuWindowNavigationNodeTraverser provides navigationNodeTraverser,
+            LocalDisplayMetrics provides displayMetrics,
+            // The map's tiles: the app's fetcher and settings, once
+            // for the window (not a Dagger component per tile).
+            LocalMapTileServices provides remember { MapTileServices(tileFetcher, configurationStorage, logger) },
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { size ->
+                        if (size.width > 0 && size.height > 0) {
+                            displayMetricsRepository.updateActualScreenPx(
+                                (size.width / osDensity.density).toInt(),
+                                (size.height / osDensity.density).toInt(),
+                            )
+                        }
                     }
-                }
+            ) {
+                rootContent()
             }
         }
     }

@@ -35,7 +35,6 @@ import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.RegisterTrackButtonHandler
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
@@ -270,7 +269,7 @@ internal fun MusicPlayerScreenContent(
     onOpenOptions: () -> Unit,
 ) {
     val theme = ThemeWrapper.ThemeHandle.current
-    val spacing = 8.dp.halveIfNotPixelDoubled()
+    val spacing = 4.dp
 
     Column(
         modifier = Modifier
@@ -291,7 +290,7 @@ internal fun MusicPlayerScreenContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(theme.colors.sideMenuBorder)
-                    .padding(horizontal = 16.dp.halveIfNotPixelDoubled(), vertical = 4.dp.halveIfNotPixelDoubled()),
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
             ) {
                 Text(
                     text = bannerText,
@@ -308,24 +307,24 @@ internal fun MusicPlayerScreenContent(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp.halveIfNotPixelDoubled(), vertical = spacing),
+                .padding(horizontal = 10.dp, vertical = spacing),
             verticalArrangement = Arrangement.SpaceEvenly,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             // Top info row: album art thumbnail + track/artist/album + status badges
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp.halveIfNotPixelDoubled()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AlbumArtThumbnail(
                     bitmap = albumArt,
-                    modifier = Modifier.size(96.dp.halveIfNotPixelDoubled()),
+                    modifier = Modifier.size(48.dp),
                 )
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp.halveIfNotPixelDoubled()),
+                    verticalArrangement = Arrangement.spacedBy(1.dp),
                 ) {
                     val song = playbackState.currentSong
                     Text(
@@ -369,12 +368,12 @@ internal fun MusicPlayerScreenContent(
             // Centered near-square 4-sided bordered white pictogram controls
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp.halveIfNotPixelDoubled(), Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val buttonSize = Modifier
-                    .width(68.dp.halveIfNotPixelDoubled())
-                    .height(52.dp.halveIfNotPixelDoubled())
+                    .width(34.dp)
+                    .height(26.dp)
 
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                     MediaControlButton(
@@ -497,7 +496,7 @@ private fun AlbumArtThumbnail(
     Box(
         modifier = modifier
             .background(theme.colors.sideMenuBorder)
-            .border(2.dp.halveIfNotPixelDoubled(), theme.colors.chipColor),
+            .border(1.dp, theme.colors.chipColor),
         contentAlignment = Alignment.Center,
     ) {
         if (bitmap != null) {

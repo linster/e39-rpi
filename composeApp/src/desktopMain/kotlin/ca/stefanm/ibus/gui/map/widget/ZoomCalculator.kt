@@ -1,16 +1,13 @@
 package ca.stefanm.ibus.gui.map.widget
 
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.Dp
 import ca.stefanm.ibus.gui.map.Extents
 import ca.stefanm.ibus.gui.map.latLngToTile
+import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
 import com.javadocmd.simplelatlng.LatLng
 import kotlin.math.abs
 
 object ZoomCalculator {
-
-    /** A tile's size, as [MapViewer] draws it (RawTileGrid, latLngToPixels). */
-    private const val TILE_SIZE_DP = 256
 
     /**
      * Whether [location] is on screen in a map of [viewportWidth] x
@@ -18,15 +15,16 @@ object ZoomCalculator {
      * zoom), edges included.
      *
      * Done as [MapViewer] places things: Web Mercator tile coordinates
-     * ([latLngToTile]) at the scale's zoom level, and 256 dp tiles. The tiles
-     * and the viewport are both in dp, so the window's density (pixels per
-     * dp) would scale both sides alike: it doesn't change the answer.
+     * ([latLngToTile]) at the scale's zoom level, and [tileSizeDp] dp tiles.
+     * The tiles and the viewport are both in dp, so the window's density
+     * (pixels per dp) scales both sides alike.
      */
     fun isLatLngInZoom(
         location : LatLng,
         extents: Extents,
         viewportWidth : Dp,
-        viewportHeight : Dp
+        viewportHeight : Dp,
+        tileSizeDp : Double = DisplayMetrics.DEFAULT_TILE_SIZE_DP.toDouble(),
     ) : Boolean {
         val zoom = extents.mapScaleState.mapZoomLevel
 
@@ -34,8 +32,8 @@ object ZoomCalculator {
         val (centerX, centerY) = latLngToTile(extents.centerState, zoom)
 
         // How far the location is from the middle of the viewport, in dp.
-        val fromCenterXDp = (locationX - centerX) * TILE_SIZE_DP
-        val fromCenterYDp = (locationY - centerY) * TILE_SIZE_DP
+        val fromCenterXDp = (locationX - centerX) * tileSizeDp
+        val fromCenterYDp = (locationY - centerY) * tileSizeDp
 
         // Beyond Web Mercator's latitudes (the poles) there's no position for it.
         if (!fromCenterXDp.isFinite() || !fromCenterYDp.isFinite()) {

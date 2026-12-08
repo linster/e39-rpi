@@ -13,6 +13,7 @@ import androidx.compose.ui.window.WindowScope
 import ca.stefanm.ibus.gui.debug.windows.NestingCard
 import ca.stefanm.ibus.gui.debug.windows.NestingCardHeader
 import ca.stefanm.ibus.gui.debug.windows.NumericTextViewWithSpinnerButtons
+import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
 import ca.stefanm.ibus.gui.menu.navigator.WindowManager
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
@@ -31,7 +32,8 @@ import kotlin.time.Clock
 
 class AgendaPartsDebugWindow @Inject constructor(
     private val knobListenerService: KnobListenerService,
-    private val logger: Logger
+    private val logger: Logger,
+    private val displayMetricsRepository: DisplayMetricsRepository,
 ) : WindowManager.E39Window {
 
     override val tag: Any
@@ -95,10 +97,11 @@ class AgendaPartsDebugWindow @Inject constructor(
 
     @Composable
     fun EventColorTestWindow() {
+        val previewSize = displayMetricsRepository.metrics.collectAsState().value.windowSize
         Column(
             Modifier
-                .width(800.dp)
-                .height(468.dp)
+                .width(previewSize.width.coerceAtMost(1280.dp))
+                .height(previewSize.height.coerceAtMost(720.dp))
                 .border(2.dp, Color.Red)
                 .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
         ) {
@@ -127,10 +130,11 @@ class AgendaPartsDebugWindow @Inject constructor(
 
     @Composable
     fun SlotLayoutTestWindow(numberOfDays : Int = 3) {
+        val previewSize = displayMetricsRepository.metrics.collectAsState().value.windowSize
         Column(
             Modifier
-                .width(800.dp)
-                .height(468.dp)
+                .width(previewSize.width.coerceAtMost(1280.dp))
+                .height(previewSize.height.coerceAtMost(720.dp))
                 .border(2.dp, Color.Red)
                 .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
         ) {

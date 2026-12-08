@@ -53,7 +53,7 @@ class MusicPlayerScreensTest {
     fun `MusicPlayerScreen displays track info, badges, transport pictograms, and fires callbacks`() = runComposeUiTest {
         val actions = mutableListOf<String>()
         setContent {
-            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlueDoubledPixels) {
+            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme) {
                 MusicPlayerScreenContent(
                     knobState = testKnobState(),
                     connectionState = MpdConnectionState.Connected("0.23.5"),
@@ -112,7 +112,7 @@ class MusicPlayerScreensTest {
     @Test
     fun `MusicPlayerScreen displays disconnected status banner`() = runComposeUiTest {
         setContent {
-            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlueDoubledPixels) {
+            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme) {
                 MusicPlayerScreenContent(
                     knobState = testKnobState(),
                     connectionState = MpdConnectionState.Disconnected("Connection refused"),
@@ -144,7 +144,7 @@ class MusicPlayerScreensTest {
             MpdSong(file = "USB/02.flac", title = "Aerodynamic", artist = "Daft Punk", pos = 1, id = 11),
         )
         setContent {
-            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlueDoubledPixels) {
+            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme) {
                 MusicQueueScreenContent(
                     knobState = testKnobState(),
                     logger = silentLogger,

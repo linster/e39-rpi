@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambda
@@ -34,7 +33,7 @@ fun ModalMenuService.showMailSidePane(
         SidePanelMenu.SidePanelMenu(title = title) {
             if (info.isNotEmpty()) {
                 // As SidePanelMenu pads its text.
-                Column(Modifier.padding(horizontal = 10.dp.halveIfNotPixelDoubled(), vertical = 10.dp.halveIfNotPixelDoubled())) {
+                Column(Modifier.padding(horizontal = 5.dp, vertical = 5.dp)) {
                     info.forEachIndexed { i, line -> InfoLabel(line, if (i == 0) FontWeight.Bold else FontWeight.Normal) }
                 }
             }

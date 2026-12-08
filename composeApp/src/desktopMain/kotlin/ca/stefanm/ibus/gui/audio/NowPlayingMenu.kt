@@ -31,7 +31,6 @@ import ca.stefanm.ibus.gui.menu.widgets.BmwFullScreenTrackInfoHeader
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
@@ -219,7 +218,7 @@ private fun NowPlayingMpdControls(
     onStop: () -> Unit,
     onNext: () -> Unit,
 ) {
-    val spacing = 8.dp.halveIfNotPixelDoubled()
+    val spacing = 4.dp
 
     Column(
         modifier = Modifier
@@ -241,12 +240,12 @@ private fun NowPlayingMpdControls(
         // Centered compact transport controls: 4-sided bordered near-square buttons with centered white pictograms
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(24.dp.halveIfNotPixelDoubled(), Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val buttonSize = Modifier
-                .width(68.dp.halveIfNotPixelDoubled())
-                .height(56.dp.halveIfNotPixelDoubled())
+                .width(34.dp)
+                .height(28.dp)
 
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                 MediaControlButton(

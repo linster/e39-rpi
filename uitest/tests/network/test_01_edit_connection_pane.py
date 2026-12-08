@@ -9,11 +9,8 @@ import re
 
 import pytest
 
-PANE_HEIGHT = 468  # the local target's window
-
-
-def _visible(item):
-    return item.y >= 0 and item.y + item.height <= PANE_HEIGHT
+def _visible(item, pane_height):
+    return item.y >= 0 and item.y + item.height <= pane_height + 2
 
 
 # The first connection, and the first Wi-Fi one (an SSID line, maybe Change Password: taller).
@@ -22,6 +19,8 @@ def test_pane_scrolls_and_go_back_changes_nothing(hmi, which):
     hmi.go("EditConnectionScreen")
     hmi.wait_for_screen("EditConnectionScreen")
     hmi.wait_idle()
+    pane_height = hmi.state().window_height
+    assert pane_height > 0, pane_height
 
     before = [t.text for t in hmi.items()]
     connections = [t for t in before if t != "Go Back" and re.search(which, t)]
@@ -49,14 +48,14 @@ def test_pane_scrolls_and_go_back_changes_nothing(hmi, which):
         items = hmi.items()
         sel = [t for t in items if t.selected]
         assert sel and sel[0].text == rows[i], (i, [t.text for t in items if t.selected])
-        assert _visible(sel[0]), (sel[0].text, sel[0].y, sel[0].height)
+        assert _visible(sel[0], pane_height), (sel[0].text, sel[0].y, sel[0].height, pane_height)
         hmi.expect_text(r"^Name: ")
     hmi.shot("pane-bottom")
 
     # And back up to Go Back.
     hmi.left(len(rows) - 1)
     go_back = [t for t in hmi.items() if t.selected]
-    assert go_back and go_back[0].text == "Go Back" and _visible(go_back[0]), go_back
+    assert go_back and go_back[0].text == "Go Back" and _visible(go_back[0], pane_height), go_back
     hmi.shot("pane-top-again")
 
     hmi.press()

@@ -36,15 +36,7 @@ object Keyboard {
     ) : @Composable () -> Unit = {
         //This might actually be a good use-case for a CompositionLocal.
 
-        val isPixelDoubled = ThemeWrapper.ThemeHandle.current.isPixelDoubled
-        KeyboardViews.KeyboardPane(
-            maxHeight = when (type) {
-                KeyboardType.FULL -> if (isPixelDoubled) 0.6F else 0.68F
-                KeyboardType.NUMERIC -> if (isPixelDoubled) 0.4f else 0.45F
-                KeyboardType.TELEPHONE -> if (isPixelDoubled) 0.6F else 0.68F
-                KeyboardType.TIME_PICKER -> if (isPixelDoubled) 0.7f else 0.7F
-            }
-        ) {
+        KeyboardViews.KeyboardPane {
             when (type) {
                 KeyboardType.FULL -> QwertyKeyboard.QwertyKeyboard(
                     prefilled,

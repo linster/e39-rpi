@@ -83,12 +83,13 @@ internal class MailViewsRender {
         val identifier = KnobListenerServiceIdentifier(Provider { service }, Provider { service }, Provider { service })
         service = KnobListenerService(MutableSharedFlow(), identifier, logger)
 
-        for ((theme, w, h, suffix) in listOf(
-            Quad(Themes.BmwBlueNormalSize, 400, 234, "normal"),
-            Quad(Themes.BmwBlueDoubledPixels, 800, 468, "doubled"),
+        val theme = Themes.BmwBlue.theme
+        for ((density, w, h, suffix) in listOf(
+            Quad(1F, 400, 234, "normal"),
+            Quad(2F, 800, 468, "doubled"),
         )) {
             fun shot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
-                ImageComposeScene(w, h, Density(1F)) {
+                ImageComposeScene(w, h, Density(density)) {
                     CompositionLocalProvider(ThemeWrapper.ThemeHandle provides theme, MenuWindow.MenuWindowKnobListener provides service) {
                         Column(Modifier.fillMaxSize().background(theme.colors.menuBackground)) { content() }
                     }

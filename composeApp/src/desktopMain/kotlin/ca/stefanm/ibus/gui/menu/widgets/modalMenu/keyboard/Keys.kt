@@ -68,6 +68,7 @@ data class QwertyKeyDefinition(
         TAB(1.5),
         CAPSLOCK(1.75),
         LEFT_SHIFT(2.0),
+        BACKSPACE(2.5),
         SPACE(5.0),
         FLEX(-1.0) //Allow the key size to fit whatever space remains.
     }
@@ -75,31 +76,20 @@ data class QwertyKeyDefinition(
 
 @Composable
 internal fun QwertyKeyDefinition.toView(
+    keyWidth: Dp,
+    keyHeight: Dp = KeyboardViews.KEY_HEIGHT,
     isUpperCase : Boolean = false,
     onMouseClick : () -> Unit = {}
 ) {
-    val isPixelDoubled = ThemeWrapper.ThemeHandle.current.isPixelDoubled
-
-    fun Dp.halveIfNotPixelDoubled() : Dp = if (!isPixelDoubled) (this.value / 2F).dp else this
-
     Box(Modifier.border(
-        width = 4.dp.halveIfNotPixelDoubled(),
+        width = 2.dp,
         color = if (isSelected) {
             ThemeWrapper.ThemeHandle.current.colors.selectedColor
         } else {
             ThemeWrapper.ThemeHandle.current.colors.menuBackground
         })
-        .height(38.dp.halveIfNotPixelDoubled())
-        .then(if (keySize == QwertyKeyDefinition.KeySize.FLEX) {
-            //This is probably a good place for Intrinsics?
-            if (specialTag == SpecialTags.Return) {
-                Modifier.width(85.dp.halveIfNotPixelDoubled())
-            } else {
-                Modifier.widthIn(38.dp.halveIfNotPixelDoubled(), (3 * 38).dp.halveIfNotPixelDoubled()).fillMaxWidth()
-            }
-        } else {
-            Modifier.aspectRatio(keySize.scale.toFloat())
-        })
+        .width(keyWidth)
+        .height(keyHeight)
         .clickable { onMouseClick() }
         // The knob's key, for accessibility and the UI test probe.
         .semantics { selected = isSelected }
@@ -109,7 +99,8 @@ internal fun QwertyKeyDefinition.toView(
             text = if (isUpperCase) { upperCaseLabel } else { lowerCaseLabel },
             color = Color.White,
             fontWeight = FontWeight.Bold,
-            fontSize = if (isPixelDoubled) 16.sp else 8.sp
+            fontSize = 8.sp,
+            maxLines = 1,
         )
     }
 }

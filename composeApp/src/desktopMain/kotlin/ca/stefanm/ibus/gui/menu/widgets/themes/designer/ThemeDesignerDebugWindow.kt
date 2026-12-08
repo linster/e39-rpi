@@ -39,6 +39,9 @@ import androidx.compose.ui.window.WindowScope
 import ca.stefanm.ibus.gui.debug.windows.CheckBoxWithLabel
 import ca.stefanm.ibus.gui.debug.windows.NestingCard
 import ca.stefanm.ibus.gui.debug.windows.NestingCardHeader
+import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
+import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
+import ca.stefanm.ibus.gui.menu.display.DisplayProfile
 import ca.stefanm.ibus.gui.menu.navigator.WindowManager
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeConfigurationStorage
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeFiles
@@ -59,6 +62,7 @@ import javax.inject.Inject
 class ThemeDesignerDebugWindow @Inject constructor(
     private val themeConfigurationStorage: ThemeConfigurationStorage,
     private val themeRepository: ThemeRepository,
+    private val displayMetricsRepository: DisplayMetricsRepository,
 ) : WindowManager.E39Window {
 
     override val title: String = "Theme Designer"
@@ -133,7 +137,7 @@ class ThemeDesignerDebugWindow @Inject constructor(
                 Text("The name needs a letter or digit.")
             } else {
                 val file = ThemeFiles.fileFor(java.io.File(ConfigurationStorage.e39BaseFolder, ThemeRepository.FOLDER), scheme)
-                Text("$file: ${scheme.name}${Themes.DOUBLED_PIXELS} and ${scheme.name}${Themes.NORMAL_SIZE}")
+                Text("$file: ${scheme.name}")
                 Themes.builtInSchemes.firstOrNull { it.name == scheme.name }?.let {
                     Text("Replaces the built-in ${it.friendlyName}.", fontWeight = FontWeight.Bold)
                 }
@@ -157,10 +161,51 @@ class ThemeDesignerDebugWindow @Inject constructor(
 
     @Composable
     private fun PreviewCard() {
+        val displayMetrics by displayMetricsRepository.metrics.collectAsState()
+        val hasUnsavedDisplay = displayMetricsRepository.previewOverride.collectAsState().value != null
+        var displaySaveNote by remember { mutableStateOf<String?>(null) }
         NestingCard {
             NestingCardHeader("Preview")
             CheckBoxWithLabel(previewOnHmi, { previewOnHmi = it }, "Show on the HMI window (not saved)")
-            CheckBoxWithLabel(state.pixelDoubled, { state.pixelDoubled = it }, "2X sizes (800x468); off: 1X (400x234)")
+            Text(
+                "Display: ${displayMetrics.profile.label} → ${displayMetrics.windowSize.width.value.toInt()}×${displayMetrics.windowSize.height.value.toInt()} (${displayMetrics.devZoom}×)",
+                modifier = Modifier.padding(top = 4.dp),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf(
+                    DisplayProfile.E39 to "E39",
+                    DisplayProfile.VOLVO_P2 to "Volvo P2",
+                    DisplayProfile.CARDPUTER_ZERO to "Cardputer",
+                    DisplayProfile.HDMI_720P to "720p",
+                ).forEach { (profile, shortLabel) ->
+                    Button(onClick = {
+                        displaySaveNote = null
+                        displayMetricsRepository.setPreview(profile = profile, devZoom = profile.defaultDevZoom)
+                    }) { Text(shortLabel) }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 4.dp)) {
+                DisplayMetrics.DEV_ZOOM_PRESETS.forEach { zoom ->
+                    Button(onClick = {
+                        displaySaveNote = null
+                        displayMetricsRepository.setPreview(devZoom = zoom)
+                    }) { Text("${zoom}×") }
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
+                Button(onClick = {
+                    val saved = displayMetricsRepository.saveCurrentToConfig()
+                    displaySaveNote = "Saved ${saved.profile.name} (${saved.devZoom}×) to config."
+                }) { Text("Save Display to Config") }
+                Button(
+                    enabled = hasUnsavedDisplay,
+                    onClick = {
+                        displayMetricsRepository.clearPreview()
+                        displaySaveNote = "Reverted display."
+                    },
+                ) { Text("Revert Display") }
+            }
+            displaySaveNote?.let { Text(it) }
         }
     }
 

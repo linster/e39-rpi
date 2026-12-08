@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.*
 import ca.stefanm.ibus.di.DaggerApplicationComponent
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
@@ -97,7 +96,7 @@ fun AgendaCalendarLayout(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 2.dp.halveIfNotPixelDoubled()),
+                .padding(vertical = 1.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leftColumnWidthPx > 0) {
@@ -120,7 +119,7 @@ fun AgendaCalendarLayout(
                     DayHeaderChip(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(horizontal = 2.dp.halveIfNotPixelDoubled()),
+                            .padding(horizontal = 1.dp),
                         label = label,
                     )
                 }
@@ -135,6 +134,11 @@ fun AgendaCalendarLayout(
             val slotBarRefs = mutableMapOf<Int, ConstrainedLayoutReference>()
             val slotLabelRefs = mutableMapOf<Int, ConstrainedLayoutReference>()
 
+            val rowGap = 4.dp
+            val labelTopGap = 1.dp
+            val labelStartGap = 4.dp
+            val bottomGap = 2.dp
+
             ((minHour)..maxHour).forEach { hour ->
                 slotBarRefs[hour] = createRef()
                 slotLabelRefs[hour] = createRef()
@@ -147,7 +151,7 @@ fun AgendaCalendarLayout(
                                 //Link to parent because it's the first bar
                                 top.linkTo(parent.top)
                             } else {
-                                top.linkTo(slotLabelRefs[hour - 1]!!.bottom, margin = 8.dp)
+                                top.linkTo(slotLabelRefs[hour - 1]!!.bottom, margin = rowGap)
                             }
                         }
                         .onGloballyPositioned { slotTops[hour] = it.positionInParent().y.toInt() }
@@ -163,8 +167,8 @@ fun AgendaCalendarLayout(
                     }
                 )
                 SlotLabel(label = labelString, modifier = Modifier.constrainAs(slotLabelRefs[hour]!!) {
-                    top.linkTo(slotBarRefs[hour]!!.bottom, margin = 2.dp)
-                    start.linkTo(parent.start, margin = 8.dp)
+                    top.linkTo(slotBarRefs[hour]!!.bottom, margin = labelTopGap)
+                    start.linkTo(parent.start, margin = labelStartGap)
                 })
 
             }
@@ -176,14 +180,14 @@ fun AgendaCalendarLayout(
                     .constrainAs(slotBarRefs[maxHour + 1]!!) {
                         start.linkTo(parent.start)
                         end.linkTo(parent.end)
-                        top.linkTo(slotLabelRefs[maxHour]!!.bottom, margin = 8.dp)
-                        bottom.linkTo(parent.bottom, margin = 4.dp)
+                        top.linkTo(slotLabelRefs[maxHour]!!.bottom, margin = rowGap)
+                        bottom.linkTo(parent.bottom, margin = bottomGap)
                     }
                     .onGloballyPositioned { slotTops[maxHour + 1] = it.positionInParent().y.toInt() }
             )
 
             //Create a barrier to the right of the time slot labels
-            val slotLabelBarrier = createEndBarrier(*slotLabelRefs.values.toTypedArray(), margin = 8.dp)
+            val slotLabelBarrier = createEndBarrier(*slotLabelRefs.values.toTypedArray(), margin = labelStartGap)
 
             val slotLabelBarrierDivider = createRef()
             VerticalDivider(

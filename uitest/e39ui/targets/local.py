@@ -73,8 +73,7 @@ CONFIG = """e39Config {{
 """
 
 THEME = """themeConfig {
-    "Theme setting for windowsize takes precedence over main conf file"=true
-    themeName=BmwBlueDoubledPixels
+    themeName=BmwBlue
 }
 """
 
@@ -115,6 +114,15 @@ def java_binary():
     return found
 
 
+DISPLAY_PRESETS = {
+    "e39": ("E39", 2.0),
+    "volvo-p2": ("VOLVO_P2", 1.0),
+    "cardputer-zero": ("CARDPUTER_ZERO", 2.0),
+    "hdmi-720p": ("HDMI_720P", 1.0),
+    "hdmi-1080p": ("HDMI_1080P", 0.75),
+}
+
+
 class LocalTarget:
     """Starts Xvfb and the HMI; `address` is the probe's. `ibus=True`: a socat
     pty pair stands in for the IBus adapter, and `ibus_path` is the end
@@ -122,7 +130,7 @@ class LocalTarget:
 
     def __init__(self, out_dir, jar=None, fake_mail=True, bridge="localhost:50052", ibus=False,
                  show=False, startup_timeout_s=120, maps_backend="localhost:50051", window_manager_config=None,
-                 fake_music=True, mpd="localhost:6600"):
+                 fake_music=True, mpd="localhost:6600", display="e39", dev_zoom=None):
         self.out_dir = out_dir
         self.jar = jar or default_jar()
         if not self.jar or not os.path.exists(self.jar):
@@ -135,7 +143,12 @@ class LocalTarget:
         self.bridge = bridge
         self.maps_backend = maps_backend
         # Extra windowManagerConfig settings, e.g. {"errorScreen": "true"}.
-        self.window_manager_config = window_manager_config or {}
+        self.window_manager_config = dict(window_manager_config or {})
+        profile_name, default_zoom = DISPLAY_PRESETS[display]
+        self.window_manager_config.setdefault("DisplayProfile", f'"{profile_name}"')
+        self.window_manager_config.setdefault("DevZoom", str(default_zoom if dev_zoom is None else dev_zoom))
+        self.display = display
+        self.dev_zoom = default_zoom if dev_zoom is None else dev_zoom
         self.want_ibus = ibus
         self.show = show
         self.startup_timeout_s = startup_timeout_s
@@ -204,7 +217,8 @@ class LocalTarget:
 
     def _start_xvfb(self):
         r, w = os.pipe()
-        self._spawn(["Xvfb", "-displayfd", str(w), "-screen", "0", "1280x800x24", "-nolisten", "tcp"],
+        # Large enough for HDMI 720p/1080p previews even when the window opens offset from (0, 0).
+        self._spawn(["Xvfb", "-displayfd", str(w), "-screen", "0", "2048x1200x24", "-nolisten", "tcp"],
                     "xvfb.log", pass_fds=(w,))
         os.close(w)
         number = b""

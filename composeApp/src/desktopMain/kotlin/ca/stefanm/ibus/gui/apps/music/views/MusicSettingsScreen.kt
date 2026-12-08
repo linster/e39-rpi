@@ -28,7 +28,6 @@ import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
@@ -187,10 +186,10 @@ internal fun MusicSettingsScreenContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = 20.dp.halveIfNotPixelDoubled(),
-                    vertical = 8.dp.halveIfNotPixelDoubled(),
+                    horizontal = 10.dp,
+                    vertical = 4.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(4.dp.halveIfNotPixelDoubled()),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             val passwordNote = if (settings.password.isNotEmpty()) " (password set)" else ""
             Text(

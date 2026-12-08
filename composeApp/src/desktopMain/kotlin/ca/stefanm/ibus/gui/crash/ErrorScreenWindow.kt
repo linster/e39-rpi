@@ -70,9 +70,12 @@ object ErrorScreenWindow {
             handler.finish()
         }
 
+        // Scale text & padding from the crashed window's height relative to the 234 px 1x baseline
+        // (stays unthemed so a theme crash can't break the error screen).
+        val scale = (crash.bounds.height / 234f).coerceIn(0.75f, 3.0f)
         Column(
-            Modifier.fillMaxSize().background(Color(0xFF101014)).padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            Modifier.fillMaxSize().background(Color(0xFF101014)).padding((10f * scale).dp),
+            verticalArrangement = Arrangement.spacedBy((4f * scale).dp)
         ) {
             Text(
                 if (crash.then == HmiCrashHandler.Then.EXIT && crash.window == HmiCrashHandler.CrashedWindow.HMI) {
@@ -80,19 +83,19 @@ object ErrorScreenWindow {
                 } else {
                     "The HMI crashed"
                 },
-                color = Color(0xFFFF8A80), fontSize = 16.sp, fontWeight = FontWeight.Bold
+                color = Color(0xFFFF8A80), fontSize = (16f * scale).sp, fontWeight = FontWeight.Bold
             )
             Text(
                 when (crash.then) {
                     HmiCrashHandler.Then.REOPEN_HMI -> "Back to the main menu in $secondsLeft s"
                     HmiCrashHandler.Then.EXIT -> "Restarting the HMI app in $secondsLeft s"
                 },
-                color = Color(0xFFE0E0E0), fontSize = 12.sp
+                color = Color(0xFFE0E0E0), fontSize = (12f * scale).sp
             )
-            Text(crash.throwable.toString(), color = Color(0xFFE0E0E0), fontSize = 10.sp)
+            Text(crash.throwable.toString(), color = Color(0xFFE0E0E0), fontSize = (10f * scale).sp)
             Text(
                 crash.throwable.stackTrace.take(6).joinToString("\n") { "  at $it" },
-                color = Color(0xFF9E9E9E), fontSize = 8.sp, fontFamily = FontFamily.Monospace
+                color = Color(0xFF9E9E9E), fontSize = (8f * scale).sp, fontFamily = FontFamily.Monospace
             )
         }
     }

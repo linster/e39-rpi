@@ -26,7 +26,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.widgets.ArbitraryContentsMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.gui.pim.contacts.repo.api.ContactDetails
 import ca.stefanm.ibus.gui.pim.contacts.repo.api.ContactRow
@@ -35,7 +34,7 @@ import ca.stefanm.ibus.gui.pim.contacts.repo.api.ContactRow
 private fun bigSize() = ThemeWrapper.ThemeHandle.current.bigItem.fontSize
 
 @Composable
-private fun smallSize() = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 18.sp else 9.sp
+private fun smallSize() = 9.sp
 
 /**
  * A contact in the list: the name large, the organization (or first number
@@ -46,7 +45,7 @@ private fun smallSize() = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 1
 fun ContactRowView(row: ContactRow, isSelected: Boolean, onClicked: () -> Unit) {
     val colors = ThemeWrapper.ThemeHandle.current.colors
     ArbitraryContentsMenuItem(chipOrientation = ItemChipOrientation.W, isSelected = isSelected, onClicked = onClicked) {
-        Column(Modifier.fillMaxWidth().padding(end = 16.dp.halveIfNotPixelDoubled(), top = 2.dp.halveIfNotPixelDoubled(), bottom = 2.dp.halveIfNotPixelDoubled())) {
+        Column(Modifier.fillMaxWidth().padding(end = 8.dp, top = 1.dp, bottom = 1.dp)) {
             if (row.firstOfInitial) {
                 Text(row.initial.toString(), color = colors.textMenuColorAccent, fontSize = smallSize(), fontWeight = FontWeight.Bold)
             }
@@ -67,9 +66,9 @@ fun jpegToImage(bytes: ByteArray): ImageBitmap? =
 fun ContactHeaderView(details: ContactDetails, photo: ByteArray?, isSelected: Boolean, onClicked: () -> Unit) {
     val colors = ThemeWrapper.ThemeHandle.current.colors
     val image = remember(photo) { photo?.let { jpegToImage(it) } }
-    val side = 96.dp.halveIfNotPixelDoubled()
+    val side = 48.dp
     ArbitraryContentsMenuItem(chipOrientation = ItemChipOrientation.NONE, isSelected = isSelected, onClicked = onClicked) {
-        Row(Modifier.fillMaxWidth().padding(end = 16.dp.halveIfNotPixelDoubled(), top = 4.dp.halveIfNotPixelDoubled(), bottom = 4.dp.halveIfNotPixelDoubled()),
+        Row(Modifier.fillMaxWidth().padding(end = 8.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically) {
             if (image != null) {
                 Image(image, contentDescription = null, modifier = Modifier.size(side).clip(CircleShape))
@@ -78,7 +77,7 @@ fun ContactHeaderView(details: ContactDetails, photo: ByteArray?, isSelected: Bo
                     Text(initialsOf(details.name), color = colors.menuBackground, fontSize = bigSize(), fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.width(16.dp.halveIfNotPixelDoubled()))
+            Spacer(Modifier.width(8.dp))
             Column(verticalArrangement = Arrangement.Center) {
                 Text(details.name, color = colors.TEXT_WHITE, fontSize = bigSize(), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (details.subtitle.isNotEmpty()) {

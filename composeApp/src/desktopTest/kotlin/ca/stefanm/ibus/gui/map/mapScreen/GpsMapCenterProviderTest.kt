@@ -252,4 +252,26 @@ class GpsMapCenterProviderTest {
         drive(at(start, 2000.0, 0.0))
         assertSame(start, p.center.value)
     }
+
+    @Test
+    fun edgeMarginScalesProportionallyOnCompactViewportsAndCapsOnLargeOnes() = runTest {
+        // CardputerZero (320x150 after bottom bar): margin is 18 dp (12% of 150), not 40 dp.
+        assertEquals(18.0, GpsMapCenterProvider.edgeMarginDp(320.0, 150.0), 0.01)
+        // E39 1x (400x214): margin is 25.68 dp.
+        assertEquals(25.68, GpsMapCenterProvider.edgeMarginDp(400.0, 214.0), 0.01)
+        // VolvoP2 (800x440) and HDMI (1280x680): capped at 40 dp.
+        assertEquals(40.0, GpsMapCenterProvider.edgeMarginDp(800.0, 440.0), 0.01)
+        assertEquals(40.0, GpsMapCenterProvider.edgeMarginDp(1280.0, 680.0), 0.01)
+
+        // On 320x150 (halfH = 75, margin = 18 -> safe zone up to 57 dp), 50 dp stays centred
+        // (would have re-centred immediately with a hardcoded 40 dp margin!) and 60 dp re-centres.
+        val p = provider(width = 320.0, height = 150.0)
+        drive(start)
+        p.followGps(true)
+        drive(at(start, 0.0, 50.0))
+        assertSame(start, p.center.value)
+        val nearBottom = at(start, 0.0, 60.0)
+        drive(nearBottom)
+        assertSame(nearBottom, p.center.value)
+    }
 }

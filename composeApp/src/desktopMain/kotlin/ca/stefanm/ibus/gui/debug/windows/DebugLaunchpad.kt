@@ -20,6 +20,7 @@ import ca.stefanm.ibus.gui.pim.calendar.debug.CalendarDebugWindow
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaPartsDebugWindow
 import ca.stefanm.ibus.gui.pim.email.debug.MailDebugWindow
 import ca.stefanm.ibus.gui.pim.contacts.debug.ContactsDebugWindow
+import ca.stefanm.ibus.gui.menu.display.DisplayDebugWindow
 import ca.stefanm.ibus.gui.menu.navigator.WindowManager
 import ca.stefanm.ibus.gui.menu.widgets.themes.designer.ThemeDesignerDebugWindow
 import javax.inject.Inject
@@ -50,6 +51,7 @@ class DebugLaunchpad @Inject constructor(
     private val contactsDebugWindow: ContactsDebugWindow,
 
     private val themeDesignerDebugWindow: ThemeDesignerDebugWindow,
+    private val displayDebugWindow: DisplayDebugWindow,
     private val agendaPartsDebugWindow: AgendaPartsDebugWindow,
     private val mpdDebugWindow: MpdDebugWindow,
 ) : WindowManager.E39Window {
@@ -63,7 +65,8 @@ class DebugLaunchpad @Inject constructor(
             this, keyEventSimulator, mapDebug, menuDebug, paneManagerDebug, serviceStatusViewer,
             notificationSpammerDebug, hmiNavigatorDebugWindow, logViewerWindow, guidanceDebugWindow,
             picoCommsDebugWindow, matrixServiceDebugWindow, calendarDebugWindow, mailDebugWindow,
-            contactsDebugWindow, themeDesignerDebugWindow, agendaPartsDebugWindow, mpdDebugWindow,
+            contactsDebugWindow, themeDesignerDebugWindow, displayDebugWindow, agendaPartsDebugWindow,
+            mpdDebugWindow,
         )
 
     override val title = "Debug Launchpad"
@@ -127,6 +130,10 @@ class DebugLaunchpad @Inject constructor(
 
             Button(onClick = { windowManager.openDebugWindow(themeDesignerDebugWindow)}) {
                 Text("Theme Designer")
+            }
+
+            Button(onClick = { windowManager.openDebugWindow(displayDebugWindow)}) {
+                Text("Display & Screen")
             }
 
             Button(onClick = { windowManager.openDebugWindow(agendaPartsDebugWindow)}) {

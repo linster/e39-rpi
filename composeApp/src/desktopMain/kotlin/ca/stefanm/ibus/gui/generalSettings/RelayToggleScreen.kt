@@ -23,7 +23,6 @@ import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.ChipItemColors
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
@@ -108,7 +107,7 @@ class RelayToggleScreen @Inject constructor(
         Text(
             text = text,
             color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-            fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 30.sp else 9.sp,
+            fontSize = 15.sp,
             fontWeight = weight
         )
     }
@@ -126,7 +125,7 @@ class RelayToggleScreen @Inject constructor(
         Column(Modifier.background(ThemeWrapper.ThemeHandle.current.colors.menuBackground).fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             BmwSingleLineHeader("Relay Toggle")
 
-            Column(Modifier.padding(horizontal = 120.dp.halveIfNotPixelDoubled(), vertical = 40.dp.halveIfNotPixelDoubled())) {
+            Column(Modifier.padding(horizontal = 60.dp, vertical = 20.dp)) {
                 Row(Modifier.wrapContentHeight().fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     InfoLabel("Relay 1: ${relay1Status.toUiState()}")
                     InfoLabel("Relay 3: ${relay3Status.toUiState()}")

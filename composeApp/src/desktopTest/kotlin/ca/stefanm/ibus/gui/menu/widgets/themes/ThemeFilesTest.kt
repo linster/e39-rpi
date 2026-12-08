@@ -110,17 +110,15 @@ class ThemeFilesTest {
     }
 
     @Test
-    fun aSchemeMakesBothSizes() {
-        assertEquals("TestPurpleNormalSize" to "Test Purple", testPurple.normalSize.let { it.configFileName to it.friendlyName })
-        assertEquals("TestPurpleDoubledPixels" to "Test Purple (2X)", testPurple.doubledPixels.let { it.configFileName to it.friendlyName })
-        assertEquals(purple, testPurple.normalSize.colors.menuBackground)
-        assertEquals(Themes.BmwBlueNormalSize.bigItem, testPurple.normalSize.bigItem)
-        assertEquals(Themes.BmwBlueDoubledPixels.bigItem, testPurple.doubledPixels.bigItem)
+    fun aSchemeMakesCanonicalTheme() {
+        assertEquals("TestPurple" to "Test Purple", testPurple.theme.let { it.configFileName to it.friendlyName })
+        assertEquals(purple, testPurple.theme.colors.menuBackground)
+        assertEquals(Themes.BmwBlue.theme.bigItem, testPurple.theme.bigItem)
     }
 
     @Test
     fun theDefaultThemeNameIsATheme() {
-        assertEquals(Themes.BmwBlueDoubledPixels.configFileName, Themes.DEFAULT_THEME_NAME)
+        assertEquals(Themes.BmwBlue.theme.configFileName, Themes.DEFAULT_THEME_NAME)
     }
 
     // --- The repository ------------------------------------------------------
@@ -134,21 +132,23 @@ class ThemeFilesTest {
     }
 
     @Test
-    fun savedThemesAreAddedInBothSizes() {
+    fun savedThemesAreAddedOnceAndResolveLegacyAliases() {
         val repo = repository()
         val file = repo.save(testPurple)
         assertEquals(File(folder, "TestPurple.conf"), file)
         assertEquals(testPurple, ThemeFiles.parse(file.readText()))
 
         assertEquals(Themes.builtInSchemes + testPurple, repo.schemes.value)
-        assertEquals(testPurple.doubledPixels, repo.find("TestPurpleDoubledPixels"))
-        assertEquals(testPurple.normalSize, repo.find("TestPurpleNormalSize"))
-        // 2X themes first, as the lists show them.
-        val count = Themes.builtInSchemes.size + 1
-        assertEquals(List(count) { true } + List(count) { false }, repo.themes.value.map { it.isPixelDoubled })
+        assertEquals(Themes.builtInSchemes.size + 1, repo.themes.value.size)
+        assertEquals(testPurple.theme, repo.find("TestPurple"))
+        // Legacy theme.conf names from pre-#133 still resolve cleanly.
+        assertEquals(testPurple.theme, repo.find("TestPurpleDoubledPixels"))
+        assertEquals(testPurple.theme, repo.find("TestPurpleNormalSize"))
+        assertEquals(Themes.BmwBlue.theme, repo.find("BmwBlueDoubledPixels"))
+        assertEquals(Themes.BmwBlue.theme, repo.find("BmwBlueNormalSize"))
 
         // A new repository (the next start) reads it too.
-        assertEquals(testPurple.doubledPixels, repository().find("TestPurpleDoubledPixels"))
+        assertEquals(testPurple.theme, repository().find("TestPurple"))
     }
 
     @Test
@@ -157,6 +157,7 @@ class ThemeFilesTest {
         val repo = repository()
         repo.save(bluer)
         assertEquals(Themes.builtInSchemes.map { it.name }, repo.schemes.value.map { it.name })
+        assertEquals(Color(0, 0, 128, 255), repo.find("BmwBlue")!!.colors.menuBackground)
         assertEquals(Color(0, 0, 128, 255), repo.find("BmwBlueDoubledPixels")!!.colors.menuBackground)
         assertEquals(Color(0, 0, 128, 255), repo.find("BmwBlueNormalSize")!!.colors.menuBackground)
     }
@@ -176,12 +177,12 @@ class ThemeFilesTest {
     fun reloadPicksUpChangesAndRemovals() {
         val repo = repository()
         val file = File(folder, "TestPurple.conf").apply { writeText(ThemeFiles.write(testPurple)) }
-        assertNull(repo.find("TestPurpleNormalSize"))
+        assertNull(repo.find("TestPurple"))
         repo.reload()
-        assertNotNull(repo.find("TestPurpleNormalSize"))
+        assertNotNull(repo.find("TestPurple"))
         file.delete()
         repo.reload()
-        assertNull(repo.find("TestPurpleNormalSize"))
+        assertNull(repo.find("TestPurple"))
     }
 
     @Test
@@ -190,15 +191,15 @@ class ThemeFilesTest {
         val repo = repository(watch = true)
         File(folder, "TestPurple.conf").writeText(ThemeFiles.write(testPurple))
         val deadline = System.currentTimeMillis() + 10_000
-        while (repo.find("TestPurpleNormalSize") == null && System.currentTimeMillis() < deadline) Thread.sleep(50)
-        assertNotNull("picked up without reload()", repo.find("TestPurpleNormalSize"))
+        while (repo.find("TestPurple") == null && System.currentTimeMillis() < deadline) Thread.sleep(50)
+        assertNotNull("picked up without reload()", repo.find("TestPurple"))
     }
 
     // --- The designer's Save ---------------------------------------------------
 
     @Test
     fun theDesignerSavesWhatItShows() {
-        val state = ThemeDesignerState(Themes.BmwBlueDoubledPixels)
+        val state = ThemeDesignerState(Themes.BmwBlue.theme)
         assertEquals("BMW Blue", state.friendlyName)
         state.changeBase(purple)
         state.friendlyName = "Test Purple"
@@ -208,7 +209,7 @@ class ThemeFilesTest {
 
         val repo = repository()
         repo.save(scheme)
-        val loaded = ThemeDesignerState(Themes.BmwBlueDoubledPixels).apply { load(repo.schemes.value.last()) }
+        val loaded = ThemeDesignerState(Themes.BmwBlue.theme).apply { load(repo.schemes.value.last()) }
         assertEquals("Test Purple", loaded.friendlyName)
         assertEquals(state.colors, loaded.colors)
 

@@ -31,7 +31,6 @@ import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.ChipItemColors
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.lib.messages.IBusMessage
@@ -98,7 +97,7 @@ class AboutScreen @Inject constructor(
         Text(
             text = text,
             color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-            fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 22.sp else 11.sp,
+            fontSize = 11.sp,
             fontWeight = weight
         )
     }
@@ -116,10 +115,10 @@ class AboutScreen @Inject constructor(
         }
 
 
-        Box(Modifier.padding(top = 30.dp.halveIfNotPixelDoubled())) {
+        Box(Modifier.padding(top = 15.dp)) {
 
             Column(Modifier
-                .width(200.dp.halveIfNotPixelDoubled())
+                .width(100.dp)
                 .align(Alignment.TopEnd)
                 .fillMaxHeight(),
                 horizontalAlignment = Alignment.CenterHorizontally)
@@ -130,8 +129,8 @@ class AboutScreen @Inject constructor(
                     contentScale = ContentScale.FillWidth,
                     modifier = Modifier.fillMaxWidth(0.8f)
                 )
-                Text("Powered by Linux", Modifier.padding(top = 10.dp.halveIfNotPixelDoubled()),
-                    textAlign = TextAlign.Center, color = Color.White, fontSize = 16.sp.halveIfNotPixelDoubled())
+                Text("Powered by Linux", Modifier.padding(top = 5.dp),
+                    textAlign = TextAlign.Center, color = Color.White, fontSize = 8.sp)
             }
 
 

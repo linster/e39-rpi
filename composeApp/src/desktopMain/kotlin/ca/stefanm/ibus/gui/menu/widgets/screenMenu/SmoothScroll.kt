@@ -26,7 +26,6 @@ import ca.stefanm.ibus.gui.menu.MenuWindow
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
@@ -163,7 +162,7 @@ object SmoothScroll {
             // TODO with 9 (no wrap): DEBUG : WAT SMOOTH / viewPortHeight: 261.0.dp
             SubcomposeLayout(
                 modifier = Modifier
-                    .padding(end = 24.dp)
+                    .padding(end = 12.dp)
                     .verticalScroll(
                         state = scrollState,
                         enabled = true
@@ -231,19 +230,20 @@ object SmoothScroll {
 
                 val layoutWidth = placeables.maxOf { it.width }
                 val layoutHeight = placeables.sumOf { it.height }
+                val viewPortHeightPx = viewPortHeight.roundToPx()
 
                 layout(width = layoutWidth, height = layoutHeight) {
                     var y = 0
                     placeables.forEachIndexed { index, item ->
                         item.placeRelative(x = 0, y = y)
                         childIndexToPixelsFromTop[index] = y
-                        childIndexToPage[index] = if (y == 0 || viewPortHeight.value.toInt() == 0) {
+                        childIndexToPage[index] = if (y == 0 || viewPortHeightPx == 0) {
                             0
                         } else {
-                            var intermediatePage = y.floorDiv(viewPortHeight.value.toInt())
+                            var intermediatePage = y.floorDiv(viewPortHeightPx)
 
                             // If < 25% of the item is visible, put it on the next page
-                            if (abs((y).rem(viewPortHeight.value) - viewPortHeight.value) < (item.height *0.75)) {
+                            if (abs((y).rem(viewPortHeightPx) - viewPortHeightPx) < (item.height * 0.75)) {
                                 intermediatePage += 1
                             }
 
@@ -260,9 +260,9 @@ object SmoothScroll {
                 ,
                 adapter = ScrollbarAdapter(scrollState),
                 style = ScrollbarStyle(
-                    minimalHeight = 16.dp,
-                    thickness = 16.dp,
-                    shape = RoundedCornerShape(8.dp),
+                    minimalHeight = 8.dp,
+                    thickness = 8.dp,
+                    shape = RoundedCornerShape(4.dp),
                     hoverDurationMillis = 300,
                     unhoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,
                     hoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent
@@ -366,7 +366,7 @@ object SmoothScroll {
 
             SubcomposeLayout(
                 modifier = Modifier
-                    .padding(end = 24.dp)
+                    .padding(end = 12.dp)
                     .verticalScroll(
                         state = scrollState,
                         enabled = true
@@ -436,11 +436,14 @@ object SmoothScroll {
                 placeablesByRow.add(mutableListOf())
                 var rowIndex = 0
 
+                val viewPortWidthPx = viewPortWidth.roundToPx()
+                val viewPortHeightPx = viewPortHeight.roundToPx()
+
                 val placablesCopy = placeables.toMutableList()
                 while (placablesCopy.isNotEmpty()) {
                     val candidate = placablesCopy.removeFirst()
 
-                    if ((placeablesByRow[rowIndex].sumOf { it.width } + candidate.width).dp <= viewPortWidth) {
+                    if (placeablesByRow[rowIndex].sumOf { it.width } + candidate.width <= viewPortWidthPx) {
                         //Place the candidate in this row
                     } else {
                         //Place the candidate in the next row
@@ -457,7 +460,7 @@ object SmoothScroll {
                     row.maxOf { sq -> sq.height }
                 }
 
-                layout(width = viewPortWidth.roundToPx(), height = layoutHeight) {
+                layout(width = viewPortWidthPx, height = layoutHeight) {
 
                     var x = 0
                     var y = 0
@@ -469,11 +472,11 @@ object SmoothScroll {
                             item.placeRelative(x = x, y = y)
 
                             childIndexToPixelsFromTop[slotId] = y
-                            childIndexToPage[slotId] = if (y == 0) {
+                            childIndexToPage[slotId] = if (y == 0 || viewPortHeightPx == 0) {
                                 0
                             } else {
-                                var intermediatePage = y.floorDiv(viewPortHeight.value.toInt())
-                                if (abs((y).rem(viewPortHeight.value) - viewPortHeight.value) < (item.height *0.75)) {
+                                var intermediatePage = y.floorDiv(viewPortHeightPx)
+                                if (abs((y).rem(viewPortHeightPx) - viewPortHeightPx) < (item.height * 0.75)) {
                                     intermediatePage += 1
                                 }
                                 intermediatePage
@@ -496,9 +499,9 @@ object SmoothScroll {
                 ,
                 adapter = ScrollbarAdapter(scrollState),
                 style = ScrollbarStyle(
-                    minimalHeight = 16.dp,
-                    thickness = 16.dp,
-                    shape = RoundedCornerShape(8.dp),
+                    minimalHeight = 8.dp,
+                    thickness = 8.dp,
+                    shape = RoundedCornerShape(4.dp),
                     hoverDurationMillis = 300,
                     unhoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,
                     hoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent
@@ -534,8 +537,8 @@ object SmoothScroll {
         val childIndexToPixelsFromTop = remember { mutableMapOf<Int, Int>() }
         val childIndexToHeight = remember { mutableMapOf<Int, Int>() }
 
-        val scrollbarWidth = 14.dp.halveIfNotPixelDoubled()
-        val scrollbarGap = 4.dp.halveIfNotPixelDoubled()
+        val scrollbarWidth = 7.dp
+        val scrollbarGap = 2.dp
 
         BoxWithConstraints(modifier = modifier) {
             val viewPortHeight = maxHeight
@@ -603,9 +606,9 @@ object SmoothScroll {
                     .align(Alignment.TopEnd),
                 adapter = ScrollbarAdapter(scrollState),
                 style = ScrollbarStyle(
-                    minimalHeight = 16.dp.halveIfNotPixelDoubled(),
+                    minimalHeight = 8.dp,
                     thickness = scrollbarWidth,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(4.dp),
                     hoverDurationMillis = 300,
                     unhoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,
                     hoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,

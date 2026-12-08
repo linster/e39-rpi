@@ -78,16 +78,6 @@ class ThemeSelectorDebugWindow @Inject constructor(
                     }) { Text("Post Notification")}
                 }
             }
-
-            NestingCard {
-                Button(onClick = {
-                    themeConfigurationStorage.setPixelDoubleThemesSelectable(false)
-                }) { Text("Hide 2x themes")}
-                Button(onClick = {
-                    themeConfigurationStorage.setPixelDoubleThemesSelectable(true)
-                }) { Text("Show 2x themes")}
-
-            }
         }
     }
 }

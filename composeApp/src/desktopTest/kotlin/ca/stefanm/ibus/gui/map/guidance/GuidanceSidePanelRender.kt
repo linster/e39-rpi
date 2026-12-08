@@ -45,12 +45,13 @@ internal class GuidanceSidePanelRender {
             "now" to (instruction(ManeuverKind.SLIGHT_LEFT, "Bear left onto March Road.", listOf("March Road")) to 20.0),
             "destination" to (instruction(ManeuverKind.DESTINATION_RIGHT, "Your destination is on the right.", emptyList()) to 80.0),
         )
-        for ((theme, w, h, suffix) in listOf(
-            Quad(Themes.BmwBlueNormalSize, 160, 200, "normal"),
-            Quad(Themes.BmwBlueDoubledPixels, 320, 400, "doubled"),
+        val theme = Themes.BmwBlue.theme
+        for ((density, w, h, suffix) in listOf(
+            Quad(1F, 160, 200, "normal"),
+            Quad(2F, 320, 400, "doubled"),
         )) {
             for ((name, case) in cases) {
-                ImageComposeScene(w, h, Density(1F)) {
+                ImageComposeScene(w, h, Density(density)) {
                     CompositionLocalProvider(ThemeWrapper.ThemeHandle provides theme) {
                         Box(Modifier.fillMaxSize()) { GuidanceSidePanel.Panel(case.first, case.second) }
                     }

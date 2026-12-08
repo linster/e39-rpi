@@ -6,6 +6,8 @@ import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.gui.map.guidance.GuidanceService
 import ca.stefanm.ibus.gui.map.location.LocationRepository
 import ca.stefanm.ibus.gui.map.widget.MapScale
+import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
+import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
 import ca.stefanm.ibus.lib.logging.Logger
 import com.javadocmd.simplelatlng.LatLng
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +21,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.ln
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.tan
 
@@ -39,43 +42,61 @@ class GpsMapCenterProvider internal constructor(
     initialCenter: LatLng,
     initialZoom: MapScale,
     initialFollow: Boolean,
-    private val logger: Logger
+    private val logger: Logger,
+    initialWidthDp: Double = DEFAULT_WIDTH_DP,
+    initialHeightDp: Double = DEFAULT_HEIGHT_DP,
+    initialTileSizeDp: Double = DisplayMetrics.DEFAULT_TILE_SIZE_DP.toDouble(),
 ) {
 
     @Inject constructor(
         locationRepository: LocationRepository,
         configurationStorage: ConfigurationStorage,
+        displayMetricsRepository: DisplayMetricsRepository,
         coroutineScope: CoroutineScope,
         logger: Logger
     ) : this(
-        locationRepository.getPositionStateFlow(),
-        coroutineScope,
-        configurationStorage.config[E39Config.MapConfig.defaultMapCenter].let { LatLng(it.first, it.second) },
-        MapScale.KILOMETERS_1_6,
-        configurationStorage.config[E39Config.MapConfig.followGpsByDefault],
-        logger
+        gpsPositions = locationRepository.getPositionStateFlow(),
+        coroutineScope = coroutineScope,
+        initialCenter = configurationStorage.config[E39Config.MapConfig.defaultMapCenter].let { LatLng(it.first, it.second) },
+        initialZoom = MapScale.KILOMETERS_1_6,
+        initialFollow = configurationStorage.config[E39Config.MapConfig.followGpsByDefault],
+        logger = logger,
+        initialWidthDp = displayMetricsRepository.metrics.value.logicalSize.width.value.toDouble(),
+        initialHeightDp = displayMetricsRepository.metrics.value.logicalSize.height.value.toDouble(),
+        initialTileSizeDp = displayMetricsRepository.metrics.value.mapTileSizeDp.value.toDouble(),
     )
 
     companion object {
         const val TAG = "GpsMapCenterProvider"
         /**
-         * MapViewer's size until it reports its own ([onMapViewportChanged]):
-         * a pixel-doubled theme's, the window's 800 x 468 less the bottom bar.
-         * It depends on the theme (the bottom bar's height) and on whether the
-         * screen hides the bottom bar.
+         * Fallback viewport size until [onMapViewportChanged] reports the
+         * measured [MapViewer] viewport.
          */
         const val DEFAULT_WIDTH_DP = 800.0
         const val DEFAULT_HEIGHT_DP = 427.0
-        /** Following, a GPS point this close to an edge re-centres the map on it. */
+        /** Maximum edge margin (dp) on standard/wide screens; smaller screens scale down via [edgeMarginDp]. */
         const val EDGE_MARGIN_DP = 40.0
+        const val EDGE_MARGIN_FRACTION = 0.12
+        const val MIN_EDGE_MARGIN_DP = 12.0
         /** A reported centre within this of [center] isn't a pan (rounding). */
         private const val SAME_CENTER_DP = 1.0
-        private const val TILE_DP = 256.0
+
+        /**
+         * Margin from the map edge that triggers re-centring: 12% of the shorter
+         * viewport dimension, clamped to [[MIN_EDGE_MARGIN_DP], [EDGE_MARGIN_DP]],
+         * so tiny screens like 320×170 still leave comfortable travel before panning.
+         */
+        fun edgeMarginDp(widthDp: Double, heightDp: Double): Double =
+            (min(widthDp, heightDp) * EDGE_MARGIN_FRACTION).coerceIn(MIN_EDGE_MARGIN_DP, EDGE_MARGIN_DP)
 
         /** [point]'s offset from [center] on the map at [zoom], in dp: (right, down). */
-        //TODO this should be moved to one of the calculator classes. latlngtopixels??
-        fun offsetDp(center: LatLng, point: LatLng, zoom: MapScale): Pair<Double, Double> {
-            val worldDp = TILE_DP * 2.0.pow(zoom.mapZoomLevel)
+        fun offsetDp(
+            center: LatLng,
+            point: LatLng,
+            zoom: MapScale,
+            tileSizeDp: Double = DisplayMetrics.DEFAULT_TILE_SIZE_DP.toDouble(),
+        ): Pair<Double, Double> {
+            val worldDp = tileSizeDp * 2.0.pow(zoom.mapZoomLevel)
             fun x(p: LatLng) = (p.longitude + 180.0) / 360.0 * worldDp
             fun y(p: LatLng): Double {
                 val lat = Math.toRadians(p.latitude)
@@ -85,12 +106,20 @@ class GpsMapCenterProvider internal constructor(
         }
 
         /**
-         * Whether [point] is within [EDGE_MARGIN_DP] of the edge of a
+         * Whether [point] is within [edgeMarginDp] of the edge of a
          * [widthDp] x [heightDp] map at [center], or off it.
          */
-        fun nearEdge(center: LatLng, point: LatLng, zoom: MapScale, widthDp: Double, heightDp: Double): Boolean {
-            val (dx, dy) = offsetDp(center, point, zoom)
-            return abs(dx) > widthDp / 2 - EDGE_MARGIN_DP || abs(dy) > heightDp / 2 - EDGE_MARGIN_DP
+        fun nearEdge(
+            center: LatLng,
+            point: LatLng,
+            zoom: MapScale,
+            widthDp: Double,
+            heightDp: Double,
+            tileSizeDp: Double = DisplayMetrics.DEFAULT_TILE_SIZE_DP.toDouble(),
+        ): Boolean {
+            val margin = edgeMarginDp(widthDp, heightDp)
+            val (dx, dy) = offsetDp(center, point, zoom, tileSizeDp)
+            return abs(dx) > widthDp / 2 - margin || abs(dy) > heightDp / 2 - margin
         }
     }
 
@@ -103,8 +132,9 @@ class GpsMapCenterProvider internal constructor(
     val followGps: StateFlow<Boolean> = _followGps.asStateFlow()
 
     private var zoom: MapScale = initialZoom
-    private var widthDp = DEFAULT_WIDTH_DP
-    private var heightDp = DEFAULT_HEIGHT_DP
+    private var widthDp = initialWidthDp
+    private var heightDp = initialHeightDp
+    private var tileSizeDp = initialTileSizeDp
     /** Following without having centred on a fix yet (from [initialFollow]): the first fix centres the map. */
     private var awaitingFix = initialFollow
     private val lock = Any()
@@ -122,7 +152,7 @@ class GpsMapCenterProvider internal constructor(
      */
     fun onUserMapCenterChanged(userPos: LatLng, zoom: MapScale) = synchronized(lock) {
         this.zoom = zoom
-        val (dx, dy) = offsetDp(_center.value, userPos, zoom)
+        val (dx, dy) = offsetDp(_center.value, userPos, zoom, tileSizeDp)
         if (abs(dx) > SAME_CENTER_DP || abs(dy) > SAME_CENTER_DP) {
             _followGps.value = false
             _center.value = userPos
@@ -133,12 +163,17 @@ class GpsMapCenterProvider internal constructor(
 
     /**
      * The map's size on screen, in dp (MapViewer's viewport: it depends on
-     * the theme and the bottom bar). Following, a smaller map may put the GPS
-     * point near the edge: then it re-centres.
+     * the display profile and the bottom bar). Following, a smaller map may put
+     * the GPS point near the edge: then it re-centres.
      */
-    fun onMapViewportChanged(widthDp: Double, heightDp: Double) = synchronized(lock) {
+    fun onMapViewportChanged(
+        widthDp: Double,
+        heightDp: Double,
+        tileSizeDp: Double = this.tileSizeDp,
+    ) = synchronized(lock) {
         this.widthDp = widthDp
         this.heightDp = heightDp
+        this.tileSizeDp = tileSizeDp
         if (_followGps.value) gpsPositions.value?.let { recentreIfNearEdge(it) }
     }
 
@@ -170,6 +205,6 @@ class GpsMapCenterProvider internal constructor(
     }
 
     private fun recentreIfNearEdge(position: LatLng) {
-        if (nearEdge(_center.value, position, zoom, widthDp, heightDp)) _center.value = position
+        if (nearEdge(_center.value, position, zoom, widthDp, heightDp, tileSizeDp)) _center.value = position
     }
 }

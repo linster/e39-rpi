@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.LoaderUtils
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.lib.logging.Logger
 import coil3.compose.AsyncImage
 import com.ginsberg.cirkle.circular
@@ -152,7 +151,7 @@ class PreviewProvider @Inject constructor(
         ) {
             Text(
                 modifier = Modifier
-                    .padding(5.dp.halveIfNotPixelDoubled())
+                    .padding(2.5.dp)
                     .fillMaxSize(),
                 fontSize = 10.sp,
                 softWrap = false,

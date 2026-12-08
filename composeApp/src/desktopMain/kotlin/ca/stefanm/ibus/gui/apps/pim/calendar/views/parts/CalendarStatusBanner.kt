@@ -12,7 +12,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.e39pim.v1.AkonadiState
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.BridgeSummary
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.ConnectionState
@@ -61,8 +60,8 @@ fun CalendarStatusBanner(message: String?) {
             .fillMaxWidth()
             .background(theme.colors.sideMenuBorder)
             .padding(
-                horizontal = 12.dp.halveIfNotPixelDoubled(),
-                vertical = 4.dp.halveIfNotPixelDoubled(),
+                horizontal = 6.dp,
+                vertical = 2.dp,
             ),
     ) {
         Text(

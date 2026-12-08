@@ -34,7 +34,6 @@ import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambda
@@ -257,7 +256,7 @@ class SlideShowAppHomeScreen @Inject constructor(
                                             SidePanelMenu.SidePanelMenu("Set Sort Mode") {
 
                                                 val highLightedMode = remember { mutableStateOf(SortMode.values().first()) }
-                                                Column(Modifier.padding(horizontal = 10.dp.halveIfNotPixelDoubled())) {
+                                                Column(Modifier.padding(horizontal = 5.dp)) {
                                                     SidePanelMenu.InfoLabel("Mode details:", FontWeight.Bold)
                                                     SidePanelMenu.InfoLabel(highLightedMode.value.desc)
                                                 }

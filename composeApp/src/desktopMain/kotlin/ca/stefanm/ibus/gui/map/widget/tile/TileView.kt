@@ -17,11 +17,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.configuration.E39Config.MapConfig.TileSource
 import ca.stefanm.ibus.di.DaggerApplicationComponent
+import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -65,6 +67,7 @@ fun TileView(
     debug : Boolean = false,
     /** null: read the setting (callers drawing many tiles pass it once). */
     source : TileSource? = null,
+    tileSizeDp : Dp = DisplayMetrics.DEFAULT_TILE_SIZE_DP.dp,
 ) {
     val services = LocalMapTileServices.current
     // The tile source (OpenStreetMap or the maps backend) is part of the key:
@@ -99,12 +102,12 @@ fun TileView(
     }
 
     Box(
-        modifier = Modifier.size(256.dp)
+        modifier = Modifier.size(tileSizeDp)
     ) {
         image.value?.let { bitmap ->
             Image(
                 bitmap = bitmap,
-                modifier = Modifier.size(256.dp),
+                modifier = Modifier.size(tileSizeDp),
                 contentDescription = "x: $x, y: $y, zoom: $zoom"
             )
         }

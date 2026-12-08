@@ -128,6 +128,18 @@ object E39Config : ConfigSpec() {
             "Size in px of the HMI window"
         )
 
+        val displayProfile by optional(
+            "CUSTOM",
+            "DisplayProfile",
+            "Target display preset: E39, VOLVO_P2, CARDPUTER_ZERO, HDMI_720P, HDMI_1080P, or CUSTOM (uses HmiWindowSize)."
+        )
+
+        val devZoom by optional(
+            1.0F,
+            "DevZoom",
+            "Desktop developer window zoom multiplier (e.g. 2.0 opens a 400x234 target as 800x468). Ignored in kiosk mode."
+        )
+
         val hmiWindowOffset by optional(
             Pair(0, 0),
             "HmiWindowOffset",

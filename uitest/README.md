@@ -36,6 +36,8 @@ JAVA_HOME=~/.jdks/corretto-22.0.2 pytest                    # all tests, this la
 pytest tests/mail/test_03_paging.py                          # one test
 pytest -k reader                                             # by name
 pytest --show                                                # on your display instead of a hidden one
+pytest --display volvo-p2                                    # run against Volvo P2 (800x480); also e39, cardputer-zero, hdmi-720p, hdmi-1080p
+pytest --display cardputer-zero --dev-zoom 1.0               # native 320x170 Cardputer Zero preview
 pytest --input ibus                                          # knob input as real IBus packets
 pytest --mail bridge                                         # the PIM bridge's mail (see "Bridge mode")
 pytest --target qemu                                         # a running e39-rpi-yocto scripts/run-qemu.sh

@@ -9,7 +9,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The built-in themes' colours and sizes, as they were when every theme was written out by hand. */
+/** The built-in themes' colours and canonical 1× measurements. */
 class BuiltInThemesTest {
 
     private val shared = mapOf(
@@ -62,9 +62,7 @@ class BuiltInThemesTest {
         assertEquals(gradient[0], gradient[2])
     }
 
-    private fun assertNormalSize(theme: Theme) {
-        assertEquals(false, theme.isPixelDoubled)
-        assertEquals(Themes.NormalWindowSize, theme.windowSize)
+    private fun assertCanonicalMeasurements(theme: Theme) {
         assertEquals(Theme.MenuItemMeasurements(8F, 4F, 15.sp), theme.bigItem)
         assertEquals(Theme.MenuItemMeasurements(6F, 3F, 12.sp), theme.smallItem)
         assertEquals(9.sp, theme.hmiHeaderFooter.fontSize)
@@ -72,34 +70,20 @@ class BuiltInThemesTest {
         assertEquals(2.dp, theme.centerGradientWithEdgeHighlight.edgeHighlightHeight)
     }
 
-    private fun assertDoubledPixels(theme: Theme) {
-        assertEquals(true, theme.isPixelDoubled)
-        assertEquals(Themes.PixelDoubledWindowSize, theme.windowSize)
-        assertEquals(Theme.MenuItemMeasurements(16F, 8F, 30.sp), theme.bigItem)
-        assertEquals(Theme.MenuItemMeasurements(12F, 6F, 24.sp), theme.smallItem)
-        assertEquals(18.sp, theme.hmiHeaderFooter.fontSize)
-        assertEquals(Theme.HmiHeaderFooter.HeaderPadding(12.dp, 12.dp, 8.dp, 8.dp), theme.hmiHeaderFooter.headerPadding)
-        assertEquals(4.dp, theme.centerGradientWithEdgeHighlight.edgeHighlightHeight)
-    }
-
     @Test
     fun bmwBlue() {
-        assertColours(bmwBlue, Themes.BmwBlueNormalSize)
-        assertColours(bmwBlue, Themes.BmwBlueDoubledPixels)
-        assertNormalSize(Themes.BmwBlueNormalSize)
-        assertDoubledPixels(Themes.BmwBlueDoubledPixels)
-        assertEquals("BmwBlueNormalSize" to "BMW Blue", Themes.BmwBlueNormalSize.let { it.configFileName to it.friendlyName })
-        assertEquals("BmwBlueDoubledPixels" to "BMW Blue (2X)", Themes.BmwBlueDoubledPixels.let { it.configFileName to it.friendlyName })
+        val theme = Themes.BmwBlue.theme
+        assertColours(bmwBlue, theme)
+        assertCanonicalMeasurements(theme)
+        assertEquals("BmwBlue" to "BMW Blue", theme.configFileName to theme.friendlyName)
     }
 
     @Test
     fun revolutionOrange() {
-        assertColours(revolutionOrange, Themes.RevolutionOrangeNormalSize)
-        assertColours(revolutionOrange, Themes.RevolutionOrangeDoubledPixels)
-        assertNormalSize(Themes.RevolutionOrangeNormalSize)
-        assertDoubledPixels(Themes.RevolutionOrangeDoubledPixels)
-        assertEquals("RevolutionOrangeNormalSize" to "Revolution Orange", Themes.RevolutionOrangeNormalSize.let { it.configFileName to it.friendlyName })
-        assertEquals("RevolutionOrangeDoubledPixels" to "Revolution Orange (2X)", Themes.RevolutionOrangeDoubledPixels.let { it.configFileName to it.friendlyName })
+        val theme = Themes.RevolutionOrange.theme
+        assertColours(revolutionOrange, theme)
+        assertCanonicalMeasurements(theme)
+        assertEquals("RevolutionOrange" to "Revolution Orange", theme.configFileName to theme.friendlyName)
     }
 
     /** The themes made in the Theme Designer and shipped in the jar (resources/themes/). */
@@ -118,23 +102,21 @@ class BuiltInThemesTest {
             val (friendly, background) = expected.getValue(scheme.name)
             assertEquals(friendly, scheme.friendlyName)
             assertEquals(background, ThemeColorMath.toHex(scheme.colors.getValue(MENU_BACKGROUND)))
-            assertNormalSize(scheme.normalSize)
-            assertDoubledPixels(scheme.doubledPixels)
-            assertEquals("${scheme.name}DoubledPixels" to "$friendly (2X)", scheme.doubledPixels.let { it.configFileName to it.friendlyName })
+            assertCanonicalMeasurements(scheme.theme)
+            assertEquals(scheme.name to friendly, scheme.theme.configFileName to scheme.theme.friendlyName)
         }
-        // Both sizes of each are offered.
+        // One theme per scheme.
+        assertEquals(Themes.builtInSchemes.size, Themes.builtInThemes.size)
         Themes.builtInSchemes.forEach { scheme ->
-            assertTrue(scheme.name, Themes.builtInThemes.containsAll(scheme.themes))
+            assertTrue(scheme.name, Themes.builtInThemes.contains(scheme.theme))
         }
     }
 
     @Test
     fun gooseGreen() {
-        assertColours(gooseGreen, Themes.GooseGreenNormalSize)
-        assertColours(gooseGreen, Themes.GooseGreenDoubledPixels)
-        assertNormalSize(Themes.GooseGreenNormalSize)
-        assertDoubledPixels(Themes.GooseGreenDoubledPixels)
-        assertEquals("GooseGreenNormalSize" to "Goose Green", Themes.GooseGreenNormalSize.let { it.configFileName to it.friendlyName })
-        assertEquals("GooseGreenDoubledPixels" to "Goose Green (2X)", Themes.GooseGreenDoubledPixels.let { it.configFileName to it.friendlyName })
+        val theme = Themes.GooseGreen.theme
+        assertColours(gooseGreen, theme)
+        assertCanonicalMeasurements(theme)
+        assertEquals("GooseGreen" to "Goose Green", theme.configFileName to theme.friendlyName)
     }
 }

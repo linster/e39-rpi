@@ -19,7 +19,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 
 internal enum class MediaPictogram {
@@ -91,7 +90,7 @@ internal fun MediaControlButton(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(
-            modifier = Modifier.size(28.dp.halveIfNotPixelDoubled()),
+            modifier = Modifier.size(14.dp),
         ) {
             drawMediaPictogram(pictogram, iconColor)
         }
@@ -196,11 +195,11 @@ internal fun MusicSeekBar(
                 }
             }
             .padding(
-                horizontal = 12.dp.halveIfNotPixelDoubled(),
-                vertical = 6.dp.halveIfNotPixelDoubled(),
+                horizontal = 6.dp,
+                vertical = 3.dp,
             ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp.halveIfNotPixelDoubled()),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Text(
             text = formatMusicDuration(elapsedSeconds),
@@ -211,7 +210,7 @@ internal fun MusicSeekBar(
         Canvas(
             modifier = Modifier
                 .weight(1f)
-                .height(20.dp.halveIfNotPixelDoubled()),
+                .height(10.dp),
         ) {
             val cy = size.height / 2f
             val thumbRadius = (size.height * 0.42f).coerceAtLeast(3f)
