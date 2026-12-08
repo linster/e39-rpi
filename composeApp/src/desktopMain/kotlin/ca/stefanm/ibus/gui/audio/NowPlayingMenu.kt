@@ -271,15 +271,19 @@ private fun NowPlayingMpdControls(
             )
         }
 
-        // Centered compact transport controls: 4-sided bordered buttons with centered white pictograms
+        // Centered compact transport controls: 4-sided bordered near-square buttons with centered white pictograms
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+            horizontalArrangement = Arrangement.spacedBy(24.dp.halveIfNotPixelDoubled(), Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val buttonSize = Modifier
+                .width(68.dp.halveIfNotPixelDoubled())
+                .height(56.dp.halveIfNotPixelDoubled())
+
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                 MediaControlButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = buttonSize,
                     pictogram = MediaPictogram.PREV,
                     label = "Prev",
                     isSelected = allocatedIndex == currentIndex,
@@ -289,7 +293,7 @@ private fun NowPlayingMpdControls(
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                 val isPlaying = mpdState.isPlaying
                 MediaControlButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = buttonSize,
                     pictogram = if (isPlaying) MediaPictogram.PAUSE else MediaPictogram.PLAY,
                     label = if (isPlaying) "Pause" else "Play",
                     isSelected = allocatedIndex == currentIndex,
@@ -298,7 +302,7 @@ private fun NowPlayingMpdControls(
             }
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                 MediaControlButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = buttonSize,
                     pictogram = MediaPictogram.STOP,
                     label = "Stop",
                     isSelected = allocatedIndex == currentIndex,
@@ -307,7 +311,7 @@ private fun NowPlayingMpdControls(
             }
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                 MediaControlButton(
-                    modifier = Modifier.weight(1f),
+                    modifier = buttonSize,
                     pictogram = MediaPictogram.NEXT,
                     label = "Next",
                     isSelected = allocatedIndex == currentIndex,
@@ -331,15 +335,12 @@ internal fun MediaControlButton(
     onClick: () -> Unit,
 ) {
     val theme = ThemeWrapper.ThemeHandle.current
-    val highlightWidth = theme.smallItem.highlightWidth
-    val idleBorderWidth = (highlightWidth * 0.5f).coerceAtLeast(2f)
+    val borderWidth = theme.smallItem.highlightWidth
     val borderColor = if (isSelected) theme.colors.selectedColor else theme.colors.chipColor
-    val borderWidth = if (isSelected) highlightWidth else idleBorderWidth
     val iconColor = theme.colors.TEXT_WHITE
 
     Box(
         modifier = modifier
-            .height(48.dp.halveIfNotPixelDoubled())
             .clickable { onClick() }
             .semantics {
                 selected = isSelected
@@ -358,7 +359,7 @@ internal fun MediaControlButton(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(
-            modifier = Modifier.size(24.dp.halveIfNotPixelDoubled()),
+            modifier = Modifier.size(28.dp.halveIfNotPixelDoubled()),
         ) {
             drawMediaPictogram(pictogram, iconColor)
         }
