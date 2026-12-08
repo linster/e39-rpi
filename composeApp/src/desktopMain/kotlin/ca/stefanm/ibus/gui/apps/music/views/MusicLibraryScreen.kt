@@ -12,6 +12,7 @@ import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.apps.music.repo.MpdConnectionState
 import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
+import ca.stefanm.ibus.gui.docs.MusicScreenDocPartition
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -107,6 +108,9 @@ internal data class LibraryLoadResult(
     description = "Browse MPD library by Artists, Albums, Folders, and Saved Playlists",
 )
 @ScreenDoc.AllowsGoBack
+@ScreenDoc.OpensSubScreen("libraryTrackActions")
+@ScreenDoc.OpensSubScreen("libraryPlaylistActions")
+@MusicScreenDocPartition
 @AutoDiscover
 class MusicLibraryScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -382,6 +386,10 @@ class MusicLibraryScreen @Inject constructor(
         }
     }
 
+    @ScreenDoc.SubScreen(
+        screenName = "libraryTrackActions",
+        paneDescription = "Track action side pane for a library track (Play Now, Play All Here, Add to Queue)",
+    )
     private fun showTrackActions(scope: CoroutineScope, row: LibraryRow.SongRow) {
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
             SidePanelMenu.SidePanelMenu(
@@ -424,6 +432,10 @@ class MusicLibraryScreen @Inject constructor(
         }
     }
 
+    @ScreenDoc.SubScreen(
+        screenName = "libraryPlaylistActions",
+        paneDescription = "Playlist action side pane (Play Playlist, Add to Queue)",
+    )
     private fun showPlaylistActions(scope: CoroutineScope, playlistName: String) {
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
             SidePanelMenu.SidePanelMenu(

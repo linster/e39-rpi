@@ -18,6 +18,7 @@ import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
 import ca.stefanm.ibus.gui.apps.music.repo.MpdSettings
 import ca.stefanm.ibus.gui.apps.music.repo.MpdSettingsRepository
 import ca.stefanm.ibus.gui.audio.AudioFocusSidePane
+import ca.stefanm.ibus.gui.docs.MusicScreenDocPartition
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -43,6 +44,7 @@ import javax.inject.Inject
     description = "Configure MPD host, port, password, rescan library, and audio focus",
 )
 @ScreenDoc.AllowsGoBack
+@MusicScreenDocPartition
 @AutoDiscover
 class MusicSettingsScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

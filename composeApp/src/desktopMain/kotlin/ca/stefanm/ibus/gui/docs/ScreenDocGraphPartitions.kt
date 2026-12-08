@@ -60,4 +60,11 @@ annotation class GuidanceScreenDocPartition
 @BaseScreenDocPartition
 annotation class CarPlatformScreenDocPartition
 
+@ScreenDoc.GraphPartition(
+    partitionName = "Music",
+    description = "MPD-backed Music Player, queue, library, settings, and Now Playing screens"
+)
+@BaseScreenDocPartition
+annotation class MusicScreenDocPartition
+
 
