@@ -14,8 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -136,6 +140,14 @@ class NowPlayingMenu @Inject constructor(
     }
 }
 
+internal enum class MediaPictogram {
+    PREV,
+    PLAY,
+    PAUSE,
+    STOP,
+    NEXT,
+}
+
 @Composable
 internal fun NowPlayingMenuContent(
     knobState: KnobObserverBuilderState,
@@ -191,10 +203,10 @@ internal fun NowPlayingMenuContent(
             }
         }
 
-        // Bottom: two-column menu matching HalfScreenMenu.BottomHalfTwoColumn on the shared knobState
+        // Bottom: two-column menu sharing knobState (Go Back aligned on top row with Music Player)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
+            verticalAlignment = Alignment.Top,
         ) {
             Column(modifier = Modifier.weight(0.5f)) {
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
@@ -238,7 +250,6 @@ private fun NowPlayingMpdControls(
     onStop: () -> Unit,
     onNext: () -> Unit,
 ) {
-    val theme = ThemeWrapper.ThemeHandle.current
     val spacing = 8.dp.halveIfNotPixelDoubled()
 
     Column(
@@ -260,52 +271,153 @@ private fun NowPlayingMpdControls(
             )
         }
 
-        // Centered compact transport controls
+        // Centered compact transport controls: 4-sided bordered buttons with centered white pictograms
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                MenuItem(
-                    boxModifier = Modifier.weight(1f),
+                MediaControlButton(
+                    modifier = Modifier.weight(1f),
+                    pictogram = MediaPictogram.PREV,
                     label = "Prev",
-                    chipOrientation = ItemChipOrientation.N,
-                    isSmallSize = true,
                     isSelected = allocatedIndex == currentIndex,
-                    onClicked = CallWhen(currentIndexIs = allocatedIndex) { onPrev() },
+                    onClick = CallWhen(currentIndexIs = allocatedIndex) { onPrev() },
                 )
             }
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                MenuItem(
-                    boxModifier = Modifier.weight(1f),
-                    label = if (mpdState.isPlaying) "Pause" else "Play",
-                    chipOrientation = ItemChipOrientation.N,
-                    isSmallSize = true,
+                val isPlaying = mpdState.isPlaying
+                MediaControlButton(
+                    modifier = Modifier.weight(1f),
+                    pictogram = if (isPlaying) MediaPictogram.PAUSE else MediaPictogram.PLAY,
+                    label = if (isPlaying) "Pause" else "Play",
                     isSelected = allocatedIndex == currentIndex,
-                    onClicked = CallWhen(currentIndexIs = allocatedIndex) { onTogglePlayPause() },
+                    onClick = CallWhen(currentIndexIs = allocatedIndex) { onTogglePlayPause() },
                 )
             }
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                MenuItem(
-                    boxModifier = Modifier.weight(1f),
+                MediaControlButton(
+                    modifier = Modifier.weight(1f),
+                    pictogram = MediaPictogram.STOP,
                     label = "Stop",
-                    chipOrientation = ItemChipOrientation.N,
-                    isSmallSize = true,
                     isSelected = allocatedIndex == currentIndex,
-                    onClicked = CallWhen(currentIndexIs = allocatedIndex) { onStop() },
+                    onClick = CallWhen(currentIndexIs = allocatedIndex) { onStop() },
                 )
             }
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                MenuItem(
-                    boxModifier = Modifier.weight(1f),
+                MediaControlButton(
+                    modifier = Modifier.weight(1f),
+                    pictogram = MediaPictogram.NEXT,
                     label = "Next",
-                    chipOrientation = ItemChipOrientation.N,
-                    isSmallSize = true,
                     isSelected = allocatedIndex == currentIndex,
-                    onClicked = CallWhen(currentIndexIs = allocatedIndex) { onNext() },
+                    onClick = CallWhen(currentIndexIs = allocatedIndex) { onNext() },
                 )
             }
+        }
+    }
+}
+
+/**
+ * Compact media control button with a 4-sided theme border (`chipColor` when idle, `selectedColor`
+ * when focused by the knob) and a centered crisp white vector pictogram (never emoji-rendered).
+ */
+@Composable
+internal fun MediaControlButton(
+    modifier: Modifier = Modifier,
+    pictogram: MediaPictogram,
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    val theme = ThemeWrapper.ThemeHandle.current
+    val highlightWidth = theme.smallItem.highlightWidth
+    val idleBorderWidth = (highlightWidth * 0.5f).coerceAtLeast(2f)
+    val borderColor = if (isSelected) theme.colors.selectedColor else theme.colors.chipColor
+    val borderWidth = if (isSelected) highlightWidth else idleBorderWidth
+    val iconColor = theme.colors.TEXT_WHITE
+
+    Box(
+        modifier = modifier
+            .height(48.dp.halveIfNotPixelDoubled())
+            .clickable { onClick() }
+            .semantics {
+                selected = isSelected
+                contentDescription = label
+            }
+            .drawWithContent {
+                drawContent()
+                val half = borderWidth * 0.5f
+                drawRect(
+                    color = borderColor,
+                    topLeft = Offset(half, half),
+                    size = Size(size.width - borderWidth, size.height - borderWidth),
+                    style = Stroke(width = borderWidth),
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(
+            modifier = Modifier.size(24.dp.halveIfNotPixelDoubled()),
+        ) {
+            drawMediaPictogram(pictogram, iconColor)
+        }
+    }
+}
+
+private fun DrawScope.drawMediaPictogram(pictogram: MediaPictogram, color: Color) {
+    val w = size.width
+    val h = size.height
+    when (pictogram) {
+        MediaPictogram.PLAY -> {
+            val path = Path().apply {
+                moveTo(w * 0.22f, h * 0.12f)
+                lineTo(w * 0.86f, h * 0.50f)
+                lineTo(w * 0.22f, h * 0.88f)
+                close()
+            }
+            drawPath(path, color = color)
+        }
+        MediaPictogram.PAUSE -> {
+            val barW = w * 0.22f
+            val top = h * 0.14f
+            val barH = h * 0.72f
+            drawRect(color = color, topLeft = Offset(w * 0.20f, top), size = Size(barW, barH))
+            drawRect(color = color, topLeft = Offset(w * 0.58f, top), size = Size(barW, barH))
+        }
+        MediaPictogram.STOP -> {
+            val side = minOf(w, h) * 0.68f
+            drawRect(
+                color = color,
+                topLeft = Offset((w - side) / 2f, (h - side) / 2f),
+                size = Size(side, side),
+            )
+        }
+        MediaPictogram.PREV -> {
+            val barW = w * 0.14f
+            val top = h * 0.16f
+            val barH = h * 0.68f
+            drawRect(color = color, topLeft = Offset(w * 0.14f, top), size = Size(barW, barH))
+            val tri = Path().apply {
+                moveTo(w * 0.84f, top)
+                lineTo(w * 0.32f, h * 0.50f)
+                lineTo(w * 0.84f, top + barH)
+                close()
+            }
+            drawPath(tri, color = color)
+        }
+        MediaPictogram.NEXT -> {
+            val barW = w * 0.14f
+            val top = h * 0.16f
+            val barH = h * 0.68f
+            val tri = Path().apply {
+                moveTo(w * 0.16f, top)
+                lineTo(w * 0.68f, h * 0.50f)
+                lineTo(w * 0.16f, top + barH)
+                close()
+            }
+            drawPath(tri, color = color)
+            drawRect(color = color, topLeft = Offset(w * 0.72f, top), size = Size(barW, barH))
         }
     }
 }

@@ -3,6 +3,7 @@ package ca.stefanm.ibus.gui.audio
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -83,9 +84,9 @@ class NowPlayingMenuTest {
         onNodeWithText("Go Back").assertIsDisplayed()
         onNodeWithText("Music Player").assertIsDisplayed()
         onNodeWithText("Set Audio Focus").assertIsDisplayed()
-        onNodeWithText("Prev").assertDoesNotExist()
-        onNodeWithText("Pause").assertDoesNotExist()
-        onNodeWithText("Next").assertDoesNotExist()
+        onNodeWithContentDescription("Prev").assertDoesNotExist()
+        onNodeWithContentDescription("Pause").assertDoesNotExist()
+        onNodeWithContentDescription("Next").assertDoesNotExist()
     }
 
     @Test
@@ -116,10 +117,10 @@ class NowPlayingMenuTest {
 
         onNodeWithText("01:12").assertIsDisplayed().performClick()
         onNodeWithText("05:20").assertIsDisplayed()
-        onNodeWithText("Prev").assertIsDisplayed().performClick()
-        onNodeWithText("Pause").assertIsDisplayed().performClick()
-        onNodeWithText("Stop").assertIsDisplayed().performClick()
-        onNodeWithText("Next").assertIsDisplayed().performClick()
+        onNodeWithContentDescription("Prev").assertIsDisplayed().performClick()
+        onNodeWithContentDescription("Pause").assertIsDisplayed().performClick()
+        onNodeWithContentDescription("Stop").assertIsDisplayed().performClick()
+        onNodeWithContentDescription("Next").assertIsDisplayed().performClick()
         onNodeWithText("Music Player").assertIsDisplayed().performClick()
         onNodeWithText("Set Audio Focus").assertIsDisplayed().performClick()
         onNodeWithText("Go Back").assertIsDisplayed().performClick()
