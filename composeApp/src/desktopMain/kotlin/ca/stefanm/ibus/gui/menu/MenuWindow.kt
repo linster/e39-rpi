@@ -89,9 +89,14 @@ class MenuWindow @Inject constructor(
     override fun content(): @Composable WindowScope.() -> Unit = {
         val displayMetrics by displayMetricsRepository.metrics.collectAsState()
         val osDensity = LocalDensity.current
-        // Lock fontScale = 1f inside the HMI so desktop text-scaling-factor (e.g. X11 125%/175%)
-        // never inflates sp fonts relative to dp boxes (#130).
-        val hmiDensity = remember(osDensity.density) { Density(density = osDensity.density, fontScale = 1f) }
+        // Scale the entire canonical 1x (400x234 dp) HMI via LocalDensity, locking fontScale = 1f
+        // so desktop text-scaling-factor (e.g. X11 125%/175%) never inflates sp relative to dp (#133).
+        val hmiDensity = remember(osDensity.density, displayMetrics.effectiveDensityScale) {
+            Density(
+                density = osDensity.density * displayMetrics.effectiveDensityScale,
+                fontScale = 1f,
+            )
+        }
         CompositionLocalProvider(
             LocalDensity provides hmiDensity,
             KeyboardWindowProvider.Window provides window,
@@ -107,7 +112,10 @@ class MenuWindow @Inject constructor(
                     .fillMaxSize()
                     .onSizeChanged { size ->
                         if (size.width > 0 && size.height > 0) {
-                            displayMetricsRepository.updateActualScreenPx(size.width, size.height)
+                            displayMetricsRepository.updateActualScreenPx(
+                                (size.width / osDensity.density).toInt(),
+                                (size.height / osDensity.density).toInt(),
+                            )
                         }
                     }
             ) {

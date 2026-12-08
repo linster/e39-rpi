@@ -602,8 +602,6 @@ class PdfViewerScreen @Inject constructor(
 
             Box(Modifier.width(IntrinsicSize.Min)) {
 
-                @Composable
-                fun Dp.halveIfNotPixelDoubled() : Dp = if (!ThemeWrapper.ThemeHandle.current.isPixelDoubled) (this.value / 2F).dp else this
 
                 val measurements = ThemeWrapper.ThemeHandle.current.smallItem
                 val colors = ThemeWrapper.ThemeHandle.current.colors
@@ -612,8 +610,8 @@ class PdfViewerScreen @Inject constructor(
                 Row(
                     modifier = Modifier
                         .padding(
-                            top = (measurements.chipWidth * 0.5).dp.halveIfNotPixelDoubled(),
-                            start = (measurements.chipWidth * 0.5).dp.halveIfNotPixelDoubled(),
+                            top = (measurements.chipWidth * 0.5).dp,
+                            start = (measurements.chipWidth * 0.5).dp,
                         )
                         .width(IntrinsicSize.Max),
                     verticalAlignment = Alignment.CenterVertically
@@ -630,7 +628,7 @@ class PdfViewerScreen @Inject constructor(
                             fontSize = measurements.fontSize,
                             modifier = Modifier
                                 .clickable { requestUiModeScroll(ScrollMode.SCROLL_UP_DOWN)}
-                                .padding(start = 10.dp.halveIfNotPixelDoubled(), end = 10.dp.halveIfNotPixelDoubled())
+                                .padding(start = 5.dp, end = 5.dp)
                         )
                     }
 
@@ -645,7 +643,7 @@ class PdfViewerScreen @Inject constructor(
                             fontSize = measurements.fontSize,
                             modifier = Modifier
                                 .clickable { requestUiModeScroll(ScrollMode.SCROLL_LEFT_RIGHT)}
-                                .padding(start = 10.dp.halveIfNotPixelDoubled(), end = 10.dp.halveIfNotPixelDoubled()))
+                                .padding(start = 5.dp, end = 5.dp))
                     }
 
                     Box(

@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.widgets.ArbitraryContentsMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
@@ -79,7 +78,7 @@ fun MailToolbar(
 private fun bigSize() = ThemeWrapper.ThemeHandle.current.bigItem.fontSize
 
 @Composable
-private fun smallSize() = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 18.sp else 9.sp
+private fun smallSize() = 9.sp
 
 /** Inbox, sent, ...: a symbol in front of the folder's name. */
 fun folderIcon(role: MailFolderRole): String = when (role) {
@@ -108,7 +107,7 @@ fun FolderRowView(
 ) {
     val colors = ThemeWrapper.ThemeHandle.current.colors
     ArbitraryContentsMenuItem(chipOrientation = ItemChipOrientation.W, isSelected = isSelected, onClicked = onClicked) {
-        Column(Modifier.fillMaxWidth().padding(end = 16.dp.halveIfNotPixelDoubled(), top = 4.dp.halveIfNotPixelDoubled(), bottom = 4.dp.halveIfNotPixelDoubled())) {
+        Column(Modifier.fillMaxWidth().padding(end = 8.dp, top = 2.dp, bottom = 2.dp)) {
             if (accountCaption != null) {
                 Row(Modifier.fillMaxWidth()) {
                     Text(
@@ -123,7 +122,7 @@ fun FolderRowView(
                     }
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(start = (24 * folder.depth).dp.halveIfNotPixelDoubled()), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(start = (12 * folder.depth).dp), verticalAlignment = Alignment.CenterVertically) {
                 val unread = folder.unreadCount > 0
                 Text(
                     "${folderIcon(folder.role)} ${folder.name}",
@@ -152,7 +151,7 @@ fun MessageRowView(row: MessageRow, isSelected: Boolean, onClicked: () -> Unit) 
     val colors = ThemeWrapper.ThemeHandle.current.colors
     val weight = if (row.unread) FontWeight.Bold else FontWeight.Normal
     ArbitraryContentsMenuItem(chipOrientation = ItemChipOrientation.W, isSelected = isSelected, onClicked = onClicked) {
-        Column(Modifier.fillMaxWidth().padding(end = 16.dp.halveIfNotPixelDoubled(), top = 2.dp.halveIfNotPixelDoubled(), bottom = 2.dp.halveIfNotPixelDoubled())) {
+        Column(Modifier.fillMaxWidth().padding(end = 8.dp, top = 1.dp, bottom = 1.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     (if (row.unread) "● " else "") + row.correspondent,
@@ -201,12 +200,12 @@ fun MailInfoText(text: String) {
         text,
         color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
         fontSize = bigSize(),
-        modifier = Modifier.padding(8.dp.halveIfNotPixelDoubled()),
+        modifier = Modifier.padding(4.dp),
     )
 }
 
 @Composable
-private fun bodySize() = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 22.sp else 11.sp
+private fun bodySize() = 11.sp
 
 /** Text in the reader's body size. */
 @Composable
@@ -217,7 +216,7 @@ fun MessageBodyText(text: String) {
 @Composable
 private fun Divider() {
     Box(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp.halveIfNotPixelDoubled()).height(2.dp)
+        Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp)
             .background(ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent)
     )
 }
@@ -268,7 +267,7 @@ fun ComposeFieldRow(
 ) {
     val colors = ThemeWrapper.ThemeHandle.current.colors
     ArbitraryContentsMenuItem(chipOrientation = ItemChipOrientation.W, isSelected = isSelected, onClicked = onClicked) {
-        Column(Modifier.fillMaxWidth().padding(end = 16.dp.halveIfNotPixelDoubled(), top = 2.dp.halveIfNotPixelDoubled(), bottom = 2.dp.halveIfNotPixelDoubled())) {
+        Column(Modifier.fillMaxWidth().padding(end = 8.dp, top = 1.dp, bottom = 1.dp)) {
             if (value.isEmpty()) {
                 Text(label, color = colors.TEXT_WHITE, fontSize = bigSize(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             } else {
@@ -292,7 +291,7 @@ fun ComposeFieldRow(
 fun PersonRow(name: String, detail: String, isSelected: Boolean, onClicked: () -> Unit) {
     val colors = ThemeWrapper.ThemeHandle.current.colors
     ArbitraryContentsMenuItem(chipOrientation = ItemChipOrientation.W, isSelected = isSelected, onClicked = onClicked) {
-        Column(Modifier.fillMaxWidth().padding(end = 16.dp.halveIfNotPixelDoubled(), top = 2.dp.halveIfNotPixelDoubled(), bottom = 2.dp.halveIfNotPixelDoubled())) {
+        Column(Modifier.fillMaxWidth().padding(end = 8.dp, top = 1.dp, bottom = 1.dp)) {
             Text(name, color = colors.TEXT_WHITE, fontSize = bigSize(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (detail.isNotEmpty()) {
                 Text(detail, color = colors.TEXT_WHITE, fontSize = smallSize(), maxLines = 1, overflow = TextOverflow.Ellipsis)

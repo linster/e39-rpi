@@ -45,13 +45,7 @@ class ThemeSelectorScreen @Inject constructor(
                 header = "Theme Selector",
                 prependGoBackEntry = true,
                 // Built in and from theme files, as when the screen opened.
-                items = themeRepository.themes.value.filter {
-                    if (themeConfigurationStorage.isPixelDoubleThemesSelectable()) {
-                        true
-                    } else {
-                        !it.isPixelDoubled
-                    }
-                }.map {
+                items = themeRepository.themes.value.map {
                     TextMenuItem(
                         title = it.friendlyName,
                         onClicked = {

@@ -113,7 +113,7 @@ class MusicLibraryAndSettingsTest {
         }
 
         setContent {
-            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlueDoubledPixels) {
+            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme) {
                 MusicLibraryScreenContent(
                     knobState = testKnobState(),
                     logger = silentLogger,
@@ -145,7 +145,7 @@ class MusicLibraryAndSettingsTest {
     fun `MusicSettingsScreenContent shows connection state and triggers all settings callbacks`() = runComposeUiTest {
         val actions = mutableListOf<String>()
         setContent {
-            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlueDoubledPixels) {
+            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme) {
                 MusicSettingsScreenContent(
                     knobState = testKnobState(),
                     settings = MpdSettings(host = "192.168.1.50", port = 6600, password = "secret"),

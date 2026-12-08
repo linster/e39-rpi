@@ -123,8 +123,6 @@ object ToolbarViews {
         onExitButtonClicked : () -> Unit = {},
     ) {
 
-        @Composable
-        fun Dp.halveIfNotPixelDoubled() : Dp = if (!ThemeWrapper.ThemeHandle.current.isPixelDoubled) (this.value / 2F).dp else this
 
         val measurements = ThemeWrapper.ThemeHandle.current.smallItem
         val colors = ThemeWrapper.ThemeHandle.current.colors
@@ -134,8 +132,8 @@ object ToolbarViews {
             modifier = Modifier
                 .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
                 .padding(
-                    top = (measurements.chipWidth * 0.5).dp.halveIfNotPixelDoubled(),
-                    start = (measurements.chipWidth * 0.5).dp.halveIfNotPixelDoubled(),
+                    top = (measurements.chipWidth * 0.5).dp,
+                    start = (measurements.chipWidth * 0.5).dp,
                 )
                 .fillMaxWidth(),
             horizontalArrangement = Arrangement.Start

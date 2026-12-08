@@ -137,7 +137,7 @@ class ThemeDesignerDebugWindow @Inject constructor(
                 Text("The name needs a letter or digit.")
             } else {
                 val file = ThemeFiles.fileFor(java.io.File(ConfigurationStorage.e39BaseFolder, ThemeRepository.FOLDER), scheme)
-                Text("$file: ${scheme.name}${Themes.DOUBLED_PIXELS} and ${scheme.name}${Themes.NORMAL_SIZE}")
+                Text("$file: ${scheme.name}")
                 Themes.builtInSchemes.firstOrNull { it.name == scheme.name }?.let {
                     Text("Replaces the built-in ${it.friendlyName}.", fontWeight = FontWeight.Bold)
                 }
@@ -167,7 +167,6 @@ class ThemeDesignerDebugWindow @Inject constructor(
         NestingCard {
             NestingCardHeader("Preview")
             CheckBoxWithLabel(previewOnHmi, { previewOnHmi = it }, "Show on the HMI window (not saved)")
-            CheckBoxWithLabel(state.pixelDoubled, { state.pixelDoubled = it }, "2X sizes (800x468); off: 1X (400x234)")
             Text(
                 "Display: ${displayMetrics.profile.label} → ${displayMetrics.windowSize.width.value.toInt()}×${displayMetrics.windowSize.height.value.toInt()} (${displayMetrics.devZoom}×)",
                 modifier = Modifier.padding(top = 4.dp),

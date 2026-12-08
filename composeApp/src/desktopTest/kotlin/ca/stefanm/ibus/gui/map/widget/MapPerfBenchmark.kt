@@ -62,7 +62,7 @@ internal class MapPerfBenchmark {
             val start = System.nanoTime()
             var frames = 0
             ImageComposeScene(w, h, Density(1F)) {
-                CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlueNormalSize) {
+                CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme) {
                     MapViewer(
                         overlayProperties = OverlayProperties(
                             centerCrossHairsVisible = false,

@@ -39,21 +39,21 @@ fun TextMessageView(textMessage: ChatMessage.TextChat, isSelected: Boolean, onCl
                 Text(
                     text = textMessage.author.name.toString(),
                     color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                    fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 18.sp else 9.sp,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = textMessage.metadata.time.toLocalDateTime(TimeZone.currentSystemDefault())
                         .format(LocalDateTime.Formats.ISO),
                     color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                    fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 18.sp else 9.sp,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Normal
                 )
             }
             Text(
                 text = textMessage.contents,
                 color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 18.sp else 9.sp,
+                fontSize = 9.sp,
                 fontWeight = FontWeight.Normal
             )
         }
@@ -101,14 +101,14 @@ fun ImageMessageView(matrixClient: MatrixClient, imageMessage: ChatMessage.Image
                 Text(
                     text = imageMessage.author.name.toString(),
                     color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                    fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 18.sp else 9.sp,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = imageMessage.metadata.time.toLocalDateTime(TimeZone.currentSystemDefault())
                         .format(LocalDateTime.Formats.ISO),
                     color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                    fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 18.sp else 9.sp,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Normal
                 )
             }
@@ -124,7 +124,7 @@ fun ImageMessageView(matrixClient: MatrixClient, imageMessage: ChatMessage.Image
             Text(
                 text = imageMessage.text,
                 color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 18.sp else 9.sp,
+                fontSize = 9.sp,
                 fontWeight = FontWeight.Normal
             )
         }

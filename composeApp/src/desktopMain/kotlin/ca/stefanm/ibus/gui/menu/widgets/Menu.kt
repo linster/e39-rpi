@@ -53,7 +53,7 @@ fun BmwFullScreenTrackInfoHeader(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.weight(0.5f, true)) {
-                TrackInfoText(t0, size = 48)
+                TrackInfoText(t0, size = 24)
             }
             Column(modifier = Modifier.weight(0.5f, true).align(Alignment.CenterVertically)) {
                 Row {
@@ -73,10 +73,10 @@ fun BmwFullScreenTrackInfoHeader(
 }
 
 @Composable
-fun TrackInfoText(text: String, size : Int = 18) {
+fun TrackInfoText(text: String, size : Int = 9) {
     Text(
         text = text.uppercase(),
-        fontSize = size.sp.halveIfNotPixelDoubled(),
+        fontSize = size.sp,
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

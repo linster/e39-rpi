@@ -64,17 +64,17 @@ def test_display_debug_window_preview_save_and_theme_independence(hmi, target):
         # 4. Switching theme in ThemeSelectorScreen does not overwrite HmiWindowSize.
         hmi.close_debug_window(WINDOW)
         hmi.go("ThemeSelectorScreen")
-        hmi.select(r"^BMW Blue$")
+        hmi.select(r"^Goose Green$")
         hmi.wait_idle(from_now=True)
         with open(config_path) as f:
             after_theme = f.read()
         assert "CARDPUTER_ZERO" in after_theme, after_theme
         assert not re.search(r"first\s*=\s*400\b", after_theme), \
-            f"Selecting BMW Blue (1X) should no longer overwrite HmiWindowSize: {after_theme}"
+            f"Selecting a theme should not overwrite HmiWindowSize: {after_theme}"
     finally:
         # Restore original theme and 800x468 window size for subsequent tests.
         hmi.go("ThemeSelectorScreen")
-        hmi.select(r"^BMW Blue \(2X\)$")
+        hmi.select(r"^BMW Blue$")
         hmi.wait_idle(from_now=True)
         hmi.open_debug_window(WINDOW)
         hmi.click(WINDOW, "E39 BMBT (400×234)")

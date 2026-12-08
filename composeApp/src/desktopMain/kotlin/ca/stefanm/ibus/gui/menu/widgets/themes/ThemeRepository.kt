@@ -42,7 +42,7 @@ class ThemeRepository internal constructor(
     val schemes: StateFlow<List<ThemeScheme>> = _schemes.asStateFlow()
 
     private val _themes = MutableStateFlow(Themes.builtInThemes)
-    /** Every scheme's 2X themes, then their 1X ones. */
+    /** Every scheme's theme (one per scheme; display scaling is handled by LocalDensity). */
     val themes: StateFlow<List<Theme>> = _themes.asStateFlow()
 
     private val _problems = MutableStateFlow<List<Problem>>(emptyList())
@@ -57,8 +57,17 @@ class ThemeRepository internal constructor(
         if (watch) startWatching()
     }
 
-    /** The theme with this configFileName, or null. */
-    fun find(configFileName: String): Theme? = themes.value.firstOrNull { it.configFileName == configFileName }
+    /**
+     * The theme with this configFileName, or null. Legacy names suffixed with
+     * `DoubledPixels` or `NormalSize` from pre-#133 `theme.conf` files resolve
+     * to their canonical scheme name.
+     */
+    fun find(configFileName: String): Theme? {
+        val canonical = configFileName
+            .removeSuffix("DoubledPixels")
+            .removeSuffix("NormalSize")
+        return themes.value.firstOrNull { it.configFileName == configFileName || it.configFileName == canonical }
+    }
 
     /** Reads the theme files again. */
     fun reload() = synchronized(lock) {

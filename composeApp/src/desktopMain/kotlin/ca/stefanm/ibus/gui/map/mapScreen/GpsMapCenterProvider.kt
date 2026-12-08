@@ -61,8 +61,8 @@ class GpsMapCenterProvider internal constructor(
         initialZoom = MapScale.KILOMETERS_1_6,
         initialFollow = configurationStorage.config[E39Config.MapConfig.followGpsByDefault],
         logger = logger,
-        initialWidthDp = displayMetricsRepository.metrics.value.windowSize.width.value.toDouble(),
-        initialHeightDp = displayMetricsRepository.metrics.value.windowSize.height.value.toDouble(),
+        initialWidthDp = displayMetricsRepository.metrics.value.logicalSize.width.value.toDouble(),
+        initialHeightDp = displayMetricsRepository.metrics.value.logicalSize.height.value.toDouble(),
         initialTileSizeDp = displayMetricsRepository.metrics.value.mapTileSizeDp.value.toDouble(),
     )
 

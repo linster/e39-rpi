@@ -20,13 +20,11 @@ import ca.stefanm.ibus.resources.*
 import org.jetbrains.compose.resources.painterResource
 
 @Composable fun Notification.toView() {
-    val isPixelDoubled = ThemeWrapper.ThemeHandle.current.isPixelDoubled
-
     Row(
         Modifier.fillMaxSize()
             //.background(Color(48, 72, 107, 255))
             .border(
-                width = if (isPixelDoubled) 2.dp else 1.dp,
+                width = 1.dp,
                 color = ThemeWrapper.ThemeHandle.current.colors.menuBackground)
             .background(
                 Brush.horizontalGradient(
@@ -36,14 +34,12 @@ import org.jetbrains.compose.resources.painterResource
     ) {
         if (this@toView.image == Notification.NotificationImage.NONE) {
             Column(
-                Modifier.padding(
-                    if (isPixelDoubled) 16.dp else 8.dp
-                )
+                Modifier.padding(8.dp)
             ) {
                 if (this@toView.topText.isNotEmpty()) {
                     Text(
                         text = this@toView.topText,
-                        fontSize = if (isPixelDoubled) 48.sp else 24.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = Color.White
                     )
@@ -51,7 +47,7 @@ import org.jetbrains.compose.resources.painterResource
                 if (this@toView.contentText.isNotEmpty()) {
                     Text(
                         text = this@toView.contentText,
-                        fontSize = if(isPixelDoubled) 36.sp else 18.sp,
+                        fontSize = 18.sp,
                         color = Color.White
                     )
                 }
@@ -99,12 +95,12 @@ import org.jetbrains.compose.resources.painterResource
 
                 Column(
                     Modifier.weight(0.75F)
-                        .padding(if (isPixelDoubled) 16.dp else 8.dp)
+                        .padding(8.dp)
                 ) {
                     if (this@toView.topText.isNotEmpty()) {
                         Text(
                             text = this@toView.topText,
-                            fontSize = if (isPixelDoubled) 32.sp else 16.sp,
+                            fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
                         )
@@ -112,7 +108,7 @@ import org.jetbrains.compose.resources.painterResource
                     if (this@toView.contentText.isNotEmpty()) {
                         Text(
                             text = this@toView.contentText,
-                            fontSize = if (isPixelDoubled) 26.sp else 13.sp,
+                            fontSize = 13.sp,
                             color = Color.White
                         )
                     }

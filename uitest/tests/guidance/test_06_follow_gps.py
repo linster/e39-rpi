@@ -7,19 +7,16 @@ the edge), a pan stops it. Following is started by Map Settings -> Follow GPS (w
 from startup: that part is in the unit tests, the HMI isn't restarted here) or, in guidance, by
 "Re-center map on current location".
 
-The map's size on screen depends on the theme (a NormalSize theme's window is half a pixel-doubled
-one's; the bottom bar's height) and, with --show, on the window manager's frame, so the test doesn't
-assume it: where the dot is just after following starts is the map's centre, and the map is
-twice that, from the content's top left. One pixel a dp on this computer; dp offsets are Web
-Mercator at the scale's zoom level (256 dp tiles in every theme), as in the HMI.
+The HMI uses canonical 1x dp (400x234 baseline) scaled by LocalDensity (#133): 2.0 on the default
+800x468 local desktop window and 1.0 on a 400x234 Pi/QEMU screen. Map offsets are in dp (256 dp
+tiles), so a 1 dp offset moves by `density` pixels on the screenshot.
 
-The test runs in BMW Blue (2X) and BMW Blue, then goes back to the theme the HMI had. On QEMU or a
-Pi only BMW Blue: a pixel-doubled theme's window doesn't fit their 400x234 screen.
+The test runs at 2x (800x468) and 1x (400x234) on the local target via Display & Screen, and at 1x
+on QEMU or a Pi.
 """
 
 import io
 import math
-import re
 
 import pytest
 from PIL import Image
@@ -27,12 +24,17 @@ from PIL import Image
 from _guidance import clear_notifications, fresh, set_up_route
 
 EDGE_MARGIN_DP = 40.0  # GpsMapCenterProvider.EDGE_MARGIN_DP
+EDGE_MARGIN_FRACTION = 0.12
+MIN_EDGE_MARGIN_DP = 12.0
+
+
+def edge_margin_dp(width_dp, height_dp):
+    return max(MIN_EDGE_MARGIN_DP, min(EDGE_MARGIN_DP, min(width_dp, height_dp) * EDGE_MARGIN_FRACTION))
 ZOOM = {"1.6 km": 13, "800 m": 14}  # MapScale.mapZoomLevel
-TOLERANCE_PX = 4
+TOLERANCE_DP = 4.0
 
 START = (45.3470, -75.9190)  # Kanata, on the default map.
-
-DOUBLED_THEME = "BMW Blue (2X)"  # BmwBlueDoubledPixels: only on the local target
+DISPLAY_WINDOW = "Display & Screen"
 
 
 def at(point, dx, dy, zoom=ZOOM["1.6 km"]):
@@ -46,7 +48,7 @@ def at(point, dx, dy, zoom=ZOOM["1.6 km"]):
 
 
 def gps_dot(hmi):
-    """Where the GPS dot is in the screenshot (x, y), or None if it isn't on screen."""
+    """Where the GPS dot is in the screenshot (x, y, img_w, img_h), or None if it isn't on screen."""
     img = Image.open(io.BytesIO(hmi.screenshot_png())).convert("RGB")
     xs, ys = [], []
     px = img.load()
@@ -56,34 +58,36 @@ def gps_dot(hmi):
             if r < 60 and g > 220 and b > 220:  # Color.Cyan, the dot's anti-aliased edge aside
                 xs.append(x)
                 ys.append(y)
-    if len(xs) < 20:
+    if len(xs) < 12:
         return None
-    return (sum(xs) / len(xs), sum(ys) / len(ys))
+    return (sum(xs) / len(xs), sum(ys) / len(ys), img.width, img.height)
 
 
 class Map:
-    """The map on screen, measured from the dot when it's centred on it."""
+    """The map on screen, measured from the dot when it's centred on it (in canonical dp)."""
 
-    def __init__(self, hmi):
+    def __init__(self, hmi, density=None):
         hmi.wait_idle()
         dot = gps_dot(hmi)
         if dot is None:
             hmi.shot("no-dot")
         assert dot is not None, "following: no GPS dot on the map"
-        self.cx, self.cy = dot
-        self.half_w, self.half_h = self.cx, self.cy
+        self.cx, self.cy, self.img_w, self.img_h = dot
+        self.density = density if density is not None else (self.img_w / 400.0)
+        self.half_w = self.cx / self.density
+        self.half_h = self.cy / self.density
 
-    def offset(self, dot):
-        return (dot[0] - self.cx, dot[1] - self.cy)
+    def offset_dp(self, dot):
+        return ((dot[0] - self.cx) / self.density, (dot[1] - self.cy) / self.density)
 
     def expect_dot(self, hmi, dx, dy, what):
         hmi.wait_idle()
         dot = gps_dot(hmi)
-        ok = dot is not None and all(abs(o - e) <= TOLERANCE_PX for o, e in zip(self.offset(dot), (dx, dy)))
+        ok = dot is not None and all(abs(o - e) <= TOLERANCE_DP for o, e in zip(self.offset_dp(dot), (dx, dy)))
         if not ok:
             hmi.shot("dot-wrong")
         assert dot is not None, f"{what}: no GPS dot on the map"
-        ox, oy = self.offset(dot)
+        ox, oy = self.offset_dp(dot)
         assert ok, f"{what}: the dot is at {ox:.1f}, {oy:.1f} dp from the centre, expected {dx:.1f}, {dy:.1f}"
 
 
@@ -101,14 +105,29 @@ def set_follow_by_default(hmi, on):
     hmi.expect_text(r"^✓ Follow GPS by default$", present=on)
 
 
-def set_theme(hmi, name):
-    """Theme Selector -> name, then the HMI window closed and opened again: a theme sets the window's
-    size (a NormalSize theme's is half a pixel-doubled one's), which only a new window takes."""
-    hmi.go("ThemeSelectorScreen")
-    hmi.select(rf"^{re.escape(name)}$")
-    hmi.wait_idle()
-    hmi.reopen_window()
-    hmi.go_root()
+def screenshot_size(hmi):
+    img = Image.open(io.BytesIO(hmi.screenshot_png()))
+    return img.width, img.height
+
+
+def wait_size(hmi, expected, timeout_s=10):
+    hmi.wait_for(lambda _s: screenshot_size(hmi) == expected, f"HMI size {expected}", timeout_s=timeout_s)
+    hmi.wait_idle(from_now=True)
+
+
+def set_e39_zoom(hmi, zoom_label, expected_size):
+    hmi.open_debug_window(DISPLAY_WINDOW)
+    hmi.click(DISPLAY_WINDOW, "E39 BMBT (400×234)")
+    hmi.click(DISPLAY_WINDOW, zoom_label)
+    wait_size(hmi, expected_size)
+    hmi.close_debug_window(DISPLAY_WINDOW)
+
+
+def revert_display(hmi):
+    hmi.open_debug_window(DISPLAY_WINDOW)
+    hmi.click(DISPLAY_WINDOW, "Revert to saved")
+    wait_size(hmi, (800, 468))
+    hmi.close_debug_window(DISPLAY_WINDOW)
 
 
 def map_menu(hmi, item):
@@ -120,23 +139,31 @@ def map_menu(hmi, item):
     hmi.wait_idle()
 
 
-@pytest.mark.parametrize("theme", [DOUBLED_THEME, "BMW Blue"])
-def test_follow_gps_on_the_map(request, hmi, theme):
-    if theme == DOUBLED_THEME and request.config.getoption("--target") != "local":
-        pytest.skip("no pixel-doubled theme on QEMU or a Pi (400x234 screen)")
+@pytest.mark.parametrize("scale", ["2x", "1x"])
+def test_follow_gps_on_the_map(request, hmi, scale):
+    is_local = request.config.getoption("--target") == "local"
+    if scale == "2x" and not is_local:
+        pytest.skip("no 2x dev zoom on QEMU or a Pi (400x234 screen)")
     fresh(hmi)
-    shown = hmi.state().theme_name
-    assert shown, "the probe doesn't report the theme's name (an HMI from before theme_name)"
     try:
-        # Inside the try: a failed switch can leave the new theme saved.
-        set_theme(hmi, theme)
+        if is_local:
+            if scale == "2x":
+                set_e39_zoom(hmi, "2.0×", (800, 468))
+                density = 2.0
+            else:
+                set_e39_zoom(hmi, "1.0×", (400, 234))
+                density = 1.0
+        else:
+            density = 1.0
+
         drive(hmi, START)
         set_follow_by_default(hmi, True)
         hmi.go("MapScreen")
-        m = Map(hmi)
+        m = Map(hmi, density=density)
         hmi.shot("centred")
         # Where the provider re-centres: past this from the centre.
-        edge_x, edge_y = m.half_w - EDGE_MARGIN_DP, m.half_h - EDGE_MARGIN_DP
+        margin = edge_margin_dp(2 * m.half_w, 2 * m.half_h)
+        edge_x, edge_y = m.half_w - margin, m.half_h - margin
 
         # Inside the margin the map stays and the dot moves.
         x_in, y_in = edge_x * 0.7, edge_y * 0.7
@@ -170,13 +197,14 @@ def test_follow_gps_on_the_map(request, hmi, theme):
         hmi.wait_for(lambda s: not s.modal_menu_open, "panning to end")
         hmi.wait_idle()
         panned = gps_dot(hmi)
-        assert panned is None or abs(m.offset(panned)[0]) > 20, f"the pan moved the map: dot at {panned}"
+        assert panned is None or abs(m.offset_dp(panned)[0]) > 20, f"the pan moved the map: dot at {panned}"
         drive(hmi, at(car, 0, -(m.half_h + 100), zoom=ZOOM["800 m"]))
         assert gps_dot(hmi) is None, "panned: the map doesn't follow the car off it"
         hmi.shot("panned-not-following")
     finally:
         set_follow_by_default(hmi, False)
-        set_theme(hmi, shown)
+        if is_local:
+            revert_display(hmi)
 
 
 @pytest.mark.maps_backend
@@ -197,11 +225,11 @@ def test_recenter_from_guidance(hmi):
     hmi.wait_for_screen("MapScreen")
     m = Map(hmi)
     # Centred on the car: the dot is in the middle of the map, whatever the map's size.
-    img = Image.open(io.BytesIO(hmi.screenshot_png()))
-    assert abs(m.cx - img.width / 2) <= TOLERANCE_PX, f"re-centred: the dot is at x {m.cx}, not mid-width"
+    assert abs(m.cx - m.img_w / 2) <= TOLERANCE_DP * m.density, f"re-centred: the dot is at x {m.cx}, not mid-width"
     hmi.shot("recentred-from-guidance")
 
     # And following: near the left edge, the map re-centres again.
-    car = at(car, -(m.half_w - EDGE_MARGIN_DP + 10), 0)
+    margin = edge_margin_dp(2 * m.half_w, 2 * m.half_h)
+    car = at(car, -(m.half_w - margin + 10), 0)
     drive(hmi, car)
     m.expect_dot(hmi, 0, 0, "following after Re-center")

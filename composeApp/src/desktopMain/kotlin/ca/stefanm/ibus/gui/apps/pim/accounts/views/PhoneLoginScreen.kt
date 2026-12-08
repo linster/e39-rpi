@@ -28,7 +28,6 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
@@ -91,19 +90,19 @@ class PhoneLoginScreen @Inject constructor(
         ) {
             BmwSingleLineHeader(login.title)
             Row(
-                Modifier.fillMaxWidth().weight(1f).padding(12.dp.halveIfNotPixelDoubled()),
-                horizontalArrangement = Arrangement.spacedBy(24.dp.halveIfNotPixelDoubled()),
+                Modifier.fillMaxWidth().weight(1f).padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 link.onSuccess { url -> QrCode(url, Modifier.fillMaxHeight()) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp.halveIfNotPixelDoubled())) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     link.fold(
                         onSuccess = { url ->
                             Label("Log in on your phone", FontWeight.Bold)
                             Label("1. Scan this with the phone (on the same Wi-Fi as the car).")
                             Label("2. Tap \"Open the login\" and log in.")
                             Label("3. Google's last page won't load: copy its address, go back to the first tab, paste it, tap Finish Login.")
-                            Label("Or open: $url", size = 16)
+                            Label("Or open: $url", size = 8)
                         },
                         onFailure = { e ->
                             Label("The phone page didn't start", FontWeight.Bold)
@@ -128,11 +127,11 @@ class PhoneLoginScreen @Inject constructor(
     }
 
     @Composable
-    private fun Label(text: String, weight: FontWeight = FontWeight.Normal, size: Int = 20) {
+    private fun Label(text: String, weight: FontWeight = FontWeight.Normal, size: Int = 10) {
         Text(
             text = text,
             color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-            fontSize = size.sp.halveIfNotPixelDoubled(),
+            fontSize = size.sp,
             fontWeight = weight,
         )
     }

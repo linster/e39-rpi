@@ -59,7 +59,6 @@ import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.ArbitraryContentsMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
@@ -395,7 +394,7 @@ class FileManagerScreen @Inject constructor(
                         Modifier
                             .fillMaxWidth()
                             .fillMaxHeight()
-//                            .padding(top = 10.dp.halveIfNotPixelDoubled(), bottom = 10.dp.halveIfNotPixelDoubled())
+//                            .padding(top = 5.dp, bottom = 5.dp)
 //                            .aspectRatio(1.7F, matchHeightConstraintsFirst = true),
                     ) {
                         if (!havePreview) {

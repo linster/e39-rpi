@@ -28,7 +28,6 @@ import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreen
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
@@ -316,14 +315,14 @@ internal fun FullScreenPatternCanvas(
             Box(
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(12.dp.halveIfNotPixelDoubled())
-                    .background(Color(0f, 0f, 0f, 0.72f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 12.dp.halveIfNotPixelDoubled(), vertical = 6.dp.halveIfNotPixelDoubled())
+                    .padding(6.dp)
+                    .background(Color(0f, 0f, 0f, 0.72f), RoundedCornerShape(3.dp))
+                    .padding(horizontal = 6.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = "${DisplayColorTestModel.labelFor(mode)}  ·  $hint",
                     color = Color.White,
-                    fontSize = 18.sp.halveIfNotPixelDoubled(),
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                 )
             }

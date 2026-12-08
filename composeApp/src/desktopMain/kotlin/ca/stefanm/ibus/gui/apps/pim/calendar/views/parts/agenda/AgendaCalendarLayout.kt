@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.*
 import ca.stefanm.ibus.di.DaggerApplicationComponent
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
@@ -97,7 +96,7 @@ fun AgendaCalendarLayout(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = 2.dp.halveIfNotPixelDoubled()),
+                .padding(vertical = 1.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (leftColumnWidthPx > 0) {
@@ -120,7 +119,7 @@ fun AgendaCalendarLayout(
                     DayHeaderChip(
                         modifier = Modifier
                             .weight(1f)
-                            .padding(horizontal = 2.dp.halveIfNotPixelDoubled()),
+                            .padding(horizontal = 1.dp),
                         label = label,
                     )
                 }
@@ -135,10 +134,10 @@ fun AgendaCalendarLayout(
             val slotBarRefs = mutableMapOf<Int, ConstrainedLayoutReference>()
             val slotLabelRefs = mutableMapOf<Int, ConstrainedLayoutReference>()
 
-            val rowGap = 8.dp.halveIfNotPixelDoubled()
-            val labelTopGap = 2.dp.halveIfNotPixelDoubled()
-            val labelStartGap = 8.dp.halveIfNotPixelDoubled()
-            val bottomGap = 4.dp.halveIfNotPixelDoubled()
+            val rowGap = 4.dp
+            val labelTopGap = 1.dp
+            val labelStartGap = 4.dp
+            val bottomGap = 2.dp
 
             ((minHour)..maxHour).forEach { hour ->
                 slotBarRefs[hour] = createRef()

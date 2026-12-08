@@ -26,7 +26,6 @@ import ca.stefanm.ibus.gui.menu.MenuWindow
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
@@ -163,7 +162,7 @@ object SmoothScroll {
             // TODO with 9 (no wrap): DEBUG : WAT SMOOTH / viewPortHeight: 261.0.dp
             SubcomposeLayout(
                 modifier = Modifier
-                    .padding(end = 24.dp.halveIfNotPixelDoubled())
+                    .padding(end = 12.dp)
                     .verticalScroll(
                         state = scrollState,
                         enabled = true
@@ -261,9 +260,9 @@ object SmoothScroll {
                 ,
                 adapter = ScrollbarAdapter(scrollState),
                 style = ScrollbarStyle(
-                    minimalHeight = 16.dp.halveIfNotPixelDoubled(),
-                    thickness = 16.dp.halveIfNotPixelDoubled(),
-                    shape = RoundedCornerShape(8.dp.halveIfNotPixelDoubled()),
+                    minimalHeight = 8.dp,
+                    thickness = 8.dp,
+                    shape = RoundedCornerShape(4.dp),
                     hoverDurationMillis = 300,
                     unhoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,
                     hoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent
@@ -367,7 +366,7 @@ object SmoothScroll {
 
             SubcomposeLayout(
                 modifier = Modifier
-                    .padding(end = 24.dp.halveIfNotPixelDoubled())
+                    .padding(end = 12.dp)
                     .verticalScroll(
                         state = scrollState,
                         enabled = true
@@ -500,9 +499,9 @@ object SmoothScroll {
                 ,
                 adapter = ScrollbarAdapter(scrollState),
                 style = ScrollbarStyle(
-                    minimalHeight = 16.dp.halveIfNotPixelDoubled(),
-                    thickness = 16.dp.halveIfNotPixelDoubled(),
-                    shape = RoundedCornerShape(8.dp.halveIfNotPixelDoubled()),
+                    minimalHeight = 8.dp,
+                    thickness = 8.dp,
+                    shape = RoundedCornerShape(4.dp),
                     hoverDurationMillis = 300,
                     unhoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,
                     hoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent
@@ -538,8 +537,8 @@ object SmoothScroll {
         val childIndexToPixelsFromTop = remember { mutableMapOf<Int, Int>() }
         val childIndexToHeight = remember { mutableMapOf<Int, Int>() }
 
-        val scrollbarWidth = 14.dp.halveIfNotPixelDoubled()
-        val scrollbarGap = 4.dp.halveIfNotPixelDoubled()
+        val scrollbarWidth = 7.dp
+        val scrollbarGap = 2.dp
 
         BoxWithConstraints(modifier = modifier) {
             val viewPortHeight = maxHeight
@@ -607,9 +606,9 @@ object SmoothScroll {
                     .align(Alignment.TopEnd),
                 adapter = ScrollbarAdapter(scrollState),
                 style = ScrollbarStyle(
-                    minimalHeight = 16.dp.halveIfNotPixelDoubled(),
+                    minimalHeight = 8.dp,
                     thickness = scrollbarWidth,
-                    shape = RoundedCornerShape(8.dp.halveIfNotPixelDoubled()),
+                    shape = RoundedCornerShape(4.dp),
                     hoverDurationMillis = 300,
                     unhoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,
                     hoverColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,

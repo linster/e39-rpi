@@ -31,7 +31,6 @@ import ca.stefanm.ibus.gui.map.widget.MapScaleWidget
 import ca.stefanm.ibus.gui.map.widget.tile.TileView
 import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
 import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import com.ginsberg.cirkle.circular
 import com.javadocmd.simplelatlng.LatLng
 import com.javadocmd.simplelatlng.LatLngTool
@@ -140,9 +139,9 @@ data class PoiOverlay(
                 //The way it's layed out in the overlay layer is that the icon gets centered: the center of this box must
                 //also be the location of the icon. We'll have to make a slightly larger fake box
 
-                val boxWidth = 384.dp.halveIfNotPixelDoubled()
-                val boxHeight = 96.dp.halveIfNotPixelDoubled()
-                val circleRadius = 16.dp.halveIfNotPixelDoubled()
+                val boxWidth = 192.dp
+                val boxHeight = 48.dp
+                val circleRadius = 8.dp
 
                 val selectedColor = ThemeWrapper.ThemeHandle.current.colors.selectedColor
                 val isSelected = allocatedIndex == currentIndex
@@ -250,7 +249,7 @@ data class PoiOverlay(
             }
 
             val ICON_BLUE_CIRCLE = @Composable {
-                val circleRadius = 32.dp.halveIfNotPixelDoubled()
+                val circleRadius = 16.dp
                 Canvas(Modifier.size(16.dp)){
                     drawCircle(
                         center = Offset(size.width / 2, size.height / 2),
@@ -267,7 +266,7 @@ data class PoiOverlay(
             //It's not a tax, it's a shift -- Stephane Dion
             //It's not a new function on the fly, it's calling the same one with a new parameter.
             val CIRCLE_COLOR : @Composable (color : Color) -> Unit = { color ->
-                val circleRadius = 32.dp.halveIfNotPixelDoubled()
+                val circleRadius = 16.dp
                 Canvas(Modifier.size(16.dp)){
                     drawCircle(
                         center = Offset(size.width / 2, size.height / 2),
@@ -281,7 +280,7 @@ data class PoiOverlay(
                 Image(
                     painter = painterResource(iconFile),
                     contentDescription = null,
-                    modifier = Modifier.size(42.dp.halveIfNotPixelDoubled()),
+                    modifier = Modifier.size(21.dp),
                     colorFilter = tint?.let { ColorFilter.tint(tint, BlendMode.SrcAtop) }
                 )
             }
@@ -396,7 +395,7 @@ fun MapViewer(
         if (overlayProperties.mapScaleVisible) {
             Box(Modifier
                 .align(Alignment.BottomStart)
-                .padding(start = 16.dp.halveIfNotPixelDoubled(), bottom = 16.dp.halveIfNotPixelDoubled())
+                .padding(start = 8.dp, bottom = 8.dp)
             ) {
                 MapScaleWidget(
                     extents.mapScaleState,
@@ -409,7 +408,7 @@ fun MapViewer(
         if (overlayProperties.gpsReceptionIconVisible && overlayProperties.gpsReceptionOverlayState != null) {
             Box(Modifier
                 .align(Alignment.TopEnd)
-                .padding(top = 16.dp.halveIfNotPixelDoubled(), end = 16.dp.halveIfNotPixelDoubled())
+                .padding(top = 8.dp, end = 8.dp)
             ) {
                 GpsReceptionIndicator(
                     overlayProperties.gpsReceptionOverlayState
@@ -420,7 +419,7 @@ fun MapViewer(
         // TODO add gps overlay indicator
 
         if (overlayProperties.centerCrossHairsVisible) {
-            val strokeWidthDp = 8.dp.halveIfNotPixelDoubled()
+            val strokeWidthDp = 4.dp
             Canvas(
                 modifier = Modifier.matchParentSize()
             ) {

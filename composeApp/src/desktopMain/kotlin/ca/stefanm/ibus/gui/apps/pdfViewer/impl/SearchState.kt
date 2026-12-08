@@ -35,7 +35,6 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.widgets.CenterGradientWithEdgeHighlight
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
@@ -213,9 +212,7 @@ internal class SearchState(
                 }
             }
 
-            KeyboardViews.KeyboardPane(
-                maxHeight =  0.32F
-            ) {
+            KeyboardViews.KeyboardPane {
                 val theme = ThemeWrapper.ThemeHandle.current
                 Column(
                     Modifier.Companion,
@@ -241,7 +238,7 @@ internal class SearchState(
                             Modifier
                                 .weight(1.22F, true)
                                 .border(
-                                    width = if (theme.isPixelDoubled) 2.dp else 1.dp,
+                                    width = 1.dp,
                                     color = theme.colors.menuBackground
                                 )
                                 .background(
@@ -439,10 +436,10 @@ internal class SearchState(
                     .fillMaxSize()
                     .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
                     .border(
-                        width = 4.dp.halveIfNotPixelDoubled(),
+                        width = 2.dp,
                         color = ThemeWrapper.ThemeHandle.current.colors.sideMenuBorder
                     )
-                    .shadow(4.dp.halveIfNotPixelDoubled(), RectangleShape),
+                    .shadow(2.dp, RectangleShape),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
 

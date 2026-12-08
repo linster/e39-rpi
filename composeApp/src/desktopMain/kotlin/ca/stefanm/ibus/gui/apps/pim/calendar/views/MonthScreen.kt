@@ -15,7 +15,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.CalendarStatusBanner
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.NorthButtonRow
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.calendarStatusMessage
@@ -174,7 +173,7 @@ class MonthScreen @Inject constructor(
             }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val weekCount = state.firstVisibleMonth.weekDays.size.coerceAtLeast(5)
-                val cellHeight = (maxHeight / weekCount).coerceAtLeast(24.dp.halveIfNotPixelDoubled())
+                val cellHeight = (maxHeight / weekCount).coerceAtLeast(12.dp)
                 HorizontalCalendar(
                     modifier = Modifier.fillMaxSize(),
                     state = state,
@@ -203,7 +202,7 @@ fun CalendarDay(
     day : CalendarDay,
     events : List<AgendaCalendarEventData>,
     isSelected : Boolean,
-    cellHeight : Dp = 50.dp.halveIfNotPixelDoubled(),
+    cellHeight : Dp = 25.dp,
     onClicked : () -> Unit
 ) {
 
@@ -218,7 +217,7 @@ fun CalendarDay(
             .semantics { if (isToday) contentDescription = "Today" }
             .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
             .fillMaxWidth()
-            .border(3.dp.halveIfNotPixelDoubled(), if (!isSelected) Color.White else ThemeWrapper.ThemeHandle.current.colors.selectedColor)
+            .border(1.5.dp, if (!isSelected) Color.White else ThemeWrapper.ThemeHandle.current.colors.selectedColor)
             .height(cellHeight),
         contentAlignment = Alignment.Center
     ) {
@@ -235,17 +234,17 @@ fun CalendarDay(
             )
             // Event chips: a colour mark for each of the first few events.
             Column(
-                modifier = Modifier.padding(end = 4.dp.halveIfNotPixelDoubled()),
-                verticalArrangement = Arrangement.spacedBy(2.dp.halveIfNotPixelDoubled())
+                modifier = Modifier.padding(end = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 events.take(MAX_EVENT_CHIPS).forEach { event ->
-                    Box(Modifier.size(width = 16.dp.halveIfNotPixelDoubled(), height = 8.dp.halveIfNotPixelDoubled()).background(event.color))
+                    Box(Modifier.size(width = 8.dp, height = 4.dp).background(event.color))
                 }
                 if (events.size > MAX_EVENT_CHIPS) {
                     Text(
                         "+${events.size - MAX_EVENT_CHIPS}",
                         color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                        fontSize = 10.sp.halveIfNotPixelDoubled()
+                        fontSize = 5.sp
                     )
                 }
             }

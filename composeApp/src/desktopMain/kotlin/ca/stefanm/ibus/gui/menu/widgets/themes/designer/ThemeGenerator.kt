@@ -57,10 +57,10 @@ object ThemeGenerator {
     }
 
     /** For lighter themes: BMW Blue's spacing (gradient +0.16, chips +0.37 lighter than the background). */
-    val LIGHT: Preset = Preset.measure("Light (BMW Blue)", Themes.BmwBlueNormalSize)
+    val LIGHT: Preset = Preset.measure("Light (BMW Blue)", Themes.BmwBlue.theme)
 
     /** For darker themes: Goose Green's spacing (gradient +0.06, chips +0.14 lighter than the background). */
-    val DARK: Preset = Preset.measure("Dark (Goose Green)", Themes.GooseGreenNormalSize)
+    val DARK: Preset = Preset.measure("Dark (Goose Green)", Themes.GooseGreen.theme)
 
     val presets = listOf(LIGHT, DARK)
 

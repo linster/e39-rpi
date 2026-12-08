@@ -62,11 +62,7 @@ class ThemeConfigurationStorage @Inject constructor(
 ) {
 
     private object ThemeConfigSpec : ConfigSpec() {
-        /** Deprecated (#88, #130): kept in the spec so existing theme.conf files parse, no longer mutates HmiWindowSize. */
-        val themeOverridesWindowSize by optional(true, "Theme setting for windowsize takes precedence over main conf file")
         val themeName by optional(Themes.DEFAULT_THEME_NAME)
-
-        val allowSelectPixelDoubledThemes by optional(true, "Whether the pixel doubled themes are available to select in the UI?")
     }
 
     private val themeConfigFile = File(ConfigurationStorage.e39BaseFolder, "theme.conf")
@@ -100,20 +96,14 @@ class ThemeConfigurationStorage @Inject constructor(
     }
 
     /**
-     * The theme named [configFileName]; BMW Blue (2X) if there's none (e.g. a
+     * The theme named [configFileName]; BMW Blue if there's none (e.g. a
      * theme file removed or broken), without changing the stored choice, so
      * it's back once the file is.
      */
     private fun resolve(configFileName: String): Theme =
-        themeRepository.find(configFileName) ?: Themes.BmwBlueDoubledPixels.also {
+        themeRepository.find(configFileName) ?: Themes.BmwBlue.theme.also {
             logger.w(TAG, "No theme \"$configFileName\"; showing ${it.configFileName}")
         }
-
-    fun isPixelDoubleThemesSelectable() = themeConfig[ThemeConfigSpec.allowSelectPixelDoubledThemes]
-
-    fun setPixelDoubleThemesSelectable(new : Boolean)  {
-        themeConfig[ThemeConfigSpec.allowSelectPixelDoubledThemes] = new
-    }
 
     fun setTheme(theme: Theme) {
         themeConfig[ThemeConfigSpec.themeName] = theme.configFileName
@@ -132,7 +122,7 @@ class ThemeConfigurationStorage @Inject constructor(
         previewTheme.value = theme
     }
 
-    /** The chosen theme (BMW Blue (2X) if it isn't there). */
+    /** The chosen theme (BMW Blue if it isn't there). */
     fun getStoredTheme() : Theme = resolve(themeConfig[ThemeConfigSpec.themeName])
 
     companion object {

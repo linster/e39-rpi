@@ -31,14 +31,6 @@ import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 //A "Chip" is the little nubbin shown to indicate a scrollable item
 //https://cdn.shopify.com/s/files/1/0366/7093/products/21c061cb-1bd7-4183-b72e-4a72a4b211a7_zpshihdw7rj.jpg?v=1571438673
 
-@Composable
-fun Dp.halveIfNotPixelDoubled() : Dp = if (!ThemeWrapper.ThemeHandle.current.isPixelDoubled) (this.value / 2F).dp else this
-@Composable
-fun TextUnit.halveIfNotPixelDoubled() : TextUnit = if (!ThemeWrapper.ThemeHandle.current.isPixelDoubled) (this.value / 2F).sp else this
-
-@Composable
-fun Float.halveIfNotPixelDoubled() : Float = if (!ThemeWrapper.ThemeHandle.current.isPixelDoubled) (this / 2F) else this
-
 enum class ItemChipOrientation{
     NONE,
     NW,
@@ -136,16 +128,16 @@ fun MenuItem(
                         ItemChipOrientation.S,
                         ItemChipOrientation.SW,
                         ItemChipOrientation.SE -> {
-                            Modifier.padding(bottom = (chipWidth * 1.5).dp, top = 5.dp.halveIfNotPixelDoubled(), end = highlightWidth.dp, start = (chipWidth * 1.5).dp)
+                            Modifier.padding(bottom = (chipWidth * 1.5).dp, top = 2.5.dp, end = highlightWidth.dp, start = (chipWidth * 1.5).dp)
                         }
                         ItemChipOrientation.W -> {
-                            Modifier.padding(start = (chipWidth * 1.5).dp, top = 5.dp.halveIfNotPixelDoubled(), bottom = 5.dp.halveIfNotPixelDoubled())
+                            Modifier.padding(start = (chipWidth * 1.5).dp, top = 2.5.dp, bottom = 2.5.dp)
                         }
                         else -> {
                             Modifier.padding(
-                                top = 5.dp.halveIfNotPixelDoubled(),
-                                bottom = 5.dp.halveIfNotPixelDoubled(),
-                                start = 25.dp.halveIfNotPixelDoubled()
+                                top = 2.5.dp,
+                                bottom = 2.5.dp,
+                                start = 12.5.dp
                             )
                         }
                     }
@@ -383,20 +375,20 @@ fun ImageMenuItem(
                             Modifier.padding(top = chipWidth.dp, bottom = highlightWidth.dp, start = (chipWidth * 1.5).dp)
                         }
                         ItemChipOrientation.S -> {
-                            Modifier.padding(bottom = (chipWidth * 1.5).dp, top = 5.dp.halveIfNotPixelDoubled())
+                            Modifier.padding(bottom = (chipWidth * 1.5).dp, top = 2.5.dp)
                         }
                         ItemChipOrientation.SW,
                         ItemChipOrientation.SE -> {
-                            Modifier.padding(bottom = (chipWidth * 1.5).dp, top = 5.dp.halveIfNotPixelDoubled(), end = highlightWidth.dp, start = (chipWidth * 1.5).dp)
+                            Modifier.padding(bottom = (chipWidth * 1.5).dp, top = 2.5.dp, end = highlightWidth.dp, start = (chipWidth * 1.5).dp)
                         }
                         ItemChipOrientation.W -> {
-                            Modifier.padding(start = (chipWidth * 1.5).dp, top = 5.dp.halveIfNotPixelDoubled(), bottom = 5.dp.halveIfNotPixelDoubled())
+                            Modifier.padding(start = (chipWidth * 1.5).dp, top = 2.5.dp, bottom = 2.5.dp)
                         }
                         else -> {
                             Modifier.padding(
-                                top = 5.dp.halveIfNotPixelDoubled(),
-                                bottom = 5.dp.halveIfNotPixelDoubled(),
-                                start = 25.dp.halveIfNotPixelDoubled()
+                                top = 2.5.dp,
+                                bottom = 2.5.dp,
+                                start = 12.5.dp
                             )
                         }
                     }
@@ -622,16 +614,16 @@ fun ArbitraryContentsMenuItem(
                         ItemChipOrientation.S,
                         ItemChipOrientation.SW,
                         ItemChipOrientation.SE -> {
-                            Modifier.padding(bottom = (chipWidth * 1.5).dp, top = 5.dp.halveIfNotPixelDoubled(), end = highlightWidth.dp, start = (chipWidth * 1.5).dp)
+                            Modifier.padding(bottom = (chipWidth * 1.5).dp, top = 2.5.dp, end = highlightWidth.dp, start = (chipWidth * 1.5).dp)
                         }
                         ItemChipOrientation.W -> {
-                            Modifier.padding(start = (chipWidth * 1.5).dp, top = 5.dp.halveIfNotPixelDoubled(), bottom = 5.dp.halveIfNotPixelDoubled())
+                            Modifier.padding(start = (chipWidth * 1.5).dp, top = 2.5.dp, bottom = 2.5.dp)
                         }
                         else -> {
                             Modifier.padding(
-                                top = 5.dp.halveIfNotPixelDoubled(),
-                                bottom = 5.dp.halveIfNotPixelDoubled(),
-                                start = 25.dp.halveIfNotPixelDoubled()
+                                top = 2.5.dp,
+                                bottom = 2.5.dp,
+                                start = 12.5.dp
                             )
                         }
                     }

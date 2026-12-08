@@ -11,7 +11,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
@@ -53,8 +52,8 @@ fun NorthButtonRow(
             MenuItem(
                 boxModifier = Modifier
                     .padding(
-                        top = measurements.chipWidth.dp.halveIfNotPixelDoubled(),
-                        bottom = measurements.highlightWidth.dp.halveIfNotPixelDoubled()
+                        top = measurements.chipWidth.dp,
+                        bottom = measurements.highlightWidth.dp
                     ),
                 label = timePeriodLabel,
                 chipOrientation = ItemChipOrientation.NONE,
@@ -151,8 +150,8 @@ fun NorthButtonRowWithScroll(
             MenuItem(
                 boxModifier = Modifier
                     .padding(
-                        top = measurements.chipWidth.dp.halveIfNotPixelDoubled(),
-                        bottom = measurements.highlightWidth.dp.halveIfNotPixelDoubled()
+                        top = measurements.chipWidth.dp,
+                        bottom = measurements.highlightWidth.dp
                     ),
                 label = timePeriodLabel,
                 chipOrientation = ItemChipOrientation.NONE,

@@ -13,7 +13,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 
 @Composable
@@ -26,10 +25,10 @@ fun DayHeaderChip(
     Row(
         modifier = modifier
             .background(theme.colors.sideMenuBorder, RoundedCornerShape(4.dp))
-            .border(2.dp.halveIfNotPixelDoubled(), theme.colors.chipHighlights, RoundedCornerShape(4.dp))
+            .border(1.dp, theme.colors.chipHighlights, RoundedCornerShape(2.dp))
             .padding(
-                horizontal = 6.dp.halveIfNotPixelDoubled(),
-                vertical = 3.dp.halveIfNotPixelDoubled(),
+                horizontal = 3.dp,
+                vertical = 1.5.dp,
             ),
         horizontalArrangement = Arrangement.Center,
     ) {

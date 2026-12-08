@@ -54,42 +54,42 @@ def test_theme_file_in_the_theme_selector(hmi, target):
         with open(path, "w") as f:
             f.write(theme_file(PURPLE))
 
-        # Both sizes, in the HMI's Theme Selector (the folder is watched: no restart).
+        # One entry per theme in the HMI's Theme Selector (the folder is watched: no restart).
         def listed():
             hmi.go("ThemeSelectorScreen")
             hmi.wait_idle()
             return [t.text for t in hmi.items()]
         names = listed()
         for _ in range(20):
-            if "Uitest Purple (2X)" in names:
+            if "Uitest Purple" in names:
                 break
             hmi.go_root()
             names = listed()
-        assert "Uitest Purple (2X)" in names and "Uitest Purple" in names, names
+        assert "Uitest Purple" in names and "Uitest Purple (2X)" not in names, names
         hmi.shot("theme-selector")
 
-        hmi.select(r"^Uitest Purple \(2X\)$")
-        wait_theme(hmi, f"{NAME}DoubledPixels", PURPLE)
+        hmi.select(r"^Uitest Purple$")
+        wait_theme(hmi, NAME, PURPLE)
         hmi.shot("uitest-purple")
 
         # The file changed: the HMI follows.
         with open(path, "w") as f:
             f.write(theme_file(DARKER))
-        wait_theme(hmi, f"{NAME}DoubledPixels", DARKER)
+        wait_theme(hmi, NAME, DARKER)
 
         # Broken: skipped, BMW Blue meanwhile; the choice is kept.
         with open(path, "w") as f:
             f.write("this { isn't")
-        hmi.wait_for(lambda s: s.theme == "BmwBlueDoubledPixels", "BMW Blue while the file is broken")
+        hmi.wait_for(lambda s: s.theme == "BmwBlue", "BMW Blue while the file is broken")
 
         # Fixed: back.
         with open(path, "w") as f:
             f.write(theme_file(PURPLE))
-        wait_theme(hmi, f"{NAME}DoubledPixels", PURPLE)
+        wait_theme(hmi, NAME, PURPLE)
     finally:
         if os.path.exists(path):
             os.remove(path)
         hmi.go("ThemeSelectorScreen")
         hmi.wait_idle()
-        hmi.select(r"^BMW Blue \(2X\)$")
+        hmi.select(r"^BMW Blue$")
     hmi.wait_for(lambda s: s.theme == original, f"the theme back to {original}")

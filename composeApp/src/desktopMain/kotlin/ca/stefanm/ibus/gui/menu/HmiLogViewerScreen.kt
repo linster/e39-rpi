@@ -20,7 +20,6 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.navigator.WindowManager
 import ca.stefanm.ibus.gui.menu.widgets.ChipItemColors
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
@@ -88,7 +87,7 @@ class HmiLogViewerScreen @Inject constructor(
                         .fillMaxSize()
                         .verticalScroll(stateVertical)
                         .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
-                        .padding(20.dp.halveIfNotPixelDoubled())
+                        .padding(10.dp)
                 ) {
 
                     Column(
@@ -99,7 +98,7 @@ class HmiLogViewerScreen @Inject constructor(
                                 Text(
                                     text = message.toMessage(),
                                     color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                                    fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 18.sp else 9.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Light
                                 )
                             }

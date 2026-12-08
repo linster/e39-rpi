@@ -21,7 +21,6 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.SidePanelMenu
@@ -291,7 +290,7 @@ class CreateOrEditPoiScreen @Inject constructor(
                                 )
                                 is PoiRepository.Poi.PoiIcon.BundledIcon -> ImageMenuItem(
                                     image = painterResource(icon.drawableResource),
-                                    imageModifier = Modifier.size(48.dp.halveIfNotPixelDoubled())
+                                    imageModifier = Modifier.size(24.dp)
                                         .aspectRatio(1.0F),
                                     tintColor = icon.tint,
                                     onClicked = {

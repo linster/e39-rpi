@@ -14,7 +14,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.gui.menu.display.DisplayLayoutClass
 import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -105,7 +104,7 @@ fun PaneManager(
         Box(
             modifier = Modifier.fillMaxHeight(0.3f)
                 .align(Alignment.TopCenter)
-                .padding(horizontal = 64.dp.halveIfNotPixelDoubled())
+                .padding(horizontal = 32.dp)
         ) {
             AnimatedVisibility(
                 modifier = Modifier.align(Alignment.TopEnd),

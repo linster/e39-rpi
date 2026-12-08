@@ -38,7 +38,6 @@ import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.RegisterTrackButtonHandler
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambda
@@ -220,7 +219,7 @@ class MessageReaderScreen @Inject constructor(
                         .fillMaxWidth()
                         .padding(end = 24.dp)
                         .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp.halveIfNotPixelDoubled(), vertical = 8.dp.halveIfNotPixelDoubled())
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     val content = state.content.value
                     when {

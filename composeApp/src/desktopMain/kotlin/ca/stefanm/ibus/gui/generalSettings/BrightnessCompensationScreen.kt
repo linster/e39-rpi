@@ -25,7 +25,6 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.ChipItemColors
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
@@ -77,9 +76,9 @@ class BrightnessCompensationScreen @Inject constructor(
         Text(
             text = text,
             color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-            fontSize = 22.sp.halveIfNotPixelDoubled(),
+            fontSize = 11.sp,
             fontWeight = weight,
-            modifier = Modifier.padding(start = 10.dp.halveIfNotPixelDoubled())
+            modifier = Modifier.padding(start = 5.dp)
         )
     }
 
@@ -150,7 +149,7 @@ class BrightnessCompensationScreen @Inject constructor(
 
         Column(Modifier.fillMaxSize().background(Color.White)) {
             Box(Modifier.fillMaxSize().background(tintBox.value.value)) {
-                Text(text = "Current Tint: ${alpha.value}", color = Color.Black, fontSize = 24.sp.halveIfNotPixelDoubled())
+                Text(text = "Current Tint: ${alpha.value}", color = Color.Black, fontSize = 12.sp)
             }
 
             LaunchedEffect(Unit) {

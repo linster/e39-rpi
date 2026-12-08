@@ -36,14 +36,7 @@ object Keyboard {
     ) : @Composable () -> Unit = {
         //This might actually be a good use-case for a CompositionLocal.
 
-        KeyboardViews.KeyboardPane(
-            maxHeight = when (type) {
-                KeyboardType.FULL -> 0.65F
-                KeyboardType.NUMERIC -> 0.45F
-                KeyboardType.TELEPHONE -> 0.65F
-                KeyboardType.TIME_PICKER -> 0.70F
-            }
-        ) {
+        KeyboardViews.KeyboardPane {
             when (type) {
                 KeyboardType.FULL -> QwertyKeyboard.QwertyKeyboard(
                     prefilled,

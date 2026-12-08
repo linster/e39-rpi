@@ -21,7 +21,6 @@ import ca.stefanm.ibus.gui.map.guidance.GuidanceIcons
 import ca.stefanm.ibus.gui.map.guidance.GuidanceInstruction
 import ca.stefanm.ibus.gui.map.guidance.GuidanceInstructionTracker
 import ca.stefanm.ibus.gui.map.places.MapPoiLabels
-import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import org.jetbrains.compose.resources.painterResource
@@ -52,13 +51,12 @@ object GuidanceSidePanel {
     @Composable
     fun Panel(instruction: GuidanceInstruction, distanceMeters: Double, title: String = headerLabel(instruction)) {
         val theme = ThemeWrapper.ThemeHandle.current
-        fun size(doubled: Int): TextUnit = if (theme.isPixelDoubled) doubled.sp else (doubled / 2).sp
 
         SidePanelMenu.SidePanelMenu(title = title) {
             Column(
-                Modifier.fillMaxSize().padding(10.dp.halveIfNotPixelDoubled()),
+                Modifier.fillMaxSize().padding(5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp.halveIfNotPixelDoubled()),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Image(
                     painter = painterResource(GuidanceIcons.drawable(instruction.kind)),
@@ -68,14 +66,14 @@ object GuidanceSidePanel {
                 Text(
                     text = distanceLabel(instruction, distanceMeters),
                     color = theme.colors.TEXT_WHITE,
-                    fontSize = size(44),
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                 )
                 if (instruction.roundaboutExit > 0) {
                     Text(
                         text = "Take exit ${instruction.roundaboutExit}",
                         color = theme.colors.TEXT_WHITE,
-                        fontSize = size(26),
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -83,7 +81,7 @@ object GuidanceSidePanel {
                     Text(
                         text = instruction.streets,
                         color = theme.colors.TEXT_WHITE,
-                        fontSize = size(26),
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
@@ -93,7 +91,7 @@ object GuidanceSidePanel {
                 Text(
                     text = instruction.text,
                     color = theme.colors.TEXT_WHITE,
-                    fontSize = size(22),
+                    fontSize = 11.sp,
                     textAlign = TextAlign.Center,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,

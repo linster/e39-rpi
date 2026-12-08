@@ -73,8 +73,7 @@ CONFIG = """e39Config {{
 """
 
 THEME = """themeConfig {
-    "Theme setting for windowsize takes precedence over main conf file"=true
-    themeName=BmwBlueDoubledPixels
+    themeName=BmwBlue
 }
 """
 

@@ -71,7 +71,7 @@ object ThemeFiles {
     fun write(scheme: ThemeScheme): String {
         fun quoted(text: String) = ConfigValueFactory.fromAnyRef(text).render(ConfigRenderOptions.concise())
         return buildString {
-            appendLine("# A theme for the E39 HMI: its 1X and 2X themes are ${scheme.name}${Themes.NORMAL_SIZE} and ${scheme.name}${Themes.DOUBLED_PIXELS}.")
+            appendLine("# A theme for the E39 HMI: ${scheme.name}.")
             appendLine("# Colours are #RRGGBB or #RRGGBBAA; one left out is BMW Blue's.")
             appendLine("name = ${quoted(scheme.name)}")
             appendLine("friendlyName = ${quoted(scheme.friendlyName)}")

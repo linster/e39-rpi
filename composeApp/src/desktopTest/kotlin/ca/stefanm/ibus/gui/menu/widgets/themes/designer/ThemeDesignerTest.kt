@@ -77,10 +77,10 @@ class ThemeDesignerTest {
     }
 
     @Test
-    fun lightPresetGivesBackBmwBlue() = assertGivesBack(Themes.BmwBlueNormalSize, ThemeGenerator.LIGHT)
+    fun lightPresetGivesBackBmwBlue() = assertGivesBack(Themes.BmwBlue.theme, ThemeGenerator.LIGHT)
 
     @Test
-    fun darkPresetGivesBackGooseGreen() = assertGivesBack(Themes.GooseGreenNormalSize, ThemeGenerator.DARK)
+    fun darkPresetGivesBackGooseGreen() = assertGivesBack(Themes.GooseGreen.theme, ThemeGenerator.DARK)
 
     @Test
     fun darkPresetIsDarkerThanLight() {
@@ -102,7 +102,7 @@ class ThemeDesignerTest {
             assertEquals("$it", baseHue, Hsl.of(generated.getValue(it)).h, 5F)
         }
         // Shared by every theme, whatever the base.
-        assertEquals(Themes.BmwBlueNormalSize.colors.selectedColor, generated.getValue(ThemeColorRole.SELECTED_COLOR))
+        assertEquals(Themes.BmwBlue.theme.colors.selectedColor, generated.getValue(ThemeColorRole.SELECTED_COLOR))
         assertEquals(Color.White, generated.getValue(ThemeColorRole.CHIP_HIGHLIGHTS))
     }
 
@@ -120,7 +120,7 @@ class ThemeDesignerTest {
 
     @Test
     fun lockedColoursSurviveGenerating() {
-        val state = ThemeDesignerState(Themes.BmwBlueDoubledPixels)
+        val state = ThemeDesignerState(Themes.BmwBlue.theme)
         val myChip = Color(10, 20, 30, 255)
         state.setColor(ThemeColorRole.CHIP_COLOR, myChip)
         state.setLocked(ThemeColorRole.CHIP_COLOR, true)
@@ -130,14 +130,14 @@ class ThemeDesignerTest {
         assertEquals(myChip, state.colors.getValue(ThemeColorRole.CHIP_COLOR))
         assertClose(Color(82, 41, 100, 255), state.colors.getValue(ThemeColorRole.MENU_BACKGROUND), "background")
         assertNotEquals(
-            Themes.BmwBlueDoubledPixels.centerGradientWithEdgeHighlight.backgroundGradientColorList[1],
+            Themes.BmwBlue.theme.centerGradientWithEdgeHighlight.backgroundGradientColorList[1],
             state.colors.getValue(ThemeColorRole.GRADIENT_CENTER)
         )
     }
 
     @Test
     fun handEditsStayUntilTheNextGenerate() {
-        val state = ThemeDesignerState(Themes.BmwBlueDoubledPixels)
+        val state = ThemeDesignerState(Themes.BmwBlue.theme)
         state.changeBase(Color(82, 41, 100, 255))
         state.setColor(ThemeColorRole.GRADIENT_CENTER, Color.Red)
         assertEquals(Color.Red, state.colors.getValue(ThemeColorRole.GRADIENT_CENTER))
@@ -148,41 +148,36 @@ class ThemeDesignerTest {
 
     @Test
     fun loadTakesTheThemesColoursAndClearsLocks() {
-        val state = ThemeDesignerState(Themes.BmwBlueDoubledPixels)
+        val state = ThemeDesignerState(Themes.BmwBlue.theme)
         state.setLocked(ThemeColorRole.CHIP_COLOR, true)
-        state.load(Themes.GooseGreenDoubledPixels)
-        assertEquals(ThemeColorRole.colorsOf(Themes.GooseGreenDoubledPixels), state.colors)
-        assertEquals(Themes.GooseGreenDoubledPixels.colors.menuBackground, state.base)
+        state.load(Themes.GooseGreen.theme)
+        assertEquals(ThemeColorRole.colorsOf(Themes.GooseGreen.theme), state.colors)
+        assertEquals(Themes.GooseGreen.theme.colors.menuBackground, state.base)
         assertTrue(state.locked.isEmpty())
     }
 
     @Test
-    fun theThemeHasTheColoursAndTheChosenSizes() {
-        val state = ThemeDesignerState(Themes.BmwBlueDoubledPixels)
-        state.load(Themes.RevolutionOrangeDoubledPixels)
+    fun theThemeHasTheColoursAndCanonicalMeasurements() {
+        val state = ThemeDesignerState(Themes.BmwBlue.theme)
+        state.load(Themes.RevolutionOrange.theme)
 
-        state.pixelDoubled = false
-        val small = state.theme()
-        assertFalse(small.isPixelDoubled)
-        assertEquals(Themes.BmwBlueNormalSize.bigItem, small.bigItem)
-        assertEquals(Themes.RevolutionOrangeNormalSize.colors, small.colors)
+        val preview = state.theme()
+        assertEquals(Themes.BmwBlue.theme.bigItem, preview.bigItem)
+        assertEquals(Themes.RevolutionOrange.theme.colors, preview.colors)
         assertEquals(
-            Themes.RevolutionOrangeNormalSize.centerGradientWithEdgeHighlight,
-            small.centerGradientWithEdgeHighlight
+            Themes.RevolutionOrange.theme.centerGradientWithEdgeHighlight,
+            preview.centerGradientWithEdgeHighlight
         )
-        assertEquals(Themes.RevolutionOrangeNormalSize.hmiHeaderFooter, small.hmiHeaderFooter)
-
-        state.pixelDoubled = true
-        assertEquals(Themes.RevolutionOrangeDoubledPixels.centerGradientWithEdgeHighlight, state.theme().centerGradientWithEdgeHighlight)
+        assertEquals(Themes.RevolutionOrange.theme.hmiHeaderFooter, preview.hmiHeaderFooter)
     }
 
     @Test
     fun contrastCheckFlagsLowContrast() {
         // BMW Blue passes (8.9, 9.3 and 4.85:1).
-        assertTrue(ThemeDesignerState(Themes.BmwBlueDoubledPixels).contrasts().none { it.isTooLow })
+        assertTrue(ThemeDesignerState(Themes.BmwBlue.theme).contrasts().none { it.isTooLow })
 
         // White header text on a light gradient doesn't.
-        val state = ThemeDesignerState(Themes.BmwBlueDoubledPixels)
+        val state = ThemeDesignerState(Themes.BmwBlue.theme)
         state.setColor(ThemeColorRole.GRADIENT_CENTER, Color(200, 220, 240, 255))
         val header = state.contrasts().single { it.foreground == ThemeColorRole.HEADER_FONT }
         assertTrue("${header.ratio}", header.isTooLow)

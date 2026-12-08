@@ -101,7 +101,7 @@ object SidePanelMenu {
 
         SidePanelMenu(title) {
             Column(Modifier.fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.padding(horizontal = 10.dp.halveIfNotPixelDoubled(), vertical = 10.dp.halveIfNotPixelDoubled())) {
+                Column(Modifier.padding(horizontal = 5.dp, vertical = 5.dp)) {
                     text()
                 }
                 HalfScreenMenu.OneColumn(
@@ -131,7 +131,7 @@ object SidePanelMenu {
         buttons : List<MenuItem>
     ) {
         SidePanelMenu(title) {
-            Column(Modifier.padding(horizontal = 10.dp.halveIfNotPixelDoubled(), vertical = 10.dp.halveIfNotPixelDoubled())) {
+            Column(Modifier.padding(horizontal = 5.dp, vertical = 5.dp)) {
                 text()
             }
             SmoothScroll.SmoothScroll(
@@ -152,8 +152,8 @@ object SidePanelMenu {
             Modifier
                 .fillMaxSize()
                 .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
-                .border(width = 4.dp.halveIfNotPixelDoubled(), color = ThemeWrapper.ThemeHandle.current.colors.sideMenuBorder)
-                .shadow(4.dp.halveIfNotPixelDoubled(), RectangleShape)
+                .border(width = 2.dp, color = ThemeWrapper.ThemeHandle.current.colors.sideMenuBorder)
+                .shadow(2.dp, RectangleShape)
         ) {
             if (title != null) {
                 BmwSingleLineHeader(title)
@@ -167,7 +167,7 @@ object SidePanelMenu {
         Text(
             text = text,
             color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-            fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 18.sp else 9.sp,
+            fontSize = 9.sp,
             fontWeight = weight
         )
     }
@@ -186,7 +186,7 @@ object SidePanelMenu {
         buttons : List<MenuItem>
     ) {
         SidePanelMenu(title) {
-            Column(Modifier.padding(horizontal = 10.dp.halveIfNotPixelDoubled(), vertical = 10.dp.halveIfNotPixelDoubled())) {
+            Column(Modifier.padding(horizontal = 5.dp, vertical = 5.dp)) {
                 Box(Modifier.fillMaxWidth(0.66F).aspectRatio(1F), contentAlignment = Alignment.TopCenter) {
                     MapViewer(
                         overlayProperties = OverlayProperties(
@@ -435,10 +435,7 @@ class ModalMenuService @Inject constructor(
                 }
             }
 
-            val isPixelDoubled = ThemeWrapper.ThemeHandle.current.isPixelDoubled
-            KeyboardViews.KeyboardPane(
-                maxHeight =  0.7F
-            ) {
+            KeyboardViews.KeyboardPane {
 
                 val knobState = setupListener(
                     knobListenerServiceModal,
@@ -511,7 +508,7 @@ class ModalMenuService @Inject constructor(
                                                 .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
                                                 .fillMaxWidth()
                                                 .border(
-                                                    3.dp.halveIfNotPixelDoubled(),
+                                                    1.5.dp,
                                                     if (!isSelected) Color.White else ThemeWrapper.ThemeHandle.current.colors.selectedColor
                                                 )
                                                 .clickable {
@@ -532,12 +529,12 @@ class ModalMenuService @Inject constructor(
                                                     } else {
                                                         ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE
                                                     },
-                                                    fontSize = 18.sp.halveIfNotPixelDoubled(),
+                                                    fontSize = 9.sp,
                                                     modifier = Modifier
                                                         .padding(
-                                                            top = 5.dp.halveIfNotPixelDoubled(),
-                                                            bottom = 5.dp.halveIfNotPixelDoubled(),
-                                                            start = 25.dp.halveIfNotPixelDoubled()
+                                                            top = 2.5.dp,
+                                                            bottom = 2.5.dp,
+                                                            start = 12.5.dp
                                                         )
                                                 )
                                             }
@@ -701,7 +698,6 @@ class ModalMenuService @Inject constructor(
         onTimeout : () -> Unit = {}
     ) {
         _modalMenuOverlay.value = @Composable {
-            val isPixelDoubled = ThemeWrapper.ThemeHandle.current.isPixelDoubled
 
             LaunchedEffect(Unit) {
                 logger.d("ModalWaitDialog", "Disabling main listener.")
@@ -728,11 +724,11 @@ class ModalMenuService @Inject constructor(
                 , contentAlignment = Alignment.Center) {
                 Box(Modifier
                     .border(
-                        width = 4.dp.halveIfNotPixelDoubled(),
+                        width = 2.dp,
                         color = ThemeWrapper.ThemeHandle.current.colors.menuBackground
                     )
                     .shadow(
-                        20.dp.halveIfNotPixelDoubled(), spotColor = Color.White
+                        10.dp, spotColor = Color.White
                     )
                     .background(
                         Brush.horizontalGradient(
@@ -747,7 +743,7 @@ class ModalMenuService @Inject constructor(
                     Column(Modifier
                         .fillMaxHeight()
                         .fillMaxWidth()
-                        .border(4.dp.halveIfNotPixelDoubled(), Color.Magenta)
+                        .border(2.dp, Color.Magenta)
                         ,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -756,7 +752,7 @@ class ModalMenuService @Inject constructor(
                         }
 
                         Row(
-                            modifier = Modifier.padding(8.dp.halveIfNotPixelDoubled())
+                            modifier = Modifier.padding(4.dp)
                         ) {
                             Box(
                                 Modifier
@@ -829,13 +825,13 @@ class ModalMenuService @Inject constructor(
                             }
 
                             Column(
-                                modifier = Modifier.weight(3F, true).align(Alignment.CenterVertically).padding(8.dp.halveIfNotPixelDoubled()),
+                                modifier = Modifier.weight(3F, true).align(Alignment.CenterVertically).padding(4.dp),
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 if (headerText.isNotBlank()) {
                                     Text(
                                         text = headerText,
-                                        fontSize = if (isPixelDoubled) 32.sp else 16.sp,
+                                        fontSize = 16.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = Color.White
                                     )
@@ -843,7 +839,7 @@ class ModalMenuService @Inject constructor(
                                 if (bodyText.isNotBlank()) {
                                     Text(
                                         text = bodyText,
-                                        fontSize = if (isPixelDoubled) 26.sp else 13.sp,
+                                        fontSize = 13.sp,
                                         color = Color.White
                                     )
                                 }
@@ -982,9 +978,7 @@ class ModalMenuService @Inject constructor(
                 }
             }
 
-            KeyboardViews.KeyboardPane(
-                maxHeight =  0.18F
-            ) {
+            KeyboardViews.KeyboardPane {
                 Row(
                     Modifier.padding(
                         top = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.headerPadding.top,

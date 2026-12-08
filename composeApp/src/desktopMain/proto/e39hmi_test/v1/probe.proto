@@ -152,7 +152,7 @@ message HmiState {
   int32 window_x = 20;
   int32 window_y = 21;
   // The theme the HMI window shows: its configFileName (e.g.
-  // "BmwBlueDoubledPixels"; "ThemeDesignerPreview" while the Theme Designer
+  // "BmwBlue"; "ThemeDesignerPreview" while the Theme Designer
   // previews), and its menu background as "#RRGGBBAA".
   string theme = 23;
   string theme_menu_background = 24;
