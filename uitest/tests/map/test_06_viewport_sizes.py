@@ -40,6 +40,7 @@ def test_map_fills_larger_viewports(hmi, target):
     if getattr(target, "config_dir", None) is None:
         pytest.skip("local target only (resizes HMI window via Display & Screen)")
 
+    initial_size = screenshot_size(hmi)
     hmi.open_debug_window(DISPLAY_WINDOW)
     try:
         # Resize live to HDMI 720p (1280x720) — previously MapViewer was clipped to top-left 800x468.
@@ -68,5 +69,5 @@ def test_map_fills_larger_viewports(hmi, target):
     finally:
         hmi.open_debug_window(DISPLAY_WINDOW)
         hmi.click(DISPLAY_WINDOW, "Revert to saved")
-        wait_size(hmi, (800, 468))
+        wait_size(hmi, initial_size)
         hmi.close_debug_window(DISPLAY_WINDOW)

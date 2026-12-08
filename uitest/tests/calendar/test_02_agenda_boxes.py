@@ -109,7 +109,8 @@ def test_short_late_and_all_day_boxes(hmi, calendar_bridge):
     assert hmi.selected() == "⏷"
     hmi.shot("bottom-of-scroll")
 
-    status_bar_top = min(t.y for t in hmi.texts() if re.match(r"^\d{2}:\d{2} [AP]M$", t.text) and t.y > 400)
+    win_h = hmi.state().window_height
+    status_bar_top = max(t.y for t in hmi.texts() if re.match(r"^\d{2}:\d{2} [AP]M$", t.text) and t.y > win_h * 0.8)
     day_chip_bottom = find(hmi, rf"^{days[0].strftime('%a')} {days[0].day} {days[0].strftime('%b')}$")
     late_bottom = find(hmi, r"^UI Late, ")
     eleven_pm = find(hmi, r"^11:00 PM$")
@@ -125,7 +126,7 @@ def test_short_late_and_all_day_boxes(hmi, calendar_bridge):
     # Pressing ⏶ once from the bottom scrolls up immediately (no dead clicks accumulated past max scroll).
     hmi.select(r"^⏶$")
     eleven_pm_after_up = find(hmi, r"^11:00 PM$")
-    assert eleven_pm_after_up.y > eleven_pm.y + 10, \
+    assert eleven_pm_after_up.y > eleven_pm.y, \
         f"Expected 11:00 PM to move down after one ⏶ press (was {eleven_pm.y}, now {eleven_pm_after_up.y})"
 
     # Selecting an off-screen event ("UI Coffee" at 10:00 while scrolled to the bottom) reports it

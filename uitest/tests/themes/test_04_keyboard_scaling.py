@@ -58,9 +58,10 @@ def test_all_keyboard_types_and_display_profiles(hmi, target):
         ("TIME_PICKER", ["1", ":00", "Cancel", "Clear", "0", ":45"]),
     ]
     w, h = screenshot_size(hmi)
+    initial_size = (w, h)
     for kind, keys in cases:
         open_keyboard(hmi, kind)
-        assert_keys_in_bounds(hmi, keys, w, h, f"E39-2x-{kind}")
+        assert_keys_in_bounds(hmi, keys, w, h, f"initial-{kind}")
         hmi.shot(f"kbd-e39-{kind.lower()}")
         close_keyboard(hmi)
 
@@ -90,5 +91,5 @@ def test_all_keyboard_types_and_display_profiles(hmi, target):
     finally:
         hmi.open_debug_window(DISPLAY_WINDOW)
         hmi.click(DISPLAY_WINDOW, "Revert to saved")
-        wait_size(hmi, (800, 468))
+        wait_size(hmi, initial_size)
         hmi.close_debug_window(DISPLAY_WINDOW)

@@ -40,6 +40,10 @@ def pytest_addoption(parser):
     g.addoption("--mpd", default="localhost:6600",
                 help="live MPD daemon (host:port) for --music mpd and @pytest.mark.mpd tests")
     g.addoption("--jar", default=None, help="local target: the HMI uber jar (default: the newest in composeApp/build/compose/jars)")
+    g.addoption("--display", choices=["e39", "volvo-p2", "cardputer-zero", "hdmi-720p", "hdmi-1080p"], default="e39",
+                help="local target: display profile preset (default: e39 @ 2x dev zoom = 800x468)")
+    g.addoption("--dev-zoom", type=float, default=None,
+                help="local target: desktop dev zoom multiplier (default: preset's defaultDevZoom)")
     g.addoption("--show", action="store_true", help="local target: on this display instead of a hidden one")
     g.addoption("--qemu-state", default=None, help="qemu target: run-qemu.sh's state file (default: the only one)")
     g.addoption("--device", default=None, help="device target: the Pi's host name or address")
@@ -95,7 +99,8 @@ def target(pytestconfig, out_dir):
                         # The fake Pico talks to the HMI over the IBus pty, so it needs the serial services too.
                         ibus=opt("--input") == "ibus" or opt("--pico") == "fake",
                         show=opt("--show"), maps_backend=opt("--maps-backend"),
-                        fake_music=opt("--music") == "fake", mpd=opt("--mpd"))
+                        fake_music=opt("--music") == "fake", mpd=opt("--mpd"),
+                        display=opt("--display"), dev_zoom=opt("--dev-zoom"))
     elif kind == "qemu":
         state = qemu_state(opt("--qemu-state"))
         t = RemoteTarget(out_dir, "localhost", ssh_port=opt("--ssh-port") or 2222, probe_port=opt("--probe-port"),

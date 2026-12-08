@@ -163,6 +163,13 @@ message HmiState {
   string theme_name = 26;
   // The music app uses sample MPD data (E39Config.MpdConfig.useFakeData).
   bool fake_music = 27;
+  // The HMI window's content area in pixels (excluding WM frame insets).
+  int32 window_width = 28;
+  int32 window_height = 29;
+  // Active DisplayProfile name (e.g. "E39", "VOLVO_P2", "CARDPUTER_ZERO", "HDMI_720P", "CUSTOM")
+  // and effective Compose density scale applied inside the HMI window.
+  string display_profile = 30;
+  float effective_density = 31;
 }
 
 message BackStackEntry {

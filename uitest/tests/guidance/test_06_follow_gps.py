@@ -73,7 +73,8 @@ class Map:
             hmi.shot("no-dot")
         assert dot is not None, "following: no GPS dot on the map"
         self.cx, self.cy, self.img_w, self.img_h = dot
-        self.density = density if density is not None else (self.img_w / 400.0)
+        state = hmi.state()
+        self.density = density if density is not None else (state.effective_density or (self.img_w / 400.0))
         self.half_w = self.cx / self.density
         self.half_h = self.cy / self.density
 
@@ -123,10 +124,10 @@ def set_e39_zoom(hmi, zoom_label, expected_size):
     hmi.close_debug_window(DISPLAY_WINDOW)
 
 
-def revert_display(hmi):
+def revert_display(hmi, expected_size):
     hmi.open_debug_window(DISPLAY_WINDOW)
     hmi.click(DISPLAY_WINDOW, "Revert to saved")
-    wait_size(hmi, (800, 468))
+    wait_size(hmi, expected_size)
     hmi.close_debug_window(DISPLAY_WINDOW)
 
 
@@ -145,6 +146,7 @@ def test_follow_gps_on_the_map(request, hmi, scale):
     if scale == "2x" and not is_local:
         pytest.skip("no 2x dev zoom on QEMU or a Pi (400x234 screen)")
     fresh(hmi)
+    initial_size = screenshot_size(hmi) if is_local else None
     try:
         if is_local:
             if scale == "2x":
@@ -204,7 +206,7 @@ def test_follow_gps_on_the_map(request, hmi, scale):
     finally:
         set_follow_by_default(hmi, False)
         if is_local:
-            revert_display(hmi)
+            revert_display(hmi, initial_size)
 
 
 @pytest.mark.maps_backend

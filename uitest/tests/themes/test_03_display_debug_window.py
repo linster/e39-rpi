@@ -29,6 +29,8 @@ def test_display_debug_window_preview_save_and_theme_independence(hmi, target):
     config_dir = getattr(target, "config_dir", None)
     if config_dir is None:
         pytest.skip("needs the local target (reads scratch config.conf)")
+    if getattr(target, "display", "e39") != "e39":
+        pytest.skip("expects default --display e39 starting state")
     config_path = os.path.join(config_dir, "config.conf")
     initial_size = hmi_size(hmi)
     assert initial_size == (800, 468), initial_size

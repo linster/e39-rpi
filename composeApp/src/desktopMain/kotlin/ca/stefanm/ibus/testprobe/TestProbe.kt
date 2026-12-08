@@ -46,6 +46,7 @@ import ca.stefanm.e39hmi.test.v1.resetMusicAppResponse
 import ca.stefanm.ibus.gui.apps.music.repo.FakeMpdRepository
 import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
 import ca.stefanm.ibus.gui.apps.music.repo.MpdSettingsRepository
+import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
 import ca.stefanm.e39hmi.test.v1.ResetContactsAppResponse
 import ca.stefanm.e39hmi.test.v1.resetContactsAppResponse
 import ca.stefanm.e39hmi.test.v1.ResetMailAppResponse
@@ -181,6 +182,7 @@ class TestProbe @Inject constructor(
     private val geocodeRepository: Provider<GeocodeRepository>,
     private val mpdRepository: Provider<MpdRepository>,
     private val mpdSettingsRepository: Provider<MpdSettingsRepository>,
+    private val displayMetricsRepository: DisplayMetricsRepository,
     private val logger: Logger,
 ) {
     companion object {
@@ -285,9 +287,18 @@ class TestProbe @Inject constructor(
             droppedInputs = this@TestProbe.droppedInputs.get()
             val window = hmiWindow()
             hmiWindowOpen = window != null
-            window?.let { w -> runCatching { w.locationOnScreen }.getOrNull() }?.let { p ->
-                windowX = p.x
-                windowY = p.y
+            window?.let { w ->
+                runCatching { w.locationOnScreen }.getOrNull()?.let { p ->
+                    windowX = p.x
+                    windowY = p.y
+                }
+                val insets = w.insets
+                windowWidth = (w.width - insets.left - insets.right).coerceAtLeast(0)
+                windowHeight = (w.height - insets.top - insets.bottom).coerceAtLeast(0)
+            }
+            displayMetricsRepository.metrics.value.let { m ->
+                displayProfile = m.profile.name
+                effectiveDensity = m.effectiveDensityScale
             }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
@@ -456,7 +467,7 @@ class TestProbe @Inject constructor(
         val band = maxOf(2, h * 4 / 10)
         // A box at or past the window's edge: the frame (drawn a little
         // outside the box) shows on one side only.
-        val edge = 12
+        val edge = maxOf(6, (image.height * 0.025).toInt())
         val cutTop = t.y < edge
         val cutBottom = t.y + t.height > image.height - edge
         val top = cutTop || (y0 until y0 + band).any(::isLine)
@@ -466,9 +477,11 @@ class TestProbe @Inject constructor(
         // the frame's top line and its right edge (an unselected row's chip
         // is on the left; a neighbour's frame only reaches in from above or
         // below).
-        val reachesFooter = t.y + t.height > image.height - 64
+        val footerMargin = maxOf(24, (image.height * 0.15).toInt())
+        val reachesFooter = t.y + t.height > image.height - footerMargin
         if (reachesFooter && !cutTop && (y0 until y0 + band).any(::isLine)) {
-            val rightEdge = (maxOf(x0, x1 - 24) until x1)
+            val rightStrip = maxOf(10, (image.width * 0.03).toInt())
+            val rightEdge = (maxOf(x0, x1 - rightStrip) until x1)
             val rows = (y0 until y1).count { y -> rightEdge.any { matches(image.getRGB(it, y)) } }
             if (rows * 10 >= (y1 - y0) * 5) return true
         }
