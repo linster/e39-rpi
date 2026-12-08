@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
@@ -56,15 +57,15 @@ fun BmwFullScreenTrackInfoHeader(
             }
             Column(modifier = Modifier.weight(0.5f, true).align(Alignment.CenterVertically)) {
                 Row {
-                    Column(modifier = Modifier.weight(0.3f, true)) { TrackInfoText(t4) }
-                    Column(modifier = Modifier.weight(0.5f, true)) { TrackInfoText(t5) }
-                    Column(modifier = Modifier.weight(0.2f, true)) { TrackInfoText(t2) }
+                    if (t4.isNotEmpty()) Column(modifier = Modifier.weight(0.25f, true)) { TrackInfoText(t4) }
+                    Column(modifier = Modifier.weight(1f, true)) { TrackInfoText(t5) }
+                    if (t2.isNotEmpty()) Column(modifier = Modifier.weight(0.2f, true)) { TrackInfoText(t2) }
                 }
 
                 Row {
-                    Column(modifier = Modifier.weight(0.3f, true)) { TrackInfoText(t3) }
-                    Column(modifier = Modifier.weight(0.5f, true)) { TrackInfoText(t6) }
-                    Column(modifier = Modifier.weight(0.2f, true)) { TrackInfoText(t1) }
+                    if (t3.isNotEmpty()) Column(modifier = Modifier.weight(0.25f, true)) { TrackInfoText(t3) }
+                    Column(modifier = Modifier.weight(1f, true)) { TrackInfoText(t6) }
+                    if (t1.isNotEmpty()) Column(modifier = Modifier.weight(0.2f, true)) { TrackInfoText(t1) }
                 }
             }
         }
@@ -73,10 +74,14 @@ fun BmwFullScreenTrackInfoHeader(
 
 @Composable
 fun TrackInfoText(text: String, size : Int = 18) {
+    val isPixelDoubled = ThemeWrapper.ThemeHandle.current.isPixelDoubled
+    val scaledSize = if (isPixelDoubled) size.sp else (size / 2f).coerceAtLeast(11f).sp
     Text(
         text = text.uppercase(),
-        fontSize = size.sp,
+        fontSize = scaledSize,
         fontWeight = FontWeight.Bold,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
         color = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent
     )
 }

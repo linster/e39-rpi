@@ -1,79 +1,409 @@
 package ca.stefanm.ibus.gui.audio
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import ca.stefanm.ibus.car.audio.nowPlayingReader.NowPlayingTextFieldFlows
-import ca.stefanm.ibus.car.audio.nowPlayingReader.RadioTextFieldReaderService
-import ca.stefanm.ibus.car.audio.nowPlayingReader.RadioTextFields
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.car.audio.nowPlayingReader.NowPlayingTextFieldFlows
+import ca.stefanm.ibus.car.audio.nowPlayingReader.RadioTextFields
+import ca.stefanm.ibus.gui.apps.music.repo.MpdPlaybackState
+import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
+import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.widgets.BmwFullScreenTrackInfoHeader
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
-import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
-import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
-import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
+import ca.stefanm.ibus.gui.menu.widgets.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.lib.logging.Logger
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @ScreenDoc(
     screenName = "NowPlayingMenu",
-    description = "Show radio status of what is now playing"
+    description = "Show radio status of what is now playing, with inline MPD controls when MPD is active"
 )
 @ScreenDoc.AllowsGoBack
 @AutoDiscover
 class NowPlayingMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val audioFocusSidePane: AudioFocusSidePane,
-//    private val radioTextFieldReaderService: RadioTextFieldReaderService
+    private val mpdRepository: MpdRepository,
+    private val modalMenuService: ModalMenuService,
+    private val logger: Logger,
 ) : NavigationNode<Nothing> {
+
+    companion object {
+        const val TAG = "NowPlayingMenu"
+
+        internal fun formatDuration(seconds: Double): String {
+            val total = seconds.toInt().coerceAtLeast(0)
+            val hours = total / 3600
+            val mins = (total % 3600) / 60
+            val secs = total % 60
+            return if (hours > 0) {
+                "$hours:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}"
+            } else {
+                "${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}"
+            }
+        }
+
+        internal fun seekSliderProgression(durationSeconds: Double): IntProgression? {
+            val total = durationSeconds.toInt()
+            if (total <= 0) return null
+            val step = when {
+                total >= 600 -> 10
+                total >= 60 -> 5
+                else -> 1
+            }
+            val last = (total / step) * step
+            return if (last >= step) 0..last step step else 0..total step 1
+        }
+    }
 
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = NowPlayingMenu::class.java
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = {
-        Column(modifier = Modifier.fillMaxSize()
-            .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground),
-            verticalArrangement = Arrangement.SpaceBetween) {
+        val header: State<RadioTextFields> =
+            NowPlayingTextFieldFlows.radioTextFieldsFlow.collectAsState(RadioTextFields())
+        val mpdState: MpdPlaybackState =
+            mpdRepository.playbackState.collectAsState().value
+        val scope = rememberCoroutineScope()
+        val knobState = setupListener(
+            knobListenerService = MenuWindowKnobListener.current,
+            logger = logger,
+            tag = TAG,
+        )
 
-            Column {
-                BmwSingleLineHeader("Now Playing")
-
-                val header: State<RadioTextFields> =
-                    NowPlayingTextFieldFlows.radioTextFieldsFlow.collectAsState(RadioTextFields())
-
-                BmwFullScreenTrackInfoHeader(
-                    t0 = header.value.t0,
-                    t1 = header.value.t1,
-                    t2 = header.value.t2,
-                    t3 = header.value.t3,
-                    t4 = header.value.t4,
-                    t5 = header.value.t5,
-                    t6 = header.value.t6,
-                )
-            }
-
-            HalfScreenMenu.BottomHalfTwoColumn(
-                leftItems = listOf(
-                    TextMenuItem(
-                        "Go Back",
-                        onClicked = { navigationNodeTraverser.goBack() }
+        NowPlayingMenuContent(
+            knobState = knobState,
+            radioHeader = header.value,
+            mpdState = mpdState,
+            onOpenSeekSlider = {
+                val progression = seekSliderProgression(mpdState.durationSeconds)
+                if (progression != null) {
+                    val initial = mpdState.elapsedSeconds.toInt().coerceIn(progression.first, progression.last)
+                    var lastSent = initial
+                    modalMenuService.showIntSlider(
+                        hintText = "Seek",
+                        initialValue = initial,
+                        validItems = progression,
+                        onCurrentValueChanged = { seconds ->
+                            if (seconds != lastSent) {
+                                lastSent = seconds
+                                scope.launch { mpdRepository.seekCur(seconds.toDouble()) }
+                            }
+                        },
                     )
-                ),
-                rightItems = listOf(
-                    TextMenuItem(
-                        "Set Audio Focus",
-                        onClicked = { audioFocusSidePane.show() }
-                    )
-                )
+                }
+            },
+            onPrev = { scope.launch { mpdRepository.previous() } },
+            onTogglePlayPause = { scope.launch { mpdRepository.togglePlayPause() } },
+            onStop = { scope.launch { mpdRepository.stop() } },
+            onNext = { scope.launch { mpdRepository.next() } },
+            onGoBack = { navigationNodeTraverser.goBack() },
+            onOpenMusicPlayer = {
+                // Wired to MusicPlayerScreen in #114.
+                logger.i(TAG, "Music Player screen not wired yet (#114)")
+            },
+            onSetAudioFocus = { audioFocusSidePane.show() },
+        )
+    }
+}
+
+@Composable
+internal fun NowPlayingMenuContent(
+    knobState: KnobObserverBuilderState,
+    radioHeader: RadioTextFields,
+    mpdState: MpdPlaybackState,
+    onOpenSeekSlider: () -> Unit,
+    onPrev: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onStop: () -> Unit,
+    onNext: () -> Unit,
+    onGoBack: () -> Unit,
+    onOpenMusicPlayer: () -> Unit,
+    onSetAudioFocus: () -> Unit,
+) {
+    val theme = ThemeWrapper.ThemeHandle.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(theme.colors.menuBackground),
+    ) {
+        // Top: screen header + radio / active track info
+        Column(modifier = Modifier.fillMaxWidth()) {
+            BmwSingleLineHeader("Now Playing")
+            BmwFullScreenTrackInfoHeader(
+                t0 = radioHeader.t0,
+                t1 = radioHeader.t1,
+                t2 = radioHeader.t2,
+                t3 = radioHeader.t3,
+                t4 = radioHeader.t4,
+                t5 = radioHeader.t5,
+                t6 = radioHeader.t6,
             )
         }
+
+        // Middle: compact MPD controls (shown only when MPD has an active track)
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (mpdState.hasActiveTrack) {
+                NowPlayingMpdControls(
+                    knobState = knobState,
+                    mpdState = mpdState,
+                    onOpenSeekSlider = onOpenSeekSlider,
+                    onPrev = onPrev,
+                    onTogglePlayPause = onTogglePlayPause,
+                    onStop = onStop,
+                    onNext = onNext,
+                )
+            }
+        }
+
+        // Bottom: two-column menu matching HalfScreenMenu.BottomHalfTwoColumn on the shared knobState
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column(modifier = Modifier.weight(0.5f)) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        label = "Go Back",
+                        chipOrientation = ItemChipOrientation.W,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onGoBack() },
+                    )
+                }
+            }
+            Column(modifier = Modifier.weight(0.5f)) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        label = "Music Player",
+                        chipOrientation = ItemChipOrientation.E,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onOpenMusicPlayer() },
+                    )
+                }
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        label = "Set Audio Focus",
+                        chipOrientation = ItemChipOrientation.E,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onSetAudioFocus() },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingMpdControls(
+    knobState: KnobObserverBuilderState,
+    mpdState: MpdPlaybackState,
+    onOpenSeekSlider: () -> Unit,
+    onPrev: () -> Unit,
+    onTogglePlayPause: () -> Unit,
+    onStop: () -> Unit,
+    onNext: () -> Unit,
+) {
+    val theme = ThemeWrapper.ThemeHandle.current
+    val spacing = 8.dp.halveIfNotPixelDoubled()
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth(0.90f)
+            .wrapContentHeight(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(spacing),
+    ) {
+        // Selectable seek/progress bar: pressing opens ModalMenuService.showIntSlider
+        KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+            val isSelected = allocatedIndex == currentIndex
+            val openSeek = CallWhen(currentIndexIs = allocatedIndex) { onOpenSeekSlider() }
+            NowPlayingSeekBar(
+                elapsedSeconds = mpdState.elapsedSeconds,
+                durationSeconds = mpdState.durationSeconds,
+                isSelected = isSelected,
+                onClick = openSeek,
+            )
+        }
+
+        // Centered compact transport controls
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                MenuItem(
+                    boxModifier = Modifier.weight(1f),
+                    label = "Prev",
+                    chipOrientation = ItemChipOrientation.N,
+                    isSmallSize = true,
+                    isSelected = allocatedIndex == currentIndex,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) { onPrev() },
+                )
+            }
+            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                MenuItem(
+                    boxModifier = Modifier.weight(1f),
+                    label = if (mpdState.isPlaying) "Pause" else "Play",
+                    chipOrientation = ItemChipOrientation.N,
+                    isSmallSize = true,
+                    isSelected = allocatedIndex == currentIndex,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) { onTogglePlayPause() },
+                )
+            }
+            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                MenuItem(
+                    boxModifier = Modifier.weight(1f),
+                    label = "Stop",
+                    chipOrientation = ItemChipOrientation.N,
+                    isSmallSize = true,
+                    isSelected = allocatedIndex == currentIndex,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) { onStop() },
+                )
+            }
+            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                MenuItem(
+                    boxModifier = Modifier.weight(1f),
+                    label = "Next",
+                    chipOrientation = ItemChipOrientation.N,
+                    isSmallSize = true,
+                    isSelected = allocatedIndex == currentIndex,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) { onNext() },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NowPlayingSeekBar(
+    elapsedSeconds: Double,
+    durationSeconds: Double,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    val theme = ThemeWrapper.ThemeHandle.current
+    val highlightWidth = theme.smallItem.highlightWidth
+    val selectedColor = theme.colors.selectedColor
+    val trackBg = theme.colors.sideMenuBorder
+    val trackFill = theme.colors.chipColor
+    val thumbRing = theme.colors.chipHighlights
+    val fraction = if (durationSeconds > 0.0) {
+        (elapsedSeconds / durationSeconds).toFloat().coerceIn(0f, 1f)
+    } else {
+        0f
     }
 
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .semantics { selected = isSelected }
+            .drawWithContent {
+                drawContent()
+                if (isSelected) {
+                    val half = highlightWidth * 0.5f
+                    drawRect(
+                        color = selectedColor,
+                        topLeft = Offset(half, half),
+                        size = Size(size.width - highlightWidth, size.height - highlightWidth),
+                        style = Stroke(width = highlightWidth),
+                    )
+                }
+            }
+            .padding(
+                horizontal = 12.dp.halveIfNotPixelDoubled(),
+                vertical = 6.dp.halveIfNotPixelDoubled(),
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp.halveIfNotPixelDoubled()),
+    ) {
+        Text(
+            text = NowPlayingMenu.formatDuration(elapsedSeconds),
+            color = theme.colors.TEXT_WHITE,
+            fontSize = theme.smallItem.fontSize,
+        )
+
+        Canvas(
+            modifier = Modifier
+                .weight(1f)
+                .height(20.dp.halveIfNotPixelDoubled()),
+        ) {
+            val cy = size.height / 2f
+            val thumbRadius = (size.height * 0.42f).coerceAtLeast(3f)
+            val startX = thumbRadius
+            val endX = (size.width - thumbRadius).coerceAtLeast(startX)
+            val thumbX = startX + (endX - startX) * fraction
+            val trackStroke = (size.height * 0.22f).coerceAtLeast(2f)
+
+            drawLine(
+                color = trackBg,
+                start = Offset(startX, cy),
+                end = Offset(endX, cy),
+                strokeWidth = trackStroke,
+                cap = StrokeCap.Round,
+            )
+            if (thumbX > startX) {
+                drawLine(
+                    color = trackFill,
+                    start = Offset(startX, cy),
+                    end = Offset(thumbX, cy),
+                    strokeWidth = trackStroke,
+                    cap = StrokeCap.Round,
+                )
+            }
+            drawCircle(
+                color = trackFill,
+                radius = thumbRadius,
+                center = Offset(thumbX, cy),
+            )
+            drawCircle(
+                color = thumbRing,
+                radius = thumbRadius,
+                center = Offset(thumbX, cy),
+                style = Stroke(width = (trackStroke * 0.5f).coerceAtLeast(1.5f)),
+            )
+        }
+
+        Text(
+            text = NowPlayingMenu.formatDuration(durationSeconds),
+            color = theme.colors.TEXT_WHITE,
+            fontSize = theme.smallItem.fontSize,
+        )
+    }
 }
