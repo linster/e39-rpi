@@ -139,7 +139,7 @@ class MusicQueueScreen @Inject constructor(
                             modalMenuService.closeSidePaneOverlay(true)
                             scope.launch { mpdRepository.playId(id) }
                         }))
-                        add(TextMenuItem("Remove from Queue", onClicked = {
+                        add(TextMenuItem("Remove", onClicked = {
                             modalMenuService.closeSidePaneOverlay(true)
                             scope.launch { mpdRepository.removeFromQueue(id) }
                         }))
