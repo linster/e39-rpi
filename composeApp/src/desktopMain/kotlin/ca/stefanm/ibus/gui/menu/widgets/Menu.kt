@@ -74,11 +74,9 @@ fun BmwFullScreenTrackInfoHeader(
 
 @Composable
 fun TrackInfoText(text: String, size : Int = 18) {
-    val isPixelDoubled = ThemeWrapper.ThemeHandle.current.isPixelDoubled
-    val scaledSize = if (isPixelDoubled) size.sp else (size / 2f).coerceAtLeast(11f).sp
     Text(
         text = text.uppercase(),
-        fontSize = scaledSize,
+        fontSize = size.sp.halveIfNotPixelDoubled(),
         fontWeight = FontWeight.Bold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,

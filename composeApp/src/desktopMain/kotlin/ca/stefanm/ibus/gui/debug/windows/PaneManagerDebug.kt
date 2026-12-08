@@ -22,10 +22,12 @@ import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalChipMenuWindowOverlay
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenu
 import javax.inject.Inject
+import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
 import kotlin.time.ExperimentalTime
 
 @ExperimentalTime
 class PaneManagerDebug @Inject constructor(
+    private val displayMetricsRepository: DisplayMetricsRepository,
 ) : WindowManager.E39Window {
 
     override val title = "PaneManagerDebug"
@@ -122,10 +124,11 @@ class PaneManagerDebug @Inject constructor(
                 ModalChipMenuOverlayDebugPane { mainContentOverlay.value = it }
             }
 
+            val previewSize = displayMetricsRepository.metrics.collectAsState().value.windowSize
             Column(
                 Modifier
-                    .width(800.dp)
-                    .height(468.dp)
+                    .width(previewSize.width.coerceAtMost(1280.dp))
+                    .height(previewSize.height.coerceAtMost(720.dp))
                     .border(2.dp, Color.Red)
             ) {
                 PaneManager(

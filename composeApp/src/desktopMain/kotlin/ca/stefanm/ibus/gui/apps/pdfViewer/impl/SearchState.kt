@@ -255,10 +255,10 @@ internal class SearchState(
                                 color = theme.colors.TEXT_WHITE,
                                 fontSize = theme.smallItem.fontSize,
                                 modifier = Modifier.padding(
-                                    top = (theme.smallItem.chipWidth).dp.halveIfNotPixelDoubled(),
-                                    bottom = theme.smallItem.highlightWidth.dp.halveIfNotPixelDoubled(),
-                                    start = (theme.smallItem.chipWidth).dp.halveIfNotPixelDoubled(),
-                                    end = (theme.smallItem.chipWidth).dp.halveIfNotPixelDoubled(),
+                                    top = theme.smallItem.chipWidth.dp,
+                                    bottom = theme.smallItem.highlightWidth.dp,
+                                    start = theme.smallItem.chipWidth.dp,
+                                    end = theme.smallItem.chipWidth.dp,
                                 )
                             )
 

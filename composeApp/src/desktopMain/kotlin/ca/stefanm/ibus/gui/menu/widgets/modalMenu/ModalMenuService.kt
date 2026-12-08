@@ -511,7 +511,7 @@ class ModalMenuService @Inject constructor(
                                                 .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
                                                 .fillMaxWidth()
                                                 .border(
-                                                    3.dp,
+                                                    3.dp.halveIfNotPixelDoubled(),
                                                     if (!isSelected) Color.White else ThemeWrapper.ThemeHandle.current.colors.selectedColor
                                                 )
                                                 .clickable {
@@ -532,7 +532,7 @@ class ModalMenuService @Inject constructor(
                                                     } else {
                                                         ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE
                                                     },
-                                                    fontSize = 18.sp,
+                                                    fontSize = 18.sp.halveIfNotPixelDoubled(),
                                                     modifier = Modifier
                                                         .padding(
                                                             top = 5.dp.halveIfNotPixelDoubled(),
@@ -728,11 +728,11 @@ class ModalMenuService @Inject constructor(
                 , contentAlignment = Alignment.Center) {
                 Box(Modifier
                     .border(
-                        width = if (isPixelDoubled) 4.dp else 2.dp,
+                        width = 4.dp.halveIfNotPixelDoubled(),
                         color = ThemeWrapper.ThemeHandle.current.colors.menuBackground
                     )
                     .shadow(
-                        20.dp, spotColor = Color.White
+                        20.dp.halveIfNotPixelDoubled(), spotColor = Color.White
                     )
                     .background(
                         Brush.horizontalGradient(
@@ -747,7 +747,7 @@ class ModalMenuService @Inject constructor(
                     Column(Modifier
                         .fillMaxHeight()
                         .fillMaxWidth()
-                        .border(4.dp, Color.Magenta)
+                        .border(4.dp.halveIfNotPixelDoubled(), Color.Magenta)
                         ,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -756,7 +756,7 @@ class ModalMenuService @Inject constructor(
                         }
 
                         Row(
-                            modifier = Modifier.padding(8.dp)
+                            modifier = Modifier.padding(8.dp.halveIfNotPixelDoubled())
                         ) {
                             Box(
                                 Modifier
@@ -829,7 +829,7 @@ class ModalMenuService @Inject constructor(
                             }
 
                             Column(
-                                modifier = Modifier.weight(3F, true).align(Alignment.CenterVertically).padding(8.dp),
+                                modifier = Modifier.weight(3F, true).align(Alignment.CenterVertically).padding(8.dp.halveIfNotPixelDoubled()),
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 if (headerText.isNotBlank()) {

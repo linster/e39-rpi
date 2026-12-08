@@ -95,10 +95,6 @@ fun MenuItem(
     isSmallSize : Boolean = false,
     onClicked : () -> Unit
 ) {
-
-    @Composable
-    fun Dp.halveIfNotPixelDoubled() : Dp = if (!ThemeWrapper.ThemeHandle.current.isPixelDoubled) (this.value / 2F).dp else this
-
     val measurements = if (isSmallSize)
         ThemeWrapper.ThemeHandle.current.smallItem
     else
@@ -127,15 +123,15 @@ fun MenuItem(
                     when (chipOrientation) { //TODO N, S
                         ItemChipOrientation.N -> {
                             Modifier.padding(
-                                top = (chipWidth).dp.halveIfNotPixelDoubled(),
-                                bottom = highlightWidth.dp.halveIfNotPixelDoubled(),
-                                start = (chipWidth).dp.halveIfNotPixelDoubled(),
-                                end = (chipWidth).dp.halveIfNotPixelDoubled(),
-                                )
+                                top = chipWidth.dp,
+                                bottom = highlightWidth.dp,
+                                start = chipWidth.dp,
+                                end = chipWidth.dp,
+                            )
                         }
                         ItemChipOrientation.NW,
                         ItemChipOrientation.NE -> {
-                            Modifier.padding(top = (chipWidth).dp.halveIfNotPixelDoubled(), bottom = highlightWidth.dp.halveIfNotPixelDoubled(), start = (chipWidth * 1.5).dp)
+                            Modifier.padding(top = chipWidth.dp, bottom = highlightWidth.dp, start = (chipWidth * 1.5).dp)
                         }
                         ItemChipOrientation.S,
                         ItemChipOrientation.SW,
@@ -357,10 +353,6 @@ fun ImageMenuItem(
     isSmallSize : Boolean = false,
     onClicked : () -> Unit
 ) {
-
-    @Composable
-    fun Dp.halveIfNotPixelDoubled() : Dp = if (!ThemeWrapper.ThemeHandle.current.isPixelDoubled) (this.value / 2F).dp else this
-
     val measurements = if (isSmallSize)
         ThemeWrapper.ThemeHandle.current.smallItem
     else
@@ -384,11 +376,11 @@ fun ImageMenuItem(
                 .then(
                     when (chipOrientation) { //TODO N, S
                         ItemChipOrientation.N -> {
-                            Modifier.padding(top = (chipWidth).dp.halveIfNotPixelDoubled(), bottom = highlightWidth.dp.halveIfNotPixelDoubled())
+                            Modifier.padding(top = chipWidth.dp, bottom = highlightWidth.dp)
                         }
                         ItemChipOrientation.NW,
                         ItemChipOrientation.NE -> {
-                            Modifier.padding(top = (chipWidth).dp.halveIfNotPixelDoubled(), bottom = highlightWidth.dp.halveIfNotPixelDoubled(), start = (chipWidth * 1.5).dp)
+                            Modifier.padding(top = chipWidth.dp, bottom = highlightWidth.dp, start = (chipWidth * 1.5).dp)
                         }
                         ItemChipOrientation.S -> {
                             Modifier.padding(bottom = (chipWidth * 1.5).dp, top = 5.dp.halveIfNotPixelDoubled())
@@ -602,10 +594,6 @@ fun ArbitraryContentsMenuItem(
     onClicked : () -> Unit,
     contents : @Composable () -> Unit
 ) {
-
-    @Composable
-    fun Dp.halveIfNotPixelDoubled() : Dp = if (!ThemeWrapper.ThemeHandle.current.isPixelDoubled) (this.value / 2F).dp else this
-
     val measurements = if (isSmallSize)
         ThemeWrapper.ThemeHandle.current.smallItem
     else
@@ -629,7 +617,7 @@ fun ArbitraryContentsMenuItem(
                         ItemChipOrientation.N,
                         ItemChipOrientation.NW,
                         ItemChipOrientation.NE -> {
-                            Modifier.padding(top = (chipWidth).dp.halveIfNotPixelDoubled(), bottom = highlightWidth.dp.halveIfNotPixelDoubled(), start = (chipWidth * 1.5).dp)
+                            Modifier.padding(top = chipWidth.dp, bottom = highlightWidth.dp, start = (chipWidth * 1.5).dp)
                         }
                         ItemChipOrientation.S,
                         ItemChipOrientation.SW,

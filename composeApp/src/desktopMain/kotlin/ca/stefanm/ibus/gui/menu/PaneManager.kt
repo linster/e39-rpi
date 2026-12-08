@@ -12,6 +12,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.dp
+import ca.stefanm.ibus.gui.menu.display.DisplayLayoutClass
+import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
+import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -84,8 +87,9 @@ fun PaneManager(
 
 
 
+        val sideSplitWidthFraction = if (LocalDisplayMetrics.current.layoutClass == DisplayLayoutClass.COMPACT) 0.55f else 0.4f
         Box(
-            modifier = Modifier.fillMaxWidth(0.4f)
+            modifier = Modifier.fillMaxWidth(sideSplitWidthFraction)
                 .align(Alignment.TopEnd)
         ) {
             AnimatedVisibility(
@@ -101,7 +105,7 @@ fun PaneManager(
         Box(
             modifier = Modifier.fillMaxHeight(0.3f)
                 .align(Alignment.TopCenter)
-                .padding(horizontal = 64.dp)
+                .padding(horizontal = 64.dp.halveIfNotPixelDoubled())
         ) {
             AnimatedVisibility(
                 modifier = Modifier.align(Alignment.TopEnd),

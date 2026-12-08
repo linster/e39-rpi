@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.gui.menu.widgets.ChipItemColors
+import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.lib.logging.StaticLogger
 import ca.stefanm.ibus.lib.logging.StdOutLogger
 
@@ -79,8 +80,6 @@ internal fun QwertyKeyDefinition.toView(
     onMouseClick : () -> Unit = {}
 ) {
     val isPixelDoubled = ThemeWrapper.ThemeHandle.current.isPixelDoubled
-
-    fun Dp.halveIfNotPixelDoubled() : Dp = if (!isPixelDoubled) (this.value / 2F).dp else this
 
     Box(Modifier.border(
         width = 4.dp.halveIfNotPixelDoubled(),

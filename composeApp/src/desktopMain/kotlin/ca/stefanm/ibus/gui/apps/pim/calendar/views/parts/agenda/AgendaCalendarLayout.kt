@@ -135,6 +135,11 @@ fun AgendaCalendarLayout(
             val slotBarRefs = mutableMapOf<Int, ConstrainedLayoutReference>()
             val slotLabelRefs = mutableMapOf<Int, ConstrainedLayoutReference>()
 
+            val rowGap = 8.dp.halveIfNotPixelDoubled()
+            val labelTopGap = 2.dp.halveIfNotPixelDoubled()
+            val labelStartGap = 8.dp.halveIfNotPixelDoubled()
+            val bottomGap = 4.dp.halveIfNotPixelDoubled()
+
             ((minHour)..maxHour).forEach { hour ->
                 slotBarRefs[hour] = createRef()
                 slotLabelRefs[hour] = createRef()
@@ -147,7 +152,7 @@ fun AgendaCalendarLayout(
                                 //Link to parent because it's the first bar
                                 top.linkTo(parent.top)
                             } else {
-                                top.linkTo(slotLabelRefs[hour - 1]!!.bottom, margin = 8.dp)
+                                top.linkTo(slotLabelRefs[hour - 1]!!.bottom, margin = rowGap)
                             }
                         }
                         .onGloballyPositioned { slotTops[hour] = it.positionInParent().y.toInt() }
@@ -163,8 +168,8 @@ fun AgendaCalendarLayout(
                     }
                 )
                 SlotLabel(label = labelString, modifier = Modifier.constrainAs(slotLabelRefs[hour]!!) {
-                    top.linkTo(slotBarRefs[hour]!!.bottom, margin = 2.dp)
-                    start.linkTo(parent.start, margin = 8.dp)
+                    top.linkTo(slotBarRefs[hour]!!.bottom, margin = labelTopGap)
+                    start.linkTo(parent.start, margin = labelStartGap)
                 })
 
             }
@@ -176,14 +181,14 @@ fun AgendaCalendarLayout(
                     .constrainAs(slotBarRefs[maxHour + 1]!!) {
                         start.linkTo(parent.start)
                         end.linkTo(parent.end)
-                        top.linkTo(slotLabelRefs[maxHour]!!.bottom, margin = 8.dp)
-                        bottom.linkTo(parent.bottom, margin = 4.dp)
+                        top.linkTo(slotLabelRefs[maxHour]!!.bottom, margin = rowGap)
+                        bottom.linkTo(parent.bottom, margin = bottomGap)
                     }
                     .onGloballyPositioned { slotTops[maxHour + 1] = it.positionInParent().y.toInt() }
             )
 
             //Create a barrier to the right of the time slot labels
-            val slotLabelBarrier = createEndBarrier(*slotLabelRefs.values.toTypedArray(), margin = 8.dp)
+            val slotLabelBarrier = createEndBarrier(*slotLabelRefs.values.toTypedArray(), margin = labelStartGap)
 
             val slotLabelBarrierDivider = createRef()
             VerticalDivider(

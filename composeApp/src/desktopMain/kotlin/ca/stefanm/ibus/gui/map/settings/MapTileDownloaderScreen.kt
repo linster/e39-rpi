@@ -24,6 +24,7 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
+import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.menu.widgets.ChipItemColors
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenu
@@ -90,7 +91,7 @@ class MapTileDownloaderScreen @Inject constructor(
                 Text(
                     text = text,
                     color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                    fontSize = if (ThemeWrapper.ThemeHandle.current.isPixelDoubled) 20.sp else 11.sp,
+                    fontSize = 20.sp.halveIfNotPixelDoubled(),
                     fontWeight = weight
                 )
             }

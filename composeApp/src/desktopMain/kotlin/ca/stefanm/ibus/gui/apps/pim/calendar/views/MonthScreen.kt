@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.CalendarStatusBanner
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.NorthButtonRow
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.calendarStatusMessage
@@ -170,23 +172,28 @@ class MonthScreen @Inject constructor(
                     )
                 }
             }
-            HorizontalCalendar(
-                modifier = Modifier.fillMaxWidth(),
-                state = state,
-                userScrollEnabled = true,
-                calendarScrollPaged = false,
-                dayContent = @Composable { day ->
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
+                val weekCount = state.firstVisibleMonth.weekDays.size.coerceAtLeast(5)
+                val cellHeight = (maxHeight / weekCount).coerceAtLeast(24.dp.halveIfNotPixelDoubled())
+                HorizontalCalendar(
+                    modifier = Modifier.fillMaxSize(),
+                    state = state,
+                    userScrollEnabled = true,
+                    calendarScrollPaged = false,
+                    dayContent = @Composable { day ->
 
-                    KnobObserverBuilder(knobState) { allocatedIndex: Int, currentIndex: Int ->
-                        CalendarDay(
-                            day = day,
-                            events = eventsByDay[day.date].orEmpty(),
-                            isSelected = allocatedIndex == currentIndex,
-                            onClicked = CallWhen(currentIndexIs = allocatedIndex) {}
-                        )
+                        KnobObserverBuilder(knobState) { allocatedIndex: Int, currentIndex: Int ->
+                            CalendarDay(
+                                day = day,
+                                events = eventsByDay[day.date].orEmpty(),
+                                isSelected = allocatedIndex == currentIndex,
+                                cellHeight = cellHeight,
+                                onClicked = CallWhen(currentIndexIs = allocatedIndex) {}
+                            )
+                        }
                     }
-                }
-            )
+                )
+            }
         }
 
     }
@@ -196,6 +203,7 @@ fun CalendarDay(
     day : CalendarDay,
     events : List<AgendaCalendarEventData>,
     isSelected : Boolean,
+    cellHeight : Dp = 50.dp.halveIfNotPixelDoubled(),
     onClicked : () -> Unit
 ) {
 
@@ -210,10 +218,8 @@ fun CalendarDay(
             .semantics { if (isToday) contentDescription = "Today" }
             .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
             .fillMaxWidth()
-            .border(3.dp, if (!isSelected) Color.White else ThemeWrapper.ThemeHandle.current.colors.selectedColor)
-//                        .fillMaxWidth()
-            .height(50.dp),
-        //.aspectRatio(1f), // This is important for square sizing!
+            .border(3.dp.halveIfNotPixelDoubled(), if (!isSelected) Color.White else ThemeWrapper.ThemeHandle.current.colors.selectedColor)
+            .height(cellHeight),
         contentAlignment = Alignment.Center
     ) {
         Row {
@@ -229,17 +235,17 @@ fun CalendarDay(
             )
             // Event chips: a colour mark for each of the first few events.
             Column(
-                modifier = Modifier.padding(end = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                modifier = Modifier.padding(end = 4.dp.halveIfNotPixelDoubled()),
+                verticalArrangement = Arrangement.spacedBy(2.dp.halveIfNotPixelDoubled())
             ) {
                 events.take(MAX_EVENT_CHIPS).forEach { event ->
-                    Box(Modifier.size(width = 16.dp, height = 8.dp).background(event.color))
+                    Box(Modifier.size(width = 16.dp.halveIfNotPixelDoubled(), height = 8.dp.halveIfNotPixelDoubled()).background(event.color))
                 }
                 if (events.size > MAX_EVENT_CHIPS) {
                     Text(
                         "+${events.size - MAX_EVENT_CHIPS}",
                         color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                        fontSize = 10.sp
+                        fontSize = 10.sp.halveIfNotPixelDoubled()
                     )
                 }
             }
