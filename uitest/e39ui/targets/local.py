@@ -204,7 +204,8 @@ class LocalTarget:
 
     def _start_xvfb(self):
         r, w = os.pipe()
-        self._spawn(["Xvfb", "-displayfd", str(w), "-screen", "0", "1280x800x24", "-nolisten", "tcp"],
+        # Large enough for HDMI 720p/1080p previews even when the window opens offset from (0, 0).
+        self._spawn(["Xvfb", "-displayfd", str(w), "-screen", "0", "2048x1200x24", "-nolisten", "tcp"],
                     "xvfb.log", pass_fds=(w,))
         os.close(w)
         number = b""

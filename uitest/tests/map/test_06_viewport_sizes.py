@@ -60,6 +60,10 @@ def test_map_fills_larger_viewports(hmi, target):
         # Dot must be centred in the 1280x720 map (~640, ~340), NOT at the old 800x468 centre (400, 213).
         assert abs(cx - w / 2) <= 20, f"GPS dot x={cx:.1f} should be near {w / 2:.1f} (MapViewer not clipped to 800)"
         assert abs(cy - (h - 40) / 2) <= 30, f"GPS dot y={cy:.1f} should be near {(h - 40) / 2:.1f} (MapViewer not clipped to 468)"
+        # Right edge of the 1280x720 window must be painted (not clipped off Xvfb into a black band).
+        img = Image.open(io.BytesIO(hmi.screenshot_png())).convert("RGB")
+        right_col = [img.getpixel((w - 2, y)) for y in range(0, h, 8)]
+        assert any(c != (0, 0, 0) for c in right_col), "Right edge of 1280x720 map is black (clipped)"
         hmi.shot("map-hdmi-720p")
     finally:
         hmi.open_debug_window(DISPLAY_WINDOW)
