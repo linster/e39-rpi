@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
+import ca.stefanm.ibus.gui.docs.MusicScreenDocPartition
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -42,6 +43,8 @@ import javax.inject.Inject
     description = "Current MPD playback queue",
 )
 @ScreenDoc.AllowsGoBack
+@ScreenDoc.OpensSubScreen("queueTrackActions")
+@MusicScreenDocPartition
 @AutoDiscover
 class MusicQueueScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -124,6 +127,10 @@ class MusicQueueScreen @Inject constructor(
         )
     }
 
+    @ScreenDoc.SubScreen(
+        screenName = "queueTrackActions",
+        paneDescription = "Track action side pane for a queued track (Play Now, Remove, Clear Queue)",
+    )
     private fun showTrackActions(scope: CoroutineScope, song: MpdSong) {
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
             SidePanelMenu.SidePanelMenu(

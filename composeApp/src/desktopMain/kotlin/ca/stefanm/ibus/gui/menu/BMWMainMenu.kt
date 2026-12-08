@@ -44,6 +44,8 @@ import javax.inject.Inject
     description = "The main menu of the HMI",
     navigatesTo = [
         ScreenDoc.NavigateTo(MapScreen::class),
+        ScreenDoc.NavigateTo(NowPlayingMenu::class),
+        ScreenDoc.NavigateTo(MusicPlayerScreen::class),
         ScreenDoc.NavigateTo(SettingsRootMenu::class)
     ]
 )

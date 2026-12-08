@@ -24,6 +24,7 @@ import ca.stefanm.ibus.gui.apps.music.repo.MpdConnectionState
 import ca.stefanm.ibus.gui.apps.music.repo.MpdPlaybackState
 import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
 import ca.stefanm.ibus.gui.audio.AudioFocusSidePane
+import ca.stefanm.ibus.gui.docs.MusicScreenDocPartition
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -57,9 +58,13 @@ import javax.inject.Inject
     description = "Standalone MPD Music Player with playback controls, artwork, seek bar, and options",
     navigatesTo = [
         ScreenDoc.NavigateTo(MusicQueueScreen::class),
+        ScreenDoc.NavigateTo(MusicLibraryScreen::class),
+        ScreenDoc.NavigateTo(MusicSettingsScreen::class),
     ]
 )
 @ScreenDoc.AllowsGoBack
+@ScreenDoc.OpensSubScreen("musicOptions")
+@MusicScreenDocPartition
 @AutoDiscover
 class MusicPlayerScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -125,10 +130,7 @@ class MusicPlayerScreen @Inject constructor(
             onNext = { scope.launch { mpdRepository.next() } },
             onGoBack = { navigationNodeTraverser.goBack() },
             onOpenQueue = { navigationNodeTraverser.navigateToNode(MusicQueueScreen::class.java) },
-            onOpenLibrary = {
-                // Wired to MusicLibraryScreen in #115.
-                logger.i(TAG, "Music Library screen not wired yet (#115)")
-            },
+            onOpenLibrary = { navigationNodeTraverser.navigateToNode(MusicLibraryScreen::class.java) },
             onOpenOptions = { showOptionsMenu(scope, playbackState) },
         )
     }
@@ -166,6 +168,10 @@ class MusicPlayerScreen @Inject constructor(
         )
     }
 
+    @ScreenDoc.SubScreen(
+        screenName = "musicOptions",
+        paneDescription = "Scrollable options side pane for volume, repeat/random/single/consume modes, library rescan, audio focus, and music settings",
+    )
     private fun showOptionsMenu(scope: CoroutineScope, playbackState: MpdPlaybackState) {
         val singleLabel = when (playbackState.single) {
             MpdSingleMode.OFF -> "Off"
@@ -238,8 +244,7 @@ class MusicPlayerScreen @Inject constructor(
                     }),
                     TextMenuItem("Music Settings...", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
-                        // Wired to MusicSettingsScreen in #115.
-                        logger.i(TAG, "Music Settings screen not wired yet (#115)")
+                        navigationNodeTraverser.navigateToNode(MusicSettingsScreen::class.java)
                     }),
                 ),
             )

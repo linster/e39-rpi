@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.gui.apps.music.views.MusicSettingsScreen
 import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherAppSettingsScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen
@@ -34,6 +35,7 @@ import javax.inject.Named
     navigatesTo = [
         ScreenDoc.NavigateTo(BluetoothPairingMenu::class),
         ScreenDoc.NavigateTo(AudioSettingsScreen::class),
+        ScreenDoc.NavigateTo(MusicSettingsScreen::class),
         ScreenDoc.NavigateTo(MapSettingsMainScreen::class),
         ScreenDoc.NavigateTo(CarPlatformConfigScreen::class),
         ScreenDoc.NavigateTo(ThemeSelectorScreen::class),
@@ -71,6 +73,7 @@ class SettingsRootMenu @Inject constructor(
             items = listOf(
                 "Bluetooth"     to  { navigateToNode(BluetoothPairingMenu::class.java) },
                 "Audio"         to  { navigateToNode(AudioSettingsScreen::class.java) },
+                "Music Settings" to { navigateToNode(MusicSettingsScreen::class.java) },
                 "Map Settings"  to { navigateToNode(MapSettingsMainScreen::class.java) },
                 "Car Platform Config" to  { navigateToNode(CarPlatformConfigScreen::class.java) },
                 "Theme"         to  { navigateToNode(ThemeSelectorScreen::class.java) },

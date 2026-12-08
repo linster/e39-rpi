@@ -1,0 +1,643 @@
+package ca.stefanm.ibus.gui.apps.music.views
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.apps.music.repo.MpdConnectionState
+import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
+import ca.stefanm.ibus.gui.docs.MusicScreenDocPartition
+import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
+import ca.stefanm.ibus.gui.menu.Notification
+import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
+import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
+import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
+import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
+import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
+import ca.stefanm.ibus.gui.menu.widgets.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.mpd.MpdDirectoryEntry
+import ca.stefanm.mpd.MpdPlaylistSummary
+import ca.stefanm.mpd.MpdSong
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+internal sealed interface LibraryLocation {
+    val headerTitle: String
+
+    data object Root : LibraryLocation {
+        override val headerTitle: String = "Music Library"
+    }
+
+    data object Artists : LibraryLocation {
+        override val headerTitle: String = "Artists"
+    }
+
+    data class Albums(val artist: String? = null) : LibraryLocation {
+        override val headerTitle: String = artist ?: "All Albums"
+    }
+
+    data class AlbumTracks(val artist: String?, val album: String) : LibraryLocation {
+        override val headerTitle: String = album
+    }
+
+    data class Folder(val path: String = "") : LibraryLocation {
+        override val headerTitle: String = if (path.isEmpty()) "Folders" else "/$path"
+    }
+
+    data object Playlists : LibraryLocation {
+        override val headerTitle: String = "Playlists"
+    }
+
+    data class PlaylistTracks(val name: String) : LibraryLocation {
+        override val headerTitle: String = name
+    }
+}
+
+internal sealed interface LibraryRow {
+    val label: String
+    val isAccent: Boolean get() = false
+
+    data class Info(override val label: String) : LibraryRow {
+        override val isAccent: Boolean get() = true
+    }
+
+    data class Navigate(override val label: String, val destination: LibraryLocation) : LibraryRow
+
+    data class SongRow(
+        override val label: String,
+        val song: MpdSong,
+        val contextSongs: List<MpdSong>,
+        val indexInContext: Int,
+    ) : LibraryRow
+
+    data class PlaylistRow(
+        override val label: String,
+        val playlistName: String,
+    ) : LibraryRow
+}
+
+internal data class LibraryLoadResult(
+    val rows: List<LibraryRow> = emptyList(),
+    val playableUris: List<String> = emptyList(),
+    val isLoading: Boolean = false,
+    val error: String? = null,
+)
+
+@ScreenDoc(
+    screenName = "MusicLibraryScreen",
+    description = "Browse MPD library by Artists, Albums, Folders, and Saved Playlists",
+)
+@ScreenDoc.AllowsGoBack
+@ScreenDoc.OpensSubScreen("libraryTrackActions")
+@ScreenDoc.OpensSubScreen("libraryPlaylistActions")
+@MusicScreenDocPartition
+@AutoDiscover
+class MusicLibraryScreen @Inject constructor(
+    private val navigationNodeTraverser: NavigationNodeTraverser,
+    private val mpdRepository: MpdRepository,
+    private val modalMenuService: ModalMenuService,
+    private val notificationHub: NotificationHub,
+    private val logger: Logger,
+) : NavigationNode<Nothing> {
+
+    companion object {
+        const val TAG = "MusicLibraryScreen"
+
+        internal fun formatTrackRow(song: MpdSong, includeArtist: Boolean): String {
+            val trackPrefix = song.track?.takeIf { it.isNotBlank() }?.let { "$it. " } ?: ""
+            val artistSuffix = if (includeArtist) {
+                song.artist?.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""
+            } else {
+                ""
+            }
+            return "$trackPrefix${song.displayTitle}$artistSuffix"
+        }
+
+        internal suspend fun loadLocation(
+            mpdRepository: MpdRepository,
+            location: LibraryLocation,
+        ): LibraryLoadResult = when (location) {
+            LibraryLocation.Root -> LibraryLoadResult(
+                rows = listOf(
+                    LibraryRow.Navigate("Artists", LibraryLocation.Artists),
+                    LibraryRow.Navigate("Albums", LibraryLocation.Albums(artist = null)),
+                    LibraryRow.Navigate("Folders", LibraryLocation.Folder("")),
+                    LibraryRow.Navigate("Playlists", LibraryLocation.Playlists),
+                ),
+            )
+            LibraryLocation.Artists -> mpdRepository.listArtists().fold(
+                onSuccess = { artists ->
+                    val rows = if (artists.isEmpty()) {
+                        listOf(LibraryRow.Info("No artists in library"))
+                    } else {
+                        artists.map { artist ->
+                            LibraryRow.Navigate(artist, LibraryLocation.Albums(artist = artist))
+                        }
+                    }
+                    LibraryLoadResult(rows = rows)
+                },
+                onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load artists") },
+            )
+            is LibraryLocation.Albums -> mpdRepository.listAlbums(location.artist).fold(
+                onSuccess = { albums ->
+                    val rows = if (albums.isEmpty()) {
+                        listOf(LibraryRow.Info("No albums found"))
+                    } else {
+                        albums.map { album ->
+                            LibraryRow.Navigate(album, LibraryLocation.AlbumTracks(location.artist, album))
+                        }
+                    }
+                    LibraryLoadResult(rows = rows)
+                },
+                onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load albums") },
+            )
+            is LibraryLocation.AlbumTracks -> mpdRepository.findSongs(location.artist, location.album).fold(
+                onSuccess = { songs ->
+                    val rows = if (songs.isEmpty()) {
+                        listOf(LibraryRow.Info("No tracks found"))
+                    } else {
+                        songs.mapIndexed { idx, song ->
+                            LibraryRow.SongRow(
+                                label = formatTrackRow(song, includeArtist = location.artist == null),
+                                song = song,
+                                contextSongs = songs,
+                                indexInContext = idx,
+                            )
+                        }
+                    }
+                    LibraryLoadResult(rows = rows, playableUris = songs.map { it.file })
+                },
+                onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load tracks") },
+            )
+            is LibraryLocation.Folder -> mpdRepository.listDirectory(location.path).fold(
+                onSuccess = { entries ->
+                    val songsInFolder = entries.filterIsInstance<MpdDirectoryEntry.Song>().map { it.song }
+                    val rows = if (entries.isEmpty()) {
+                        listOf(LibraryRow.Info("Folder is empty"))
+                    } else {
+                        var songIdx = 0
+                        entries.map { entry ->
+                            when (entry) {
+                                is MpdDirectoryEntry.Directory -> LibraryRow.Navigate(
+                                    label = "[DIR] ${entry.path.substringAfterLast('/')}",
+                                    destination = LibraryLocation.Folder(entry.path),
+                                )
+                                is MpdDirectoryEntry.Song -> {
+                                    val idx = songIdx++
+                                    LibraryRow.SongRow(
+                                        label = formatTrackRow(entry.song, includeArtist = true),
+                                        song = entry.song,
+                                        contextSongs = songsInFolder,
+                                        indexInContext = idx,
+                                    )
+                                }
+                                is MpdDirectoryEntry.Playlist -> LibraryRow.PlaylistRow(
+                                    label = "[PL] ${entry.name}",
+                                    playlistName = entry.name,
+                                )
+                            }
+                        }
+                    }
+                    LibraryLoadResult(rows = rows, playableUris = songsInFolder.map { it.file })
+                },
+                onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to list folder") },
+            )
+            LibraryLocation.Playlists -> mpdRepository.listPlaylists().fold(
+                onSuccess = { playlists: List<MpdPlaylistSummary> ->
+                    val rows = if (playlists.isEmpty()) {
+                        listOf(LibraryRow.Info("No saved playlists"))
+                    } else {
+                        playlists.map { pl ->
+                            LibraryRow.Navigate(pl.name, LibraryLocation.PlaylistTracks(pl.name))
+                        }
+                    }
+                    LibraryLoadResult(rows = rows)
+                },
+                onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load playlists") },
+            )
+            is LibraryLocation.PlaylistTracks -> mpdRepository.listPlaylistSongs(location.name).fold(
+                onSuccess = { songs ->
+                    val rows = if (songs.isEmpty()) {
+                        listOf(LibraryRow.Info("Playlist is empty"))
+                    } else {
+                        songs.mapIndexed { idx, song ->
+                            LibraryRow.SongRow(
+                                label = formatTrackRow(song, includeArtist = true),
+                                song = song,
+                                contextSongs = songs,
+                                indexInContext = idx,
+                            )
+                        }
+                    }
+                    LibraryLoadResult(rows = rows, playableUris = songs.map { it.file })
+                },
+                onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load playlist") },
+            )
+        }
+    }
+
+    override val thisClass: Class<out NavigationNode<Nothing>>
+        get() = MusicLibraryScreen::class.java
+
+    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = {
+        val connectionState = mpdRepository.connectionState.collectAsState().value
+        val scope = rememberCoroutineScope()
+
+        var stack by remember { mutableStateOf<List<LibraryLocation>>(listOf(LibraryLocation.Root)) }
+        var reloadNonce by remember { mutableStateOf(0) }
+        val currentLocation = stack.last()
+
+        var loadState by remember(currentLocation, reloadNonce) {
+            mutableStateOf(
+                if (currentLocation == LibraryLocation.Root) {
+                    LibraryLoadResult(
+                        rows = listOf(
+                            LibraryRow.Navigate("Artists", LibraryLocation.Artists),
+                            LibraryRow.Navigate("Albums", LibraryLocation.Albums(artist = null)),
+                            LibraryRow.Navigate("Folders", LibraryLocation.Folder("")),
+                            LibraryRow.Navigate("Playlists", LibraryLocation.Playlists),
+                        ),
+                    )
+                } else {
+                    LibraryLoadResult(isLoading = true)
+                },
+            )
+        }
+
+        LaunchedEffect(currentLocation, reloadNonce, connectionState) {
+            if (currentLocation != LibraryLocation.Root) {
+                loadState = LibraryLoadResult(isLoading = true)
+            }
+            loadState = loadLocation(mpdRepository, currentLocation)
+        }
+
+        val navigateBack: () -> Unit = {
+            if (stack.size > 1) {
+                stack = stack.dropLast(1)
+            } else {
+                navigationNodeTraverser.goBack()
+            }
+        }
+
+        key(currentLocation, loadState.rows.size, loadState.isLoading, loadState.error) {
+            val knobState = setupListener(
+                knobListenerService = MenuWindowKnobListener.current,
+                logger = logger,
+                tag = TAG,
+            )
+
+            MusicLibraryScreenContent(
+                knobState = knobState,
+                logger = logger,
+                connectionState = connectionState,
+                location = currentLocation,
+                loadState = loadState,
+                onBack = navigateBack,
+                onPlayAll = { playAllAtLocation(scope, currentLocation, loadState) },
+                onAddAll = { addAllAtLocation(scope, currentLocation, loadState) },
+                onRefresh = { reloadNonce++ },
+                onRescan = { triggerRescan(scope) },
+                onRowSelected = { row ->
+                    when (row) {
+                        is LibraryRow.Info -> {}
+                        is LibraryRow.Navigate -> stack = stack + row.destination
+                        is LibraryRow.SongRow -> showTrackActions(scope, row)
+                        is LibraryRow.PlaylistRow -> showPlaylistActions(scope, row.playlistName)
+                    }
+                },
+            )
+        }
+    }
+
+    private fun playAllAtLocation(
+        scope: CoroutineScope,
+        location: LibraryLocation,
+        loadState: LibraryLoadResult,
+    ) {
+        scope.launch {
+            val uris = resolveLocationUris(location, loadState)
+            if (uris.isEmpty()) {
+                postNotice("Music Library", "No playable tracks here")
+                return@launch
+            }
+            mpdRepository.replaceQueueAndPlay(uris, startPos = 0).fold(
+                onSuccess = { postNotice("Playing", "${uris.size} track(s)") },
+                onFailure = { e -> postError("Playback Failed", e.message) },
+            )
+        }
+    }
+
+    private fun addAllAtLocation(
+        scope: CoroutineScope,
+        location: LibraryLocation,
+        loadState: LibraryLoadResult,
+    ) {
+        scope.launch {
+            val uris = resolveLocationUris(location, loadState)
+            if (uris.isEmpty()) {
+                postNotice("Music Library", "No playable tracks here")
+                return@launch
+            }
+            mpdRepository.addAll(uris).fold(
+                onSuccess = { postNotice("Added to Queue", "${uris.size} track(s)") },
+                onFailure = { e -> postError("Queue Failed", e.message) },
+            )
+        }
+    }
+
+    private suspend fun resolveLocationUris(
+        location: LibraryLocation,
+        loadState: LibraryLoadResult,
+    ): List<String> = when (location) {
+        is LibraryLocation.Folder -> {
+            // Recursive folder play/enqueue via listAllSongs (supports nested albums inside folders).
+            mpdRepository.listAllSongs(location.path).getOrNull()?.map { it.file }
+                ?: loadState.playableUris
+        }
+        else -> loadState.playableUris
+    }
+
+    private fun triggerRescan(scope: CoroutineScope) {
+        scope.launch {
+            mpdRepository.updateDatabase().fold(
+                onSuccess = { jobId -> postNotice("MPD Library", "Rescan started (job #$jobId)") },
+                onFailure = { e -> postError("MPD Rescan Failed", e.message) },
+            )
+        }
+    }
+
+    @ScreenDoc.SubScreen(
+        screenName = "libraryTrackActions",
+        paneDescription = "Track action side pane for a library track (Play Now, Play All Here, Add to Queue)",
+    )
+    private fun showTrackActions(scope: CoroutineScope, row: LibraryRow.SongRow) {
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SidePanelMenu(
+                title = "Library Track",
+                text = @Composable {
+                    InfoLabel(row.song.displayTitle, FontWeight.Bold)
+                    row.song.artist?.let { InfoLabel(it) }
+                    row.song.album?.let { InfoLabel(it) }
+                },
+                buttons = listOf(
+                    TextMenuItem("Play Now", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        scope.launch {
+                            mpdRepository.replaceQueueAndPlay(listOf(row.song.file), startPos = 0)
+                                .onFailure { e -> postError("Playback Failed", e.message) }
+                        }
+                    }),
+                    TextMenuItem("Play All Here", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        scope.launch {
+                            val uris = row.contextSongs.map { it.file }
+                            mpdRepository.replaceQueueAndPlay(uris, startPos = row.indexInContext)
+                                .onFailure { e -> postError("Playback Failed", e.message) }
+                        }
+                    }),
+                    TextMenuItem("Add to Queue", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        scope.launch {
+                            mpdRepository.add(row.song.file).fold(
+                                onSuccess = { postNotice("Added to Queue", row.song.displayTitle) },
+                                onFailure = { e -> postError("Queue Failed", e.message) },
+                            )
+                        }
+                    }),
+                    TextMenuItem("Cancel", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                    }),
+                ),
+            )
+        }
+    }
+
+    @ScreenDoc.SubScreen(
+        screenName = "libraryPlaylistActions",
+        paneDescription = "Playlist action side pane (Play Playlist, Add to Queue)",
+    )
+    private fun showPlaylistActions(scope: CoroutineScope, playlistName: String) {
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SidePanelMenu(
+                title = "Playlist",
+                text = @Composable {
+                    InfoLabel(playlistName, FontWeight.Bold)
+                },
+                buttons = listOf(
+                    TextMenuItem("Play Playlist", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        scope.launch {
+                            val songs = mpdRepository.listPlaylistSongs(playlistName).getOrElse { e ->
+                                postError("Load Failed", e.message)
+                                return@launch
+                            }
+                            if (songs.isEmpty()) {
+                                postNotice("Playlist", "Playlist is empty")
+                                return@launch
+                            }
+                            mpdRepository.replaceQueueAndPlay(songs.map { it.file }, startPos = 0)
+                                .onFailure { e -> postError("Playback Failed", e.message) }
+                        }
+                    }),
+                    TextMenuItem("Add to Queue", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        scope.launch {
+                            mpdRepository.loadPlaylist(playlistName).fold(
+                                onSuccess = { postNotice("Added Playlist", playlistName) },
+                                onFailure = { e -> postError("Load Failed", e.message) },
+                            )
+                        }
+                    }),
+                    TextMenuItem("Cancel", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                    }),
+                ),
+            )
+        }
+    }
+
+    private fun postNotice(title: String, body: String) {
+        notificationHub.postNotificationBackground(
+            Notification(Notification.NotificationImage.MUSIC, title, body),
+        )
+    }
+
+    private fun postError(title: String, message: String?) {
+        notificationHub.postNotificationBackground(
+            Notification(Notification.NotificationImage.ALERT_TRIANGLE, title, message ?: "Unknown error"),
+        )
+    }
+}
+
+@Composable
+internal fun MusicLibraryScreenContent(
+    knobState: KnobObserverBuilderState,
+    logger: Logger,
+    connectionState: MpdConnectionState,
+    location: LibraryLocation,
+    loadState: LibraryLoadResult,
+    onBack: () -> Unit,
+    onPlayAll: () -> Unit,
+    onAddAll: () -> Unit,
+    onRefresh: () -> Unit,
+    onRescan: () -> Unit,
+    onRowSelected: (LibraryRow) -> Unit,
+) {
+    val theme = ThemeWrapper.ThemeHandle.current
+    val supportsPlayAll = location is LibraryLocation.AlbumTracks ||
+        location is LibraryLocation.Folder ||
+        location is LibraryLocation.PlaylistTracks
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(theme.colors.menuBackground),
+    ) {
+        BmwSingleLineHeader(location.headerTitle)
+
+        // Connection / error status banner
+        val bannerText = when {
+            connectionState is MpdConnectionState.Disconnected -> "MPD disconnected: ${connectionState.reason}"
+            connectionState is MpdConnectionState.Connecting -> "Connecting to MPD..."
+            loadState.error != null -> "Error: ${loadState.error}"
+            else -> null
+        }
+        if (bannerText != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(theme.colors.sideMenuBorder)
+                    .padding(horizontal = 16.dp.halveIfNotPixelDoubled(), vertical = 4.dp.halveIfNotPixelDoubled()),
+            ) {
+                Text(
+                    text = bannerText,
+                    color = theme.colors.textMenuColorAccent,
+                    fontSize = theme.smallItem.fontSize,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        // Top toolbar sharing knobState with SmoothScroll below
+        Row(modifier = Modifier.fillMaxWidth()) {
+            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                MenuItem(
+                    boxModifier = Modifier.weight(1f),
+                    label = "Back",
+                    chipOrientation = ItemChipOrientation.N,
+                    isSmallSize = true,
+                    isSelected = allocatedIndex == currentIndex,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) { onBack() },
+                )
+            }
+            if (supportsPlayAll) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1f),
+                        label = "Play All",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSmallSize = true,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onPlayAll() },
+                    )
+                }
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1f),
+                        label = "+ Queue",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSmallSize = true,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onAddAll() },
+                    )
+                }
+            } else {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1f),
+                        label = "Refresh",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSmallSize = true,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onRefresh() },
+                    )
+                }
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1f),
+                        label = "Rescan",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSmallSize = true,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onRescan() },
+                    )
+                }
+            }
+        }
+
+        val items: List<@Composable KnobObserverBuilderScope.(Int, Int) -> Unit> = when {
+            loadState.isLoading -> listOf { allocatedIndex, currentIndex ->
+                MenuItem(
+                    label = "Loading...",
+                    labelColor = theme.colors.textMenuColorAccent,
+                    chipOrientation = ItemChipOrientation.NONE,
+                    isSmallSize = true,
+                    isSelected = allocatedIndex == currentIndex,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) {},
+                )
+            }
+            loadState.rows.isEmpty() -> listOf { allocatedIndex, currentIndex ->
+                MenuItem(
+                    label = if (loadState.error != null) "Unable to load library" else "Empty",
+                    labelColor = theme.colors.textMenuColorAccent,
+                    chipOrientation = ItemChipOrientation.NONE,
+                    isSmallSize = true,
+                    isSelected = allocatedIndex == currentIndex,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) {},
+                )
+            }
+            else -> loadState.rows.map { row ->
+                val item: @Composable KnobObserverBuilderScope.(Int, Int) -> Unit = { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        label = row.label,
+                        labelColor = if (row.isAccent) theme.colors.textMenuColorAccent else theme.colors.TEXT_WHITE,
+                        chipOrientation = if (row is LibraryRow.Info) ItemChipOrientation.NONE else ItemChipOrientation.W,
+                        isSmallSize = true,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onRowSelected(row) },
+                    )
+                }
+                item
+            }
+        }
+
+        SmoothScroll.SmoothScroll(
+            modifier = Modifier.weight(1f),
+            knobState = knobState,
+            tag = MusicLibraryScreen.TAG,
+            logger = logger,
+            items = items,
+        )
+    }
+}

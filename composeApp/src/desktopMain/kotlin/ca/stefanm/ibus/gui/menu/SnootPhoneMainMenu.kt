@@ -29,7 +29,11 @@ import javax.inject.Named
 
 @ScreenDoc(
     screenName = "SnootPhoneMainMenu",
-    description = "A main menu that is meant for 'app' usage, not strictly in the BMW"
+    description = "A main menu that is meant for 'app' usage, not strictly in the BMW",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(NowPlayingMenu::class),
+        ScreenDoc.NavigateTo(MusicPlayerScreen::class),
+    ]
 )
 @AutoDiscover
 class SnootPhoneMainMenu @Inject constructor(
