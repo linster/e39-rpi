@@ -30,6 +30,9 @@ import ca.stefanm.ibus.lib.logging.cli.debugPrinters.PlatformMetronomeLogger
 import ca.stefanm.ibus.stefane39.TelephoneButtonVideoSwitcherService
 import dagger.*
 import kotlinx.coroutines.*
+import ca.stefanm.ibus.gui.apps.music.services.MpdEventDispatcherService
+import ca.stefanm.ibus.gui.apps.music.services.MpdTrackInfoPrinter
+import ca.stefanm.ibus.gui.apps.music.services.MpdTrackInfoService
 import ca.stefanm.ibus.gui.pim.email.notifier.MailNotifierService
 import ca.stefanm.ibus.lib.system.FirstBootNotifierService
 import ca.stefanm.ibus.lib.audio.BluetoothAudioRoleService
@@ -95,6 +98,10 @@ interface ConfiguredCarComponent {
 
     fun discoveredServiceGpsdService() : GpsdService
     fun discoveredServiceFakeLocationService() : FakeLocationService
+
+    fun discoveredServiceMpdTrackInfoService() : MpdTrackInfoService
+    fun discoveredServiceMpdTrackInfoPrinter() : MpdTrackInfoPrinter
+    fun discoveredServiceMpdEventDispatcherService() : MpdEventDispatcherService
 }
 
 @Module
@@ -155,6 +162,7 @@ class ConfiguredCarModule(
     fun provideTrackPrinter(
         deviceConfiguration: CarPlatformConfiguration,
         dbusTrackInfoPrinter: DbusTrackInfoPrinter,
+        mpdTrackInfoPrinter: MpdTrackInfoPrinter,
         screenTrackInfoPrinter: ScreenTrackInfoPrinter,
         cliTrackInfoPrinter: CliTrackInfoPrinter
     ) : TrackInfoPrinter {
@@ -162,7 +170,7 @@ class ConfiguredCarModule(
             CarPlatformConfiguration.TrackInfoPrinterType.CLI -> cliTrackInfoPrinter
             CarPlatformConfiguration.TrackInfoPrinterType.BMBT -> screenTrackInfoPrinter
         }
-        return CompositeTrackInfoPrinter(listOf(dbusTrackInfoPrinter, right))
+        return CompositeTrackInfoPrinter(listOf(dbusTrackInfoPrinter, mpdTrackInfoPrinter, right))
     }
 
     @Provides

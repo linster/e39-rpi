@@ -109,3 +109,9 @@ annotation class GpsLocationProvidersServiceGroup
             "into the LocationRepository. Not for the car."
 )
 annotation class GpsLocationProvidersDebugServiceGroup
+
+@PlatformServiceGroup(
+    name = "Mpd",
+    description = "Services that integrate MPD playback with BMW track info displays and steering-wheel track buttons."
+)
+annotation class MpdServiceGroup
