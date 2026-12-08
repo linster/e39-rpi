@@ -26,6 +26,8 @@ flowchart LR
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen["WeatherAppSettingsScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_audio_NowPlayingMenu["NowPlayingMenu<br/>[↩ Back]"]:::screen
 
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen["MusicPlayerScreen<br/><i>(other partition)</i>"]:::external
+
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"PdfViewer"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"File manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
@@ -48,3 +50,4 @@ flowchart LR
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -->|"Open File Picker"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -->|"Play selected video"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen -->|"Re-order Multi-City List"| n_ca_stefanm_ibus_gui_apps_weather_impl_views_MultiCityListEditorScreen
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu --> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen

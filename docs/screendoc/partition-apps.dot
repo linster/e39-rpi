@@ -24,6 +24,8 @@ digraph "partition-apps" {
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen [label="WeatherAppSettingsScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_audio_NowPlayingMenu [label="NowPlayingMenu\n[↩ Back]"];
 
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen [label="MusicPlayerScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_audio_NowPlayingMenu [label="Now Playing"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen [label="PdfViewer"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="File manager"];
@@ -46,4 +48,5 @@ digraph "partition-apps" {
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="Open File Picker"];
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen [label="Play selected video"];
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen -> n_ca_stefanm_ibus_gui_apps_weather_impl_views_MultiCityListEditorScreen [label="Re-order Multi-City List"];
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen;
 }

@@ -2,13 +2,13 @@
 
 Generated directly from `composeApp` using PR #106's kapt processor (`./gradlew :composeApp:kaptKotlinDesktop`).
 
-- **Coverage:** **131 / 131** concrete `NavigationNode` classes documented (**0 undocumented**)
+- **Coverage:** **135 / 135** concrete `NavigationNode` classes documented (**0 undocumented**)
 - **Result-returning screens (`NavigationNode<R>`):** **18** automatically inferred with sealed variants (purple `[[...]]` subroutine shapes)
 - **Root menu context:** Partitions reachable from `BMWMainMenu` or containing `@AllowsGoRoot` screens automatically render `BMWMainMenu (root menu)` in green
-- **Sub-screen panes (`@ScreenDoc.SubScreen`):** **20** (0 broken references, 0 unreferenced)
-- **Partitions:** **18 / 18** emitted and validated with Graphviz `dot -Tsvg`
+- **Sub-screen panes (`@ScreenDoc.SubScreen`):** **24** (0 broken references, 0 unreferenced)
+- **Partitions:** **19 / 19** emitted and validated with Graphviz `dot -Tsvg`
 - **Full report:** [`report.md`](report.md)
-- **Full 131-screen graphs:** [`all-screens.mmd`](all-screens.mmd) / [`all-screens.dot`](all-screens.dot) · [`partition-allpartitions.mmd`](partition-allpartitions.mmd) / [`partition-allpartitions.dot`](partition-allpartitions.dot)
+- **Full 135-screen graphs:** [`all-screens.mmd`](all-screens.mmd) / [`all-screens.dot`](all-screens.dot) · [`partition-allpartitions.mmd`](partition-allpartitions.mmd) / [`partition-allpartitions.dot`](partition-allpartitions.dot)
 
 ## Table of Contents
 
@@ -25,12 +25,13 @@ Generated directly from `composeApp` using PR #106's kapt processor (`./gradlew 
 - [11. Matrix Chat](#11-matrix-chat) (`partition-matrixchat.mmd`)
 - [12. Matrix Chat — Full Edges Mode (`-PscreenDocShowAllEdges=true`)](#12-matrix-chat--full-edges-mode--pscreendocshowalledgestrue) (`partition-matrixchat-all-edges.mmd`)
 - [13. Apps (File Manager, Gallery, PDF, Video, Weather, Audio)](#13-apps-file-manager-gallery-pdf-video-weather-audio) (`partition-apps.mmd`)
-- [14. Settings (General HMI Settings)](#14-settings-general-hmi-settings) (`partition-settings.mmd`)
-- [15. Car Platform](#15-car-platform) (`partition-carplatform.mmd`)
-- [16. Pico Settings](#16-pico-settings) (`partition-picosettings.mmd`)
-- [17. Bluetooth Pairing](#17-bluetooth-pairing) (`partition-bluetooth.mmd`)
-- [18. Network](#18-network) (`partition-network.mmd`)
-- [19. Debug & HMI Test Screens](#19-debug--hmi-test-screens) (`partition-debug.mmd`)
+- [14. Music Player (MPD)](#14-music-player-mpd) (`partition-music.mmd`)
+- [15. Settings (General HMI Settings)](#15-settings-general-hmi-settings) (`partition-settings.mmd`)
+- [16. Car Platform](#16-car-platform) (`partition-carplatform.mmd`)
+- [17. Pico Settings](#17-pico-settings) (`partition-picosettings.mmd`)
+- [18. Bluetooth Pairing](#18-bluetooth-pairing) (`partition-bluetooth.mmd`)
+- [19. Network](#19-network) (`partition-network.mmd`)
+- [20. Debug & HMI Test Screens](#20-debug--hmi-test-screens) (`partition-debug.mmd`)
 
 ---
 
@@ -55,6 +56,7 @@ flowchart LR
 
     n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen["FileManagerScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen["SlideShowAppHomeScreen<br/><i>(other partition)</i>"]:::external
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen["MusicPlayerScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen["PdfViewerScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen["VideoPlayerAppHomeScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_apps_weather_WeatherAppHomeScreen["WeatherAppHomeScreen<br/><i>(other partition)</i>"]:::external
@@ -72,6 +74,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Mail"| n_ca_stefanm_ibus_gui_pim_email_views_MailScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Contacts"| n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Music Player"| n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"PdfViewer"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"File manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"More Apps..."| n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu
@@ -84,6 +87,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Mail"| n_ca_stefanm_ibus_gui_pim_email_views_MailScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Contacts"| n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
+    n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Music Player"| n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"PDF Viewer"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"File Manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Video Player"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen
@@ -96,7 +100,7 @@ flowchart LR
 
 ## 2. Navigation (Combined: Map + POI + Guidance)
 
-Full navigation rollup across Map, Places, POIs, Guidance, and Map Settings. (`partition-navigation.mmd`)
+Combined view of all navigation screens (`@NavigationScreenDocPartition`). (`partition-navigation.mmd`)
 
 ```mermaid
 %% Partition: Navigation
@@ -183,7 +187,7 @@ flowchart LR
 
 ## 3. Map, Places & Map Settings
 
-`MapScreen`, nearby places search, and all map/GPS/tile/backend settings. (`partition-map.mmd`)
+Map viewport, Places search, and Map Settings (`@MapScreenDocPartition`). (`partition-map.mmd`)
 
 ```mermaid
 %% Partition: Map
@@ -247,7 +251,7 @@ flowchart LR
 
 ## 4. Guidance
 
-Turn-by-turn route guidance state machine (`GuidanceSetupScreen` and its `SubScreenResult` sub-flows). (`partition-guidance.mmd`)
+Route guidance setup, active guidance, and termination screens (`@GuidanceScreenDocPartition`). (`partition-guidance.mmd`)
 
 ```mermaid
 %% Partition: Guidance
@@ -287,7 +291,7 @@ flowchart LR
 
 ## 5. Guidance — Full Edges Mode (`-PscreenDocShowAllEdges=true`)
 
-Comparison showing explicit typed dashed return arrows. (`partition-guidance-all-edges.mmd`)
+Same Guidance partition rendered with explicit `@AllowsGoBack` / `@AllowsGoRoot` edges. (`partition-guidance-all-edges.mmd`)
 
 ```mermaid
 %% Partition: Guidance
@@ -334,7 +338,7 @@ flowchart LR
 
 ## 6. POI Management
 
-Points of Interest address book, editor, and selector. (`partition-poi.mmd`)
+Points of Interest browser, editor, and selector screens (`@PoiScreenDocPartition`). (`partition-poi.mmd`)
 
 ```mermaid
 %% Partition: POI
@@ -366,7 +370,7 @@ flowchart LR
 
 ## 7. PIM (Combined: Mail + Calendar + Contacts + Accounts)
 
-Full Personal Information Manager rollup including shared `PimAccountsScreen`. (`partition-pim.mmd`)
+Combined Personal Information Manager screens (`@PimScreenDocPartition`). (`partition-pim.mmd`)
 
 ```mermaid
 %% Partition: PIM
@@ -417,6 +421,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -->|"Calendar Setup"| n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen
     n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen -->|"Accounts"| n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen
     n_ca_stefanm_ibus_gui_pim_calendar_views_TodoListScreen -->|"Create / edit to-do"| n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen
+    n_ca_stefanm_ibus_gui_pim_calendar_views_TwoWeekScreen --> n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen
     n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -->|"Create / edit event"| n_ca_stefanm_ibus_gui_pim_calendar_views_editor_CalendarEventEditScreen
     n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -->|"New to-do"| n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen
     n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen --> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen
@@ -439,7 +444,7 @@ flowchart LR
 
 ## 8. PIM: Mail
 
-Email mailboxes, message list/reader, composer, and mail settings. (`partition-mail.mmd`)
+Email mailboxes, message list, reader, compose, and mail settings (`@MailScreenDocPartition`). (`partition-mail.mmd`)
 
 ```mermaid
 %% Partition: Mail
@@ -480,7 +485,7 @@ flowchart LR
 
 ## 9. PIM: Calendar & Todo
 
-Calendar views, event/to-do editors, and calendar setup. (`partition-calendar.mmd`)
+Calendar views, event editor, todo list, and setup (`@CalendarScreenDocPartition`). (`partition-calendar.mmd`)
 
 ```mermaid
 %% Partition: Calendar
@@ -514,6 +519,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -->|"Calendar Setup"| n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen
     n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen -->|"Accounts"| n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen
     n_ca_stefanm_ibus_gui_pim_calendar_views_TodoListScreen -->|"Create / edit to-do"| n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen
+    n_ca_stefanm_ibus_gui_pim_calendar_views_TwoWeekScreen --> n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen
     n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -->|"Create / edit event"| n_ca_stefanm_ibus_gui_pim_calendar_views_editor_CalendarEventEditScreen
     n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -->|"New to-do"| n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen
 ```
@@ -522,7 +528,7 @@ flowchart LR
 
 ## 10. PIM: Contacts
 
-Contacts directory, details/editor, and recipient picker. (`partition-contacts.mmd`)
+Contacts list, detail, editor, and contact picker (`@ContactsScreenDocPartition`). (`partition-contacts.mmd`)
 
 ```mermaid
 %% Partition: Contacts
@@ -555,7 +561,7 @@ flowchart LR
 
 ## 11. Matrix Chat
 
-All 14 Matrix chat screens including `NavigationNode<R>` subroutines and modal/side-pane `@SubScreen` clusters. (`partition-matrixchat.mmd`)
+Matrix chat client screens (`@MatrixChatScreenDocPartition`). (`partition-matrixchat.mmd`)
 
 ```mermaid
 %% Partition: MatrixChat
@@ -627,7 +633,7 @@ flowchart LR
 
 ## 12. Matrix Chat — Full Edges Mode (`-PscreenDocShowAllEdges=true`)
 
-Comparison showing explicit typed dashed return arrows and dotted `Root` edges to `BMWMainMenu`. (`partition-matrixchat-all-edges.mmd`)
+Same Matrix Chat partition rendered with explicit `@AllowsGoBack` / `@AllowsGoRoot` edges. (`partition-matrixchat-all-edges.mmd`)
 
 ```mermaid
 %% Partition: MatrixChat
@@ -719,7 +725,7 @@ flowchart LR
 
 ## 13. Apps (File Manager, Gallery, PDF, Video, Weather, Audio)
 
-Media and utility apps with `FileManagerScreen` acting as the shared file/folder picker. (`partition-apps.mmd`)
+Media and utility apps (`@AppsScreenDocPartition`). (`partition-apps.mmd`)
 
 ```mermaid
 %% Partition: Apps
@@ -750,6 +756,8 @@ flowchart LR
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen["WeatherAppSettingsScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_audio_NowPlayingMenu["NowPlayingMenu<br/>[↩ Back]"]:::screen
 
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen["MusicPlayerScreen<br/><i>(other partition)</i>"]:::external
+
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"PdfViewer"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"File manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
@@ -772,13 +780,60 @@ flowchart LR
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -->|"Open File Picker"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -->|"Play selected video"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen -->|"Re-order Multi-City List"| n_ca_stefanm_ibus_gui_apps_weather_impl_views_MultiCityListEditorScreen
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu --> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen
 ```
 
 ---
 
-## 14. Settings (General HMI Settings)
+## 14. Music Player (MPD)
 
-`SettingsRootMenu` and general audio, display, clock, theme, and about screens. (`partition-settings.mmd`)
+MPD-backed Music Player, queue, library browser, music settings, and Now Playing screens (`@MusicScreenDocPartition`). (`partition-music.mmd`)
+
+```mermaid
+%% Partition: Music
+%% MPD-backed Music Player, queue, library, settings, and Now Playing screens
+%% Mode: badges only (default)
+flowchart LR
+    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px
+    classDef resultScreen fill:#3a2d5c,stroke:#c4a8f0,color:#ffffff,stroke-width:2px
+    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px
+    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
+    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
+
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
+    subgraph n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen_group["MusicLibraryScreen"]
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen["MusicLibraryScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryTrackActions(["libraryTrackActions"]):::subScreen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryPlaylistActions(["libraryPlaylistActions"]):::subScreen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryTrackActions
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryPlaylistActions
+    end
+    subgraph n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen_group["MusicPlayerScreen"]
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen["MusicPlayerScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen__sub_musicOptions(["musicOptions"]):::subScreen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen__sub_musicOptions
+    end
+    subgraph n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen_group["MusicQueueScreen"]
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen["MusicQueueScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen__sub_queueTrackActions(["queueTrackActions"]):::subScreen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen__sub_queueTrackActions
+    end
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen["MusicSettingsScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu["NowPlayingMenu<br/>[↩ Back]"]:::screen
+
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Music Player"| n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu --> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen
+```
+
+---
+
+## 15. Settings (General HMI Settings)
+
+General HMI settings screens (`@SettingsScreenDocPartition`). (`partition-settings.mmd`)
 
 ```mermaid
 %% Partition: Settings
@@ -820,6 +875,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen["ThemeSelectorScreen<br/>[↩ Back]"]:::screen
 
     n_ca_stefanm_ibus_gui_apps_fileManager_impl_FileManagerSettingsScreen["FileManagerSettingsScreen<br/><i>(other partition)</i>"]:::external
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen["MusicSettingsScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen["WeatherAppSettingsScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu["BluetoothPairingMenu<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen["CarPlatformConfigScreen<br/><i>(other partition)</i>"]:::external
@@ -831,6 +887,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_generalSettings_DateTimeScreen --> n_ca_stefanm_ibus_gui_generalSettings_TimeZoneScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Bluetooth"| n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Audio"| n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Music Settings"| n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Map Settings"| n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Car Platform Config"| n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Theme"| n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen
@@ -847,9 +904,9 @@ flowchart LR
 
 ---
 
-## 15. Car Platform
+## 16. Car Platform
 
-Car platform services, relay control, serial port configuration, and HMI log viewer. (`partition-carplatform.mmd`)
+Car Platform configuration, service config, log viewer, and relay toggle (`@CarPlatformScreenDocPartition`). (`partition-carplatform.mmd`)
 
 ```mermaid
 %% Partition: CarPlatform
@@ -883,9 +940,9 @@ flowchart LR
 
 ---
 
-## 16. Pico Settings
+## 17. Pico Settings
 
-Raspberry Pi Pico video switcher and hardware configuration screens. (`partition-picosettings.mmd`)
+Raspberry Pi Pico video switcher and hardware configuration screens (`@PicoSettingsScreenDocPartition`). (`partition-picosettings.mmd`)
 
 ```mermaid
 %% Partition: PicoSettings
@@ -924,9 +981,9 @@ flowchart LR
 
 ---
 
-## 17. Bluetooth Pairing
+## 18. Bluetooth Pairing
 
-`PairingManager` state machine and result-returning device chooser / PIN confirmation screens. (`partition-bluetooth.mmd`)
+Bluetooth phone pairing and device management screens (`@BluetoothScreenDocPartition`). (`partition-bluetooth.mmd`)
 
 ```mermaid
 %% Partition: Bluetooth
@@ -959,9 +1016,9 @@ flowchart LR
 
 ---
 
-## 18. Network
+## 19. Network
 
-Network info and NetworkManager connection/Wi-Fi/hostname setup. (`partition-network.mmd`)
+Network info and NetworkManager Wi-Fi / connection configuration screens (`@NetworkScreenDocPartition`). (`partition-network.mmd`)
 
 ```mermaid
 %% Partition: Network
@@ -995,9 +1052,9 @@ flowchart LR
 
 ---
 
-## 19. Debug & HMI Test Screens
+## 20. Debug & HMI Test Screens
 
-Developer widget tests, file pane debug, and NetworkManager DBus inspection screens. (`partition-debug.mmd`)
+Developer and HMI debug/test screens (`@DebugScreenDocPartition`). (`partition-debug.mmd`)
 
 ```mermaid
 %% Partition: Debug

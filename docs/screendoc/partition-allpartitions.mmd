@@ -17,6 +17,24 @@ flowchart LR
     n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_RenameFileScreen["RenameFileScreen<br/>[↩ Back] [⌂ Root]"]:::screen
     n_ca_stefanm_ibus_gui_apps_gallery_ImageViewerScreen["ImageViewerScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen["SlideShowAppHomeScreen<br/>[⌂ Root]"]:::screen
+    subgraph n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen_group["MusicLibraryScreen"]
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen["MusicLibraryScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryTrackActions(["libraryTrackActions"]):::subScreen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryPlaylistActions(["libraryPlaylistActions"]):::subScreen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryTrackActions
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryPlaylistActions
+    end
+    subgraph n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen_group["MusicPlayerScreen"]
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen["MusicPlayerScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen__sub_musicOptions(["musicOptions"]):::subScreen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen__sub_musicOptions
+    end
+    subgraph n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen_group["MusicQueueScreen"]
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen["MusicQueueScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen__sub_queueTrackActions(["queueTrackActions"]):::subScreen
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen__sub_queueTrackActions
+    end
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen["MusicSettingsScreen<br/>[↩ Back]"]:::screen
     n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen["PdfViewerScreen<br/>[⌂ Root]"]:::screen
     n_ca_stefanm_ibus_gui_apps_pdfViewer_impl_PdfPageSelectorScreen[["PdfPageSelectorScreen<br/>[↩ returns PageSelectorResult: NoSelection | PageSelected]"]]:::resultScreen
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen["VideoPlayerAppHomeScreen<br/>[↩ Back]"]:::screen
@@ -219,11 +237,15 @@ flowchart LR
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -->|"Pick slideshow folder"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -->|"Show image slide"| n_ca_stefanm_ibus_gui_apps_gallery_ImageViewerScreen
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -->|"Play video slide"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen --> n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen
     n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen -->|"Open PDF file"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen -->|"Jump to page"| n_ca_stefanm_ibus_gui_apps_pdfViewer_impl_PdfPageSelectorScreen
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -->|"Open File Picker"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -->|"Play selected video"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen -->|"Re-order Multi-City List"| n_ca_stefanm_ibus_gui_apps_weather_impl_views_MultiCityListEditorScreen
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu --> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen
     n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu -->|"Initial load"| n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BtEmptyMenu
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BtEmptyMenu -->|"PairingManager init"| n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceChooser -->|"Inspect device"| n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceViewer
@@ -260,6 +282,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_generalSettings_DateTimeScreen --> n_ca_stefanm_ibus_gui_generalSettings_TimeZoneScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Bluetooth"| n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Audio"| n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Music Settings"| n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Map Settings"| n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Car Platform Config"| n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Theme"| n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen
@@ -313,6 +336,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Mail"| n_ca_stefanm_ibus_gui_pim_email_views_MailScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Contacts"| n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Music Player"| n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"PdfViewer"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"File manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"More Apps..."| n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu
@@ -327,6 +351,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Mail"| n_ca_stefanm_ibus_gui_pim_email_views_MailScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Contacts"| n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
+    n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Music Player"| n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"PDF Viewer"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"File Manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Video Player"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen
@@ -356,6 +381,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -->|"Calendar Setup"| n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen
     n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen -->|"Accounts"| n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen
     n_ca_stefanm_ibus_gui_pim_calendar_views_TodoListScreen -->|"Create / edit to-do"| n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen
+    n_ca_stefanm_ibus_gui_pim_calendar_views_TwoWeekScreen --> n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen
     n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -->|"Create / edit event"| n_ca_stefanm_ibus_gui_pim_calendar_views_editor_CalendarEventEditScreen
     n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -->|"New to-do"| n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen
     n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen --> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen

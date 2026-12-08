@@ -4,12 +4,12 @@
 
 | Metric | Count |
 |---|---:|
-| Total concrete `NavigationNode` classes | 131 |
-| Documented with `@ScreenDoc` | 131 |
+| Total concrete `NavigationNode` classes | 135 |
+| Documented with `@ScreenDoc` | 135 |
 | Result-returning screens (`NavigationNode<R>`) | 18 |
 | Undocumented `NavigationNode` classes | 0 |
-| `@ScreenDoc.SubScreen` panes | 20 |
-| `@ScreenDoc.GraphPartition` slices emitted | 18 (of 18 defined) |
+| `@ScreenDoc.SubScreen` panes | 24 |
+| `@ScreenDoc.GraphPartition` slices emitted | 19 (of 19 defined) |
 | Result-returning screens missing `@AllowsGoBack` | 0 |
 | Dead-end screens | 1 |
 | Unreachable screens from root (`BMWMainMenu`) | 15 |
@@ -20,8 +20,8 @@
 
 ## Generated Graphs
 
-- `all-screens.mmd` / `all-screens.dot` (131 screens)
-- `partition-allpartitions.mmd` / `partition-allpartitions.dot` (131 screens) — A graph partition that contains all others.
+- `all-screens.mmd` / `all-screens.dot` (135 screens)
+- `partition-allpartitions.mmd` / `partition-allpartitions.dot` (135 screens) — A graph partition that contains all others.
 - `partition-apps.mmd` / `partition-apps.dot` (16 screens) — Media and utility apps (File Manager, Gallery, PDF Viewer, Video Player, Weather, Audio)
 - `partition-bluetooth.mmd` / `partition-bluetooth.dot` (7 screens) — Screens for configuring Bluetooth Pairing to a phone.
 - `partition-calendar.mmd` / `partition-calendar.dot` (9 screens) — PIM Calendar and Todo list screens
@@ -33,6 +33,7 @@
 - `partition-mainmenus.mmd` / `partition-mainmenus.dot` (3 screens) — Top-level HMI launcher menus (BMWMainMenu and SnootPhoneMainMenu)
 - `partition-map.mmd` / `partition-map.dot` (11 screens) — Map, Places, and Map Settings screens
 - `partition-matrixchat.mmd` / `partition-matrixchat.dot` (14 screens) — Matrix chat client screens (rooms, messaging, members, setup, login)
+- `partition-music.mmd` / `partition-music.dot` (5 screens) — MPD-backed Music Player, queue, library, settings, and Now Playing screens
 - `partition-navigation.mmd` / `partition-navigation.dot` (18 screens) — All screens related to navigation (Map, POI, Guidance)
 - `partition-network.mmd` / `partition-network.dot` (6 screens) — Network info and NetworkManager Wi-Fi / connection configuration screens
 - `partition-picosettings.mmd` / `partition-picosettings.dot` (11 screens) — Raspberry Pi Pico video switcher and hardware configuration screens

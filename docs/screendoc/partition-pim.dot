@@ -44,6 +44,7 @@ digraph "partition-pim" {
     n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -> n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen [label="Calendar Setup"];
     n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen -> n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen [label="Accounts"];
     n_ca_stefanm_ibus_gui_pim_calendar_views_TodoListScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen [label="Create / edit to-do"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_TwoWeekScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen;
     n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_editor_CalendarEventEditScreen [label="Create / edit event"];
     n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen [label="New to-do"];
     n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen -> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen;

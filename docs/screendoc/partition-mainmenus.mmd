@@ -14,6 +14,7 @@ flowchart LR
 
     n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen["FileManagerScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen["SlideShowAppHomeScreen<br/><i>(other partition)</i>"]:::external
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen["MusicPlayerScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen["PdfViewerScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen["VideoPlayerAppHomeScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_apps_weather_WeatherAppHomeScreen["WeatherAppHomeScreen<br/><i>(other partition)</i>"]:::external
@@ -31,6 +32,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Mail"| n_ca_stefanm_ibus_gui_pim_email_views_MailScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Contacts"| n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Music Player"| n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"PdfViewer"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"File manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"More Apps..."| n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu
@@ -43,6 +45,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Mail"| n_ca_stefanm_ibus_gui_pim_email_views_MailScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Contacts"| n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
+    n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Music Player"| n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"PDF Viewer"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"File Manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -->|"Video Player"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen

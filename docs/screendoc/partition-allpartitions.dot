@@ -15,6 +15,33 @@ digraph "partition-allpartitions" {
     n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_RenameFileScreen [label="RenameFileScreen\n[↩ Back] [⌂ Root]"];
     n_ca_stefanm_ibus_gui_apps_gallery_ImageViewerScreen [label="ImageViewerScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen [label="SlideShowAppHomeScreen\n[⌂ Root]"];
+    subgraph cluster_n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen {
+        label="MusicLibraryScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen [label="MusicLibraryScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryTrackActions [label="libraryTrackActions", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryPlaylistActions [label="libraryPlaylistActions", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryTrackActions;
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryPlaylistActions;
+    }
+    subgraph cluster_n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen {
+        label="MusicPlayerScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen [label="MusicPlayerScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen__sub_musicOptions [label="musicOptions", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen__sub_musicOptions;
+    }
+    subgraph cluster_n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen {
+        label="MusicQueueScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen [label="MusicQueueScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen__sub_queueTrackActions [label="queueTrackActions", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen__sub_queueTrackActions;
+    }
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen [label="MusicSettingsScreen\n[↩ Back]"];
     n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen [label="PdfViewerScreen\n[⌂ Root]"];
     n_ca_stefanm_ibus_gui_apps_pdfViewer_impl_PdfPageSelectorScreen [label="PdfPageSelectorScreen\n[↩ returns PageSelectorResult: NoSelection | PageSelected]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen [label="VideoPlayerAppHomeScreen\n[↩ Back]"];
@@ -250,11 +277,15 @@ digraph "partition-allpartitions" {
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="Pick slideshow folder"];
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_gallery_ImageViewerScreen [label="Show image slide"];
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen [label="Play video slide"];
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen;
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen;
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen;
     n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="Open PDF file"];
     n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen -> n_ca_stefanm_ibus_gui_apps_pdfViewer_impl_PdfPageSelectorScreen [label="Jump to page"];
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="Open File Picker"];
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -> n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen [label="Play selected video"];
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen -> n_ca_stefanm_ibus_gui_apps_weather_impl_views_MultiCityListEditorScreen [label="Re-order Multi-City List"];
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen;
     n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BtEmptyMenu [label="Initial load"];
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_BtEmptyMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_MainBtMenu [label="PairingManager init"];
     n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceChooser -> n_ca_stefanm_ibus_gui_bluetoothPairing_ui_CurrentDeviceViewer [label="Inspect device"];
@@ -291,6 +322,7 @@ digraph "partition-allpartitions" {
     n_ca_stefanm_ibus_gui_generalSettings_DateTimeScreen -> n_ca_stefanm_ibus_gui_generalSettings_TimeZoneScreen;
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu [label="Bluetooth"];
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen [label="Audio"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen [label="Music Settings"];
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen [label="Map Settings"];
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen [label="Car Platform Config"];
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen [label="Theme"];
@@ -344,6 +376,7 @@ digraph "partition-allpartitions" {
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_pim_email_views_MailScreen [label="Mail"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen [label="Contacts"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_audio_NowPlayingMenu [label="Now Playing"];
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen [label="Music Player"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen [label="PdfViewer"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="File manager"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu [label="More Apps..."];
@@ -358,6 +391,7 @@ digraph "partition-allpartitions" {
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_pim_email_views_MailScreen [label="Mail"];
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen [label="Contacts"];
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_audio_NowPlayingMenu [label="Now Playing"];
+    n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen [label="Music Player"];
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen [label="PDF Viewer"];
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="File Manager"];
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen [label="Video Player"];
@@ -387,6 +421,7 @@ digraph "partition-allpartitions" {
     n_ca_stefanm_ibus_gui_pim_calendar_CalendarScreen -> n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen [label="Calendar Setup"];
     n_ca_stefanm_ibus_gui_pim_calendar_setup_views_CalendarSetupRootScreen -> n_ca_stefanm_ibus_gui_pim_accounts_views_PimAccountsScreen [label="Accounts"];
     n_ca_stefanm_ibus_gui_pim_calendar_views_TodoListScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen [label="Create / edit to-do"];
+    n_ca_stefanm_ibus_gui_pim_calendar_views_TwoWeekScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen;
     n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_editor_CalendarEventEditScreen [label="Create / edit event"];
     n_ca_stefanm_ibus_gui_pim_calendar_views_WeekScreen -> n_ca_stefanm_ibus_gui_pim_calendar_views_editor_TodoItemEditorScreen [label="New to-do"];
     n_ca_stefanm_ibus_gui_pim_contacts_views_ContactDetailsScreen -> n_ca_stefanm_ibus_gui_pim_email_views_MailComposeScreen;

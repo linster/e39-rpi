@@ -12,6 +12,7 @@ digraph "partition-mainmenus" {
 
     n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="FileManagerScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
     n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen [label="SlideShowAppHomeScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen [label="MusicPlayerScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
     n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen [label="PdfViewerScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
     n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen [label="VideoPlayerAppHomeScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
     n_ca_stefanm_ibus_gui_apps_weather_WeatherAppHomeScreen [label="WeatherAppHomeScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
@@ -29,6 +30,7 @@ digraph "partition-mainmenus" {
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_pim_email_views_MailScreen [label="Mail"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen [label="Contacts"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_audio_NowPlayingMenu [label="Now Playing"];
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen [label="Music Player"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen [label="PdfViewer"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="File manager"];
     n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu [label="More Apps..."];
@@ -41,6 +43,7 @@ digraph "partition-mainmenus" {
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_pim_email_views_MailScreen [label="Mail"];
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_pim_contacts_views_ContactsScreen [label="Contacts"];
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_audio_NowPlayingMenu [label="Now Playing"];
+    n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen [label="Music Player"];
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen [label="PDF Viewer"];
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen [label="File Manager"];
     n_ca_stefanm_ibus_gui_menu_SnootPhoneMainMenu -> n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen [label="Video Player"];

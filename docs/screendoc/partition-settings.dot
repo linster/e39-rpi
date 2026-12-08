@@ -41,6 +41,7 @@ digraph "partition-settings" {
     n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen [label="ThemeSelectorScreen\n[↩ Back]"];
 
     n_ca_stefanm_ibus_gui_apps_fileManager_impl_FileManagerSettingsScreen [label="FileManagerSettingsScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen [label="MusicSettingsScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen [label="WeatherAppSettingsScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
     n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu [label="BluetoothPairingMenu\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen [label="CarPlatformConfigScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
@@ -52,6 +53,7 @@ digraph "partition-settings" {
     n_ca_stefanm_ibus_gui_generalSettings_DateTimeScreen -> n_ca_stefanm_ibus_gui_generalSettings_TimeZoneScreen;
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu [label="Bluetooth"];
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen [label="Audio"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen [label="Music Settings"];
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen [label="Map Settings"];
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen [label="Car Platform Config"];
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen [label="Theme"];

@@ -37,6 +37,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen["ThemeSelectorScreen<br/>[↩ Back]"]:::screen
 
     n_ca_stefanm_ibus_gui_apps_fileManager_impl_FileManagerSettingsScreen["FileManagerSettingsScreen<br/><i>(other partition)</i>"]:::external
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen["MusicSettingsScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen["WeatherAppSettingsScreen<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu["BluetoothPairingMenu<br/><i>(other partition)</i>"]:::external
     n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen["CarPlatformConfigScreen<br/><i>(other partition)</i>"]:::external
@@ -48,6 +49,7 @@ flowchart LR
     n_ca_stefanm_ibus_gui_generalSettings_DateTimeScreen --> n_ca_stefanm_ibus_gui_generalSettings_TimeZoneScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Bluetooth"| n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Audio"| n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Music Settings"| n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Map Settings"| n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Car Platform Config"| n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen
     n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -->|"Theme"| n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen
