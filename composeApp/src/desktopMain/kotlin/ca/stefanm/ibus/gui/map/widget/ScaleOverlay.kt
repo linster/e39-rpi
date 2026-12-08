@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
 import ca.stefanm.ibus.gui.menu.widgets.halveIfNotPixelDoubled
 import com.ginsberg.cirkle.circular
 import com.javadocmd.simplelatlng.LatLng
@@ -50,10 +51,11 @@ fun MapScaleWidget(
 ) {
 
     val osmZoom = scale.mapZoomLevel
+    val tileSizeDp = LocalDisplayMetrics.current.mapTileSizeDp.value.toDouble()
 
     //How many meters wide is a tile?
     val tileWidthMeters = (40_075_016.686 * cos(Math.toRadians(mapCenter.latitude))) / (2.0.pow(osmZoom))
-    val tilePixelsPerMeter = 256.0 / tileWidthMeters
+    val tilePixelsPerMeter = tileSizeDp / tileWidthMeters
     val scaleLength = scale.meters * tilePixelsPerMeter //LOL this might only be true at the center or top of th tile.
 
     val debugScaleLength = false

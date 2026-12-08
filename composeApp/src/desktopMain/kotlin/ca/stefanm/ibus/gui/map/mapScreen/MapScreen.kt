@@ -37,6 +37,7 @@ import ca.stefanm.ibus.gui.map.places.MapPoiLabels
 import ca.stefanm.ibus.gui.map.widget.ExtentCalculator
 import ca.stefanm.ibus.gui.map.widget.MapScale
 import ca.stefanm.ibus.gui.map.widget.ZoomCalculator
+import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -381,13 +382,15 @@ class MapScreen @Inject constructor(
 
                 //TODO filter the list here by whether the poi fits on the map
 
-                val filteredList = remember(extents.centerState, extents.mapScaleState) {
+                val tileSizeDp = LocalDisplayMetrics.current.mapTileSizeDp.value.toDouble()
+                val filteredList = remember(extents.centerState, extents.mapScaleState, viewPortWidth, viewPortHeight, tileSizeDp) {
                     list.filter {
                         ZoomCalculator.isLatLngInZoom(
                             it.location,
                             extents,
                             viewportWidth = viewPortWidth,
-                            viewportHeight = viewPortHeight
+                            viewportHeight = viewPortHeight,
+                            tileSizeDp = tileSizeDp,
                         )
                     }.also {
                         bottombarInfo.value = bottombarInfo.value.copy(
@@ -430,6 +433,7 @@ class MapScreen @Inject constructor(
             })
         }
 
+        val mapTileSizeDp = LocalDisplayMetrics.current.mapTileSizeDp.value.toDouble()
         MapViewer(
             overlayProperties = OverlayProperties(
                 mapScaleVisible = currentOverlayState.value == MapOverlayState.ChangeZoom,
@@ -488,7 +492,7 @@ class MapScreen @Inject constructor(
             onViewportSizeChanged = { widthDp, heightDp ->
                 viewPortWidth = widthDp.dp
                 viewPortHeight = heightDp.dp
-                gpsMapCenterProvider.onMapViewportChanged(widthDp, heightDp)
+                gpsMapCenterProvider.onMapViewportChanged(widthDp, heightDp, tileSizeDp = mapTileSizeDp)
             }
         )
 

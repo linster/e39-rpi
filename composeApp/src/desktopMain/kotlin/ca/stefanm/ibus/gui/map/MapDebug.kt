@@ -22,6 +22,7 @@ import ca.stefanm.ibus.gui.debug.windows.NumericTextViewWithSpinnerButtons
 import ca.stefanm.ibus.gui.map.widget.ExtentCalculator
 import ca.stefanm.ibus.gui.map.widget.MapScale
 import ca.stefanm.ibus.gui.map.widget.MapScaleWidget
+import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
 import ca.stefanm.ibus.gui.menu.navigator.WindowManager
 import ca.stefanm.ibus.lib.hardwareDrivers.gps.GpsSatellites
 import ca.stefanm.ibus.lib.hardwareDrivers.gps.GpsState
@@ -40,7 +41,8 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 
 class MapDebug @Inject constructor(
-    private val logger: Logger
+    private val logger: Logger,
+    private val displayMetricsRepository: DisplayMetricsRepository,
 ) : WindowManager.E39Window {
 
     override val tag: Any
@@ -86,11 +88,15 @@ class MapDebug @Inject constructor(
             }
 
             Column {
+                val displayMetrics by displayMetricsRepository.metrics.collectAsState()
+                val previewW = displayMetrics.windowSize.width.coerceAtMost(1280.dp)
+                val previewH = displayMetrics.windowSize.height.coerceAtMost(720.dp)
+                Text("Preview: ${displayMetrics.profile.label} (${previewW.value.toInt()}×${previewH.value.toInt()} dp)")
 
                 Box(
                     modifier = Modifier
-                        .height(468.dp)
-                        .width(800.dp)
+                        .height(previewH)
+                        .width(previewW)
                         .border(2.dp, Color.Red)
                 ) {
                     MapViewer(
