@@ -13,6 +13,8 @@ import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.PermissionsModifierSc
 import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.RenameFileScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.PdfPageSelectorScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
+import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
+import ca.stefanm.ibus.gui.apps.music.views.MusicQueueScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.PromptSecretScreen
@@ -195,6 +197,8 @@ class NavigationModule {
         brightnessCompensationScreen: BrightnessCompensationScreen,
         displayColorTestScreen: DisplayColorTestScreen,
         nowPlayingMenu: NowPlayingMenu,
+        musicPlayerScreen: MusicPlayerScreen,
+        musicQueueScreen: MusicQueueScreen,
         createRoomScreen: CreateRoomScreen,
         chatAppHomeScreen: ChatAppHomeScreen,
         chatSetupMenuRoot: ChatSetupMenuRoot,
@@ -327,6 +331,8 @@ class NavigationModule {
         brightnessCompensationScreen,
         displayColorTestScreen,
         nowPlayingMenu,
+        musicPlayerScreen,
+        musicQueueScreen,
         createRoomScreen,
         chatAppHomeScreen,
         chatSetupMenuRoot,
