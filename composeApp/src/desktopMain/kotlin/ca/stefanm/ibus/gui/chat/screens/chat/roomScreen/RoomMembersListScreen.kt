@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.chat.screens.chat.ContactInfoScreen
 import ca.stefanm.ibus.gui.chat.screens.chat.ContactInfoScreen.Companion
 import ca.stefanm.ibus.gui.chat.screens.chat.RoomInfoScreen
@@ -36,8 +37,14 @@ import javax.inject.Inject
 
 @ScreenDoc(
     screenName = "RoomMembersListScreen",
-    description = "List all the members for a room"
+    description = "List all the members for a room",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(ContactInfoScreen::class, linkDescription = "More info...")
+    ]
 )
+@ScreenDoc.AllowsGoBack
+@ScreenDoc.OpensSubScreen("userInfoMenu")
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class RoomMembersListScreen @Inject constructor(
     private val matrixService: MatrixService,
@@ -158,6 +165,10 @@ class RoomMembersListScreen @Inject constructor(
     }
 
 
+    @ScreenDoc.SubScreen(
+        screenName = "userInfoMenu",
+        paneDescription = "Side pane with selected member summary and link to ContactInfoScreen"
+    )
     fun showSelectionMenu(user : RoomUser) {
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
             SidePanelMenu.SidePanelMenu(

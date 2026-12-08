@@ -17,7 +17,12 @@ import javax.inject.Inject
 
 @ScreenDoc(
     screenName = "GuidanceSetupScreen",
-    description = "Sets up the Guidance (routing), and when a guidance session is active, allows the user to cancel it, and repeat instructions."
+    description = "Sets up the Guidance (routing), and when a guidance session is active, allows the user to cancel it, and repeat instructions.",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(SetupRouteSubScreen::class, linkDescription = "Setting up / ready"),
+        ScreenDoc.NavigateTo(InGuidanceSubScreen::class, linkDescription = "In guidance"),
+        ScreenDoc.NavigateTo(RouteTerminatedSubScreen::class, linkDescription = "Terminated"),
+    ]
 )
 @ScreenDoc.AllowsGoBack
 @GuidanceScreenDocPartition

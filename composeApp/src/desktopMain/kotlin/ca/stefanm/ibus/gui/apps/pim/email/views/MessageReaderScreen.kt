@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.MailScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
@@ -81,6 +82,7 @@ import javax.inject.Named
     ]
 )
 @ScreenDoc.AllowsGoBack
+@MailScreenDocPartition
 @AutoDiscover
 class MessageReaderScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

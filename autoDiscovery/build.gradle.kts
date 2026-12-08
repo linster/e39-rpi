@@ -22,6 +22,12 @@ kotlin {
             implementation("com.squareup:kotlinpoet:1.12.0")
             implementation(project(":autoDiscoveryAnnotations"))
         }
+
+        val desktopTest by getting {
+            dependencies {
+                implementation("junit:junit:4.13.2")
+            }
+        }
     }
 }
 

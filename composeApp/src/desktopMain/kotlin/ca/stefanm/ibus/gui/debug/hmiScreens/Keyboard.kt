@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -15,6 +17,13 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import javax.inject.Inject
 
+@ScreenDoc(
+    screenName = "DebugHmiKeyboard",
+    description = "Debug test screen exercising all on-screen keyboard layouts",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class DebugHmiKeyboard @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

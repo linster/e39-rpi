@@ -10,7 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.BluetoothScreenDocPartition
 import ca.stefanm.ibus.gui.bluetoothPairing.stateMachine.PairingManager
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -36,6 +38,13 @@ fun NavigationNodeTraverser.showCurrentDevice(
     )
 }
 
+@ScreenDoc(
+    screenName = "CurrentDeviceViewer",
+    description = "Displays Bluetooth device details and actions to connect, disconnect, forget, or set as BMBT phone",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@BluetoothScreenDocPartition
 @AutoDiscover
 class CurrentDeviceViewer @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

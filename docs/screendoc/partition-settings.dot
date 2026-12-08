@@ -1,0 +1,69 @@
+// Partition: Settings
+// General HMI settings screens (audio, display, clock, theme, about)
+digraph "partition-settings" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: Settings", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu [label="BMWMainMenu\n(root menu)", fillcolor="#2d5a27", color="#9be58a", penwidth=2.0];
+    n_ca_stefanm_ibus_gui_generalSettings_AboutScreen [label="AboutScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_AudioOutputsScreen [label="AudioOutputsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen [label="AudioSettingsScreen\n[↩ Back]"];
+    subgraph cluster_n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen {
+        label="BrightnessCompensationScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen [label="BrightnessCompensationScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen__sub_introductionScreen [label="introductionScreen\n[× Close parent]", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen__sub_brightnessTestingScreen [label="brightnessTestingScreen", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen -> n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen__sub_introductionScreen;
+        n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen -> n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen__sub_brightnessTestingScreen;
+        n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen__sub_introductionScreen -> n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen__sub_brightnessTestingScreen;
+        n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen__sub_brightnessTestingScreen -> n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen__sub_introductionScreen;
+    }
+    n_ca_stefanm_ibus_gui_generalSettings_DateTimeScreen [label="DateTimeScreen\n[↩ Back]"];
+    subgraph cluster_n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen {
+        label="DisplayColorTestScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen [label="DisplayColorTestScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen__sub_colorTestMenu [label="colorTestMenu\n[× Close parent]", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen__sub_colorTestFullScreen [label="colorTestFullScreen", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen -> n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen__sub_colorTestMenu;
+        n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen -> n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen__sub_colorTestFullScreen;
+        n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen__sub_colorTestMenu -> n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen__sub_colorTestFullScreen;
+        n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen__sub_colorTestFullScreen -> n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen__sub_colorTestMenu;
+    }
+    n_ca_stefanm_ibus_gui_generalSettings_GriffinPowermateConfigScreen [label="GriffinPowermateConfigScreen\n[↩ Back] [⌂ Root]"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu [label="SettingsRootMenu\n[↩ Back] [⌂ Root]"];
+    n_ca_stefanm_ibus_gui_generalSettings_TimeZoneScreen [label="TimeZoneScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen [label="ThemeSelectorScreen\n[↩ Back]"];
+
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_FileManagerSettingsScreen [label="FileManagerSettingsScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen [label="MusicSettingsScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen [label="WeatherAppSettingsScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu [label="BluetoothPairingMenu\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen [label="CarPlatformConfigScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen [label="MapSettingsMainScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+    n_ca_stefanm_ibus_gui_networkInfo_NetworkInfoScreen [label="NetworkInfoScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu [label="Settings"];
+    n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen -> n_ca_stefanm_ibus_gui_generalSettings_AudioOutputsScreen;
+    n_ca_stefanm_ibus_gui_generalSettings_DateTimeScreen -> n_ca_stefanm_ibus_gui_generalSettings_TimeZoneScreen;
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu [label="Bluetooth"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_AudioSettingsScreen [label="Audio"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen [label="Music Settings"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen [label="Map Settings"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_CarPlatformConfigScreen [label="Car Platform Config"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_menu_widgets_themes_ThemeSelectorScreen [label="Theme"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_networkInfo_NetworkInfoScreen [label="Network Info"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_BrightnessCompensationScreen [label="Brightness"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_DisplayColorTestScreen [label="Display Color Test"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_GriffinPowermateConfigScreen [label="Griffin Powermate Sensitivity"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_apps_fileManager_impl_FileManagerSettingsScreen [label="File Manager Settings"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen [label="Weather App Settings"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_DateTimeScreen [label="Date & Time"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_TimeZoneScreen [label="Time Zone"];
+    n_ca_stefanm_ibus_gui_generalSettings_SettingsRootMenu -> n_ca_stefanm_ibus_gui_generalSettings_AboutScreen [label="About"];
+}

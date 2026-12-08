@@ -8,6 +8,7 @@ import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.car.desktop.input.griffinPowermate.PowermateSensitivityConfig
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -25,6 +26,8 @@ import javax.inject.Inject
     description = "Set the sensititivy of the Griffin Powermate (on Desktop)"
 )
 @ScreenDoc.AllowsGoBack
+@ScreenDoc.AllowsGoRoot
+@SettingsScreenDocPartition
 @AutoDiscover
 class GriffinPowermateConfigScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

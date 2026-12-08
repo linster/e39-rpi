@@ -28,6 +28,7 @@ import ca.stefanm.ibus.gui.generalSettings.SettingsRootMenu
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.lib.hardwareDrivers.pico.PicoScreenStatusManager
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.MainMenusScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -43,13 +44,22 @@ import javax.inject.Inject
     screenName = "BMWMainMenu",
     description = "The main menu of the HMI",
     navigatesTo = [
-        ScreenDoc.NavigateTo(MapScreen::class),
-        ScreenDoc.NavigateTo(NowPlayingMenu::class),
-        ScreenDoc.NavigateTo(MusicPlayerScreen::class),
-        ScreenDoc.NavigateTo(SettingsRootMenu::class)
+        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "GPS-Navigation"),
+        ScreenDoc.NavigateTo(ChatAppHomeScreen::class, linkDescription = "Matrix Chat"),
+        ScreenDoc.NavigateTo(CalendarScreen::class, linkDescription = "Calendar"),
+        ScreenDoc.NavigateTo(MailScreen::class, linkDescription = "Mail"),
+        ScreenDoc.NavigateTo(ContactsScreen::class, linkDescription = "Contacts"),
+        ScreenDoc.NavigateTo(NowPlayingMenu::class, linkDescription = "Now Playing"),
+        ScreenDoc.NavigateTo(MusicPlayerScreen::class, linkDescription = "Music Player"),
+        ScreenDoc.NavigateTo(PdfViewerScreen::class, linkDescription = "PdfViewer"),
+        ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "File manager"),
+        ScreenDoc.NavigateTo(SnootPhoneMainMenu::class, linkDescription = "More Apps..."),
+        ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Settings"),
+        ScreenDoc.NavigateTo(VideoPlayerAppHomeScreen::class, linkDescription = "Video Player"),
     ]
 )
 @ScreenDoc.AllowsGoRoot
+@MainMenusScreenDocPartition
 @AutoDiscover
 class BMWMainMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

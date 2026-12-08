@@ -6,7 +6,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.BluetoothScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.bluetoothPairing.stateMachine.PairingManager
 import ca.stefanm.ibus.gui.bluetoothPairing.ui.PairableDeviceChooser
@@ -43,6 +45,15 @@ fun NavigationNodeTraverser.showCurrentDeviceList(
     )
 }
 
+@ScreenDoc(
+    screenName = "CurrentDeviceChooser",
+    description = "Lists known/connected Bluetooth devices and lets the user pick one to inspect",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(CurrentDeviceViewer::class, linkDescription = "Inspect device")
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@BluetoothScreenDocPartition
 @AutoDiscover
 class CurrentDeviceChooser @Inject constructor(
     private val pairingManager: PairingManager,

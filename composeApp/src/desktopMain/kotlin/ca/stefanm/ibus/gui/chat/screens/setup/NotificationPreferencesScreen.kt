@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.chat.screens.chat.RoomSelectorScreen
 import ca.stefanm.ibus.gui.chat.screens.setup.ChatSetupMenuRoot
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -22,10 +23,11 @@ import javax.inject.Inject
     screenName = "NotificationPreferencesScreen",
     description = "Setup Notifications, which rooms get notifications",
     navigatesTo = [
-        ScreenDoc.NavigateTo(RoomSelectorScreen::class)
+        ScreenDoc.NavigateTo(RoomSelectorScreen::class, linkDescription = "Select room")
     ]
 )
 @ScreenDoc.AllowsGoBack
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class NotificationPreferencesScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

@@ -7,7 +7,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.BluetoothScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.bluetoothPairing.stateMachine.PairingManager
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -42,6 +44,15 @@ fun NavigationNodeTraverser.showPairableDevices(
     )
 }
 
+@ScreenDoc(
+    screenName = "PairableDeviceChooser",
+    description = "Lists discovered nearby Bluetooth devices available for pairing",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(BluetoothPinConfirmationScreen::class, linkDescription = "Confirm pairing PIN")
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@BluetoothScreenDocPartition
 @AutoDiscover
 class PairableDeviceChooser @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

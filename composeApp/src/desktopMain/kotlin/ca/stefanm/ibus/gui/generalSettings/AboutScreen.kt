@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.car.pico.messageFactory.PiToPicoMessageFactory
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.ConfigurationStorage
@@ -47,6 +48,7 @@ import org.jetbrains.compose.resources.painterResource
     description = "Shows author, and version number of e39-rpi system"
 )
 @ScreenDoc.AllowsGoBack
+@SettingsScreenDocPartition
 @AutoDiscover
 class AboutScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

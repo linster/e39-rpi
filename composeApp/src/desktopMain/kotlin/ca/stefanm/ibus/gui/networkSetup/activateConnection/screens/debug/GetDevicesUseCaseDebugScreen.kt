@@ -13,6 +13,7 @@ import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.prereq.devices.p
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.ui.connectionList.ConnectionListItemViews
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -33,6 +34,7 @@ import kotlin.Unit
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class GetDevicesUseCaseDebugScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

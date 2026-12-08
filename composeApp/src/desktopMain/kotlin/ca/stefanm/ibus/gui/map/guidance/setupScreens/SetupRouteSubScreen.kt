@@ -45,13 +45,12 @@ import javax.inject.Inject
     screenName = "SetupRouteSubScreen",
     description = "Allows the user to setup a guidance session.",
     navigatesTo = [
-        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Select Start Location"),
-        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Select End Location"),
-        ScreenDoc.NavigateTo(PoiSelectorScreen::class, linkDescription = "Select Start Location"),
-        ScreenDoc.NavigateTo(PoiSelectorScreen::class, linkDescription = "Select End Location")
+        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Select Start / End on Map"),
+        ScreenDoc.NavigateTo(PoiSelectorScreen::class, linkDescription = "Select Start / End from POIs"),
+        ScreenDoc.NavigateTo(PlacesNearbyScreen::class, linkDescription = "Select from POI Search"),
     ]
 )
-@ScreenDoc.OpensSubScreen("openLocatonChooser")
+@ScreenDoc.OpensSubScreen("openLocationChooser")
 @GuidanceScreenDocPartition
 @ScreenDoc.AllowsGoBack
 @AutoDiscover
@@ -235,7 +234,7 @@ class SetupRouteSubScreen @Inject constructor(
     }
 
     @ScreenDoc.SubScreen(
-        " v",
+        "openLocationChooser",
         paneDescription = "Shows a `SelectOnMap` link to let the user pick a point."
     )
     fun openLocatonChooser(

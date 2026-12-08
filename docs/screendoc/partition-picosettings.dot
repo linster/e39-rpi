@@ -1,0 +1,31 @@
+// Partition: PicoSettings
+// Raspberry Pi Pico video switcher and hardware configuration screens
+digraph "partition-picosettings" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: PicoSettings", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    n_ca_stefanm_ibus_gui_generalSettings_pico_AlwaysTurnOnRpiOnStartupSettingsScreen [label="AlwaysTurnOnRpiOnStartupSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_AlwaysTurnScreenOnIbusActivitySettingsScreen [label="AlwaysTurnScreenOnIbusActivitySettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_AspectRatioSettingsScreen [label="AspectRatioSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_IBusLogLevelSettingsScreen [label="IBusLogLevelSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_IBusLogOutputEnabledSettingsScreen [label="IBusLogOutputEnabledSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen [label="PicoSettingsHomeScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PrintfLogLevelSettingsScreen [label="PrintfLogLevelSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_ScanProgramOnBootSettingsScreen [label="ScanProgramOnBootSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_SendBMBTEncodingPacketOnBootupSettingsScreen [label="SendBMBTEncodingPacketOnBootupSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_VideoEncodingSettingsScreen [label="VideoEncodingSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_VideoSourceOnBootSettingsScreen [label="VideoSourceOnBootSettingsScreen\n[↩ Back]"];
+
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_IBusLogOutputEnabledSettingsScreen [label="IBUS Log Output"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_AlwaysTurnOnRpiOnStartupSettingsScreen [label="Always turn on RPI"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_AlwaysTurnScreenOnIbusActivitySettingsScreen [label="Screen on IBUS activity"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_VideoSourceOnBootSettingsScreen [label="Video Source on Startup"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_IBusLogLevelSettingsScreen [label="IBUS Log Level"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_PrintfLogLevelSettingsScreen [label="Printf Log Level"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_ScanProgramOnBootSettingsScreen [label="Bootsplash"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_SendBMBTEncodingPacketOnBootupSettingsScreen [label="BMBT encoding packet"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_VideoEncodingSettingsScreen [label="Video Encoding"];
+    n_ca_stefanm_ibus_gui_generalSettings_pico_PicoSettingsHomeScreen -> n_ca_stefanm_ibus_gui_generalSettings_pico_AspectRatioSettingsScreen [label="Aspect Ratio"];
+}

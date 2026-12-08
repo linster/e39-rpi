@@ -1,0 +1,25 @@
+// Partition: POI
+// Points of Interest management screens
+digraph "partition-poi" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: POI", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    n_ca_stefanm_ibus_gui_map_poi_CreateOrEditPoiScreen [label="CreateOrEditPoiScreen\n[↩ Back]"];
+    subgraph cluster_n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen {
+        label="PoiManagerScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen [label="PoiManagerScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen__sub_viewPoi [label="viewPoi", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen -> n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen__sub_viewPoi;
+    }
+    n_ca_stefanm_ibus_gui_map_poi_PoiSelectorScreen [label="PoiSelectorScreen\n[↩ returns PoiSelectionResult: NothingSelected | PoiSelected]", fillcolor="#3a2d5c", color="#c4a8f0", peripheries=2];
+
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="MapScreen\n(other partition)", style="rounded,filled,dashed", fillcolor="#3a3a3a", color="#b0b0b0", fontcolor="#e8e8e8"];
+
+    n_ca_stefanm_ibus_gui_map_poi_CreateOrEditPoiScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="Pick location on map"];
+    n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen -> n_ca_stefanm_ibus_gui_map_poi_CreateOrEditPoiScreen [label="Create / Edit POI"];
+    n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen -> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen [label="View on map"];
+}

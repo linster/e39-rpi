@@ -1,0 +1,49 @@
+%% Partition: Debug
+%% Developer and HMI debug/test screens
+%% Mode: badges only (default)
+flowchart LR
+    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px
+    classDef resultScreen fill:#3a2d5c,stroke:#c4a8f0,color:#ffffff,stroke-width:2px
+    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px
+    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
+    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
+
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_debug_screens_FilePaneDebugScreen["FilePaneDebugScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiKeyboard["DebugHmiKeyboard<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiMenuTest["DebugHmiMenuTest<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiMenuTestOneColumn["DebugHmiMenuTestOneColumn<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiMenuTestTwoColumn["DebugHmiMenuTestTwoColumn<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiRoot["DebugHmiRoot<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_OptionPromptTest[["OptionPromptTest<br/>[↩ returns Boolean]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_SmoothGridScrollTest["SmoothGridScrollTest<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_SmoothScrollTest["SmoothScrollTest<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_SmoothScrollToolbarTest["SmoothScrollToolbarTest<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_menu_ComposeDebugMenu["ComposeDebugMenu"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_FilterConnectionsListForDevicesUseCaseDebugScreen["FilterConnectionsListForDevicesUseCaseDebugScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_GetActiveConnectionsUseCaseDebugScreen["GetActiveConnectionsUseCaseDebugScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_GetConnectionListUseCaseDebugScreen["GetConnectionListUseCaseDebugScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_GetConnectionsForApsUseCaseDebugScreen["GetConnectionsForApsUseCaseDebugScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_GetConnectionsUseCaseDebugScreen["GetConnectionsUseCaseDebugScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_GetDevicesUseCaseDebugScreen["GetDevicesUseCaseDebugScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_DummyConnectionListScreen["DummyConnectionListScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad["NetworkManagerDebugLaunchpad<br/>[↩ Back]"]:::screen
+
+    n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu["BluetoothPairingMenu<br/><i>(other partition)</i>"]:::external
+
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiMenuTest -->|"Two Column"| n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiMenuTestTwoColumn
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiMenuTest -->|"Keyboard Input Test"| n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiKeyboard
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiMenuTest -->|"Options Prompt Test"| n_ca_stefanm_ibus_gui_debug_hmiScreens_OptionPromptTest
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiMenuTestTwoColumn -->|"One Column"| n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiMenuTestOneColumn
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiRoot -->|"DebugHmiMenuTests"| n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiMenuTest
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiRoot -->|"Smooth Scroll test"| n_ca_stefanm_ibus_gui_debug_hmiScreens_SmoothScrollTest
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiRoot -->|"Smooth Grid Scroll test"| n_ca_stefanm_ibus_gui_debug_hmiScreens_SmoothGridScrollTest
+    n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiRoot -->|"Smooth Scroll Toolbar test"| n_ca_stefanm_ibus_gui_debug_hmiScreens_SmoothScrollToolbarTest
+    n_ca_stefanm_ibus_gui_menu_ComposeDebugMenu -->|"Go to bt"| n_ca_stefanm_ibus_gui_bluetoothPairing_BluetoothPairingMenu
+    n_ca_stefanm_ibus_gui_menu_ComposeDebugMenu -->|"Debug 2 with passed in listener"| n_ca_stefanm_ibus_gui_debug_hmiScreens_DebugHmiRoot
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad -->|"Active Connections"| n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_GetActiveConnectionsUseCaseDebugScreen
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad -->|"Connections"| n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_GetConnectionsUseCaseDebugScreen
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad -->|"Devices"| n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_GetDevicesUseCaseDebugScreen
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad -->|"Connections for APs"| n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_GetConnectionsForApsUseCaseDebugScreen
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad -->|"Filtered Connections"| n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_FilterConnectionsListForDevicesUseCaseDebugScreen
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad -->|"Connection List"| n_ca_stefanm_ibus_gui_networkSetup_activateConnection_screens_debug_GetConnectionListUseCaseDebugScreen
+    n_ca_stefanm_ibus_gui_networkSetup_debug_ui_NetworkManagerDebugLaunchpad -->|"Dummy Connection List"| n_ca_stefanm_ibus_gui_networkSetup_debug_ui_DummyConnectionListScreen

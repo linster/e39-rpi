@@ -11,6 +11,7 @@ import ca.stefanm.e39.proto.ConfigProtoKt
 import ca.stefanm.e39.proto.ConfigProtoOuterClass.ConfigProto
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.PicoSettingsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.MenuWindow
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -54,9 +55,22 @@ import javax.inject.Inject
 
 @ScreenDoc(
     screenName = "PicoSettingsHomeScreen",
-    description = "The root screen for other screens that configure the Pi Pico's config block"
+    description = "The root screen for other screens that configure the Pi Pico's config block",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(IBusLogOutputEnabledSettingsScreen::class, linkDescription = "IBUS Log Output"),
+        ScreenDoc.NavigateTo(AlwaysTurnOnRpiOnStartupSettingsScreen::class, linkDescription = "Always turn on RPI"),
+        ScreenDoc.NavigateTo(AlwaysTurnScreenOnIbusActivitySettingsScreen::class, linkDescription = "Screen on IBUS activity"),
+        ScreenDoc.NavigateTo(VideoSourceOnBootSettingsScreen::class, linkDescription = "Video Source on Startup"),
+        ScreenDoc.NavigateTo(IBusLogLevelSettingsScreen::class, linkDescription = "IBUS Log Level"),
+        ScreenDoc.NavigateTo(PrintfLogLevelSettingsScreen::class, linkDescription = "Printf Log Level"),
+        ScreenDoc.NavigateTo(ScanProgramOnBootSettingsScreen::class, linkDescription = "Bootsplash"),
+        ScreenDoc.NavigateTo(SendBMBTEncodingPacketOnBootupSettingsScreen::class, linkDescription = "BMBT encoding packet"),
+        ScreenDoc.NavigateTo(VideoEncodingSettingsScreen::class, linkDescription = "Video Encoding"),
+        ScreenDoc.NavigateTo(AspectRatioSettingsScreen::class, linkDescription = "Aspect Ratio"),
+    ]
 )
 @ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class PicoSettingsHomeScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -449,6 +463,12 @@ class ConfigProtoInstanceManager @Inject constructor(
  *   If enabled, always turn on the Pi4 power supply when PICO starts up.
  *   bool alwaysTurnOnRpiOnStatup = 5;
  */
+@ScreenDoc(
+    screenName = "AlwaysTurnOnRpiOnStartupSettingsScreen",
+    description = "Configures whether the Pico always powers on the Raspberry Pi on startup"
+)
+@ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class AlwaysTurnOnRpiOnStartupSettingsScreen @Inject constructor(
     override val manager : ConfigProtoInstanceManager
@@ -466,6 +486,12 @@ class AlwaysTurnOnRpiOnStartupSettingsScreen @Inject constructor(
  *   //If enabled, send a packet to turn on BMBT screen
  *   bool alwaysTurnOnScreenOnIbusActivity = 6;
  */
+@ScreenDoc(
+    screenName = "AlwaysTurnScreenOnIbusActivitySettingsScreen",
+    description = "Configures whether the Pico turns on the BMBT screen whenever IBUS activity occurs"
+)
+@ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class AlwaysTurnScreenOnIbusActivitySettingsScreen @Inject constructor(
     override val manager : ConfigProtoInstanceManager
@@ -486,6 +512,12 @@ class AlwaysTurnScreenOnIbusActivitySettingsScreen @Inject constructor(
  *             //for the USB UART, and print them to another UART as well.
  *   bool isIbusLogOutputEnabled = 2;
  */
+@ScreenDoc(
+    screenName = "IBusLogOutputEnabledSettingsScreen",
+    description = "Configures whether the Pico forwards its log messages to the Pi over IBUS"
+)
+@ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class IBusLogOutputEnabledSettingsScreen @Inject constructor(
     override val manager : ConfigProtoInstanceManager
@@ -499,6 +531,12 @@ class IBusLogOutputEnabledSettingsScreen @Inject constructor(
         IBusLogOutputEnabledSettingsScreen::class.java
 }
 
+@ScreenDoc(
+    screenName = "VideoSourceOnBootSettingsScreen",
+    description = "Selects the default video source (BMW or Pi) the Pico outputs on startup"
+)
+@ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class VideoSourceOnBootSettingsScreen @Inject constructor(
     override val manager : ConfigProtoInstanceManager
@@ -515,6 +553,12 @@ class VideoSourceOnBootSettingsScreen @Inject constructor(
 /**
  *   LoggingLevels enabledMaxLogLevelForIbusLog = 3;
  */
+@ScreenDoc(
+    screenName = "IBusLogLevelSettingsScreen",
+    description = "Sets the maximum verbosity level for Pico logs sent over IBUS"
+)
+@ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class IBusLogLevelSettingsScreen @Inject constructor(
     override val manager : ConfigProtoInstanceManager
@@ -532,6 +576,12 @@ class IBusLogLevelSettingsScreen @Inject constructor(
 /**
  *   LoggingLevels enabledMaxLogLevelForPrintfLog = 4;
  */
+@ScreenDoc(
+    screenName = "PrintfLogLevelSettingsScreen",
+    description = "Sets the maximum verbosity level for Pico logs printed to UART"
+)
+@ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class PrintfLogLevelSettingsScreen @Inject constructor(
     override val manager : ConfigProtoInstanceManager
@@ -549,6 +599,12 @@ class PrintfLogLevelSettingsScreen @Inject constructor(
 /**
  *   ScanProgram scanProgramOnBoot = 7;
  */
+@ScreenDoc(
+    screenName = "ScanProgramOnBootSettingsScreen",
+    description = "Selects the bootsplash scan program drawn by the Pico on startup"
+)
+@ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class ScanProgramOnBootSettingsScreen @Inject constructor(
     override val manager : ConfigProtoInstanceManager
@@ -567,6 +623,12 @@ class ScanProgramOnBootSettingsScreen @Inject constructor(
  *   //    https://github.com/piersholt/wilhelm-docs/blob/master/bmbt/4f.md
  *   bool sendBMBTEncodingPacketOnBootup = 9;
  */
+@ScreenDoc(
+    screenName = "SendBMBTEncodingPacketOnBootupSettingsScreen",
+    description = "Configures whether the Pico sends the BMBT video encoding/aspect-ratio packet on bootup"
+)
+@ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class SendBMBTEncodingPacketOnBootupSettingsScreen @Inject constructor(
     override val manager : ConfigProtoInstanceManager
@@ -584,6 +646,12 @@ class SendBMBTEncodingPacketOnBootupSettingsScreen @Inject constructor(
 /**
  *   VideoEncoding videoEncoding = 10;
  */
+@ScreenDoc(
+    screenName = "VideoEncodingSettingsScreen",
+    description = "Selects NTSC or PAL video encoding sent by the Pico to the BMBT"
+)
+@ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class VideoEncodingSettingsScreen @Inject constructor(
     override val manager : ConfigProtoInstanceManager
@@ -600,6 +668,12 @@ class VideoEncodingSettingsScreen @Inject constructor(
 /**
  *   AspectRatio aspectRatio = 11;
  */
+@ScreenDoc(
+    screenName = "AspectRatioSettingsScreen",
+    description = "Selects 4:3 or 16:9 aspect ratio sent by the Pico to the BMBT"
+)
+@ScreenDoc.AllowsGoBack
+@PicoSettingsScreenDocPartition
 @AutoDiscover
 class AspectRatioSettingsScreen @Inject constructor(
     override val manager : ConfigProtoInstanceManager

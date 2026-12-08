@@ -40,6 +40,7 @@ import javax.inject.Inject
     ]
 )
 
+@ScreenDoc.AllowsGoBack
 @GuidanceScreenDocPartition
 @AutoDiscover
 class RouteTerminatedSubScreen @Inject constructor(

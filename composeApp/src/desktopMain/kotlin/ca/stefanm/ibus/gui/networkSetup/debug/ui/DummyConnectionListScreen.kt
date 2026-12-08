@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.ui.connectionList.ConnectionListItemViews
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -28,6 +29,7 @@ import javax.inject.Named
     description = "A dummy debug screen to show a fake list of connections"
 )
 @ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class DummyConnectionListScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

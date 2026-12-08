@@ -1,7 +1,9 @@
 package ca.stefanm.ibus.gui.debug.hmiScreens
 
 import androidx.compose.foundation.background
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +34,17 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.*
 import javax.inject.Inject
 
+@ScreenDoc(
+    screenName = "DebugHmiMenuTest",
+    description = "Debug menu linking to two-column menu, keyboard input, and option prompt test screens",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(DebugHmiMenuTestTwoColumn::class, linkDescription = "Two Column"),
+        ScreenDoc.NavigateTo(DebugHmiKeyboard::class, linkDescription = "Keyboard Input Test"),
+        ScreenDoc.NavigateTo(OptionPromptTest::class, linkDescription = "Options Prompt Test"),
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class DebugHmiMenuTest @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser
@@ -70,6 +83,15 @@ class DebugHmiMenuTest @Inject constructor(
     }
 }
 
+@ScreenDoc(
+    screenName = "DebugHmiMenuTestTwoColumn",
+    description = "Two-column menu and modal popup widget test screen",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(DebugHmiMenuTestOneColumn::class, linkDescription = "One Column")
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class DebugHmiMenuTestTwoColumn @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -180,6 +202,13 @@ class DebugHmiMenuTestTwoColumn @Inject constructor(
     }
 }
 
+@ScreenDoc(
+    screenName = "DebugHmiMenuTestOneColumn",
+    description = "One-column half-screen menu and notification/modal test screen",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class DebugHmiMenuTestOneColumn @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -261,6 +290,13 @@ class DebugHmiMenuTestOneColumn @Inject constructor(
     }
 }
 
+@ScreenDoc(
+    screenName = "OptionPromptTest",
+    description = "Debug test screen exercising FullScreenPrompts.OptionPrompt with a Boolean result",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@DebugScreenDocPartition
 @AutoDiscover
 class OptionPromptTest @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser

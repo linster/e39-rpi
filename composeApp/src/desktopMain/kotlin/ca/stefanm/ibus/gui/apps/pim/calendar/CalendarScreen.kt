@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarView
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.CalendarScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -24,14 +25,18 @@ import javax.inject.Inject
 
 @ScreenDoc(
     screenName = "CalendarScreen",
-    description = "The main menu for the matrix chat client settings",
+    description = "Main menu for the Calendar and Todo PIM app",
     navigatesTo = [
-        ScreenDoc.NavigateTo(
-            MonthScreen::class,
-        )
+        ScreenDoc.NavigateTo(MonthScreen::class, linkDescription = "Month view"),
+        ScreenDoc.NavigateTo(WeekScreen::class, linkDescription = "1 / 3 / 5 Day view"),
+        ScreenDoc.NavigateTo(TodoListScreen::class, linkDescription = "Todo list"),
+        ScreenDoc.NavigateTo(CalendarEventEditScreen::class, linkDescription = "New Event"),
+        ScreenDoc.NavigateTo(CalendarSetupRootScreen::class, linkDescription = "Calendar Setup"),
     ]
 )
 @ScreenDoc.AllowsGoBack
+@ScreenDoc.AllowsGoRoot
+@CalendarScreenDocPartition
 @AutoDiscover
 class CalendarScreen @Inject constructor(
     private val logger: Logger,

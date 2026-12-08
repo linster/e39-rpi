@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.MailScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -40,6 +41,7 @@ import javax.inject.Inject
     ]
 )
 @ScreenDoc.AllowsGoBack
+@MailScreenDocPartition
 @AutoDiscover
 class MailScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

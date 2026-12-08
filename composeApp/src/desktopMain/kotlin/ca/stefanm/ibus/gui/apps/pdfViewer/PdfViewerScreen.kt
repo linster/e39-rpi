@@ -52,8 +52,10 @@ import ca.stefanm.ibus.gui.apps.pdfViewer.impl.LoaderUtils
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.PdfPageSelectorScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.ReaderUiState
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.SearchState
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -89,6 +91,16 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Named
 
+@ScreenDoc(
+    screenName = "PdfViewerScreen",
+    description = "Renders PDF documents with pan/zoom, full-text search, and page navigation",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "Open PDF file"),
+        ScreenDoc.NavigateTo(PdfPageSelectorScreen::class, linkDescription = "Jump to page"),
+    ]
+)
+@ScreenDoc.AllowsGoRoot
+@AppsScreenDocPartition
 class PdfViewerScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)
     private val knobListenerServiceMain: KnobListenerService,

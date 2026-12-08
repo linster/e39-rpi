@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.NetworkScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -41,6 +42,7 @@ import javax.inject.Named
             "set to connect automatically, have their wifi password changed, or be deleted."
 )
 @ScreenDoc.AllowsGoBack
+@NetworkScreenDocPartition
 @AutoDiscover
 class EditConnectionScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

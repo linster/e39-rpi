@@ -3,7 +3,9 @@ package ca.stefanm.ibus.gui.chat.screens.chat.roomScreen
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -15,6 +17,13 @@ import javax.inject.Inject
 
 
 // Load a picture full-screen from a random source for bigger viewing
+@ScreenDoc(
+    screenName = "PictureViewerScreen",
+    description = "Displays a full-screen picture loaded from a file (e.g. a room upload)",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class PictureViewerScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser

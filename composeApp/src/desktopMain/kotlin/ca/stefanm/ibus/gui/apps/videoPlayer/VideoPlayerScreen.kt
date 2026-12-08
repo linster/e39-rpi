@@ -25,7 +25,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.volume.VolumePaneService
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -71,6 +73,14 @@ import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 import kotlin.time.toDuration
 
+@ScreenDoc(
+    screenName = "VideoPlayerScreen",
+    description = "Full-screen video player with knob seek, volume overlay, and playback controls",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@ScreenDoc.AllowsGoRoot
+@AppsScreenDocPartition
 @AutoDiscover
 class VideoPlayerScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

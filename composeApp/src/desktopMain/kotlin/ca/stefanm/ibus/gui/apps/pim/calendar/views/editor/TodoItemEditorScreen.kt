@@ -15,6 +15,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.CalendarScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -63,6 +64,7 @@ import kotlin.time.Clock
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@CalendarScreenDocPartition
 @AutoDiscover
 class TodoItemEditorScreen @Inject constructor(
     private val logger: Logger,

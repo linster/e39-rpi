@@ -11,7 +11,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.car.desktop.gui.slideshow.SlideshowService
 import ca.stefanm.ibus.car.platform.ConfigurablePlatform
 import ca.stefanm.ibus.car.platform.PlatformService
@@ -57,6 +59,17 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+@ScreenDoc(
+    screenName = "SlideShowAppHomeScreen",
+    description = "Configures and launches a photo/video slideshow from a selected folder",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "Pick slideshow folder"),
+        ScreenDoc.NavigateTo(ImageViewerScreen::class, linkDescription = "Show image slide"),
+        ScreenDoc.NavigateTo(VideoPlayerScreen::class, linkDescription = "Play video slide"),
+    ]
+)
+@ScreenDoc.AllowsGoRoot
+@AppsScreenDocPartition
 @AutoDiscover
 class SlideShowAppHomeScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

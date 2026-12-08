@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -15,6 +17,14 @@ import net.folivo.trixnity.core.model.RoomId
 import javax.inject.Inject
 
 //List all the uploads for a room (list of small pictures)
+@ScreenDoc(
+    screenName = "RoomUploadsList",
+    description = "Lists uploaded media/pictures for a Matrix room (WIP)",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(PictureViewerScreen::class, linkDescription = "View picture (TODO)")
+    ]
+)
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class RoomUploadsList @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser

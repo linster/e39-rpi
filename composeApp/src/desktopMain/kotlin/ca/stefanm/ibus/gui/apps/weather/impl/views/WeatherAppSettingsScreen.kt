@@ -3,6 +3,7 @@ package ca.stefanm.ibus.gui.apps.weather.impl.views
 import androidx.compose.runtime.Composable
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -17,8 +18,13 @@ import javax.inject.Named
 
 @ScreenDoc(
     screenName = "WeatherAppSettingsScreen",
-    description = "Settings for the weather app"
+    description = "Settings for the weather app",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(MultiCityListEditorScreen::class, linkDescription = "Re-order Multi-City List")
+    ]
 )
+@ScreenDoc.AllowsGoBack
+@AppsScreenDocPartition
 @AutoDiscover
 class WeatherAppSettingsScreen @Inject constructor() : NavigationNode<Nothing> {
 

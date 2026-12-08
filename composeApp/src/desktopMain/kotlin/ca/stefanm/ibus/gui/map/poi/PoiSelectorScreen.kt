@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import ca.stefanm.ibus.gui.docs.GuidanceScreenDocPartition
+import ca.stefanm.ibus.gui.docs.PoiScreenDocPartition
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.bluetoothPairing.ui.CurrentDeviceChooser
@@ -28,6 +29,7 @@ import javax.inject.Inject
     ScreenDoc.AllowsGoBack.Description("No location selected")
 ])
 @GuidanceScreenDocPartition
+@PoiScreenDocPartition
 @AutoDiscover
 class PoiSelectorScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

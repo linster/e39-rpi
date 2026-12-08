@@ -12,6 +12,7 @@ import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.gui.chat.screens.chat.CreateRoomScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -31,9 +32,14 @@ import javax.inject.Inject
     screenName = "ChatSetupMenuRoot",
     description = "The main menu for the matrix chat client settings",
     navigatesTo = [
+        ScreenDoc.NavigateTo(LoginScreen::class, linkDescription = "Login"),
+        ScreenDoc.NavigateTo(NotificationPreferencesScreen::class, linkDescription = "Notifications"),
+        ScreenDoc.NavigateTo(VerificationSetupScreen::class, linkDescription = "Verification"),
     ]
 )
 @ScreenDoc.AllowsGoBack
+@ScreenDoc.OpensSubScreen("serviceControl")
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class ChatSetupMenuRoot @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -68,6 +74,10 @@ class ChatSetupMenuRoot @Inject constructor(
     }
 
 
+    @ScreenDoc.SubScreen(
+        screenName = "serviceControl",
+        paneDescription = "Side pane to start/stop MatrixService, logout, or clear local DB/media caches"
+    )
     private fun showServiceSidePane() {
         // Open a side-pane to start/stop
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {

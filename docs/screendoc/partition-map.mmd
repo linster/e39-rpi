@@ -1,0 +1,55 @@
+%% Partition: Map
+%% Map, Places, and Map Settings screens
+%% Mode: badges only (default)
+flowchart LR
+    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px
+    classDef resultScreen fill:#3a2d5c,stroke:#c4a8f0,color:#ffffff,stroke-width:2px
+    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px
+    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
+    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
+
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
+    subgraph n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen_group["MapScreen"]
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen[["MapScreen<br/>[↩ returns MapScreenResult: PointSelectedResult] [⌂ Root]"]]:::resultScreen
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_modifyViewMenu(["modifyViewMenu<br/>[× Close parent]"]):::subScreen
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_guidanceMenu(["guidanceMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_poiOverlayMenu(["poiOverlayMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_selectablePoiSideMenu(["selectablePoiSideMenu"]):::subScreen
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen --> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_modifyViewMenu
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen --> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_guidanceMenu
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen --> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_poiOverlayMenu
+        n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen --> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen__sub_selectablePoiSideMenu
+    end
+    subgraph n_ca_stefanm_ibus_gui_map_places_PlacesListScreen_group["PlacesListScreen"]
+        n_ca_stefanm_ibus_gui_map_places_PlacesListScreen["PlacesListScreen<br/>[↩ Back]"]:::screen
+        n_ca_stefanm_ibus_gui_map_places_PlacesListScreen__sub_placePane(["placePane"]):::subScreen
+        n_ca_stefanm_ibus_gui_map_places_PlacesListScreen --> n_ca_stefanm_ibus_gui_map_places_PlacesListScreen__sub_placePane
+    end
+    n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen["PlacesNearbyScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_map_settings_GpsSettingsScreen["GpsSettingsScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_map_settings_GuidanceInstructionSettingsScreen["GuidanceInstructionSettingsScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_map_settings_MapCenterSettingsScreen["MapCenterSettingsScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_map_settings_MapFollowGpsSettingsScreen["MapFollowGpsSettingsScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen["MapSettingsMainScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_map_settings_MapTileDownloaderScreen["MapTileDownloaderScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_map_settings_MapTileSourceScreen["MapTileSourceScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_map_settings_MapsBackendSettingsScreen["MapsBackendSettingsScreen<br/>[↩ Back]"]:::screen
+
+    n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen["GuidanceSetupScreen<br/><i>(other partition)</i>"]:::external
+    n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen["PoiManagerScreen<br/><i>(other partition)</i>"]:::external
+
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"GPS-Navigation"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -->|"Guidance Setup"| n_ca_stefanm_ibus_gui_map_guidance_setupScreens_GuidanceSetupScreen
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -->|"Manage POIs"| n_ca_stefanm_ibus_gui_map_poi_PoiManagerScreen
+    n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen -->|"Places Nearby"| n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen
+    n_ca_stefanm_ibus_gui_map_places_PlacesListScreen --> n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
+    n_ca_stefanm_ibus_gui_map_places_PlacesNearbyScreen --> n_ca_stefanm_ibus_gui_map_places_PlacesListScreen
+    n_ca_stefanm_ibus_gui_map_settings_MapCenterSettingsScreen -->|"Pick Default Center..."| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -->|"Map Tile Source"| n_ca_stefanm_ibus_gui_map_settings_MapTileSourceScreen
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -->|"Download Map Tiles"| n_ca_stefanm_ibus_gui_map_settings_MapTileDownloaderScreen
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -->|"Set Default Center"| n_ca_stefanm_ibus_gui_map_settings_MapCenterSettingsScreen
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -->|"Follow GPS"| n_ca_stefanm_ibus_gui_map_settings_MapFollowGpsSettingsScreen
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -->|"GPS"| n_ca_stefanm_ibus_gui_map_settings_GpsSettingsScreen
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -->|"Maps Backend"| n_ca_stefanm_ibus_gui_map_settings_MapsBackendSettingsScreen
+    n_ca_stefanm_ibus_gui_map_settings_MapSettingsMainScreen -->|"Guidance Instructions"| n_ca_stefanm_ibus_gui_map_settings_GuidanceInstructionSettingsScreen
+    n_ca_stefanm_ibus_gui_map_settings_MapTileDownloaderScreen -->|"Pick download center"| n_ca_stefanm_ibus_gui_map_mapScreen_MapScreen

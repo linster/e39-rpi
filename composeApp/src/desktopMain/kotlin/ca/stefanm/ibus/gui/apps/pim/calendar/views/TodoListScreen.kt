@@ -12,6 +12,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.CalendarScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -53,9 +54,12 @@ import kotlin.time.Clock
 @ScreenDoc(
     screenName = "TodoListScreen",
     description = "Todo list view",
-    navigatesTo = []
+    navigatesTo = [
+        ScreenDoc.NavigateTo(TodoItemEditorScreen::class, linkDescription = "Create / edit to-do")
+    ]
 )
 @ScreenDoc.AllowsGoBack
+@CalendarScreenDocPartition
 @AutoDiscover
 class TodoListScreen @Inject constructor(
     private val logger: Logger,

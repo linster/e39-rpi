@@ -21,6 +21,7 @@ import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicSeekBar
 import ca.stefanm.ibus.gui.apps.music.views.formatMusicDuration
 import ca.stefanm.ibus.gui.apps.music.views.seekSliderProgression
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.gui.docs.MusicScreenDocPartition
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -49,6 +50,7 @@ import javax.inject.Inject
 )
 @ScreenDoc.AllowsGoBack
 @MusicScreenDocPartition
+@AppsScreenDocPartition
 @AutoDiscover
 class NowPlayingMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

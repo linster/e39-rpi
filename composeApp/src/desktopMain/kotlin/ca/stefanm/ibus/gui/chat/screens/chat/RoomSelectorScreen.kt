@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.chat.screens.ChatAppHomeScreen
 import ca.stefanm.ibus.gui.chat.screens.setup.ChatSetupMenuRoot
 import ca.stefanm.ibus.gui.map.poi.PoiSelectorScreen.PoiSelectionResult
@@ -32,10 +33,14 @@ import javax.inject.Inject
 @ScreenDoc(
     screenName = "RoomSelectorScreen",
     description = "List all the rooms on the server and allow the user to select one.",
-    navigatesTo = []
+    navigatesTo = [
+        ScreenDoc.NavigateTo(RoomInfoScreen::class, linkDescription = "More info...")
+    ]
 )
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
+@ScreenDoc.OpensSubScreen("roomSelectionMenu")
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class RoomSelectorScreen @Inject constructor(
     private val logger : Logger,
@@ -116,6 +121,10 @@ class RoomSelectorScreen @Inject constructor(
     }
 
 
+    @ScreenDoc.SubScreen(
+        screenName = "roomSelectionMenu",
+        paneDescription = "Side pane with room summary: Select Room, More info..., or Go Back"
+    )
     fun showSelectionMenu(displayedRoom: DisplayedRoom) {
         // Select, Go back, More Info
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {

@@ -9,6 +9,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -30,6 +31,7 @@ import javax.inject.Provider
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class CreateRoomScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

@@ -6,6 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MapScreenDocPartition
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.configuration.E39Config.GuidanceConfig.SidePanelInstructionEnablementState
@@ -26,6 +27,7 @@ import javax.inject.Inject
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@MapScreenDocPartition
 @AutoDiscover
 class GuidanceInstructionSettingsScreen @Inject constructor(
     private val configurationStorage: ConfigurationStorage,

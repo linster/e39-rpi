@@ -9,7 +9,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MapScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreenResult
@@ -34,6 +36,15 @@ import kotlinx.coroutines.launch
 import org.apache.commons.io.FileUtils.byteCountToDisplaySize
 import javax.inject.Inject
 
+@ScreenDoc(
+    screenName = "MapTileDownloaderScreen",
+    description = "Downloads offline map tiles for a chosen center point, radius, and zoom level",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Pick download center")
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@MapScreenDocPartition
 @ApplicationScope
 @AutoDiscover
 class MapTileDownloaderScreen @Inject constructor(

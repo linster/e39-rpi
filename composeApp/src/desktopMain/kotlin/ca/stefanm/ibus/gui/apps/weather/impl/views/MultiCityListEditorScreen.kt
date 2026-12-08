@@ -14,6 +14,7 @@ import androidx.compose.ui.util.fastFilterNotNull
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.MultiCityListRepo
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -34,6 +35,7 @@ import javax.inject.Inject
     description = "Weather app settings screen "
 )
 @ScreenDoc.AllowsGoBack
+@AppsScreenDocPartition
 @AutoDiscover
 class MultiCityListEditorScreen @Inject constructor(
     private val logger: Logger,

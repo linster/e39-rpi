@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.chat.screens.ChatAppHomeScreen
@@ -47,12 +48,12 @@ import org.jetbrains.compose.resources.painterResource
     screenName = "LoginScreen",
     description = "Prompt the user for a server url, username, password. Skip through this screen if logged in",
     navigatesTo = [
-        ScreenDoc.NavigateTo(ChatAppHomeScreen::class),
-        ScreenDoc.NavigateTo(ChatSetupMenuRoot::class)
+        ScreenDoc.NavigateTo(ChatSetupMenuRoot::class, linkDescription = "Login failed -> Matrix Settings")
     ]
 )
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class LoginScreen @Inject constructor(
     private val logger: Logger,

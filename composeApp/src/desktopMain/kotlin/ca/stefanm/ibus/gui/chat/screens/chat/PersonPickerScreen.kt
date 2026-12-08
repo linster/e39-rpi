@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -26,6 +27,7 @@ import javax.inject.Inject
     description = "Let the user pick a person for use in Creating a Chat or adding to a room"
 )
 @ScreenDoc.AllowsGoBack
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class PersonPickerScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

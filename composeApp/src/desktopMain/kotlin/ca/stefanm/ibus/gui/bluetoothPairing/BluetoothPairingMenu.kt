@@ -7,7 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.BluetoothScreenDocPartition
 import ca.stefanm.ibus.gui.bluetoothPairing.ui.*
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -19,6 +21,14 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.shareIn
 import javax.inject.Inject
 
+@ScreenDoc(
+    screenName = "BluetoothPairingMenu",
+    description = "Entrypoint screen for the Bluetooth pairing state machine; immediately opens BtEmptyMenu",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(BtEmptyMenu::class, linkDescription = "Initial load")
+    ]
+)
+@BluetoothScreenDocPartition
 @AutoDiscover
 class BluetoothPairingMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser

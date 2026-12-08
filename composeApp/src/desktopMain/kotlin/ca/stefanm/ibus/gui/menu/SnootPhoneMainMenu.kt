@@ -7,6 +7,7 @@ import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MainMenusScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.gallery.SlideShowAppHomeScreen
@@ -31,10 +32,22 @@ import javax.inject.Named
     screenName = "SnootPhoneMainMenu",
     description = "A main menu that is meant for 'app' usage, not strictly in the BMW",
     navigatesTo = [
-        ScreenDoc.NavigateTo(NowPlayingMenu::class),
-        ScreenDoc.NavigateTo(MusicPlayerScreen::class),
+        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "GPS-Navigation"),
+        ScreenDoc.NavigateTo(ChatAppHomeScreen::class, linkDescription = "Matrix Chat"),
+        ScreenDoc.NavigateTo(CalendarScreen::class, linkDescription = "Calendar"),
+        ScreenDoc.NavigateTo(MailScreen::class, linkDescription = "Mail"),
+        ScreenDoc.NavigateTo(ContactsScreen::class, linkDescription = "Contacts"),
+        ScreenDoc.NavigateTo(NowPlayingMenu::class, linkDescription = "Now Playing"),
+        ScreenDoc.NavigateTo(MusicPlayerScreen::class, linkDescription = "Music Player"),
+        ScreenDoc.NavigateTo(PdfViewerScreen::class, linkDescription = "PDF Viewer"),
+        ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "File Manager"),
+        ScreenDoc.NavigateTo(VideoPlayerAppHomeScreen::class, linkDescription = "Video Player"),
+        ScreenDoc.NavigateTo(SlideShowAppHomeScreen::class, linkDescription = "Slideshow"),
+        ScreenDoc.NavigateTo(WeatherAppHomeScreen::class, linkDescription = "Weather"),
+        ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Settings"),
     ]
 )
+@MainMenusScreenDocPartition
 @AutoDiscover
 class SnootPhoneMainMenu @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

@@ -22,6 +22,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -52,6 +53,7 @@ import javax.inject.Named
     description = "A multi-up screen that allows users to select a page in a pdf to quickly scroll to"
 )
 @ScreenDoc.AllowsGoBack
+@AppsScreenDocPartition
 @AutoDiscover
 class PdfPageSelectorScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

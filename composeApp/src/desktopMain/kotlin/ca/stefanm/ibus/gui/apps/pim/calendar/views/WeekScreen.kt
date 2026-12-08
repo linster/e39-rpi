@@ -10,6 +10,7 @@ import ca.stefanm.ibus.gui.pim.calendar.views.editor.TodoItemEditorScreen
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.CalendarScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -43,9 +44,13 @@ import kotlin.uuid.ExperimentalUuidApi
 @ScreenDoc(
     screenName = "WeekScreen",
     description = "Week/agenda view",
-    navigatesTo = []
+    navigatesTo = [
+        ScreenDoc.NavigateTo(CalendarEventEditScreen::class, linkDescription = "Create / edit event"),
+        ScreenDoc.NavigateTo(TodoItemEditorScreen::class, linkDescription = "New to-do"),
+    ]
 )
 @ScreenDoc.AllowsGoBack
+@CalendarScreenDocPartition
 @AutoDiscover
 class WeekScreen @Inject constructor(
     private val logger: Logger,

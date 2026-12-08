@@ -9,8 +9,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.di.ApplicationScope
+import ca.stefanm.ibus.gui.docs.PoiScreenDocPartition
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreenResult
 import ca.stefanm.ibus.gui.menu.Notification
@@ -33,6 +35,15 @@ import javax.inject.Inject
 import ca.stefanm.ibus.resources.*
 
 
+@ScreenDoc(
+    screenName = "CreateOrEditPoiScreen",
+    description = "Creates a new Point of Interest or edits an existing POI's name, icon, and map location",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Pick location on map")
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@PoiScreenDocPartition
 @AutoDiscover
 @ApplicationScope
 class CreateOrEditPoiScreen @Inject constructor(

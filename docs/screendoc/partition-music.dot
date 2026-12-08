@@ -1,0 +1,45 @@
+// Partition: Music
+// MPD-backed Music Player, queue, library, settings, and Now Playing screens
+digraph "partition-music" {
+    rankdir=LR;
+    graph [fontname="Helvetica", fontsize=12, label="Partition: Music", labelloc=t];
+    node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#1f3b5c", color="#79b5dc", fontcolor="#ffffff"];
+    edge  [fontname="Helvetica", fontsize=9, color="#4a6b8a"];
+
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu [label="BMWMainMenu\n(root menu)", fillcolor="#2d5a27", color="#9be58a", penwidth=2.0];
+    subgraph cluster_n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen {
+        label="MusicLibraryScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen [label="MusicLibraryScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryTrackActions [label="libraryTrackActions", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryPlaylistActions [label="libraryPlaylistActions", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryTrackActions;
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen__sub_libraryPlaylistActions;
+    }
+    subgraph cluster_n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen {
+        label="MusicPlayerScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen [label="MusicPlayerScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen__sub_musicOptions [label="musicOptions", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen__sub_musicOptions;
+    }
+    subgraph cluster_n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen {
+        label="MusicQueueScreen";
+        style="rounded,dashed";
+        color="#79b5dc";
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen [label="MusicQueueScreen\n[↩ Back]"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen__sub_queueTrackActions [label="queueTrackActions", shape=ellipse, fillcolor="#2e3d52", color="#a0c4e2"];
+        n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen__sub_queueTrackActions;
+    }
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen [label="MusicSettingsScreen\n[↩ Back]"];
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu [label="NowPlayingMenu\n[↩ Back]"];
+
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_audio_NowPlayingMenu [label="Now Playing"];
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen [label="Music Player"];
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicQueueScreen;
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicLibraryScreen;
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen -> n_ca_stefanm_ibus_gui_apps_music_views_MusicSettingsScreen;
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu -> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen;
+}

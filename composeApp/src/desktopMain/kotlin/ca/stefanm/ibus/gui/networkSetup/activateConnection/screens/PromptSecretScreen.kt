@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.NetworkScreenDocPartition
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -31,6 +32,7 @@ fun NavigationNodeTraverser.promptForWifiSecret(params : PromptSecretScreen.Prom
     description = "Asks for the password of a wifi network before connecting to it."
 )
 @ScreenDoc.AllowsGoBack
+@NetworkScreenDocPartition
 @AutoDiscover
 class PromptSecretScreen @Inject constructor(
     private val modalMenuService: ModalMenuService,

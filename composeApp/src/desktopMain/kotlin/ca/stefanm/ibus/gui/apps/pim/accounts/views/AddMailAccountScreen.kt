@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.PimScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -46,6 +47,7 @@ import javax.inject.Inject
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@PimScreenDocPartition
 @AutoDiscover
 class AddMailAccountScreen @Inject constructor(
     private val logger: Logger,

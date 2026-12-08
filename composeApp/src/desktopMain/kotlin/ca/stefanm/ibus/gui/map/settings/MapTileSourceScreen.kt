@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.configuration.ConfigurationStorage
+import ca.stefanm.ibus.gui.docs.MapScreenDocPartition
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.configuration.E39Config.MapConfig.TileSource
 import ca.stefanm.ibus.gui.map.widget.tile.OSMTileServerInfo
@@ -30,6 +32,13 @@ import javax.inject.Inject
  * filling misses from OpenStreetMap). The backend's host is the one in Maps
  * Backend settings; its web port is E39Config.MapConfig.Backend.httpPort.
  */
+@ScreenDoc(
+    screenName = "MapTileSourceScreen",
+    description = "Selects whether map tiles are fetched directly from OpenStreetMap or the local maps backend cache",
+    navigatesTo = []
+)
+@ScreenDoc.AllowsGoBack
+@MapScreenDocPartition
 class MapTileSourceScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val configurationStorage: ConfigurationStorage,

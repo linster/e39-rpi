@@ -1,0 +1,53 @@
+%% Partition: Apps
+%% Media and utility apps (File Manager, Gallery, PDF Viewer, Video Player, Weather, Audio)
+%% Mode: badges only (default)
+flowchart LR
+    classDef screen fill:#1f3b5c,stroke:#79b5dc,color:#ffffff,stroke-width:1.5px
+    classDef resultScreen fill:#3a2d5c,stroke:#c4a8f0,color:#ffffff,stroke-width:2px
+    classDef rootScreen fill:#2d5a27,stroke:#9be58a,color:#ffffff,stroke-width:2.5px
+    classDef subScreen fill:#2e3d52,stroke:#a0c4e2,color:#eef6ff,stroke-dasharray:3 2
+    classDef external fill:#3a3a3a,stroke:#b0b0b0,color:#e8e8e8,stroke-dasharray:5 3
+
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu["BMWMainMenu<br/><i>(root menu)</i>"]:::rootScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen["FileManagerScreen<br/>[↩ Back] [⌂ Root]"]:::screen
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_FileManagerSettingsScreen["FileManagerSettingsScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_DeleteFileScreen["DeleteFileScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_MultiStepOperationProgressScreen["MultiStepOperationProgressScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_PermissionsModifierScreen["PermissionsModifierScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_RenameFileScreen["RenameFileScreen<br/>[↩ Back] [⌂ Root]"]:::screen
+    n_ca_stefanm_ibus_gui_apps_gallery_ImageViewerScreen["ImageViewerScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen["SlideShowAppHomeScreen<br/>[⌂ Root]"]:::screen
+    n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen["PdfViewerScreen<br/>[⌂ Root]"]:::screen
+    n_ca_stefanm_ibus_gui_apps_pdfViewer_impl_PdfPageSelectorScreen[["PdfPageSelectorScreen<br/>[↩ returns PageSelectorResult: NoSelection | PageSelected]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen["VideoPlayerAppHomeScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen[["VideoPlayerScreen<br/>[↩ returns VideoPlayerScreenResult: ClosedDueToParameterError | ClosedWithoutPlayback | PlaybackCompleted] [⌂ Root]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_apps_weather_WeatherAppHomeScreen["WeatherAppHomeScreen"]:::screen
+    n_ca_stefanm_ibus_gui_apps_weather_impl_views_MultiCityListEditorScreen[["MultiCityListEditorScreen<br/>[↩ returns MultiCityListEditorScreen.Result: InsertionRequested | NewOrderRequested | NoChangesRequested]"]]:::resultScreen
+    n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen["WeatherAppSettingsScreen<br/>[↩ Back]"]:::screen
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu["NowPlayingMenu<br/>[↩ Back]"]:::screen
+
+    n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen["MusicPlayerScreen<br/><i>(other partition)</i>"]:::external
+
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Now Playing"| n_ca_stefanm_ibus_gui_audio_NowPlayingMenu
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"PdfViewer"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"File manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
+    n_ca_stefanm_ibus_gui_menu_BMWMainMenu -->|"Video Player"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -->|"Delete"| n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_DeleteFileScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -->|"Rename"| n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_RenameFileScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -->|"Permissions"| n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_PermissionsModifierScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -->|"Copy / Move progress"| n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_MultiStepOperationProgressScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -->|"Open image"| n_ca_stefanm_ibus_gui_apps_gallery_ImageViewerScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -->|"Open PDF"| n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen -->|"Open video"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_FileManagerSettingsScreen -->|"Pick default folder"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_MultiStepOperationProgressScreen -->|"Return to File Manager"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
+    n_ca_stefanm_ibus_gui_apps_fileManager_impl_operation_RenameFileScreen -->|"After rename"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
+    n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -->|"Pick slideshow folder"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
+    n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -->|"Show image slide"| n_ca_stefanm_ibus_gui_apps_gallery_ImageViewerScreen
+    n_ca_stefanm_ibus_gui_apps_gallery_SlideShowAppHomeScreen -->|"Play video slide"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen
+    n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen -->|"Open PDF file"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
+    n_ca_stefanm_ibus_gui_apps_pdfViewer_PdfViewerScreen -->|"Jump to page"| n_ca_stefanm_ibus_gui_apps_pdfViewer_impl_PdfPageSelectorScreen
+    n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -->|"Open File Picker"| n_ca_stefanm_ibus_gui_apps_fileManager_FileManagerScreen
+    n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerAppHomeScreen -->|"Play selected video"| n_ca_stefanm_ibus_gui_apps_videoPlayer_VideoPlayerScreen
+    n_ca_stefanm_ibus_gui_apps_weather_impl_views_WeatherAppSettingsScreen -->|"Re-order Multi-City List"| n_ca_stefanm_ibus_gui_apps_weather_impl_views_MultiCityListEditorScreen
+    n_ca_stefanm_ibus_gui_audio_NowPlayingMenu --> n_ca_stefanm_ibus_gui_apps_music_views_MusicPlayerScreen

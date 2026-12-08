@@ -9,6 +9,7 @@ import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherAppSettingsScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.generalSettings.BrightnessCompensationScreen
 import ca.stefanm.ibus.gui.map.settings.MapSettingsMainScreen
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeSelectorScreen
@@ -33,22 +34,26 @@ import javax.inject.Named
     screenName = "SettingsRootMenu",
     description = "The Root menu for visible settings",
     navigatesTo = [
-        ScreenDoc.NavigateTo(BluetoothPairingMenu::class),
-        ScreenDoc.NavigateTo(AudioSettingsScreen::class),
-        ScreenDoc.NavigateTo(MusicSettingsScreen::class),
-        ScreenDoc.NavigateTo(MapSettingsMainScreen::class),
-        ScreenDoc.NavigateTo(CarPlatformConfigScreen::class),
-        ScreenDoc.NavigateTo(ThemeSelectorScreen::class),
-        ScreenDoc.NavigateTo(NetworkInfoScreen::class),
-        ScreenDoc.NavigateTo(BrightnessCompensationScreen::class),
-        ScreenDoc.NavigateTo(DisplayColorTestScreen::class),
-        ScreenDoc.NavigateTo(DateTimeScreen::class),
-        ScreenDoc.NavigateTo(AboutScreen::class),
-
+        ScreenDoc.NavigateTo(BluetoothPairingMenu::class, linkDescription = "Bluetooth"),
+        ScreenDoc.NavigateTo(AudioSettingsScreen::class, linkDescription = "Audio"),
+        ScreenDoc.NavigateTo(MusicSettingsScreen::class, linkDescription = "Music Settings"),
+        ScreenDoc.NavigateTo(MapSettingsMainScreen::class, linkDescription = "Map Settings"),
+        ScreenDoc.NavigateTo(CarPlatformConfigScreen::class, linkDescription = "Car Platform Config"),
+        ScreenDoc.NavigateTo(ThemeSelectorScreen::class, linkDescription = "Theme"),
+        ScreenDoc.NavigateTo(NetworkInfoScreen::class, linkDescription = "Network Info"),
+        ScreenDoc.NavigateTo(BrightnessCompensationScreen::class, linkDescription = "Brightness"),
+        ScreenDoc.NavigateTo(DisplayColorTestScreen::class, linkDescription = "Display Color Test"),
+        ScreenDoc.NavigateTo(GriffinPowermateConfigScreen::class, linkDescription = "Griffin Powermate Sensitivity"),
+        ScreenDoc.NavigateTo(FileManagerSettingsScreen::class, linkDescription = "File Manager Settings"),
+        ScreenDoc.NavigateTo(WeatherAppSettingsScreen::class, linkDescription = "Weather App Settings"),
+        ScreenDoc.NavigateTo(DateTimeScreen::class, linkDescription = "Date & Time"),
+        ScreenDoc.NavigateTo(TimeZoneScreen::class, linkDescription = "Time Zone"),
+        ScreenDoc.NavigateTo(AboutScreen::class, linkDescription = "About"),
     ]
 )
+@ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
-
+@SettingsScreenDocPartition
 @AutoDiscover
 class SettingsRootMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

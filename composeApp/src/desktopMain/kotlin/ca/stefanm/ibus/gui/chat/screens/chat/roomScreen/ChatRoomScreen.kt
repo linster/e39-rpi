@@ -18,6 +18,7 @@ import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.TextMessageView
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.ChatMessage
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageAuthor
@@ -60,11 +61,14 @@ import javax.inject.Inject
     screenName = "ChatRoomScreen",
     description = "Show the chat log for a room",
     navigatesTo = [
-        ScreenDoc.NavigateTo(RoomUploadsList::class),
-        ScreenDoc.NavigateTo(RoomMembersListScreen::class),
+        ScreenDoc.NavigateTo(RoomUploadsList::class, linkDescription = "Room Uploads List"),
+        ScreenDoc.NavigateTo(RoomMembersListScreen::class, linkDescription = "Room Members List"),
     ]
 )
 @ScreenDoc.AllowsGoBack
+@ScreenDoc.OpensSubScreen("roomPopupMenu")
+@ScreenDoc.OpensSubScreen("pollVoter")
+@MatrixChatScreenDocPartition
 @AutoDiscover
 class ChatRoomScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
@@ -358,6 +362,13 @@ class ChatRoomScreen @Inject constructor(
     }
 
 
+    @ScreenDoc.SubScreen(
+        screenName = "roomPopupMenu",
+        paneDescription = "Modal popup menu for scroll mode, message writer, room settings, or closing the room"
+    )
+    @ScreenDoc.SubScreen.AllowsCloseParent
+    @ScreenDoc.SubScreen.NavigateToSubscreen("writeMessage")
+    @ScreenDoc.SubScreen.NavigateToSubscreen("roomSettings")
     @OptIn(ExperimentalCoroutinesApi::class)
     fun openPopupMenu() {
         roomScrollMode.value = RoomScrollMode.ModalMenu
@@ -425,6 +436,10 @@ class ChatRoomScreen @Inject constructor(
     private var inProgressMessage = ""
 
     //Need a side-pane for message building
+    @ScreenDoc.SubScreen(
+        screenName = "writeMessage",
+        paneDescription = "Side pane to compose, edit via keyboard, clear, and send a room message"
+    )
     fun openMessageWriter() {
 //        modalMenuService.closeModalMenu()
 //        roomScrollMode.value = RoomScrollMode.None
@@ -482,6 +497,10 @@ class ChatRoomScreen @Inject constructor(
 
 
     // Need a side-pane for voting in polls
+    @ScreenDoc.SubScreen(
+        screenName = "pollVoter",
+        paneDescription = "Side pane to vote on a Matrix poll message"
+    )
     fun openPollVoter(pollMessage: ChatMessage.PollMessage) {
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
             val scope = rememberCoroutineScope()
@@ -513,6 +532,10 @@ class ChatRoomScreen @Inject constructor(
     }
 
 
+    @ScreenDoc.SubScreen(
+        screenName = "roomSettings",
+        paneDescription = "Room settings side pane with links to Room Members List and Room Uploads List"
+    )
     fun openRoomSettingsPanel() {
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
             SidePanelMenu.SidePanelMenu(

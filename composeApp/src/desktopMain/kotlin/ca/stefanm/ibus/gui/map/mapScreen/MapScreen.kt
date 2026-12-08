@@ -16,7 +16,9 @@ import ca.stefanm.ibus.gui.map.poi.CreateOrEditPoiScreen
 import ca.stefanm.ibus.gui.map.poi.PoiManagerScreen
 import ca.stefanm.ibus.gui.map.poi.PoiRepository
 import ca.stefanm.ibus.gui.map.places.PlacesNearbyScreen
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MapScreenDocPartition
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
@@ -64,6 +66,22 @@ import javax.inject.Inject
 import javax.inject.Named
 
 
+@ScreenDoc(
+    screenName = "MapScreen",
+    description = "Interactive GPS map supporting browsing, point selection, POI inspection, and guidance overlay",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(GuidanceSetupScreen::class, linkDescription = "Guidance Setup"),
+        ScreenDoc.NavigateTo(PoiManagerScreen::class, linkDescription = "Manage POIs"),
+        ScreenDoc.NavigateTo(PlacesNearbyScreen::class, linkDescription = "Places Nearby"),
+    ]
+)
+@ScreenDoc.AllowsGoBack
+@ScreenDoc.AllowsGoRoot
+@ScreenDoc.OpensSubScreen("modifyViewMenu")
+@ScreenDoc.OpensSubScreen("guidanceMenu")
+@ScreenDoc.OpensSubScreen("poiOverlayMenu")
+@ScreenDoc.OpensSubScreen("selectablePoiSideMenu")
+@MapScreenDocPartition
 @AutoDiscover
 @ApplicationScope
 class MapScreen @Inject constructor(
@@ -476,6 +494,11 @@ class MapScreen @Inject constructor(
 
     }
 
+    @ScreenDoc.SubScreen(
+        screenName = "modifyViewMenu",
+        paneDescription = "Modal menu to pan, zoom, follow GPS, pick a point, or exit the map"
+    )
+    @ScreenDoc.SubScreen.AllowsCloseParent
     private fun showModifyViewMenu(
         mapScreenOpenMode: MapScreenParameters.MapScreenOpenMode,
         currentCenterAcessor : () -> LatLng,
@@ -670,6 +693,10 @@ class MapScreen @Inject constructor(
         )
     }
     
+    @ScreenDoc.SubScreen(
+        screenName = "guidanceMenu",
+        paneDescription = "Modal menu to open Guidance Setup or control active turn-by-turn guidance"
+    )
     private fun showGuidanceMenu(onOverlayStateChanged : (new : MapOverlayState) -> Unit) {
         modalMenuService.showModalMenu(
             dimensions = ModalMenuService.PixelDoubledModalMenuDimensions(
@@ -725,6 +752,10 @@ class MapScreen @Inject constructor(
         )
     }
 
+    @ScreenDoc.SubScreen(
+        screenName = "poiOverlayMenu",
+        paneDescription = "Modal menu to toggle POI layers, search nearby places, or open POI Manager"
+    )
     private fun showPoiOverlaymenu(
         currentCenter: LatLng,
         onOverlayStateChanged : (new : MapOverlayState) -> Unit
@@ -794,6 +825,10 @@ class MapScreen @Inject constructor(
     }
 
 
+    @ScreenDoc.SubScreen(
+        screenName = "selectablePoiSideMenu",
+        paneDescription = "Side pane showing details and actions for a selected POI on the map"
+    )
     private fun showSelectablePoiSideMenu(
         poi : MapPoi,
         openMode : MapScreenParameters.MapScreenOpenMode.PoiBrowser,

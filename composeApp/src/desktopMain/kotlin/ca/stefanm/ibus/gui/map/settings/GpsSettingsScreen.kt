@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.rememberUpdatedState
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.MapScreenDocPartition
 import ca.stefanm.ibus.gui.map.location.GpsStatusText
 import ca.stefanm.ibus.gui.map.location.GpsdSettings
 import ca.stefanm.ibus.gui.map.location.GpsdSettingsRepository
@@ -31,6 +32,7 @@ import javax.inject.Inject
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@MapScreenDocPartition
 @AutoDiscover
 class GpsSettingsScreen @Inject constructor(
     private val modalMenuService: ModalMenuService,
