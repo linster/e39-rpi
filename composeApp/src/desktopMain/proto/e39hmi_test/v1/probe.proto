@@ -107,6 +107,11 @@ service HmiTestProbe {
   rpc SetFakeExternalDisplay(SetFakeExternalDisplayRequest) returns (HmiState);
   rpc ResetFakeExternalDisplay(ResetFakeExternalDisplayRequest) returns (HmiState);
   rpc OpenImageViewer(OpenImageViewerRequest) returns (HmiState);
+
+  // Power Menu & SystemPowerController (#143): reset recorded fake power actions
+  // and toggle simulated poweroff/reboot/restartHmi capabilities.
+  rpc ResetFakePower(ResetFakePowerRequest) returns (HmiState);
+  rpc SetFakePowerCapabilities(SetFakePowerCapabilitiesRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -190,6 +195,16 @@ message HmiState {
   bool fake_external_display = 34;
   ExternalDisplayProbeState external_display = 35;
   string machine_type = 36;
+  // SystemPowerController state (#143): fake dry-run flag, last wire command, and capabilities.
+  bool fake_power = 37;
+  string last_power_action = 38;
+  PowerProbeState power = 39;
+}
+
+message PowerProbeState {
+  bool can_power_control = 1;
+  bool can_restart_hmi = 2;
+  repeated string action_history = 3;
 }
 
 message ExternalDisplayProbeState {
@@ -496,4 +511,11 @@ message ResetFakeExternalDisplayRequest {}
 message OpenImageViewerRequest {
   // Path to an image file on disk to open via ImageViewerScreen.openForBrowse.
   string file_path = 1;
+}
+
+message ResetFakePowerRequest {}
+
+message SetFakePowerCapabilitiesRequest {
+  bool can_power_control = 1;
+  bool can_restart_hmi = 2;
 }

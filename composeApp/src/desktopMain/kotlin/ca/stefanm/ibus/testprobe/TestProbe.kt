@@ -5,11 +5,16 @@ import ca.stefanm.e39hmi.test.v1.ClearDebugStatusChipsRequest
 import ca.stefanm.e39hmi.test.v1.ClearNotificationRequest
 import ca.stefanm.e39hmi.test.v1.OpenImageViewerRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
+import ca.stefanm.e39hmi.test.v1.ResetFakePowerRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugBottomBarCenterRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugStatusChipRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
+import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
 import ca.stefanm.e39hmi.test.v1.bottomBarChipState
 import ca.stefanm.e39hmi.test.v1.externalDisplayProbeState
+import ca.stefanm.e39hmi.test.v1.powerProbeState
+import ca.stefanm.ibus.lib.system.FakeSystemPowerController
+import ca.stefanm.ibus.lib.system.SystemPowerController
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.menu.display.DisplayProfile
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
@@ -208,6 +213,7 @@ class TestProbe @Inject constructor(
     private val bottomBarController: BottomBarController,
     private val bottomBarStatusChipRegistry: BottomBarStatusChipRegistry,
     private val externalDisplayRepository: ExternalDisplayRepository,
+    private val systemPowerController: SystemPowerController,
     private val logger: Logger,
 ) {
     companion object {
@@ -353,6 +359,14 @@ class TestProbe @Inject constructor(
                 }
             }
             machineType = configurationStorage.get().config[E39Config.CarPlatformConfigSpec._machineType].name
+            fakePower = systemPowerController is FakeSystemPowerController
+            lastPowerAction = systemPowerController.lastAction.value?.wireCommand ?: ""
+            power = powerProbeState {
+                val caps = systemPowerController.capabilities.value
+                canPowerControl = caps.canPowerControl
+                canRestartHmi = caps.canRestartHmi
+                actionHistory.addAll(systemPowerController.actionHistory.value.map { it.action.wireCommand })
+            }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
             fakeAccounts = accountRepository.get() is FakeAccountRepository
@@ -1022,6 +1036,25 @@ class TestProbe @Inject constructor(
             withContext(Dispatchers.Main) {
                 ImageViewerScreen.openForBrowse(navigationNodeTraverser, file)
             }
+            return state()
+        }
+
+        override suspend fun resetFakePower(request: ResetFakePowerRequest): HmiState {
+            val fake = systemPowerController as? FakeSystemPowerController
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "power control is not simulated (windowManagerConfig.useFakePower is off)"))
+            fake.reset()
+            return state()
+        }
+
+        override suspend fun setFakePowerCapabilities(request: SetFakePowerCapabilitiesRequest): HmiState {
+            val fake = systemPowerController as? FakeSystemPowerController
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "power control is not simulated (windowManagerConfig.useFakePower is off)"))
+            fake.setCapabilities(
+                canPowerControl = request.canPowerControl,
+                canRestartHmi = request.canRestartHmi,
+            )
             return state()
         }
     }
