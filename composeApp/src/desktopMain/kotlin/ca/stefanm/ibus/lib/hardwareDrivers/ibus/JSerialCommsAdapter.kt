@@ -1,17 +1,20 @@
 package ca.stefanm.ibus.lib.hardwareDrivers.ibus
 
 import ca.stefanm.ibus.car.di.ConfiguredCarScope
+import ca.stefanm.ibus.car.platform.ForegroundPlatform
+import ca.stefanm.ibus.configuration.CarPlatformConfiguration
 import ca.stefanm.ibus.lib.logging.Logger
 import ca.stefanm.ibus.lib.messages.IBusMessage
 import ca.stefanm.ibus.lib.messages.IBusMessage.Companion.toIbusMessage
-import ca.stefanm.ibus.configuration.CarPlatformConfiguration
-import ca.stefanm.ibus.car.platform.ForegroundPlatform
 import com.fazecast.jSerialComm.SerialPort
+import com.fazecast.jSerialComm.SerialPortDataListener
+import com.fazecast.jSerialComm.SerialPortEvent
 import com.fazecast.jSerialComm.SerialPortInvalidPortException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.*
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 interface SerialPortReader {
@@ -22,6 +25,55 @@ interface SerialPortWriter {
     suspend fun writeRawBytes(bytes : ByteArray)
 }
 
+/** Minimal serial-port handle so [EventDrivenJSerialCommsReader] can be unit-tested without real hardware. */
+internal interface SerialPortHandle {
+    val isOpen: Boolean
+    fun bytesAvailable(): Int
+    fun attachListener(onData: (ByteArray) -> Unit, onDisconnected: () -> Unit): Boolean
+    fun detachListener()
+    fun closePort(): Boolean
+}
+
+internal interface SerialPortSource {
+    fun openOrGet(): SerialPortHandle?
+    fun reopen(): SerialPortHandle?
+    fun close()
+}
+
+private class JSerialCommPortHandle(private val port: SerialPort) : SerialPortHandle {
+    override val isOpen: Boolean get() = port.isOpen
+    override fun bytesAvailable(): Int = port.bytesAvailable()
+
+    override fun attachListener(onData: (ByteArray) -> Unit, onDisconnected: () -> Unit): Boolean {
+        val disconnected = AtomicBoolean(false)
+        return port.addDataListener(object : SerialPortDataListener {
+            override fun getListeningEvents(): Int =
+                SerialPort.LISTENING_EVENT_DATA_RECEIVED or SerialPort.LISTENING_EVENT_PORT_DISCONNECTED
+
+            override fun serialEvent(event: SerialPortEvent) {
+                val type = event.eventType
+                if ((type and SerialPort.LISTENING_EVENT_DATA_RECEIVED) != 0) {
+                    val data = event.receivedData
+                    if (data != null && data.isNotEmpty()) {
+                        onData(data)
+                    }
+                }
+                if ((type and SerialPort.LISTENING_EVENT_PORT_DISCONNECTED) != 0) {
+                    if (disconnected.compareAndSet(false, true)) {
+                        onDisconnected()
+                    }
+                }
+            }
+        })
+    }
+
+    override fun detachListener() {
+        port.removeDataListener()
+    }
+
+    override fun closePort(): Boolean = port.closePort()
+}
+
 @ExperimentalCoroutinesApi
 @ConfiguredCarScope
 class JSerialCommsAdapter @Inject constructor(
@@ -29,7 +81,7 @@ class JSerialCommsAdapter @Inject constructor(
     private val deviceConfiguration: CarPlatformConfiguration,
     private val blockingWriter : BlockingJSerialCommsWriter,
     private val nonBlockingWriter : NonBlockingJSerialCommsWriter,
-    private val blockingReader : BlockingJSerialCommsReader,
+    private val reader : EventDrivenJSerialCommsReader,
     private val serialPortProvider: JSerialCommsSerialPortProvider,
     private val lineMonitor: IBusLineMonitor,
 ) : SerialPortWriter, SerialPortReader {
@@ -45,7 +97,7 @@ class JSerialCommsAdapter @Inject constructor(
     private val transmitter = IBusTransmitter(
         directOnBus = deviceConfiguration.iBusConnection == CarPlatformConfiguration.IBusConnection.DIRECT_BUS,
         monitor = lineMonitor,
-        bytesAvailable = { serialPortProvider.serialPort.bytesAvailable() },
+        bytesAvailable = { serialPortProvider.serialPort?.bytesAvailable() ?: -1 },
         write = { rawWriter.writeRawBytes(it) },
     )
 
@@ -70,97 +122,130 @@ class JSerialCommsAdapter @Inject constructor(
         const val TAG = "JSerialCommsAdapter"
     }
 
-    override fun readMessages(): Flow<IBusMessage> {
-        return when (deviceConfiguration.serialPortReadMode) {
-            CarPlatformConfiguration.SerialPortReadMode.BLOCKING -> blockingReader.readMessages()
-            else -> error("Not supported : ${deviceConfiguration.serialPortReadMode.name}")
-        }
-    }
+    override fun readMessages(): Flow<IBusMessage> = reader.readMessages()
 }
 
+/**
+ * Event-driven serial reader backed by jSerialComm's native `SerialPortDataListener` (#72):
+ * waits in the kernel (`poll(2)`) with zero timer/polling wakeups while the bus is idle,
+ * supports both `NON_BLOCKING` and `BLOCKING` read configs, and automatically reopens the
+ * port if `/dev/ttyUSB0` is absent at startup or unplugged (#125).
+ */
 @ExperimentalCoroutinesApi
 @ConfiguredCarScope
-class BlockingJSerialCommsReader @Inject constructor(
+class EventDrivenJSerialCommsReader internal constructor(
     private val logger: Logger,
-    private val serialPortProvider: JSerialCommsSerialPortProvider,
+    private val portSource: SerialPortSource,
     private val lineMonitor: IBusLineMonitor,
     private val coroutineScope: CoroutineScope,
-) : SerialPortReader{
+    private val reopenDelayMs: Long,
+) : SerialPortReader {
 
-    private companion object {
+    @Inject
+    constructor(
+        logger: Logger,
+        serialPortProvider: JSerialCommsSerialPortProvider,
+        lineMonitor: IBusLineMonitor,
+        coroutineScope: CoroutineScope,
+    ) : this(
+        logger = logger,
+        portSource = serialPortProvider.asPortSource(),
+        lineMonitor = lineMonitor,
+        coroutineScope = coroutineScope,
+        reopenDelayMs = REOPEN_DELAY_MS,
+    )
+
+    internal companion object {
         const val TAG = "SerialReader"
-        /** Nothing to read: wait this long before asking again. At 9600 baud that's under 2 bytes. */
-        const val IDLE_POLL_MS = 2L
-        const val READ_CHUNK = 512
+        const val REOPEN_DELAY_MS = 500L
     }
 
-    // Its own thread, made here rather than injected: Dagger ignores Kotlin
-    // default arguments, so a `readerDispatcher: CoroutineDispatcher = ...`
-    // parameter got the app's Dispatchers.IO, and this loop's yield() then
-    // spun across the shared pool (~3 cores and constant allocation, idle).
-    private val readerDispatcher = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "ibus-serial-reader").apply { isDaemon = true }
-    }.asCoroutineDispatcher()
+    private val rawSerialPackets = Channel<UByteArray>(capacity = Channel.UNLIMITED)
+    private val packetizer = IBusPacketizer()
+    private val packetizerLock = Any()
+    private var reportedDropped = 0L
 
-    // The provider's current port: it's replaced when reopened.
-    private val port get() = serialPortProvider.serialPort
+    private var supervisorJob: Job? = null
 
     override fun readMessages(): Flow<IBusMessage> {
         return rawSerialPackets.consumeAsFlow()
             .flowOn(Dispatchers.IO)
             .mapNotNull { it.toIbusMessage() }
-            .onStart { setupJSerialComm() }
+            .onStart { startListening() }
             .onCompletion {
-                readerJob?.cancel(ForegroundPlatform.PlatformShutdownCancellationException())
-                port.closePort()
+                withContext(NonCancellable) {
+                    supervisorJob?.cancel(ForegroundPlatform.PlatformShutdownCancellationException())
+                    supervisorJob?.join()
+                    portSource.close()
+                }
             }
     }
 
-    private val rawSerialPackets = Channel<UByteArray>()
-
-    private val packetizer = IBusPacketizer()
-
-    private var readerJob : Job? = null
-
-    private fun setupJSerialComm() {
-        logger.v(TAG, "Setting up the serial read loop.")
-
-        readerJob = coroutineScope.launch(readerDispatcher) {
-            val chunk = ByteArray(READ_CHUNK)
-            var reportedDropped = 0L
-            while (true) {
-                val available = port.bytesAvailable()
-                if (available == -1) {
-                    // Not open (yet, or any more: unplugged, a USB glitch,
-                    // another process had it): a new port object, opened.
-                    logger.w(TAG, "Port not open")
-                    serialPortProvider.reopen().let { logger.d(TAG, "Port opening was successful: ${it.isOpen}") }
-                    delay(500)
-                    continue
-                }
-                if (available == 0) {
-                    delay(IDLE_POLL_MS)
-                    continue
-                }
-
-                val read = port.readBytes(chunk, minOf(available, chunk.size))
-                if (read <= 0) continue
-                lineMonitor.onBytesReceived(chunk.copyOf(read)) //bus activity + echo check for IBusTransmitter
-
-                for (packet in packetizer.add(chunk, read)) {
-                    rawSerialPackets.send(packet)
-                }
-                if (packetizer.droppedBytes - reportedDropped >= 1000) {
-                    // E.g. the wrong SerialPortBaudRate for the Pico's bus topology.
-                    logger.w(TAG, "Dropped ${packetizer.droppedBytes} bytes that weren't IBus packets so far " +
-                            "(line noise, or the wrong SerialPortBaudRate for the link?)")
-                    reportedDropped = packetizer.droppedBytes
-                }
+    private fun onBytes(bytes: ByteArray) {
+        lineMonitor.onBytesReceived(bytes) // bus activity + echo check for IBusTransmitter
+        val packets: List<UByteArray>
+        var droppedWarning: Long? = null
+        synchronized(packetizerLock) {
+            packets = packetizer.add(bytes, bytes.size)
+            if (packetizer.droppedBytes - reportedDropped >= 1000) {
+                reportedDropped = packetizer.droppedBytes
+                droppedWarning = reportedDropped
             }
+        }
+        droppedWarning?.let { dropped ->
+            // E.g. the wrong SerialPortBaudRate for the Pico's bus topology.
+            logger.w(TAG, "Dropped $dropped bytes that weren't IBus packets so far " +
+                    "(line noise, or the wrong SerialPortBaudRate for the link?)")
+        }
+        for (packet in packets) {
+            rawSerialPackets.trySend(packet)
         }
     }
 
-    //https://github.com/tedsalmon/DroidIBus/blob/master/app/src/main/java/com/ibus/droidibus/ibus/IBusMessageService.java#L156
+    private fun startListening() {
+        logger.v(TAG, "Starting event-driven serial reader.")
+        supervisorJob = coroutineScope.launch(Dispatchers.IO) {
+            var activePort: SerialPortHandle? = null
+            try {
+                while (currentCoroutineContext().isActive) {
+                    val port = portSource.openOrGet()
+                    if (port == null || !port.isOpen || port.bytesAvailable() == -1) {
+                        portSource.reopen()
+                        delay(reopenDelayMs)
+                        continue
+                    }
+
+                    val disconnected = CompletableDeferred<Unit>()
+                    val attached = port.attachListener(
+                        onData = ::onBytes,
+                        onDisconnected = { disconnected.complete(Unit) },
+                    )
+                    if (!attached) {
+                        logger.w(TAG, "Failed to attach serial data listener; retrying")
+                        portSource.reopen()
+                        delay(reopenDelayMs)
+                        continue
+                    }
+                    activePort = port
+
+                    // Parked completely while the port is open: jSerialComm's native poll(2)
+                    // thread delivers bytes via onBytes() and completes [disconnected] on unplug.
+                    disconnected.await()
+
+                    logger.w(TAG, "Serial port disconnected; reopening")
+                    port.detachListener()
+                    activePort = null
+                    portSource.reopen().let { reopened ->
+                        logger.d(TAG, "Port opening was successful: ${reopened?.isOpen == true}")
+                    }
+                    delay(reopenDelayMs)
+                }
+            } finally {
+                activePort?.detachListener()
+                portSource.close()
+            }
+        }
+    }
 }
 
 @ConfiguredCarScope
@@ -172,37 +257,67 @@ class JSerialCommsSerialPortProvider @Inject constructor(
     companion object {
         const val TAG = "SerialPortProvider"
         const val SEND_TIMEOUT_MS = 100
-        const val READ_TIMEOUT_NO_DATA_MS = 100 //maybe 75?
+        const val READ_TIMEOUT_NO_DATA_MS = 100
     }
 
     /**
-     * The port in use. Ask for it on every use rather than keeping it:
-     * [reopen] replaces it.
+     * The port in use, or null when the configured device isn't present / not yet opened (#125).
+     * Deferred out of the constructor so constructing the service graph never crashes when
+     * `/dev/ttyUSB0` doesn't exist. Ask for it on every use rather than caching: [reopenSerialPort] replaces it.
      */
     @Volatile
-    var serialPort : SerialPort = setupSerialPort()
+    var serialPort : SerialPort? = null
         private set
+
+    @Volatile
+    private var loggedUnavailable = false
+
+    /** Returns the open port, opening it lazily on first use, or null if the device isn't available. */
+    @Synchronized
+    fun openOrGetSerialPort() : SerialPort? {
+        val current = serialPort
+        if (current != null && current.isOpen) return current
+        return setupSerialPort().also { serialPort = it }
+    }
 
     /**
      * Closes the port in use and opens a new one (a jSerialComm SerialPort
      * that lost its device, e.g. when the USB adapter was unplugged or
-     * another process held it, doesn't reopen). Returns it; check isOpen.
+     * another process held it, doesn't reopen). Returns it (or null if unavailable); check isOpen.
      */
     @Synchronized
-    fun reopen() : SerialPort {
-        serialPort.closePort()
+    fun reopenSerialPort() : SerialPort? {
+        serialPort?.removeDataListener()
+        serialPort?.closePort()
         serialPort = setupSerialPort()
         return serialPort
     }
 
-    /** A new port for the configured device, set up and opened (if it can be). */
-    private fun setupSerialPort() : SerialPort {
+    @Synchronized
+    fun close() {
+        serialPort?.removeDataListener()
+        serialPort?.closePort()
+        serialPort = null
+    }
+
+    internal fun asPortSource(): SerialPortSource = object : SerialPortSource {
+        override fun openOrGet(): SerialPortHandle? = openOrGetSerialPort()?.let(::JSerialCommPortHandle)
+        override fun reopen(): SerialPortHandle? = reopenSerialPort()?.let(::JSerialCommPortHandle)
+        override fun close() = this@JSerialCommsSerialPortProvider.close()
+    }
+
+    /** A new port for the configured device, set up and opened (if it can be), or null if missing. */
+    private fun setupSerialPort() : SerialPort? {
         val port = try {
             SerialPort.getCommPort(deviceConfiguration.iBusInterfaceUri)
         } catch (e : SerialPortInvalidPortException) {
-            logger.e(TAG,
-                "Invalid serial port chosen. Valid ports are: ${SerialPort.getCommPorts().map { it.systemPortName }}")
-            throw e
+            if (!loggedUnavailable) {
+                logger.w(TAG,
+                    "Serial port ${deviceConfiguration.iBusInterfaceUri} not available (${e.message}). " +
+                        "Valid ports are: ${SerialPort.getCommPorts().map { it.systemPortName }}")
+                loggedUnavailable = true
+            }
+            return null
         }
 
         if (port.systemPortName !in SerialPort.getCommPorts().toList().map { it.systemPortName }) {
@@ -225,33 +340,26 @@ class JSerialCommsSerialPortProvider @Inject constructor(
             }
         }
 
-        if (deviceConfiguration.serialPortReadMode == CarPlatformConfiguration.SerialPortReadMode.BLOCKING
-            && deviceConfiguration.serialPortWriteMode == CarPlatformConfiguration.SerialPortWriteMode.BLOCKING) {
-            //We know this works experimentally.
-            port.setComPortTimeouts(
-                SerialPort.TIMEOUT_READ_BLOCKING or SerialPort.TIMEOUT_WRITE_BLOCKING,
-                READ_TIMEOUT_NO_DATA_MS,
-                SEND_TIMEOUT_MS
-            )
-        } else {
-            var timeoutMode = 0
-
-            timeoutMode = timeoutMode or when (deviceConfiguration.serialPortReadMode) {
-                CarPlatformConfiguration.SerialPortReadMode.NON_BLOCKING -> SerialPort.TIMEOUT_NONBLOCKING
-                CarPlatformConfiguration.SerialPortReadMode.BLOCKING -> SerialPort.TIMEOUT_READ_BLOCKING
-            }
-
-            timeoutMode = timeoutMode or when (deviceConfiguration.serialPortWriteMode) {
-                CarPlatformConfiguration.SerialPortWriteMode.NON_BLOCKING -> SerialPort.TIMEOUT_NONBLOCKING
-                CarPlatformConfiguration.SerialPortWriteMode.BLOCKING -> SerialPort.TIMEOUT_WRITE_BLOCKING
-            }
-
-            port.setComPortTimeouts(timeoutMode, READ_TIMEOUT_NO_DATA_MS, SEND_TIMEOUT_MS)
+        // Event-driven reads use SerialPortDataListener (native poll(2)) with non-blocking read
+        // semantics; preserve write blocking/non-blocking per configuration.
+        val writeTimeoutMode = when (deviceConfiguration.serialPortWriteMode) {
+            CarPlatformConfiguration.SerialPortWriteMode.NON_BLOCKING -> SerialPort.TIMEOUT_NONBLOCKING
+            CarPlatformConfiguration.SerialPortWriteMode.BLOCKING -> SerialPort.TIMEOUT_WRITE_BLOCKING
         }
+        port.setComPortTimeouts(
+            SerialPort.TIMEOUT_NONBLOCKING or writeTimeoutMode,
+            READ_TIMEOUT_NO_DATA_MS,
+            SEND_TIMEOUT_MS
+        )
 
-        if (!port.isOpen) {
-            port.openPort()
+        if (!port.isOpen && !port.openPort()) {
+            if (!loggedUnavailable) {
+                logger.w(TAG, "Could not open serial port ${deviceConfiguration.iBusInterfaceUri}")
+                loggedUnavailable = true
+            }
+            return null
         }
+        loggedUnavailable = false
         return port
     }
 }
@@ -262,12 +370,20 @@ class NonBlockingJSerialCommsWriter @Inject constructor(
     private val serialPortProvider: JSerialCommsSerialPortProvider
 ) : SerialPortWriter {
 
-    private val port get() = serialPortProvider.serialPort
-
     override suspend fun writeRawBytes(bytes: ByteArray) {
+        val port = serialPortProvider.openOrGetSerialPort()
+        if (port == null || !port.isOpen) {
+            logger.w("NonBlockingJSerialCommsWriter", "Serial port unavailable; dropping ${bytes.size} bytes")
+            return
+        }
         var bytesWritten = 0
         while (bytesWritten < bytes.size) {
-            bytesWritten += port.writeBytes(bytes, 1, bytesWritten)
+            val written = port.writeBytes(bytes, 1, bytesWritten)
+            if (written < 0) {
+                logger.w("NonBlockingJSerialCommsWriter", "Write failed after $bytesWritten/${bytes.size} bytes")
+                return
+            }
+            bytesWritten += written
             yield()
         }
     }
@@ -282,10 +398,13 @@ class BlockingJSerialCommsWriter @Inject constructor(
 
     private val serialOutCoroutineDispatcher = Executors.newFixedThreadPool(1).asCoroutineDispatcher()
 
-    private val port get() = serialPortProvider.serialPort
-
     override suspend fun writeRawBytes(bytes: ByteArray) {
         withContext(coroutineScope.coroutineContext + serialOutCoroutineDispatcher) {
+            val port = serialPortProvider.openOrGetSerialPort()
+            if (port == null || !port.isOpen) {
+                logger.w("BlockingJSerialCommsWriter", "Serial port unavailable; dropping ${bytes.size} bytes")
+                return@withContext
+            }
             //(The bytes.size * 8 ms delay that was here is now in JSerialCommsAdapter, before the
             //IBusTransmitter's wait for an idle bus.)
             port.writeBytes(bytes, bytes.size)
