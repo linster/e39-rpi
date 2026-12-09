@@ -5,6 +5,7 @@ import ca.stefanm.e39hmi.test.v1.ClearDebugStatusChipsRequest
 import ca.stefanm.e39hmi.test.v1.ClearNotificationRequest
 import ca.stefanm.e39hmi.test.v1.OpenImageViewerRequest
 import ca.stefanm.e39hmi.test.v1.ResetCardputerKeyboardRequest
+import ca.stefanm.e39hmi.test.v1.ResetFakeAudioRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakePowerRequest
@@ -12,16 +13,26 @@ import ca.stefanm.e39hmi.test.v1.SendHardwareKeyRequest
 import ca.stefanm.e39hmi.test.v1.SendHardwareKeyResponse
 import ca.stefanm.e39hmi.test.v1.SetDebugBottomBarCenterRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugStatusChipRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeAudioOutputsRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeKeyboardModifiersRequest
 import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
+import ca.stefanm.e39hmi.test.v1.TriggerVolumeKeyRequest
+import ca.stefanm.e39hmi.test.v1.audioProbeState
 import ca.stefanm.e39hmi.test.v1.batteryProbeState
 import ca.stefanm.e39hmi.test.v1.bottomBarChipState
 import ca.stefanm.e39hmi.test.v1.externalDisplayProbeState
 import ca.stefanm.e39hmi.test.v1.keyboardModifierProbeState
 import ca.stefanm.e39hmi.test.v1.powerProbeState
 import ca.stefanm.e39hmi.test.v1.sendHardwareKeyResponse
+import ca.stefanm.ibus.lib.audio.AudioOutput
+import ca.stefanm.ibus.lib.audio.AudioOutputKind
+import ca.stefanm.ibus.lib.audio.AudioOutputsRepository
+import ca.stefanm.ibus.lib.audio.BluetoothAudioRole
+import ca.stefanm.ibus.lib.audio.FakeAudioOutputsRepository
+import ca.stefanm.ibus.lib.audio.HardwareVolumeController
+import ca.stefanm.ibus.lib.audio.VolumeKeyAction
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryChargeState
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryStatus
@@ -234,6 +245,8 @@ class TestProbe @Inject constructor(
     private val batteryRepository: BatteryRepository,
     private val hardwareKeyboardRepository: HardwareKeyboardRepository,
     private val cardputerKeyboardSettingsRepository: CardputerKeyboardSettingsRepository,
+    private val audioOutputsRepository: AudioOutputsRepository,
+    private val hardwareVolumeController: HardwareVolumeController,
     private val logger: Logger,
 ) {
     companion object {
@@ -412,6 +425,20 @@ class TestProbe @Inject constructor(
                     capsLock = mods.capsLock
                     shiftActive = mods.shiftActive
                 }
+            }
+            fakeAudio = audioOutputsRepository is FakeAudioOutputsRepository
+            audio = audioProbeState {
+                val defaultOutput = audioOutputsRepository.defaultOutput.value
+                defaultOutputName = defaultOutput?.description ?: ""
+                defaultOutputKind = defaultOutput?.kind?.name ?: ""
+                volumePercent = defaultOutput?.volumePercent ?: 0
+                muted = defaultOutput?.muted ?: false
+                canChange = audioOutputsRepository.canChange()
+                btRole = BluetoothAudioRole.fromConfig(
+                    configurationStorage.get().config[E39Config.AudioConfig.bluetoothRole]
+                ).configValue
+                osdVisible = hardwareVolumeController.osdState.value != null
+                outputCount = audioOutputsRepository.outputs.value.size
             }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
@@ -1188,6 +1215,45 @@ class TestProbe @Inject constructor(
         override suspend fun resetCardputerKeyboard(request: ResetCardputerKeyboardRequest): HmiState {
             hardwareKeyboardRepository.clearModifiers()
             cardputerKeyboardSettingsRepository.resetToDefaults()
+            return state()
+        }
+
+        override suspend fun setFakeAudioOutputs(request: SetFakeAudioOutputsRequest): HmiState {
+            val fake = audioOutputsRepository as? FakeAudioOutputsRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "audio is not simulated (audioConfig.useFakeData is off)"))
+            fake.setCanChange(request.canChange)
+            if (request.outputsCount > 0) {
+                fake.setOutputs(request.outputsList.map { spec ->
+                    val kind = AudioOutputKind.entries.firstOrNull { it.name.equals(spec.kind, ignoreCase = true) }
+                        ?: AudioOutputKind.OTHER
+                    AudioOutput(
+                        id = spec.id,
+                        name = spec.name,
+                        description = spec.description,
+                        volumePercent = spec.volumePercent.coerceIn(0, 150),
+                        muted = spec.muted,
+                        isDefault = spec.isDefault,
+                        kind = kind,
+                    )
+                })
+            }
+            return state()
+        }
+
+        override suspend fun triggerVolumeKey(request: TriggerVolumeKeyRequest): HmiState {
+            val action = VolumeKeyAction.entries.firstOrNull { it.name.equals(request.action.trim(), ignoreCase = true) }
+                ?: throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown volume action ${request.action}"))
+            hardwareVolumeController.handleKey(action)
+            return state()
+        }
+
+        override suspend fun resetFakeAudio(request: ResetFakeAudioRequest): HmiState {
+            val fake = audioOutputsRepository as? FakeAudioOutputsRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "audio is not simulated (audioConfig.useFakeData is off)"))
+            hardwareVolumeController.dismissOsd()
+            fake.reset()
             return state()
         }
     }

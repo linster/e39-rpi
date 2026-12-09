@@ -417,6 +417,27 @@ class Hmi:
     def reset_cardputer_keyboard(self):
         return self.stub.ResetCardputerKeyboard(pb2.ResetCardputerKeyboardRequest(), timeout=self.timeout_s)
 
+    # --- audio outputs & hardware volume (#146) ----------------------------
+
+    def set_fake_audio_outputs(self, outputs=None, can_change=True):
+        specs = [
+            pb2.FakeAudioSinkSpec(
+                id=output["id"], name=output["name"], description=output["description"],
+                volume_percent=output.get("volume_percent", 60), muted=output.get("muted", False),
+                is_default=output.get("is_default", False), kind=output.get("kind", "OTHER"),
+            )
+            for output in (outputs or [])
+        ]
+        return self.stub.SetFakeAudioOutputs(pb2.SetFakeAudioOutputsRequest(
+            outputs=specs, can_change=can_change,
+        ), timeout=self.timeout_s)
+
+    def trigger_volume_key(self, action):
+        return self.stub.TriggerVolumeKey(pb2.TriggerVolumeKeyRequest(action=action), timeout=self.timeout_s)
+
+    def reset_fake_audio(self):
+        return self.stub.ResetFakeAudio(pb2.ResetFakeAudioRequest(), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):
