@@ -384,6 +384,23 @@ class Hmi:
             can_restart_hmi=can_restart_hmi,
         ), timeout=self.timeout_s)
 
+    # --- battery monitor & diagnostics (#128, #151) ------------------------
+
+    def set_fake_battery(self, present=True, capacity_percent=82, charge_state="DISCHARGING",
+                         voltage_mv=0, current_ma=0, temp_decic=0, charge_now_mah=0,
+                         charge_full_mah=0, cycle_count=0, health="", technology="",
+                         device_name="", omit_optional_telemetry=False):
+        return self.stub.SetFakeBattery(pb2.SetFakeBatteryRequest(
+            present=present, capacity_percent=capacity_percent, charge_state=charge_state,
+            voltage_mv=voltage_mv, current_ma=current_ma, temp_decic=temp_decic,
+            charge_now_mah=charge_now_mah, charge_full_mah=charge_full_mah,
+            cycle_count=cycle_count, health=health, technology=technology,
+            device_name=device_name, omit_optional_telemetry=omit_optional_telemetry,
+        ), timeout=self.timeout_s)
+
+    def reset_fake_battery(self):
+        return self.stub.ResetFakeBattery(pb2.ResetFakeBatteryRequest(), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):

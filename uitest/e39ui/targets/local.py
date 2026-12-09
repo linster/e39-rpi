@@ -36,6 +36,7 @@ CONFIG = """e39Config {{
         brightnessCompensation=0
         useFakeExternalDisplay=true
         useFakePower=true
+        useFakeBattery=true
 {window_manager_config}
     }}
     pimConfig {{
@@ -184,7 +185,7 @@ class LocalTarget:
         self._spawn(["socat", f"pty,raw,echo=0,link={hmi_end}", f"pty,raw,echo=0,link={test_end}"], "socat.log")
         self._wait(lambda: os.path.exists(hmi_end) and os.path.exists(test_end), "the IBus pty", 10)
         ibus_uri = os.path.realpath(hmi_end)
-        groups = ["Pim", "Mpd", "CliPrinters"]
+        groups = ["Pim", "Mpd", "CliPrinters", "Battery"]
         if self.want_ibus:
             self.ibus_path = test_end
             groups.append("SerialInterface")
