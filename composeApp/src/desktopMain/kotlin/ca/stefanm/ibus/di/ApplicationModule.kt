@@ -22,6 +22,7 @@ import ca.stefanm.ibus.gui.GuiMain
 import ca.stefanm.ibus.gui.di.GuiModule
 import ca.stefanm.ibus.gui.di.MapModule
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarChipsModule
+import ca.stefanm.ibus.lib.audio.AudioModule
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryModule
 import ca.stefanm.ibus.lib.hardwareDrivers.display.ExternalDisplayModule
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardModule
@@ -68,6 +69,7 @@ annotation class ApplicationScope
     SystemPowerModule::class,
     BatteryModule::class,
     HardwareKeyboardModule::class,
+    AudioModule::class,
     NavigationModule::class,
 //    MapDatabaseModule::class,
 //    NavigationBindsModule::class,

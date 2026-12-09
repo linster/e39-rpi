@@ -11,9 +11,19 @@ import javax.inject.Inject
 import kotlin.math.cbrt
 import kotlin.math.roundToInt
 
+/** Physical/logical output classification parsed from PipeWire sink properties (#146). */
+enum class AudioOutputKind(val label: String) {
+    SPEAKER("Speaker"),
+    HEADPHONES("Headphones"),
+    HDMI("HDMI"),
+    BLUETOOTH("Bluetooth"),
+    OTHER("Output"),
+}
+
 /**
  * An audio output (a PipeWire sink): the Pi's audio out to the radio's Aux-in,
- * QEMU's emulated sound card, a Bluetooth speaker (Bluetooth source mode).
+ * CardputerZero's ES8389 speaker/headphones, HDMI TV audio, QEMU's emulated
+ * sound card, or a Bluetooth speaker (Bluetooth source mode).
  *
  * [volumePercent] is on WirePlumber's cubic scale, like `wpctl`: PipeWire
  * stores linear channel volumes (0.064), wpctl shows and sets their cube root
@@ -26,8 +36,9 @@ data class AudioOutput(
     val volumePercent: Int,
     val muted: Boolean,
     val isDefault: Boolean,
+    val kind: AudioOutputKind = PwDump.detectKind(name, description),
 ) {
-    val isBluetooth: Boolean get() = name.startsWith("bluez_output")
+    val isBluetooth: Boolean get() = kind == AudioOutputKind.BLUETOOTH || name.startsWith("bluez_output")
 }
 
 /** Reads `pw-dump`'s JSON (no PipeWire needed: unit-tested). */
@@ -49,6 +60,7 @@ object PwDump {
             val props = info.getAsJsonObjectOrNull("props") ?: return@mapNotNull null
             if (props.string("media.class") != "Audio/Sink") return@mapNotNull null
             val name = props.string("node.name") ?: return@mapNotNull null
+            val description = props.string("node.description") ?: props.string("node.nick") ?: name
             val params = info.getAsJsonObjectOrNull("params")?.get("Props")
                 ?.takeIf { it.isJsonArray }?.asJsonArray?.firstOrNull()?.asObjectOrNull()
             val channels = params?.get("channelVolumes")?.takeIf { it.isJsonArray }?.asJsonArray
@@ -56,12 +68,44 @@ object PwDump {
             AudioOutput(
                 id = obj.get("id").asInt,
                 name = name,
-                description = props.string("node.description") ?: props.string("node.nick") ?: name,
+                description = description,
                 volumePercent = cubicPercent(channels),
                 muted = params?.get("mute")?.let { runCatching { it.asBoolean }.getOrNull() } ?: false,
                 isDefault = name == defaultName,
+                kind = detectKind(
+                    name = name,
+                    description = description,
+                    deviceFormFactor = props.string("device.form-factor"),
+                    iconName = props.string("device.icon-name"),
+                ),
             )
         }.sortedWith(compareByDescending<AudioOutput> { it.isDefault }.thenBy { it.description })
+    }
+
+    /** Classify a PipeWire sink from its node name, description, and optional device hints. */
+    fun detectKind(
+        name: String,
+        description: String,
+        deviceFormFactor: String? = null,
+        iconName: String? = null,
+    ): AudioOutputKind {
+        val n = name.lowercase()
+        val d = description.lowercase()
+        val ff = deviceFormFactor?.lowercase().orEmpty()
+        val icon = iconName?.lowercase().orEmpty()
+        return when {
+            n.startsWith("bluez_output") || icon.contains("bluetooth") -> AudioOutputKind.BLUETOOTH
+            n.contains("hdmi") || d.contains("hdmi") || icon.contains("hdmi") -> AudioOutputKind.HDMI
+            n.contains("headphone") || n.contains("headset") ||
+                d.contains("headphone") || d.contains("headset") ||
+                ff == "headphone" || ff == "headset" ||
+                icon.contains("headphone") || icon.contains("headset") -> AudioOutputKind.HEADPHONES
+            n.contains("es8389") || n.contains("es8390") ||
+                d.contains("speaker") || d.contains("cardputer") ||
+                d.contains("built-in") || n.contains("analog-stereo") ||
+                ff == "speaker" || ff == "internal" -> AudioOutputKind.SPEAKER
+            else -> AudioOutputKind.OTHER
+        }
     }
 
     /** Linear channel volumes -> percent on wpctl's cubic scale. */
