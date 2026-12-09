@@ -181,6 +181,12 @@ object E39Config : ConfigSpec() {
             "useFakePower",
             "Intercept poweroff/reboot/restartHmi requests in FakeSystemPowerController (for desktop dev and UI tests; #143)."
         )
+
+        val useFakeBattery by optional(
+            false,
+            "useFakeBattery",
+            "Simulate battery telemetry in FakeBatteryRepository (for desktop dev and UI tests; #128, #151)."
+        )
     }
 
     object LoadingWindowConfig : ConfigSpec() {
