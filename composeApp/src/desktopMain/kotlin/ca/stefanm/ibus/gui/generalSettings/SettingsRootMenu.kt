@@ -46,6 +46,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(BrightnessCompensationScreen::class, linkDescription = "Brightness"),
         ScreenDoc.NavigateTo(DisplayColorTestScreen::class, linkDescription = "Display Color Test"),
         ScreenDoc.NavigateTo(ExternalDisplaySettingsScreen::class, linkDescription = "HDMI / Display Output"),
+        ScreenDoc.NavigateTo(PowerMenuScreen::class, linkDescription = "Power"),
         ScreenDoc.NavigateTo(GriffinPowermateConfigScreen::class, linkDescription = "Griffin Powermate Sensitivity"),
         ScreenDoc.NavigateTo(FileManagerSettingsScreen::class, linkDescription = "File Manager Settings"),
         ScreenDoc.NavigateTo(WeatherAppSettingsScreen::class, linkDescription = "Weather App Settings"),
@@ -85,6 +86,9 @@ class SettingsRootMenu @Inject constructor(
             add("Display Color Test" to { navigateToNode(DisplayColorTestScreen::class.java) })
             if (machineType.hasExternalHdmiOutput) {
                 add("HDMI / Display Output" to { navigateToNode(ExternalDisplaySettingsScreen::class.java) })
+            }
+            if (machineType.hasPowerMenu) {
+                add("Power" to { navigateToNode(PowerMenuScreen::class.java) })
             }
             add("Griffin Powermate Sensitivity" to { navigateToNode(GriffinPowermateConfigScreen::class.java) })
             add("File Manager Settings" to { navigateToNode(FileManagerSettingsScreen::class.java) })

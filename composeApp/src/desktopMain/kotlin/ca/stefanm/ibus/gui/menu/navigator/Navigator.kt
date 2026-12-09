@@ -22,6 +22,7 @@ import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.PromptSecretScreen
 import ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen
 import ca.stefanm.ibus.gui.generalSettings.ExternalDisplaySettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.PowerMenuScreen
 import ca.stefanm.ibus.gui.generalSettings.DateTimeScreen
 import ca.stefanm.ibus.gui.generalSettings.AudioSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.AudioOutputsScreen
@@ -232,6 +233,7 @@ class NavigationModule {
         todoItemEditorScreen: TodoItemEditorScreen,
         griffinPowermateConfigScreen: GriffinPowermateConfigScreen,
         externalDisplaySettingsScreen: ExternalDisplaySettingsScreen,
+        powerMenuScreen: PowerMenuScreen,
         networkSetupMenu: NetworkSetupMenu,
         setHostnameScreen: SetHostnameScreen,
         activateConnectionScreen: ActivateConnectionScreen,
@@ -369,6 +371,7 @@ class NavigationModule {
         todoItemEditorScreen,
         griffinPowermateConfigScreen,
         externalDisplaySettingsScreen,
+        powerMenuScreen,
         networkSetupMenu,
         setHostnameScreen,
         activateConnectionScreen,
