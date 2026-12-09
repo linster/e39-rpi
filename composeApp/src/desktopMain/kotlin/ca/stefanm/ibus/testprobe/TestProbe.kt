@@ -3,16 +3,27 @@ package ca.stefanm.ibus.testprobe
 import androidx.compose.runtime.snapshots.Snapshot
 import ca.stefanm.e39hmi.test.v1.ClearDebugStatusChipsRequest
 import ca.stefanm.e39hmi.test.v1.ClearNotificationRequest
+import ca.stefanm.e39hmi.test.v1.OpenImageViewerRequest
+import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugBottomBarCenterRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugStatusChipRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.bottomBarChipState
+import ca.stefanm.e39hmi.test.v1.externalDisplayProbeState
+import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
+import ca.stefanm.ibus.gui.menu.display.DisplayProfile
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarStatusChipRegistry
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChip
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipIcon
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipLayoutPolicy
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipTone
+import ca.stefanm.ibus.lib.hardwareDrivers.display.DisplayOutputPolicy
+import ca.stefanm.ibus.lib.hardwareDrivers.display.DisplayOutputTarget
+import ca.stefanm.ibus.lib.hardwareDrivers.display.ExternalDisplayRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.display.FakeExternalDisplayRepository
 import kotlinx.coroutines.flow.flowOf
+import java.io.File
 import ca.stefanm.e39hmi.test.v1.ReopenHmiWindowRequest
 import ca.stefanm.e39hmi.test.v1.OpenDebugWindowRequest
 import ca.stefanm.e39hmi.test.v1.OpenDebugWindowResponse
@@ -196,6 +207,7 @@ class TestProbe @Inject constructor(
     private val displayMetricsRepository: DisplayMetricsRepository,
     private val bottomBarController: BottomBarController,
     private val bottomBarStatusChipRegistry: BottomBarStatusChipRegistry,
+    private val externalDisplayRepository: ExternalDisplayRepository,
     private val logger: Logger,
 ) {
     companion object {
@@ -329,6 +341,18 @@ class TestProbe @Inject constructor(
                 })
             }
             bottomBarShowing = bottomBarController.isShowing.value
+            fakeExternalDisplay = externalDisplayRepository is FakeExternalDisplayRepository
+            externalDisplayRepository.state.value.let { ext ->
+                externalDisplay = externalDisplayProbeState {
+                    activeOutput = ext.activeOutput.name
+                    hdmiConnected = ext.hdmiConnected
+                    widthPx = ext.activeWidthPx
+                    heightPx = ext.activeHeightPx
+                    policy = ext.policy.name
+                    canSwitch = ext.canSwitch
+                }
+            }
+            machineType = configurationStorage.get().config[E39Config.CarPlatformConfigSpec._machineType].name
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
             fakeAccounts = accountRepository.get() is FakeAccountRepository
@@ -945,6 +969,58 @@ class TestProbe @Inject constructor(
                     )
                 )
                 else -> throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown center mode $mode"))
+            }
+            return state()
+        }
+
+        override suspend fun setFakeExternalDisplay(request: SetFakeExternalDisplayRequest): HmiState {
+            val fake = externalDisplayRepository as? FakeExternalDisplayRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "external display is not simulated (windowManagerConfig.useFakeExternalDisplay is off)"))
+            val target = request.activeOutput.trim().takeIf { it.isNotEmpty() }?.let { name ->
+                DisplayOutputTarget.entries.firstOrNull { it.name.equals(name, ignoreCase = true) || it.token.equals(name, ignoreCase = true) }
+                    ?: throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown output $name"))
+            }
+            val policy = request.policy.trim().takeIf { it.isNotEmpty() }?.let { name ->
+                DisplayOutputPolicy.entries.firstOrNull { it.name.equals(name, ignoreCase = true) || it.token.equals(name, ignoreCase = true) }
+                    ?: throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown policy $name"))
+            } ?: fake.state.value.policy
+            val next = fake.simulate(
+                hdmiConnected = request.hdmiConnected,
+                activeOutput = target,
+                widthPx = request.widthPx.takeIf { it >= 160 },
+                heightPx = request.heightPx.takeIf { it >= 120 },
+                policy = policy,
+            )
+            if (request.syncDisplayPreview) {
+                val profile = when {
+                    next.activeOutput == DisplayOutputTarget.LCD -> DisplayProfile.CARDPUTER_ZERO
+                    next.activeWidthPx == 1920 && next.activeHeightPx == 1080 -> DisplayProfile.HDMI_1080P
+                    next.activeWidthPx == 1280 && next.activeHeightPx == 720 -> DisplayProfile.HDMI_720P
+                    else -> DisplayProfile.CUSTOM
+                }
+                val zoom = if (profile == DisplayProfile.HDMI_1080P) profile.defaultDevZoom else 1.0f
+                displayMetricsRepository.setPreview(
+                    profile = profile,
+                    devZoom = zoom,
+                    customSize = next.activeWidthPx to next.activeHeightPx,
+                )
+            }
+            return state()
+        }
+
+        override suspend fun resetFakeExternalDisplay(request: ResetFakeExternalDisplayRequest): HmiState {
+            (externalDisplayRepository as? FakeExternalDisplayRepository)?.reset()
+            return state()
+        }
+
+        override suspend fun openImageViewer(request: OpenImageViewerRequest): HmiState {
+            val file = File(request.filePath)
+            if (!file.isFile) {
+                throw StatusException(Status.NOT_FOUND.withDescription("image file not found: ${request.filePath}"))
+            }
+            withContext(Dispatchers.Main) {
+                ImageViewerScreen.openForBrowse(navigationNodeTraverser, file)
             }
             return state()
         }

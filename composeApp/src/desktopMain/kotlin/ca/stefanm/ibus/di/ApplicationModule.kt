@@ -22,6 +22,7 @@ import ca.stefanm.ibus.gui.GuiMain
 import ca.stefanm.ibus.gui.di.GuiModule
 import ca.stefanm.ibus.gui.di.MapModule
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarChipsModule
+import ca.stefanm.ibus.lib.hardwareDrivers.display.ExternalDisplayModule
 import ca.stefanm.ibus.gui.map.widget.tile.TileFetcher
 import ca.stefanm.ibus.gui.map.widget.tile.TileServerImageCacheClearer
 import ca.stefanm.ibus.gui.menu.navigator.NavigationModule
@@ -60,6 +61,7 @@ annotation class ApplicationScope
     ApplicationModule::class,
     GuiModule::class,
     BottomBarChipsModule::class,
+    ExternalDisplayModule::class,
     NavigationModule::class,
 //    MapDatabaseModule::class,
 //    NavigationBindsModule::class,

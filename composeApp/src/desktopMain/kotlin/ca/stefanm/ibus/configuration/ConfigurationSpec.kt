@@ -169,6 +169,12 @@ object E39Config : ConfigSpec() {
             "errorScreenSeconds",
             "How long the error screen shows before the HMI restarts."
         )
+
+        val useFakeExternalDisplay by optional(
+            false,
+            "useFakeExternalDisplay",
+            "Simulate external HDMI TV hotplug/output state (for desktop dev and UI tests; #150)."
+        )
     }
 
     object LoadingWindowConfig : ConfigSpec() {

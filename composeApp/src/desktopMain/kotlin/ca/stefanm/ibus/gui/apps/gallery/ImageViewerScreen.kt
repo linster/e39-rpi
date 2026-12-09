@@ -14,12 +14,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import ca.stefanm.ibus.gui.apps.gallery.impl.GalleryPhotoHelper
 import ca.stefanm.ibus.gui.apps.gallery.impl.ImageViewerToolbars
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.Notification
+import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -32,6 +34,8 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.lib.logging.Logger
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
 import java.io.File
 import javax.inject.Inject
@@ -193,13 +197,26 @@ class ImageViewerScreen @Inject constructor(
                 bottomBarController.HideBottomPanelWhileInComposition()
             }
 
+            val displayMetrics = LocalDisplayMetrics.current
+            val (decodeW, decodeH) = remember(displayMetrics.targetWidthPx, displayMetrics.targetHeightPx) {
+                GalleryPhotoHelper.targetDecodeSizePx(displayMetrics)
+            }
+            val platformContext = LocalPlatformContext.current
+            val modelData: Any = when (openParameters) {
+                is ImageViewerScreenOpenParameters.SingleBytes -> openParameters.bytes
+                is ImageViewerScreenOpenParameters.SingleFile -> openParameters.image
+                is ImageViewerScreenOpenParameters.SlideShow -> openParameters.image
+            }
+            val imageRequest = remember(modelData, decodeW, decodeH) {
+                ImageRequest.Builder(platformContext)
+                    .data(modelData)
+                    .size(decodeW, decodeH)
+                    .build()
+            }
+
             AsyncImage(
                 modifier = Modifier.weight(2F, true).align(Alignment.CenterHorizontally),
-                model = when (openParameters) {
-                    is ImageViewerScreenOpenParameters.SingleBytes -> openParameters.bytes
-                    is ImageViewerScreenOpenParameters.SingleFile -> openParameters.image
-                    is ImageViewerScreenOpenParameters.SlideShow -> openParameters.image
-                },
+                model = imageRequest,
                 contentDescription = openParameters.toString()
             )
         }
