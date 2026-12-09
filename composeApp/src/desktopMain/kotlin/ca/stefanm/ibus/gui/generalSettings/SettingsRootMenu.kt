@@ -48,6 +48,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(ExternalDisplaySettingsScreen::class, linkDescription = "HDMI / Display Output"),
         ScreenDoc.NavigateTo(BatteryDiagnosticsScreen::class, linkDescription = "Battery"),
         ScreenDoc.NavigateTo(PowerMenuScreen::class, linkDescription = "Power"),
+        ScreenDoc.NavigateTo(CardputerKeyboardSettingsScreen::class, linkDescription = "Cardputer Keyboard"),
         ScreenDoc.NavigateTo(GriffinPowermateConfigScreen::class, linkDescription = "Griffin Powermate Sensitivity"),
         ScreenDoc.NavigateTo(FileManagerSettingsScreen::class, linkDescription = "File Manager Settings"),
         ScreenDoc.NavigateTo(WeatherAppSettingsScreen::class, linkDescription = "Weather App Settings"),
@@ -93,6 +94,9 @@ class SettingsRootMenu @Inject constructor(
             }
             if (machineType.hasPowerMenu) {
                 add("Power" to { navigateToNode(PowerMenuScreen::class.java) })
+            }
+            if (machineType.hasPhysicalKeyboard) {
+                add("Cardputer Keyboard" to { navigateToNode(CardputerKeyboardSettingsScreen::class.java) })
             }
             add("Griffin Powermate Sensitivity" to { navigateToNode(GriffinPowermateConfigScreen::class.java) })
             add("File Manager Settings" to { navigateToNode(FileManagerSettingsScreen::class.java) })

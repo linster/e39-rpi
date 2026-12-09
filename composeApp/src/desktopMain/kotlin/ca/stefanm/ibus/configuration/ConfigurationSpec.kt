@@ -476,4 +476,47 @@ object E39Config : ConfigSpec() {
             "Show sample music data instead of talking to MPD (for working on screens / UI tests). Takes effect after a restart."
         )
     }
+
+    /**
+     * Configurable physical-keyboard navigation bindings for CardputerZero (#147).
+     * Active only when `MachineType.hasPhysicalKeyboard` is true and no on-screen
+     * keyboard is open (`!ModalMenuService.isKeyboardShowing`).
+     */
+    object CardputerKeyboardConfig : ConfigSpec() {
+        val knobLeftKey by optional(
+            "1",
+            "knobLeftKey",
+            "Key mapped to Knob Left when no keyboard is open (default '1'; 'NONE' to disable)."
+        )
+        val prevTrackKey by optional(
+            "2",
+            "prevTrackKey",
+            "Key mapped to Previous Track when no keyboard is open (default '2'; 'NONE' to disable)."
+        )
+        val nextTrackKey by optional(
+            "3",
+            "nextTrackKey",
+            "Key mapped to Next Track when no keyboard is open (default '3'; 'NONE' to disable)."
+        )
+        val knobPressKey by optional(
+            "9",
+            "knobPressKey",
+            "Key mapped to Knob Click/Press when no keyboard is open (default '9'; 'NONE' to disable)."
+        )
+        val knobRightKey by optional(
+            "0",
+            "knobRightKey",
+            "Key mapped to Knob Right when no keyboard is open (default '0'; 'NONE' to disable)."
+        )
+        val menuKey by optional(
+            "ESCAPE",
+            "menuKey",
+            "Key mapped to Menu/Back when no keyboard is open (default 'ESCAPE'; 'NONE' to disable)."
+        )
+        val arrowNavigationEnabled by optional(
+            true,
+            "arrowNavigationEnabled",
+            "Also map Arrow keys and Enter to knob turns/clicks when no keyboard is open."
+        )
+    }
 }

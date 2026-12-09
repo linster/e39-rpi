@@ -20,13 +20,36 @@ interface CarPlatformConfiguration {
         val hasPowerMenu : Boolean = false,
         /** Rechargeable battery monitored via /sys/class/power_supply (#128, #151). */
         val hasBattery : Boolean = false,
+        /** Built-in physical keyboard (CardputerZero's 46-key TCA8418 matrix). */
+        val hasPhysicalKeyboard : Boolean = false,
     ) {
         /** The BMW E39 head unit. */
-        E39(hasBmwIBus = true, hasPim = true, hasExternalHdmiOutput = false, hasPowerMenu = false, hasBattery = false),
+        E39(
+            hasBmwIBus = true,
+            hasPim = true,
+            hasExternalHdmiOutput = false,
+            hasPowerMenu = false,
+            hasBattery = false,
+            hasPhysicalKeyboard = false,
+        ),
         /** A Volvo P2: Waveshare 4" DSI LCD, a GPIO knob, Bluetooth audio to a speaker. */
-        VOLVO_P2(hasBmwIBus = false, hasPim = true, hasExternalHdmiOutput = false, hasPowerMenu = false, hasBattery = false),
+        VOLVO_P2(
+            hasBmwIBus = false,
+            hasPim = true,
+            hasExternalHdmiOutput = false,
+            hasPowerMenu = false,
+            hasBattery = false,
+            hasPhysicalKeyboard = false,
+        ),
         /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in. */
-        CARDPUTER_ZERO(hasBmwIBus = false, hasPim = false, hasExternalHdmiOutput = true, hasPowerMenu = true, hasBattery = true);
+        CARDPUTER_ZERO(
+            hasBmwIBus = false,
+            hasPim = false,
+            hasExternalHdmiOutput = true,
+            hasPowerMenu = true,
+            hasBattery = true,
+            hasPhysicalKeyboard = true,
+        );
 
         /**
          * Service groups (car/platform/ServiceGroups.kt) for hardware this

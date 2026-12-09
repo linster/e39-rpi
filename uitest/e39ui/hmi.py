@@ -401,6 +401,22 @@ class Hmi:
     def reset_fake_battery(self):
         return self.stub.ResetFakeBattery(pb2.ResetFakeBatteryRequest(), timeout=self.timeout_s)
 
+    # --- cardputer physical keyboard (#147) ----------------------------------
+
+    def send_hardware_key(self, key, released=False, wait_for_idle=True, quiet_ms=0, timeout_ms=0):
+        return self.stub.SendHardwareKey(pb2.SendHardwareKeyRequest(
+            key=key, released=released, wait_for_idle=wait_for_idle,
+            quiet_ms=quiet_ms, timeout_ms=timeout_ms,
+        ), timeout=self.timeout_s)
+
+    def set_fake_keyboard_modifiers(self, fn_active=False, sym_active=False, caps_lock=False, shift_active=False):
+        return self.stub.SetFakeKeyboardModifiers(pb2.SetFakeKeyboardModifiersRequest(
+            fn_active=fn_active, sym_active=sym_active, caps_lock=caps_lock, shift_active=shift_active,
+        ), timeout=self.timeout_s)
+
+    def reset_cardputer_keyboard(self):
+        return self.stub.ResetCardputerKeyboard(pb2.ResetCardputerKeyboardRequest(), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):
