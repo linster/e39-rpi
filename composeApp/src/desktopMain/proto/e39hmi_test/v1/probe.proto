@@ -94,6 +94,13 @@ service HmiTestProbe {
   rpc ResetFakeMail(ResetFakeMailRequest) returns (ResetFakeMailResponse);
   // A new message in the first inbox, with a new-mail event.
   rpc DeliverFakeMail(DeliverFakeMailRequest) returns (DeliverFakeMailResponse);
+
+  // Pluggable BottomBar status chips (#142): inject/clear debug status chips
+  // and optionally switch centerContent (MapPoiSelection / SlideShow / DateTime)
+  // to test right-aligned chip coexistence.
+  rpc SetDebugStatusChip(SetDebugStatusChipRequest) returns (HmiState);
+  rpc ClearDebugStatusChips(ClearDebugStatusChipsRequest) returns (HmiState);
+  rpc SetDebugBottomBarCenter(SetDebugBottomBarCenterRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -170,6 +177,20 @@ message HmiState {
   // and effective Compose density scale applied inside the HMI window.
   string display_profile = 30;
   float effective_density = 31;
+  // Visible BottomBar status chips in display order (#142) and whether the bottom bar is shown.
+  repeated BottomBarChipState bottom_bar_chips = 32;
+  bool bottom_bar_showing = 33;
+}
+
+message BottomBarChipState {
+  string id = 1;
+  string label = 2;
+  // StatusChipTone name: NORMAL, ACCENT, WARNING, CRITICAL.
+  string tone = 3;
+  int32 priority = 4;
+  // StatusChipIcon name, or empty.
+  string icon = 5;
+  string description = 6;
 }
 
 message BackStackEntry {
@@ -414,3 +435,25 @@ message DeliverFakeMailRequest {
 }
 
 message DeliverFakeMailResponse {}
+
+message SetDebugStatusChipRequest {
+  string id = 1;
+  string label = 2;
+  // NORMAL, ACCENT, WARNING, CRITICAL (default NORMAL).
+  string tone = 3;
+  int32 priority = 4;
+  // Optional StatusChipIcon name (BATTERY, BATTERY_CHARGING, KEYBOARD, HDMI, USB, AIRPLANE, MUTE, INFO).
+  string icon = 5;
+  string description = 6;
+  // When true, removes the debug chip override for `id` instead of setting it.
+  bool remove = 7;
+}
+
+message ClearDebugStatusChipsRequest {}
+
+message SetDebugBottomBarCenterRequest {
+  // DATE_TIME, MAP_POI, SLIDESHOW.
+  string mode = 1;
+  // Optional item/file name to show in MAP_POI or SLIDESHOW mode.
+  string text = 2;
+}

@@ -60,11 +60,13 @@ object ThemeFiles {
         }
         if (ThemeColorRole.MENU_BACKGROUND.key !in keys) throw BadThemeFile("no colors.${ThemeColorRole.MENU_BACKGROUND.key}")
 
-        val colors = ThemeColorRole.entries.filter { it.key in keys }.associateWith { role ->
+        val explicit = ThemeColorRole.entries.filter { it.key in keys }.associateWith { role ->
             val hex = string("colors.${role.key}")
             ThemeColorMath.parseHex(hex) ?: throw BadThemeFile("colors.${role.key} \"$hex\" isn't #RRGGBB or #RRGGBBAA")
         }
-        return ThemeScheme(name, friendlyName, Themes.BmwBlue.colors + colors)
+        val mergedBase = Themes.BmwBlue.colors + explicit
+        val chipDefaults = Themes.defaultStatusChipColors(mergedBase)
+        return ThemeScheme(name, friendlyName, mergedBase + chipDefaults + explicit)
     }
 
     /** [scheme] as a theme file, every colour written out, in [ThemeColorRole]'s order. */

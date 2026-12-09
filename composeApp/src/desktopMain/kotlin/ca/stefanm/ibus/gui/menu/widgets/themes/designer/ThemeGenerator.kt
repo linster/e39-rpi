@@ -33,6 +33,9 @@ object ThemeGenerator {
                 ThemeColorRole.GRADIENT_EDGE,
                 ThemeColorRole.GRADIENT_CENTER,
                 ThemeColorRole.EDGE_HIGHLIGHT,
+                ThemeColorRole.STATUS_CHIP_NORMAL_BG,
+                ThemeColorRole.STATUS_CHIP_NORMAL_FG,
+                ThemeColorRole.STATUS_CHIP_ACCENT_BG,
             )
 
             fun measure(name: String, theme: Theme): Preset {
@@ -70,7 +73,7 @@ object ThemeGenerator {
      */
     fun generate(base: Color, preset: Preset, lightnessShift: Float = 0F): Map<ThemeColorRole, Color> {
         val b = Hsl.of(base)
-        return preset.rules.mapValues { (_, rule) ->
+        val raw = preset.rules.mapValues { (_, rule) ->
             when (rule) {
                 is Rule.Absolute -> rule.color
                 is Rule.Relative -> Hsl(
@@ -81,5 +84,11 @@ object ThemeGenerator {
                 ).toColor()
             }
         }
+        val accentFg = Themes.bestAccentForeground(
+            accentBg = raw.getValue(ThemeColorRole.STATUS_CHIP_ACCENT_BG),
+            menuBackground = raw.getValue(ThemeColorRole.MENU_BACKGROUND),
+            textWhite = raw.getValue(ThemeColorRole.TEXT_WHITE),
+        )
+        return raw + (ThemeColorRole.STATUS_CHIP_ACCENT_FG to accentFg)
     }
 }

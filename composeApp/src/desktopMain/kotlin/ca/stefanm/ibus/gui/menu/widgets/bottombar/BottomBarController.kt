@@ -3,51 +3,56 @@ package ca.stefanm.ibus.gui.menu.widgets.bottombar
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import ca.stefanm.ibus.di.ApplicationScope
-import ca.stefanm.ibus.gui.menu.widgets.bottombar.BmwFullScreenBottomBar
-import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarClock
+import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarStatusChipRegistry
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarStatusChipStrip
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipLayoutPolicy
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
-import javax.inject.Singleton
 
 @ApplicationScope
 class BottomBarController @Inject constructor(
     private val bottomBarClock: BottomBarClock,
-    private val logger: Logger
+    private val statusChipRegistry: BottomBarStatusChipRegistry,
+    private val logger: Logger,
 ) {
 
     private val bottomBarIsShowing = MutableStateFlow(true)
+    val isShowing: StateFlow<Boolean> = bottomBarIsShowing.asStateFlow()
 
     var bottomBarViewState = MutableStateFlow<BottomBarViewState>(BottomBarViewState.DateTime)
 
     sealed interface BottomBarViewState {
         object DateTime : BottomBarViewState
-        data class SlideShow(val slideShowInfo : Flow<SlideShowInfo>) : BottomBarViewState {
+        data class SlideShow(val slideShowInfo: Flow<SlideShowInfo>) : BottomBarViewState {
             data class SlideShowInfo(
-                val currentFileName : String,
-                val currentFileNumber : Int,
-                val totalFiles : Int,
-                val autoAdvanceRunning : Boolean
+                val currentFileName: String,
+                val currentFileNumber: Int,
+                val totalFiles: Int,
+                val autoAdvanceRunning: Boolean
             )
         }
-        data class MapPoiSelection(val mapPoiSelectionInfo : Flow<PoiSelectionInfo>) : BottomBarViewState {
+        data class MapPoiSelection(val mapPoiSelectionInfo: Flow<PoiSelectionInfo>) : BottomBarViewState {
             data class PoiSelectionInfo(
-                /** What's the current index of the istem selected? */
-                val currentIndex : Int,
+                /** What's the current index of the item selected? */
+                val currentIndex: Int,
                 /** Name of the currently highlighted item */
-                val currentItemName : String,
-                /** How may results are visible? */
-                val totalIndices : Int,
+                val currentItemName: String,
+                /** How many results are visible? */
+                val totalIndices: Int,
                 /** How many items were returned from the nearby search and could be scrollable if zoomed out far enough? */
-                val resultCount : Int,
+                val resultCount: Int,
             )
         }
     }
@@ -55,6 +60,7 @@ class BottomBarController @Inject constructor(
     companion object {
         const val TAG = "BottomBarController"
     }
+
     @Composable
     fun HideBottomPanelWhileInComposition() {
         DisposableEffect(Unit) {
@@ -67,38 +73,54 @@ class BottomBarController @Inject constructor(
         }
     }
 
-
-
     @Composable
     fun BottomPanelView() {
-        val isShowing = bottomBarIsShowing.collectAsState(true)
-        if (isShowing.value) {
-            val scope = rememberCoroutineScope()
-            scope.launch {
+        val showing by bottomBarIsShowing.collectAsState()
+        if (showing) {
+            LaunchedEffect(bottomBarClock) {
                 bottomBarClock.updateValues()
             }
-            val state by bottomBarViewState.collectAsState(BottomBarViewState.DateTime)
+            val state by bottomBarViewState.collectAsState()
+            val activeChips by statusChipRegistry.activeChips.collectAsState()
+            val layoutClass = LocalDisplayMetrics.current.layoutClass
+            val chipLayout = StatusChipLayoutPolicy.selectVisibleChips(
+                chips = activeChips,
+                layoutClass = layoutClass,
+                hasCenterContent = state != BottomBarViewState.DateTime,
+            )
+            val date by bottomBarClock.dateFlow.collectAsState()
+            val time by bottomBarClock.timeFlow.collectAsState()
+
             BmwFullScreenBottomBar(
-                date = bottomBarClock.dateFlow.collectAsState().value,
-                time = bottomBarClock.timeFlow.collectAsState().value,
+                date = date,
+                time = time,
+                showDate = !chipLayout.compactDateHidden,
+                statusChips = {
+                    BottomBarStatusChipStrip(
+                        chips = chipLayout.visibleChips,
+                        layoutClass = layoutClass,
+                    )
+                },
             ) {
-                when (state) {
+                when (val current = state) {
                     BottomBarViewState.DateTime -> {}
                     is BottomBarViewState.SlideShow -> {
-                        val slideShowInfo = (state as BottomBarViewState.SlideShow).slideShowInfo.collectAsState(
-                            BottomBarViewState.SlideShow.SlideShowInfo("", 0,0, false )
+                        val slideShowInfo by current.slideShowInfo.collectAsState(
+                            BottomBarViewState.SlideShow.SlideShowInfo("", 0, 0, false)
                         )
                         Text(
-                            text = "Slideshow Running ${slideShowInfo.value.let {
+                            text = "Slideshow Running ${slideShowInfo.let {
                                 "${it.currentFileName.takeLast(20)} : (${it.currentFileNumber}/${it.totalFiles})"
-                            }} Auto: ${slideShowInfo.value.autoAdvanceRunning.let { if (it) " ⏵ " else " ⏸ " }}",
+                            }} Auto: ${if (slideShowInfo.autoAdvanceRunning) " ⏵ " else " ⏸ "}",
                             fontSize = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.fontSize,
                             fontWeight = FontWeight.Bold,
-                            color = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.fontColor
+                            color = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.fontColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     is BottomBarViewState.MapPoiSelection -> {
-                        val mapPoiInfo by (state as BottomBarViewState.MapPoiSelection).mapPoiSelectionInfo.collectAsState(
+                        val mapPoiInfo by current.mapPoiSelectionInfo.collectAsState(
                             BottomBarViewState.MapPoiSelection.PoiSelectionInfo(0, "None", 0, 0)
                         )
                         logger.d(TAG, "MapPoiSelection: $mapPoiInfo")
@@ -108,13 +130,13 @@ class BottomBarController @Inject constructor(
                             text = text,
                             fontSize = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.fontSize,
                             fontWeight = FontWeight.Bold,
-                            color = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.fontColor
+                            color = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.fontColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
             }
-
         }
     }
-
 }

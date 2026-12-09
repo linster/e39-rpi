@@ -73,14 +73,51 @@ class ThemeFilesTest {
     }
 
     @Test
-    fun coloursLeftOutAreBmwBlues() {
+    fun coloursLeftOutAreBmwBluesAndChipDefaultsDeriveFromTheme() {
         val scheme = ThemeFiles.parse("""
             name = "Minimal"
             friendlyName = "Minimal"
             colors { menuBackground = "#522964" }
         """.trimIndent())
         assertEquals(purple, scheme.colors.getValue(ThemeColorRole.MENU_BACKGROUND))
-        assertEquals(Themes.BmwBlue.colors - ThemeColorRole.MENU_BACKGROUND, scheme.colors - ThemeColorRole.MENU_BACKGROUND)
+        val nonChipRoles = ThemeColorRole.entries.toSet() - ThemeColorRole.STATUS_CHIP_ROLES - ThemeColorRole.MENU_BACKGROUND
+        assertEquals(
+            Themes.BmwBlue.colors.filterKeys { it in nonChipRoles },
+            scheme.colors.filterKeys { it in nonChipRoles },
+        )
+        // Omitted statusChip* keys derive from this theme's own colours (purple normalBg, not BMW Blue).
+        assertEquals(purple, scheme.colors.getValue(ThemeColorRole.STATUS_CHIP_NORMAL_BG))
+        assertEquals(Themes.BmwBlue.colors.getValue(ThemeColorRole.HEADER_FONT), scheme.colors.getValue(ThemeColorRole.STATUS_CHIP_NORMAL_FG))
+        assertEquals(Themes.DEFAULT_STATUS_CHIP_WARNING_BG, scheme.colors.getValue(ThemeColorRole.STATUS_CHIP_WARNING_BG))
+        assertEquals(Themes.DEFAULT_STATUS_CHIP_CRITICAL_BG, scheme.colors.getValue(ThemeColorRole.STATUS_CHIP_CRITICAL_BG))
+    }
+
+    @Test
+    fun bundledThemesWithoutStatusChipKeysDeriveOwnChipDefaultsAndExplicitOverridesWin() {
+        val jess = Themes.bundledSchemes.single { it.name == "JessPurple" }
+        assertEquals(
+            jess.colors.getValue(ThemeColorRole.MENU_BACKGROUND),
+            jess.colors.getValue(ThemeColorRole.STATUS_CHIP_NORMAL_BG),
+        )
+        assertEquals(
+            jess.colors.getValue(ThemeColorRole.CHIP_COLOR),
+            jess.colors.getValue(ThemeColorRole.STATUS_CHIP_ACCENT_BG),
+        )
+
+        val custom = ThemeFiles.parse("""
+            name = "CustomChips"
+            friendlyName = "Custom Chips"
+            colors {
+              menuBackground = "#522964"
+              statusChipNormalBg = "#112233"
+              statusChipNormalFg = "#FFEEAA"
+              statusChipCriticalBg = "#880022"
+            }
+        """.trimIndent())
+        assertEquals(Color(0xFF112233), custom.theme.statusChipColors.normalBg)
+        assertEquals(Color(0xFFFFEEAA), custom.theme.statusChipColors.normalFg)
+        assertEquals(Color(0xFF880022), custom.theme.statusChipColors.criticalBg)
+        assertEquals(Themes.DEFAULT_STATUS_CHIP_WARNING_BG, custom.theme.statusChipColors.warningBg)
     }
 
     @Test

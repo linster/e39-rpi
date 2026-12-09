@@ -238,6 +238,8 @@ def hmi(request, hmi_session, out_dir):
         except OSError as e:
             pytest.skip(f"needs the maps backend at {host}:{port} ({e}): e39-rpi-maps scripts/run-backend.sh")
     h.close_overlays()
+    h.clear_debug_status_chips()
+    h.set_debug_bottom_bar_center("DATE_TIME")
     h.go_root()
     h.reset_mail_app()
     h.reset_contacts_app()
