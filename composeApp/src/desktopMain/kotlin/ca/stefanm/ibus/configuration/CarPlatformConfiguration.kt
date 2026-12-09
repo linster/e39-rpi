@@ -14,13 +14,15 @@ interface CarPlatformConfiguration {
         val hasBmwIBus : Boolean,
         /** The PIM bridge: calendar, mail, contacts, accounts. */
         val hasPim : Boolean,
+        /** External HDMI TV output (CardputerZero switches between built-in LCD and HDMI TV). */
+        val hasExternalHdmiOutput : Boolean = false,
     ) {
         /** The BMW E39 head unit. */
-        E39(hasBmwIBus = true, hasPim = true),
+        E39(hasBmwIBus = true, hasPim = true, hasExternalHdmiOutput = false),
         /** A Volvo P2: Waveshare 4" DSI LCD, a GPIO knob, Bluetooth audio to a speaker. */
-        VOLVO_P2(hasBmwIBus = false, hasPim = true),
+        VOLVO_P2(hasBmwIBus = false, hasPim = true, hasExternalHdmiOutput = false),
         /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in. */
-        CARDPUTER_ZERO(hasBmwIBus = false, hasPim = false);
+        CARDPUTER_ZERO(hasBmwIBus = false, hasPim = false, hasExternalHdmiOutput = true);
 
         /**
          * Service groups (car/platform/ServiceGroups.kt) for hardware this

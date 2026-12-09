@@ -15,6 +15,8 @@ import ca.stefanm.ibus.gui.map.settings.MapSettingsMainScreen
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeSelectorScreen
 import ca.stefanm.ibus.gui.networkInfo.NetworkInfoScreen
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.configuration.ConfigurationStorage
+import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.bluetoothPairing.BluetoothPairingMenu
 import ca.stefanm.ibus.gui.debug.hmiScreens.DebugHmiRoot
@@ -43,6 +45,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(NetworkInfoScreen::class, linkDescription = "Network Info"),
         ScreenDoc.NavigateTo(BrightnessCompensationScreen::class, linkDescription = "Brightness"),
         ScreenDoc.NavigateTo(DisplayColorTestScreen::class, linkDescription = "Display Color Test"),
+        ScreenDoc.NavigateTo(ExternalDisplaySettingsScreen::class, linkDescription = "HDMI / Display Output"),
         ScreenDoc.NavigateTo(GriffinPowermateConfigScreen::class, linkDescription = "Griffin Powermate Sensitivity"),
         ScreenDoc.NavigateTo(FileManagerSettingsScreen::class, linkDescription = "File Manager Settings"),
         ScreenDoc.NavigateTo(WeatherAppSettingsScreen::class, linkDescription = "Weather App Settings"),
@@ -59,6 +62,7 @@ class SettingsRootMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)
     private val knobListenerServiceMain: KnobListenerService,
+    private val configurationStorage: ConfigurationStorage,
     private val logger: Logger
 
 ) : NavigationNode<Nothing> {
@@ -67,6 +71,28 @@ class SettingsRootMenu @Inject constructor(
         get() = SettingsRootMenu::class.java
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = {
+        val machineType = configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType]
+
+        val items = buildList<Pair<String, NavigationNodeTraverser.() -> Unit>> {
+            add("Bluetooth" to { navigateToNode(BluetoothPairingMenu::class.java) })
+            add("Audio" to { navigateToNode(AudioSettingsScreen::class.java) })
+            add("Music Settings" to { navigateToNode(MusicSettingsScreen::class.java) })
+            add("Map Settings" to { navigateToNode(MapSettingsMainScreen::class.java) })
+            add("Car Platform Config" to { navigateToNode(CarPlatformConfigScreen::class.java) })
+            add("Theme" to { navigateToNode(ThemeSelectorScreen::class.java) })
+            add("Network Info" to { navigateToNode(NetworkInfoScreen::class.java) })
+            add("Brightness" to { navigateToNode(BrightnessCompensationScreen::class.java) })
+            add("Display Color Test" to { navigateToNode(DisplayColorTestScreen::class.java) })
+            if (machineType.hasExternalHdmiOutput) {
+                add("HDMI / Display Output" to { navigateToNode(ExternalDisplaySettingsScreen::class.java) })
+            }
+            add("Griffin Powermate Sensitivity" to { navigateToNode(GriffinPowermateConfigScreen::class.java) })
+            add("File Manager Settings" to { navigateToNode(FileManagerSettingsScreen::class.java) })
+            add("Weather App Settings" to { navigateToNode(WeatherAppSettingsScreen::class.java) })
+            add("Date & Time" to { navigateToNode(DateTimeScreen::class.java) })
+            add("Time Zone" to { navigateToNode(TimeZoneScreen::class.java) })
+            add("About" to { navigateToNode(AboutScreen::class.java) })
+        }
 
         FullScreenMenu.OneColumnSmoothScreen(
             header = "Settings",
@@ -75,23 +101,7 @@ class SettingsRootMenu @Inject constructor(
             navigationNodeTraverser = navigationNodeTraverser,
             logTag = "SettingsRootMenu",
             prependGoBackEntry = true,
-            items = listOf(
-                "Bluetooth"     to  { navigateToNode(BluetoothPairingMenu::class.java) },
-                "Audio"         to  { navigateToNode(AudioSettingsScreen::class.java) },
-                "Music Settings" to { navigateToNode(MusicSettingsScreen::class.java) },
-                "Map Settings"  to { navigateToNode(MapSettingsMainScreen::class.java) },
-                "Car Platform Config" to  { navigateToNode(CarPlatformConfigScreen::class.java) },
-                "Theme"         to  { navigateToNode(ThemeSelectorScreen::class.java) },
-                "Network Info"  to  { navigateToNode(NetworkInfoScreen::class.java) },
-                "Brightness"    to  { navigateToNode(BrightnessCompensationScreen::class.java) },
-                "Display Color Test" to { navigateToNode(DisplayColorTestScreen::class.java) },
-                "Griffin Powermate Sensitivity" to  { navigateToNode(GriffinPowermateConfigScreen::class.java) },
-                "File Manager Settings" to { navigateToNode(FileManagerSettingsScreen::class.java) },
-                "Weather App Settings" to { navigateToNode(WeatherAppSettingsScreen::class.java) },
-                "Date & Time" to { navigateToNode(DateTimeScreen::class.java) },
-                "Time Zone" to { navigateToNode(TimeZoneScreen::class.java) },
-                "About" to  { navigateToNode(AboutScreen::class.java) }
-            )
+            items = items,
         )
     }
 }

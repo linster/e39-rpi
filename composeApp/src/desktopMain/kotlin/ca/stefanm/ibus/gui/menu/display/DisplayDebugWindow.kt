@@ -32,20 +32,26 @@ import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.gui.debug.windows.NestingCard
 import ca.stefanm.ibus.gui.debug.windows.NestingCardHeader
 import ca.stefanm.ibus.gui.menu.navigator.WindowManager
+import ca.stefanm.ibus.lib.hardwareDrivers.display.DisplayOutputPolicy
+import ca.stefanm.ibus.lib.hardwareDrivers.display.DisplayOutputTarget
+import ca.stefanm.ibus.lib.hardwareDrivers.display.ExternalDisplayRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.display.FakeExternalDisplayRepository
 import javax.inject.Inject
 
 /**
  * Developer switcher for testing target machine screen sizes (E39, Volvo P2,
  * Cardputer Zero, HDMI, Custom) and desktop dev zoom live on a laptop, with a
- * "Save to config" button to persist the chosen setup to `config.conf` (#130).
+ * "Save to config" button to persist the chosen setup to `config.conf` (#130),
+ * plus CardputerZero HDMI TV hotplug simulation (#150).
  */
 @ApplicationScope
 class DisplayDebugWindow @Inject constructor(
     private val displayMetricsRepository: DisplayMetricsRepository,
+    private val externalDisplayRepository: ExternalDisplayRepository,
 ) : WindowManager.E39Window {
 
     override val title: String = "Display & Screen"
-    override val size = DpSize(560.dp, 680.dp)
+    override val size = DpSize(560.dp, 760.dp)
     override val tag: Any = this
     override val defaultPosition = WindowManager.E39Window.DefaultPosition.ANYWHERE
 
@@ -168,6 +174,44 @@ class DisplayDebugWindow @Inject constructor(
                             Text("${zoom}×")
                         }
                     }
+                }
+            }
+
+            val extState by externalDisplayRepository.state.collectAsState()
+            val fakeExt = externalDisplayRepository as? FakeExternalDisplayRepository
+            NestingCard(Modifier.fillMaxWidth()) {
+                NestingCardHeader("External HDMI / TV Simulation (#150)")
+                Text("Output: ${extState.activeOutput.label} (${extState.activeResolutionLabel}) | HDMI cable: ${if (extState.hdmiConnected) "Connected" else "Unplugged"} | Policy: ${extState.policy.token}")
+                if (fakeExt != null) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Button(onClick = {
+                            fakeExt.simulate(hdmiConnected = true, activeOutput = DisplayOutputTarget.HDMI, widthPx = 1920, heightPx = 1080, policy = DisplayOutputPolicy.AUTO)
+                            displayMetricsRepository.setPreview(profile = DisplayProfile.HDMI_1080P, devZoom = DisplayProfile.HDMI_1080P.defaultDevZoom)
+                            statusNote = "Simulated 1080p TV plugged in over HDMI."
+                        }) {
+                            Text("Plug 1080p TV")
+                        }
+                        Button(onClick = {
+                            fakeExt.simulate(hdmiConnected = true, activeOutput = DisplayOutputTarget.HDMI, widthPx = 1280, heightPx = 720, policy = DisplayOutputPolicy.AUTO)
+                            displayMetricsRepository.setPreview(profile = DisplayProfile.HDMI_720P, devZoom = DisplayProfile.HDMI_720P.defaultDevZoom)
+                            statusNote = "Simulated 720p TV plugged in over HDMI."
+                        }) {
+                            Text("Plug 720p TV")
+                        }
+                        Button(onClick = {
+                            fakeExt.simulate(hdmiConnected = false, activeOutput = DisplayOutputTarget.LCD, widthPx = 320, heightPx = 170, policy = DisplayOutputPolicy.AUTO)
+                            displayMetricsRepository.setPreview(profile = DisplayProfile.CARDPUTER_ZERO, devZoom = 1.0f)
+                            statusNote = "Simulated TV unplugged (back to 320×170 LCD)."
+                        }) {
+                            Text("Unplug TV (LCD 320×170)")
+                        }
+                    }
+                } else {
+                    Text("Live OS display state (enable windowManagerConfig.useFakeExternalDisplay for hotplug simulation).")
                 }
             }
 
