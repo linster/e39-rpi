@@ -357,6 +357,22 @@ class Hmi:
         return self.stub.SetDebugBottomBarCenter(
             pb2.SetDebugBottomBarCenterRequest(mode=mode, text=text), timeout=self.timeout_s)
 
+    # --- external HDMI / TV presentation (#150) ------------------------------
+
+    def set_fake_external_display(self, hdmi_connected=False, active_output="", width_px=0,
+                                  height_px=0, policy="", sync_display_preview=False):
+        return self.stub.SetFakeExternalDisplay(pb2.SetFakeExternalDisplayRequest(
+            hdmi_connected=hdmi_connected, active_output=active_output,
+            width_px=width_px, height_px=height_px, policy=policy,
+            sync_display_preview=sync_display_preview,
+        ), timeout=self.timeout_s)
+
+    def reset_fake_external_display(self):
+        return self.stub.ResetFakeExternalDisplay(pb2.ResetFakeExternalDisplayRequest(), timeout=self.timeout_s)
+
+    def open_image_viewer(self, file_path):
+        return self.stub.OpenImageViewer(pb2.OpenImageViewerRequest(file_path=file_path), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):

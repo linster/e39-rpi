@@ -101,6 +101,12 @@ service HmiTestProbe {
   rpc SetDebugStatusChip(SetDebugStatusChipRequest) returns (HmiState);
   rpc ClearDebugStatusChips(ClearDebugStatusChipsRequest) returns (HmiState);
   rpc SetDebugBottomBarCenter(SetDebugBottomBarCenterRequest) returns (HmiState);
+
+  // CardputerZero HDMI / TV presentation (#150): simulate HDMI hotplug/modes
+  // and open a photo directly in ImageViewerScreen for deterministic uitest checks.
+  rpc SetFakeExternalDisplay(SetFakeExternalDisplayRequest) returns (HmiState);
+  rpc ResetFakeExternalDisplay(ResetFakeExternalDisplayRequest) returns (HmiState);
+  rpc OpenImageViewer(OpenImageViewerRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -180,6 +186,21 @@ message HmiState {
   // Visible BottomBar status chips in display order (#142) and whether the bottom bar is shown.
   repeated BottomBarChipState bottom_bar_chips = 32;
   bool bottom_bar_showing = 33;
+  // External HDMI TV output state (#150) and active MachineType name.
+  bool fake_external_display = 34;
+  ExternalDisplayProbeState external_display = 35;
+  string machine_type = 36;
+}
+
+message ExternalDisplayProbeState {
+  // LCD or HDMI.
+  string active_output = 1;
+  bool hdmi_connected = 2;
+  int32 width_px = 3;
+  int32 height_px = 4;
+  // AUTO, FORCE_HDMI, FORCE_LCD.
+  string policy = 5;
+  bool can_switch = 6;
 }
 
 message BottomBarChipState {
@@ -456,4 +477,23 @@ message SetDebugBottomBarCenterRequest {
   string mode = 1;
   // Optional item/file name to show in MAP_POI or SLIDESHOW mode.
   string text = 2;
+}
+
+message SetFakeExternalDisplayRequest {
+  bool hdmi_connected = 1;
+  // Optional: LCD or HDMI (empty = auto from policy & hdmi_connected).
+  string active_output = 2;
+  int32 width_px = 3;
+  int32 height_px = 4;
+  // Optional: AUTO, FORCE_HDMI, FORCE_LCD (empty = keep current).
+  string policy = 5;
+  // When true, also updates DisplayMetricsRepository preview to match the output.
+  bool sync_display_preview = 6;
+}
+
+message ResetFakeExternalDisplayRequest {}
+
+message OpenImageViewerRequest {
+  // Path to an image file on disk to open via ImageViewerScreen.openForBrowse.
+  string file_path = 1;
 }

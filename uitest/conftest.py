@@ -42,6 +42,8 @@ def pytest_addoption(parser):
     g.addoption("--jar", default=None, help="local target: the HMI uber jar (default: the newest in composeApp/build/compose/jars)")
     g.addoption("--display", choices=["e39", "volvo-p2", "cardputer-zero", "hdmi-720p", "hdmi-1080p"], default="e39",
                 help="local target: display profile preset (default: e39 @ 2x dev zoom = 800x468)")
+    g.addoption("--machine-type", choices=["e39", "volvo-p2", "cardputer-zero"], default="e39",
+                help="local target: CarPlatformConfiguration.MachineType (default: e39)")
     g.addoption("--dev-zoom", type=float, default=None,
                 help="local target: desktop dev zoom multiplier (default: preset's defaultDevZoom)")
     g.addoption("--show", action="store_true", help="local target: on this display instead of a hidden one")
@@ -100,7 +102,8 @@ def target(pytestconfig, out_dir):
                         ibus=opt("--input") == "ibus" or opt("--pico") == "fake",
                         show=opt("--show"), maps_backend=opt("--maps-backend"),
                         fake_music=opt("--music") == "fake", mpd=opt("--mpd"),
-                        display=opt("--display"), dev_zoom=opt("--dev-zoom"))
+                        display=opt("--display"), dev_zoom=opt("--dev-zoom"),
+                        machine_type=opt("--machine-type"))
     elif kind == "qemu":
         state = qemu_state(opt("--qemu-state"))
         t = RemoteTarget(out_dir, "localhost", ssh_port=opt("--ssh-port") or 2222, probe_port=opt("--probe-port"),
@@ -240,6 +243,8 @@ def hmi(request, hmi_session, out_dir):
     h.close_overlays()
     h.clear_debug_status_chips()
     h.set_debug_bottom_bar_center("DATE_TIME")
+    if state.fake_external_display:
+        h.reset_fake_external_display()
     h.go_root()
     h.reset_mail_app()
     h.reset_contacts_app()
