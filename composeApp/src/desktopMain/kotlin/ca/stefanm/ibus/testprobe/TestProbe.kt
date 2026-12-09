@@ -1,7 +1,18 @@
 package ca.stefanm.ibus.testprobe
 
 import androidx.compose.runtime.snapshots.Snapshot
+import ca.stefanm.e39hmi.test.v1.ClearDebugStatusChipsRequest
 import ca.stefanm.e39hmi.test.v1.ClearNotificationRequest
+import ca.stefanm.e39hmi.test.v1.SetDebugBottomBarCenterRequest
+import ca.stefanm.e39hmi.test.v1.SetDebugStatusChipRequest
+import ca.stefanm.e39hmi.test.v1.bottomBarChipState
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarStatusChipRegistry
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChip
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipIcon
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipLayoutPolicy
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipTone
+import kotlinx.coroutines.flow.flowOf
 import ca.stefanm.e39hmi.test.v1.ReopenHmiWindowRequest
 import ca.stefanm.e39hmi.test.v1.OpenDebugWindowRequest
 import ca.stefanm.e39hmi.test.v1.OpenDebugWindowResponse
@@ -183,6 +194,8 @@ class TestProbe @Inject constructor(
     private val mpdRepository: Provider<MpdRepository>,
     private val mpdSettingsRepository: Provider<MpdSettingsRepository>,
     private val displayMetricsRepository: DisplayMetricsRepository,
+    private val bottomBarController: BottomBarController,
+    private val bottomBarStatusChipRegistry: BottomBarStatusChipRegistry,
     private val logger: Logger,
 ) {
     companion object {
@@ -299,7 +312,23 @@ class TestProbe @Inject constructor(
             displayMetricsRepository.metrics.value.let { m ->
                 displayProfile = m.profile.name
                 effectiveDensity = m.effectiveDensityScale
+                val chipLayout = StatusChipLayoutPolicy.selectVisibleChips(
+                    chips = bottomBarStatusChipRegistry.activeChips.value,
+                    layoutClass = m.layoutClass,
+                    hasCenterContent = bottomBarController.bottomBarViewState.value != BottomBarController.BottomBarViewState.DateTime,
+                )
+                bottomBarChips.addAll(chipLayout.visibleChips.map { chip ->
+                    bottomBarChipState {
+                        id = chip.id
+                        label = chip.label
+                        tone = chip.tone.name
+                        priority = chip.priority
+                        icon = chip.icon?.name ?: ""
+                        description = chip.contentDescription
+                    }
+                })
             }
+            bottomBarShowing = bottomBarController.isShowing.value
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
             fakeAccounts = accountRepository.get() is FakeAccountRepository
@@ -855,6 +884,69 @@ class TestProbe @Inject constructor(
                 text = request.text.ifBlank { "We're at the restaurant already. Table by the window." },
             )
             return deliverFakeMailResponse { }
+        }
+
+        override suspend fun setDebugStatusChip(request: SetDebugStatusChipRequest): HmiState {
+            if (request.id.isBlank()) {
+                throw StatusException(Status.INVALID_ARGUMENT.withDescription("chip id is required"))
+            }
+            if (request.remove) {
+                bottomBarStatusChipRegistry.removeDebugChip(request.id)
+                return state()
+            }
+            val tone = request.tone.trim().takeIf { it.isNotEmpty() }?.let { name ->
+                StatusChipTone.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                    ?: throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown tone $name"))
+            } ?: StatusChipTone.NORMAL
+            val icon = request.icon.trim().takeIf { it.isNotEmpty() }?.let { name ->
+                StatusChipIcon.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                    ?: throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown icon $name"))
+            }
+            bottomBarStatusChipRegistry.setDebugChip(
+                StatusChip(
+                    id = request.id,
+                    priority = request.priority,
+                    label = request.label,
+                    icon = icon,
+                    tone = tone,
+                    contentDescription = request.description.ifBlank { request.label },
+                )
+            )
+            return state()
+        }
+
+        override suspend fun clearDebugStatusChips(request: ClearDebugStatusChipsRequest): HmiState {
+            bottomBarStatusChipRegistry.clearDebugChips()
+            return state()
+        }
+
+        override suspend fun setDebugBottomBarCenter(request: SetDebugBottomBarCenterRequest): HmiState {
+            val mode = request.mode.trim().uppercase()
+            bottomBarController.bottomBarViewState.value = when (mode) {
+                "", "DATE_TIME" -> BottomBarController.BottomBarViewState.DateTime
+                "MAP_POI" -> BottomBarController.BottomBarViewState.MapPoiSelection(
+                    flowOf(
+                        BottomBarController.BottomBarViewState.MapPoiSelection.PoiSelectionInfo(
+                            currentIndex = 1,
+                            currentItemName = request.text.ifBlank { "Parliament Hill" },
+                            totalIndices = 4,
+                            resultCount = 12,
+                        )
+                    )
+                )
+                "SLIDESHOW" -> BottomBarController.BottomBarViewState.SlideShow(
+                    flowOf(
+                        BottomBarController.BottomBarViewState.SlideShow.SlideShowInfo(
+                            currentFileName = request.text.ifBlank { "IMG_20261209.jpg" },
+                            currentFileNumber = 3,
+                            totalFiles = 24,
+                            autoAdvanceRunning = true,
+                        )
+                    )
+                )
+                else -> throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown center mode $mode"))
+            }
+            return state()
         }
     }
 }

@@ -119,6 +119,10 @@ class ThemeDesignerState(start: Theme) {
             ThemeColorRole.TEXT_MENU_COLOR_ACCENT to ThemeColorRole.MENU_BACKGROUND,
             ThemeColorRole.TEXT_WHITE to ThemeColorRole.MENU_BACKGROUND,
             ThemeColorRole.HEADER_FONT to ThemeColorRole.GRADIENT_CENTER,
+            ThemeColorRole.STATUS_CHIP_NORMAL_FG to ThemeColorRole.STATUS_CHIP_NORMAL_BG,
+            ThemeColorRole.STATUS_CHIP_ACCENT_FG to ThemeColorRole.STATUS_CHIP_ACCENT_BG,
+            ThemeColorRole.STATUS_CHIP_WARNING_FG to ThemeColorRole.STATUS_CHIP_WARNING_BG,
+            ThemeColorRole.STATUS_CHIP_CRITICAL_FG to ThemeColorRole.STATUS_CHIP_CRITICAL_BG,
         )
     }
 }

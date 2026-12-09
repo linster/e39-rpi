@@ -341,6 +341,22 @@ class Hmi:
         self.stub.DeliverFakeMail(pb2.DeliverFakeMailRequest(
             subject=subject, text=text, from_name=from_name, from_email=from_email), timeout=self.timeout_s)
 
+    # --- bottom bar status chips (#142) --------------------------------------
+
+    def set_debug_status_chip(self, chip_id, label="", tone="NORMAL", priority=50,
+                              icon="", description="", remove=False):
+        return self.stub.SetDebugStatusChip(pb2.SetDebugStatusChipRequest(
+            id=chip_id, label=label, tone=tone, priority=priority,
+            icon=icon, description=description, remove=remove,
+        ), timeout=self.timeout_s)
+
+    def clear_debug_status_chips(self):
+        return self.stub.ClearDebugStatusChips(pb2.ClearDebugStatusChipsRequest(), timeout=self.timeout_s)
+
+    def set_debug_bottom_bar_center(self, mode="DATE_TIME", text=""):
+        return self.stub.SetDebugBottomBarCenter(
+            pb2.SetDebugBottomBarCenterRequest(mode=mode, text=text), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):

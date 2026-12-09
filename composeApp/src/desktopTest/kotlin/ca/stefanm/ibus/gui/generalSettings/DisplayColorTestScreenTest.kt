@@ -10,8 +10,10 @@ import ca.stefanm.ibus.car.bordmonitor.input.InputEvent.NavKnobTurned.Direction
 import ca.stefanm.ibus.gui.generalSettings.DisplayColorTestModel.ColorTestPattern
 import ca.stefanm.ibus.gui.generalSettings.DisplayColorTestModel.RampChannel
 import ca.stefanm.ibus.gui.generalSettings.DisplayColorTestModel.TestMode
+import ca.stefanm.ibus.configuration.CarPlatformConfiguration
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarClock
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarStatusChipRegistry
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerServiceIdentifier
 import ca.stefanm.ibus.lib.logging.StdOutLogger
@@ -95,7 +97,8 @@ internal class DisplayColorTestScreenTest {
             svc = KnobListenerService(events, id, logger)
             svc
         }
-        val bottomBar = BottomBarController(BottomBarClock(TimeZoneSettings(logger)), logger)
+        val chipRegistry = BottomBarStatusChipRegistry(emptySet(), { CarPlatformConfiguration.MachineType.E39 })
+        val bottomBar = BottomBarController(BottomBarClock(TimeZoneSettings(logger)), chipRegistry, logger)
         val screen = DisplayColorTestScreen(knobService, bottomBar, logger)
 
         val seenModes = mutableListOf<TestMode>()

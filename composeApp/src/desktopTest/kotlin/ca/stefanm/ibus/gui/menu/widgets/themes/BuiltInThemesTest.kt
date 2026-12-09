@@ -19,6 +19,10 @@ class BuiltInThemesTest {
         TEXT_BLUE_LIGHT to "#0000FFFF",
         TEXT_BLUE_DARK to "#0000FFFF",
         TEXT_RED to "#FF0000FF",
+        STATUS_CHIP_WARNING_BG to "#F0AD00FF",
+        STATUS_CHIP_WARNING_FG to "#000000FF",
+        STATUS_CHIP_CRITICAL_BG to "#C62828FF",
+        STATUS_CHIP_CRITICAL_FG to "#FFFFFFFF",
     )
 
     private val bmwBlue = shared + mapOf(
@@ -30,6 +34,10 @@ class BuiltInThemesTest {
         GRADIENT_EDGE to "#4480C0FF",
         GRADIENT_CENTER to "#3D70B0FF",
         EDGE_HIGHLIGHT to "#568BBFFF",
+        STATUS_CHIP_NORMAL_BG to "#30486BFF",
+        STATUS_CHIP_NORMAL_FG to "#E5FFFFFF",
+        STATUS_CHIP_ACCENT_BG to "#79B5DCFF",
+        STATUS_CHIP_ACCENT_FG to "#000000FF",
     )
 
     private val revolutionOrange = shared + mapOf(
@@ -41,6 +49,10 @@ class BuiltInThemesTest {
         GRADIENT_EDGE to "#F9940BFF",
         GRADIENT_CENTER to "#E98906FF",
         EDGE_HIGHLIGHT to "#B17E43FF",
+        STATUS_CHIP_NORMAL_BG to "#AD6500FF",
+        STATUS_CHIP_NORMAL_FG to "#E5FFFFFF",
+        STATUS_CHIP_ACCENT_BG to "#DA9A51FF",
+        STATUS_CHIP_ACCENT_FG to "#000000FF",
     )
 
     private val gooseGreen = shared + mapOf(
@@ -52,6 +64,10 @@ class BuiltInThemesTest {
         GRADIENT_EDGE to "#007B41FF",
         GRADIENT_CENTER to "#00703BFF",
         EDGE_HIGHLIGHT to "#00542CFF",
+        STATUS_CHIP_NORMAL_BG to "#005229FF",
+        STATUS_CHIP_NORMAL_FG to "#E5FFE5FF",
+        STATUS_CHIP_ACCENT_BG to "#009A51FF",
+        STATUS_CHIP_ACCENT_FG to "#000000FF",
     )
 
     private fun assertColours(expected: Map<ThemeColorRole, String>, theme: Theme) {
