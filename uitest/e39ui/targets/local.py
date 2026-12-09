@@ -35,6 +35,7 @@ CONFIG = """e39Config {{
         }}
         brightnessCompensation=0
         useFakeExternalDisplay=true
+        useFakePower=true
 {window_manager_config}
     }}
     pimConfig {{

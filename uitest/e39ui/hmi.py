@@ -373,6 +373,17 @@ class Hmi:
     def open_image_viewer(self, file_path):
         return self.stub.OpenImageViewer(pb2.OpenImageViewerRequest(file_path=file_path), timeout=self.timeout_s)
 
+    # --- power menu (#143) -------------------------------------------------
+
+    def reset_fake_power(self):
+        return self.stub.ResetFakePower(pb2.ResetFakePowerRequest(), timeout=self.timeout_s)
+
+    def set_fake_power_capabilities(self, can_power_control=True, can_restart_hmi=True):
+        return self.stub.SetFakePowerCapabilities(pb2.SetFakePowerCapabilitiesRequest(
+            can_power_control=can_power_control,
+            can_restart_hmi=can_restart_hmi,
+        ), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):
