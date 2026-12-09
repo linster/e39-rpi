@@ -7,6 +7,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
@@ -27,6 +30,7 @@ import ca.stefanm.ibus.gui.crash.ErrorScreenWindow.ErrorScreen
 import ca.stefanm.ibus.gui.crash.HmiCrashHandler
 import ca.stefanm.ibus.gui.menu.MenuWindow
 import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
+import ca.stefanm.ibus.lib.audio.HardwareVolumeController
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -44,6 +48,7 @@ class WindowManager @Inject constructor(
     private val crashHandler: HmiCrashHandler,
     private val displayMetricsRepository: DisplayMetricsRepository,
     private val hardwareKeyboardRepository: HardwareKeyboardRepository,
+    private val hardwareVolumeController: HardwareVolumeController,
 ) {
 
     companion object {
@@ -190,6 +195,16 @@ class WindowManager @Inject constructor(
                     resizable = !kiosk,
                     alwaysOnTop = true,
                     enabled = true,
+                    onPreviewKeyEvent = { keyEvent ->
+                        if (keyEvent.type == KeyEventType.KeyDown) {
+                            val action = HardwareVolumeController.mapComposeKey(keyEvent.key)
+                            if (action != null) {
+                                hardwareVolumeController.dispatchKeyAsync(action)
+                                return@Window true
+                            }
+                        }
+                        false
+                    },
                     onCloseRequest = {
                         closeHmiMainWindow()
                     }
