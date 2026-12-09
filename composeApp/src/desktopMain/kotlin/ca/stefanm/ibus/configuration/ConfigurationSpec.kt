@@ -175,6 +175,12 @@ object E39Config : ConfigSpec() {
             "useFakeExternalDisplay",
             "Simulate external HDMI TV hotplug/output state (for desktop dev and UI tests; #150)."
         )
+
+        val useFakePower by optional(
+            false,
+            "useFakePower",
+            "Intercept poweroff/reboot/restartHmi requests in FakeSystemPowerController (for desktop dev and UI tests; #143)."
+        )
     }
 
     object LoadingWindowConfig : ConfigSpec() {
