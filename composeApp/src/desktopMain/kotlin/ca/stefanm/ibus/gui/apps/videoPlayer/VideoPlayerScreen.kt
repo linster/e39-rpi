@@ -241,15 +241,27 @@ class VideoPlayerScreen @Inject constructor(
         var overlayEnabled by remember { mutableStateOf(false) }
 
         LaunchedEffect(overlayEnabled) {
-            //Clicking the knob opens the overlay
+            // While controls overlay is hidden: knob click opens overlay, Prev/NextTrack
+            // seek ±10s (great with CardputerZero's 2/3 thumb keys on a TV), Menu exits.
             if (!overlayEnabled) {
                 knobListenerService.knobTurnEvents()
-                    .filterIsInstance<InputEvent.NavKnobPressed>()
-                    .onEach {
-                        logger.d(TAG, "Nav knob pressed while no overlay")
-                    }
-                    .collect {
-                        overlayEnabled = true
+                    .collect { event ->
+                        when (event) {
+                            is InputEvent.NavKnobPressed -> {
+                                logger.d(TAG, "Nav knob pressed while no overlay")
+                                overlayEnabled = true
+                            }
+                            is InputEvent.NextTrack -> {
+                                playerState.seekTo((playerState.sliderPos + 10f).coerceIn(0f, 1000f))
+                            }
+                            is InputEvent.PrevTrack -> {
+                                playerState.seekTo((playerState.sliderPos - 10f).coerceIn(0f, 1000f))
+                            }
+                            is InputEvent.BMBTMenuPressed -> {
+                                navigationNodeTraverser.goBack()
+                            }
+                            else -> {}
+                        }
                     }
             }
         }
