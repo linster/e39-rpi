@@ -481,6 +481,16 @@ class Hmi:
     def reset_fake_clock(self):
         return self.stub.ResetFakeClock(pb2.ResetFakeClockRequest(), timeout=self.timeout_s)
 
+    # --- USB Host / Gadget mode (#144) -------------------------------------
+
+    def set_fake_usb_mode(self, mode="HOST", usb0_ip="", can_change=True):
+        return self.stub.SetFakeUsbMode(pb2.SetFakeUsbModeRequest(
+            mode=mode, usb0_ip=usb0_ip, can_change=can_change,
+        ), timeout=self.timeout_s)
+
+    def reset_fake_usb_mode(self):
+        return self.stub.ResetFakeUsbMode(pb2.ResetFakeUsbModeRequest(), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):
