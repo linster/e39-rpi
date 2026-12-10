@@ -2,6 +2,8 @@ package ca.stefanm.ibus.gui.generalSettings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -19,11 +21,12 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoot
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
-import ca.stefanm.ibus.lib.system.ClockSettings
+import ca.stefanm.ibus.lib.system.ClockSettingsRepository
 import ca.stefanm.ibus.lib.system.ClockStatus
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -46,7 +49,7 @@ class DateTimeScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
-    private val clockSettings: ClockSettings,
+    private val clockSettings: ClockSettingsRepository,
 ) : NavigationNode<Nothing> {
 
     /** The top level, or the date and time being set by hand. */
@@ -65,18 +68,26 @@ class DateTimeScreen @Inject constructor(
         val level = params?.requestParameters as? Level ?: Level.Top
         val scope = rememberCoroutineScope()
         val now = remember(params) { mutableStateOf(LocalDateTime.now()) }
-        val status = remember(params) { mutableStateOf<ClockStatus?>(null) }
+        val status by clockSettings.status.collectAsState()
 
         LaunchedEffect(params) {
-            while (true) {
-                now.value = LocalDateTime.now()
-                status.value = clockSettings.status()
-                delay(5_000)
+            if (clockSettings.isFake) {
+                clockSettings.refresh()
+                while (true) {
+                    now.value = LocalDateTime.now()
+                    delay(5_000)
+                }
+            } else {
+                while (true) {
+                    now.value = LocalDateTime.now()
+                    clockSettings.refresh()
+                    delay(5_000)
+                }
             }
         }
 
         val items: List<MenuItem> = when (level) {
-            Level.Top -> topItems(scope, now.value, status.value)
+            Level.Top -> topItems(scope, now.value, status)
             Level.SetByHand -> setByHandItems(scope, draft.value)
         }
         val header = when (level) {
@@ -87,7 +98,7 @@ class DateTimeScreen @Inject constructor(
         // Keyed on the structure only (not "Now: ...", which changes every
         // minute, or the values being set): re-creating the menu would move
         // the knob's highlight back to the top.
-        key(level, status.value?.internetTime, items.size) {
+        key(level, status?.internetTime, status?.rtcPresent, status?.rtcName, items.size) {
             SmoothScroll.MenuWindowSmoothScrollContext("DateTimeScreen-$level").OneColumnSmoothScreen(
                 header = header,
                 prependGoBackEntry = true,
@@ -99,6 +110,9 @@ class DateTimeScreen @Inject constructor(
     private fun topItems(scope: CoroutineScope, now: LocalDateTime, status: ClockStatus?): List<MenuItem> = buildList {
         add(TextMenuItem("Now: ${DateTimeLabels.describe(now)}", isSelectable = false, onClicked = {}))
         add(TextMenuItem(DateTimeLabels.internetTime(status), isSelectable = false, onClicked = {}))
+        DateTimeLabels.hardwareClock(status)?.let { rtcLine ->
+            add(TextMenuItem(rtcLine, isSelectable = false, onClicked = {}))
+        }
         if (!clockSettings.canChange()) {
             add(TextMenuItem("Can't be changed on this system", isSelectable = false, onClicked = {}))
             return@buildList
@@ -174,6 +188,24 @@ object DateTimeLabels {
         !status.internetTime -> "Internet time: off"
         status.synchronized -> "Internet time: synchronized"
         else -> "Internet time: not synchronized yet"
+    }
+
+    /** Hardware RTC status row when an RTC is present, or `null` on RTC-less boards (Pi 4 E39). */
+    fun hardwareClock(status: ClockStatus?, nowUtc: Instant = Instant.now()): String? {
+        if (status == null || !status.rtcPresent) return null
+        val name = prettyRtcName(status.rtcName)
+        val detail = when {
+            status.rtcTimeUtc == null -> "present"
+            status.isRtcSynced(nowUtc) -> "synced"
+            else -> "out of sync"
+        }
+        return if (name != null) "Hardware clock: $name ($detail)" else "Hardware clock: $detail"
+    }
+
+    fun prettyRtcName(raw: String?): String? {
+        val cleaned = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val stripped = cleaned.removePrefix("rtc-").removePrefix("rtc_")
+        return if (stripped.isNotEmpty()) stripped.uppercase(Locale.ENGLISH) else cleaned
     }
 
     /** To the minute: the helper sets hours and minutes. */
