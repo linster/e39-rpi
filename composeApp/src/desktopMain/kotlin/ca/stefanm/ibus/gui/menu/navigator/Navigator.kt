@@ -26,6 +26,7 @@ import ca.stefanm.ibus.gui.generalSettings.BatteryDiagnosticsScreen
 import ca.stefanm.ibus.gui.generalSettings.CardputerKeyboardSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.ExternalDisplaySettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.PowerMenuScreen
+import ca.stefanm.ibus.gui.generalSettings.UsbModeSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.DateTimeScreen
 import ca.stefanm.ibus.gui.generalSettings.AudioSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.AudioOutputsScreen
@@ -239,6 +240,7 @@ class NavigationModule {
         externalDisplaySettingsScreen: ExternalDisplaySettingsScreen,
         batteryDiagnosticsScreen: BatteryDiagnosticsScreen,
         backlightSettingsScreen: BacklightSettingsScreen,
+        usbModeSettingsScreen: UsbModeSettingsScreen,
         powerMenuScreen: PowerMenuScreen,
         cardputerKeyboardSettingsScreen: CardputerKeyboardSettingsScreen,
         networkSetupMenu: NetworkSetupMenu,
@@ -381,6 +383,7 @@ class NavigationModule {
         externalDisplaySettingsScreen,
         batteryDiagnosticsScreen,
         backlightSettingsScreen,
+        usbModeSettingsScreen,
         powerMenuScreen,
         cardputerKeyboardSettingsScreen,
         networkSetupMenu,
