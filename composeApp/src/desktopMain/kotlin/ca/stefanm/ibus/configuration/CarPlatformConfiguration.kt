@@ -28,6 +28,8 @@ interface CarPlatformConfiguration {
         val hasRadioPowerControls : Boolean = false,
         /** USB-C Host / Device (Gadget) mode switching (CardputerZero OTG; #144). */
         val hasUsbModeSwitch : Boolean = false,
+        /** Grove & 14-pin EXT expansion header 5V/mux toggles (CardputerZero m5ioe1; #148). */
+        val hasExpansionPortPower : Boolean = false,
     ) {
         /** The BMW E39 head unit. */
         E39(
@@ -40,6 +42,7 @@ interface CarPlatformConfiguration {
             hasHardwareBacklight = false,
             hasRadioPowerControls = false,
             hasUsbModeSwitch = false,
+            hasExpansionPortPower = false,
         ),
         /** A Volvo P2: Waveshare 4" DSI LCD, a GPIO knob, Bluetooth audio to a speaker. */
         VOLVO_P2(
@@ -52,6 +55,7 @@ interface CarPlatformConfiguration {
             hasHardwareBacklight = false,
             hasRadioPowerControls = false,
             hasUsbModeSwitch = false,
+            hasExpansionPortPower = false,
         ),
         /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in. */
         CARDPUTER_ZERO(
@@ -64,6 +68,7 @@ interface CarPlatformConfiguration {
             hasHardwareBacklight = true,
             hasRadioPowerControls = true,
             hasUsbModeSwitch = true,
+            hasExpansionPortPower = true,
         );
 
         /**
