@@ -83,6 +83,9 @@ CONFIG = """e39Config {{
     backlightConfig {{
         useFakeData=true
     }}
+    weatherConfig {{
+        useFakeData=true
+    }}
 }}
 """
 
