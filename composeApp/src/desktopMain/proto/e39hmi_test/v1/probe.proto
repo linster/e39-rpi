@@ -133,6 +133,10 @@ service HmiTestProbe {
   rpc SetFakeBacklight(SetFakeBacklightRequest) returns (HmiState);
   rpc TriggerIdleBlank(TriggerIdleBlankRequest) returns (HmiState);
   rpc ResetFakeBacklight(ResetFakeBacklightRequest) returns (HmiState);
+
+  // Radio Power / Airplane Mode (#149): simulate Wi-Fi & Bluetooth radios and permission errors.
+  rpc SetFakeRadioPower(SetFakeRadioPowerRequest) returns (HmiState);
+  rpc ResetFakeRadioPower(ResetFakeRadioPowerRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -231,6 +235,9 @@ message HmiState {
   // Hardware Backlight & Idle Screen Timeout state (#145).
   bool fake_backlight = 45;
   BacklightProbeState backlight = 46;
+  // Radio Power & Airplane Mode state (#149).
+  bool fake_radio_power = 47;
+  RadioPowerProbeState radio_power = 48;
 }
 
 message KeyboardModifierProbeState {
@@ -280,6 +287,16 @@ message BacklightProbeState {
   bool osd_visible = 9;
   int32 wake_consumed_count = 10;
   string device_name = 11;
+}
+
+message RadioPowerProbeState {
+  bool wifi_available = 1;
+  bool wifi_enabled = 2;
+  bool bt_available = 3;
+  bool bt_enabled = 4;
+  bool airplane_mode = 5;
+  bool can_control_wifi = 6;
+  bool can_control_bt = 7;
 }
 
 message PowerProbeState {
@@ -687,3 +704,13 @@ message TriggerIdleBlankRequest {
 }
 
 message ResetFakeBacklightRequest {}
+
+message SetFakeRadioPowerRequest {
+  bool wifi_available = 1;
+  bool wifi_enabled = 2;
+  bool bt_available = 3;
+  bool bt_enabled = 4;
+  bool permission_error = 5;
+}
+
+message ResetFakeRadioPowerRequest {}

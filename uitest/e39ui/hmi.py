@@ -455,6 +455,19 @@ class Hmi:
     def reset_fake_backlight(self):
         return self.stub.ResetFakeBacklight(pb2.ResetFakeBacklightRequest(), timeout=self.timeout_s)
 
+    # --- radio power & airplane mode (#149) --------------------------------
+
+    def set_fake_radio_power(self, wifi_available=True, wifi_enabled=True, bt_available=True,
+                             bt_enabled=True, permission_error=False):
+        return self.stub.SetFakeRadioPower(pb2.SetFakeRadioPowerRequest(
+            wifi_available=wifi_available, wifi_enabled=wifi_enabled,
+            bt_available=bt_available, bt_enabled=bt_enabled,
+            permission_error=permission_error,
+        ), timeout=self.timeout_s)
+
+    def reset_fake_radio_power(self):
+        return self.stub.ResetFakeRadioPower(pb2.ResetFakeRadioPowerRequest(), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):

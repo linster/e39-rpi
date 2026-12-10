@@ -37,6 +37,7 @@ CONFIG = """e39Config {{
         useFakeExternalDisplay=true
         useFakePower=true
         useFakeBattery=true
+        useFakeRadioPower=true
 {window_manager_config}
     }}
     pimConfig {{
