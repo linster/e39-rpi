@@ -384,6 +384,27 @@ class Hmi:
             can_restart_hmi=can_restart_hmi,
         ), timeout=self.timeout_s)
 
+    # --- weather (#171, #174) ----------------------------------------------
+
+    def set_fake_weather(self, site_id="on-118", preset="", temperature_c=None,
+                         icon_code=None, condition_text="", alert_headline="",
+                         simulated_error="", clear_error=False):
+        return self.stub.SetFakeWeather(pb2.SetFakeWeatherRequest(
+            site_id=site_id,
+            preset=preset,
+            has_temperature_c=temperature_c is not None,
+            temperature_c=float(temperature_c) if temperature_c is not None else 0.0,
+            has_icon_code=icon_code is not None,
+            icon_code=int(icon_code) if icon_code is not None else 0,
+            condition_text=condition_text,
+            alert_headline=alert_headline,
+            simulated_error=simulated_error,
+            clear_error=clear_error,
+        ), timeout=self.timeout_s)
+
+    def reset_fake_weather(self):
+        return self.stub.ResetFakeWeather(pb2.ResetFakeWeatherRequest(), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):

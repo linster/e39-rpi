@@ -72,6 +72,9 @@ CONFIG = """e39Config {{
         password=""
         useFakeData={fake_music}
     }}
+    weatherConfig {{
+        useFakeData=true
+    }}
 }}
 """
 

@@ -112,6 +112,11 @@ service HmiTestProbe {
   // and toggle simulated poweroff/reboot/restartHmi capabilities.
   rpc ResetFakePower(ResetFakePowerRequest) returns (HmiState);
   rpc SetFakePowerCapabilities(SetFakePowerCapabilitiesRequest) returns (HmiState);
+
+  // Environment Canada Weather simulator (#171, #174): apply presets/conditions/alerts
+  // or reset FakeWeatherRepository during headless UI tests.
+  rpc SetFakeWeather(SetFakeWeatherRequest) returns (HmiState);
+  rpc ResetFakeWeather(ResetFakeWeatherRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -199,6 +204,27 @@ message HmiState {
   bool fake_power = 37;
   string last_power_action = 38;
   PowerProbeState power = 39;
+  // Environment Canada Weather repository state (#171, #174).
+  bool fake_weather = 54;
+  WeatherProbeState weather = 55;
+}
+
+message WeatherProbeState {
+  int32 report_count = 1;
+  string last_sync_error = 2;
+  bool last_cache_hit = 3;
+  repeated WeatherCitySummary cities = 4;
+}
+
+message WeatherCitySummary {
+  string site_id = 1;
+  string name = 2;
+  double temperature_c = 3;
+  int32 icon_code = 4;
+  string condition_text = 5;
+  int32 alert_count = 6;
+  bool from_cache = 7;
+  int32 daily_count = 8;
 }
 
 message PowerProbeState {
@@ -519,3 +545,23 @@ message SetFakePowerCapabilitiesRequest {
   bool can_power_control = 1;
   bool can_restart_hmi = 2;
 }
+
+message SetFakeWeatherRequest {
+  // Environment Canada site identifier, e.g. "on-118" (defaults to "on-118" if empty).
+  string site_id = 1;
+  // Optional WeatherScenarioPreset name (SUNNY, RAIN, SNOWSTORM, THUNDERSTORM_HAIL, CLEAR_NIGHT, OFFLINE_ERROR).
+  string preset = 2;
+  bool has_temperature_c = 3;
+  double temperature_c = 4;
+  // Optional EC icon code 0..48; use -1 (or omit with has_icon_code=false) to leave unchanged.
+  bool has_icon_code = 5;
+  int32 icon_code = 6;
+  string condition_text = 7;
+  // Optional alert headline to inject as a warning alert.
+  string alert_headline = 8;
+  // Optional simulated sync error message (clears when empty and clear_error is true).
+  string simulated_error = 9;
+  bool clear_error = 10;
+}
+
+message ResetFakeWeatherRequest {}
