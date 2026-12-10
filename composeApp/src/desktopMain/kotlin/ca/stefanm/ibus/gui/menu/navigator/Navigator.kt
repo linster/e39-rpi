@@ -21,9 +21,13 @@ import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.PromptSecretScreen
 import ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen
+<<<<<<< HEAD
 import ca.stefanm.ibus.gui.generalSettings.BacklightSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.BatteryDiagnosticsScreen
 import ca.stefanm.ibus.gui.generalSettings.CardputerKeyboardSettingsScreen
+=======
+import ca.stefanm.ibus.gui.generalSettings.ExpansionPortsSettingsScreen
+>>>>>>> 8bcceaed (CardputerZero: ExpansionPortsSettingsScreen & ExpansionPortsDebugWindow (#148))
 import ca.stefanm.ibus.gui.generalSettings.ExternalDisplaySettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.PowerMenuScreen
 import ca.stefanm.ibus.gui.generalSettings.UsbModeSettingsScreen
@@ -241,6 +245,7 @@ class NavigationModule {
         batteryDiagnosticsScreen: BatteryDiagnosticsScreen,
         backlightSettingsScreen: BacklightSettingsScreen,
         usbModeSettingsScreen: UsbModeSettingsScreen,
+        expansionPortsSettingsScreen: ExpansionPortsSettingsScreen,
         powerMenuScreen: PowerMenuScreen,
         cardputerKeyboardSettingsScreen: CardputerKeyboardSettingsScreen,
         networkSetupMenu: NetworkSetupMenu,
@@ -384,6 +389,7 @@ class NavigationModule {
         batteryDiagnosticsScreen,
         backlightSettingsScreen,
         usbModeSettingsScreen,
+        expansionPortsSettingsScreen,
         powerMenuScreen,
         cardputerKeyboardSettingsScreen,
         networkSetupMenu,

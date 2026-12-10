@@ -49,6 +49,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(ExternalDisplaySettingsScreen::class, linkDescription = "HDMI / Display Output"),
         ScreenDoc.NavigateTo(BatteryDiagnosticsScreen::class, linkDescription = "Battery"),
         ScreenDoc.NavigateTo(UsbModeSettingsScreen::class, linkDescription = "USB Mode"),
+        ScreenDoc.NavigateTo(ExpansionPortsSettingsScreen::class, linkDescription = "Expansion Ports"),
         ScreenDoc.NavigateTo(PowerMenuScreen::class, linkDescription = "Power"),
         ScreenDoc.NavigateTo(CardputerKeyboardSettingsScreen::class, linkDescription = "Cardputer Keyboard"),
         ScreenDoc.NavigateTo(GriffinPowermateConfigScreen::class, linkDescription = "Griffin Powermate Sensitivity"),
@@ -100,6 +101,9 @@ class SettingsRootMenu @Inject constructor(
             }
             if (machineType.hasUsbModeSwitch) {
                 add("USB Mode" to { navigateToNode(UsbModeSettingsScreen::class.java) })
+            }
+            if (machineType.hasExpansionPortPower) {
+                add("Expansion Ports" to { navigateToNode(ExpansionPortsSettingsScreen::class.java) })
             }
             if (machineType.hasPowerMenu) {
                 add("Power" to { navigateToNode(PowerMenuScreen::class.java) })
