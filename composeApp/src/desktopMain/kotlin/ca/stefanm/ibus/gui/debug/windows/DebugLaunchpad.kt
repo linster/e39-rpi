@@ -59,6 +59,7 @@ class DebugLaunchpad @Inject constructor(
     private val hardwareKeyboardDebugWindow: HardwareKeyboardDebugWindow,
     private val audioDebugWindow: AudioDebugWindow,
     private val backlightDebugWindow: BacklightDebugWindow,
+    private val radioPowerDebugWindow: RadioPowerDebugWindow,
     private val agendaPartsDebugWindow: AgendaPartsDebugWindow,
     private val mpdDebugWindow: MpdDebugWindow,
 ) : WindowManager.E39Window {
@@ -73,7 +74,7 @@ class DebugLaunchpad @Inject constructor(
             notificationSpammerDebug, hmiNavigatorDebugWindow, logViewerWindow, guidanceDebugWindow,
             picoCommsDebugWindow, matrixServiceDebugWindow, calendarDebugWindow, mailDebugWindow,
             contactsDebugWindow, themeDesignerDebugWindow, displayDebugWindow, bottomBarDebugWindow,
-            powerDebugWindow, batteryDebugWindow, hardwareKeyboardDebugWindow, audioDebugWindow, backlightDebugWindow, agendaPartsDebugWindow, mpdDebugWindow,
+            powerDebugWindow, batteryDebugWindow, hardwareKeyboardDebugWindow, audioDebugWindow, backlightDebugWindow, radioPowerDebugWindow, agendaPartsDebugWindow, mpdDebugWindow,
         )
 
     override val title = "Debug Launchpad"
@@ -165,6 +166,10 @@ class DebugLaunchpad @Inject constructor(
 
             Button(onClick = { windowManager.openDebugWindow(backlightDebugWindow)}) {
                 Text("Backlight & Timeout")
+            }
+
+            Button(onClick = { windowManager.openDebugWindow(radioPowerDebugWindow)}) {
+                Text("Radio Power")
             }
 
             Button(onClick = { windowManager.openDebugWindow(agendaPartsDebugWindow)}) {
