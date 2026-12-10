@@ -31,6 +31,7 @@ import ca.stefanm.ibus.gui.crash.HmiCrashHandler
 import ca.stefanm.ibus.gui.menu.MenuWindow
 import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
 import ca.stefanm.ibus.lib.audio.HardwareVolumeController
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
@@ -49,6 +50,7 @@ class WindowManager @Inject constructor(
     private val displayMetricsRepository: DisplayMetricsRepository,
     private val hardwareKeyboardRepository: HardwareKeyboardRepository,
     private val hardwareVolumeController: HardwareVolumeController,
+    private val screenTimeoutController: ScreenTimeoutController,
 ) {
 
     companion object {
@@ -197,9 +199,17 @@ class WindowManager @Inject constructor(
                     enabled = true,
                     onPreviewKeyEvent = { keyEvent ->
                         if (keyEvent.type == KeyEventType.KeyDown) {
-                            val action = HardwareVolumeController.mapComposeKey(keyEvent.key)
-                            if (action != null) {
-                                hardwareVolumeController.dispatchKeyAsync(action)
+                            if (screenTimeoutController.onUserKeyOrPointerActivity()) {
+                                return@Window true
+                            }
+                            val volumeAction = HardwareVolumeController.mapComposeKey(keyEvent.key)
+                            if (volumeAction != null) {
+                                hardwareVolumeController.dispatchKeyAsync(volumeAction)
+                                return@Window true
+                            }
+                            val brightnessAction = ScreenTimeoutController.mapComposeKey(keyEvent.key)
+                            if (brightnessAction != null) {
+                                screenTimeoutController.dispatchBrightnessKeyAsync(brightnessAction)
                                 return@Window true
                             }
                         }

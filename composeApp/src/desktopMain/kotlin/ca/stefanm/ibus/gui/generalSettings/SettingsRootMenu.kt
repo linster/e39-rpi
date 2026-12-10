@@ -44,6 +44,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(ThemeSelectorScreen::class, linkDescription = "Theme"),
         ScreenDoc.NavigateTo(NetworkInfoScreen::class, linkDescription = "Network Info"),
         ScreenDoc.NavigateTo(BrightnessCompensationScreen::class, linkDescription = "Brightness"),
+        ScreenDoc.NavigateTo(BacklightSettingsScreen::class, linkDescription = "Backlight & Timeout"),
         ScreenDoc.NavigateTo(DisplayColorTestScreen::class, linkDescription = "Display Color Test"),
         ScreenDoc.NavigateTo(ExternalDisplaySettingsScreen::class, linkDescription = "HDMI / Display Output"),
         ScreenDoc.NavigateTo(BatteryDiagnosticsScreen::class, linkDescription = "Battery"),
@@ -84,7 +85,11 @@ class SettingsRootMenu @Inject constructor(
             add("Car Platform Config" to { navigateToNode(CarPlatformConfigScreen::class.java) })
             add("Theme" to { navigateToNode(ThemeSelectorScreen::class.java) })
             add("Network Info" to { navigateToNode(NetworkInfoScreen::class.java) })
-            add("Brightness" to { navigateToNode(BrightnessCompensationScreen::class.java) })
+            if (machineType.hasHardwareBacklight) {
+                add("Backlight & Timeout" to { navigateToNode(BacklightSettingsScreen::class.java) })
+            } else {
+                add("Brightness" to { navigateToNode(BrightnessCompensationScreen::class.java) })
+            }
             add("Display Color Test" to { navigateToNode(DisplayColorTestScreen::class.java) })
             if (machineType.hasExternalHdmiOutput) {
                 add("HDMI / Display Output" to { navigateToNode(ExternalDisplaySettingsScreen::class.java) })
