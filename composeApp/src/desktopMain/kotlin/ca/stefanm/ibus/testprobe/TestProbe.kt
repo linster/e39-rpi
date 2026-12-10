@@ -6,13 +6,22 @@ import ca.stefanm.e39hmi.test.v1.ClearNotificationRequest
 import ca.stefanm.e39hmi.test.v1.OpenImageViewerRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakePowerRequest
+import ca.stefanm.e39hmi.test.v1.ResetFakeWeatherRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugBottomBarCenterRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugStatusChipRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeWeatherRequest
 import ca.stefanm.e39hmi.test.v1.bottomBarChipState
 import ca.stefanm.e39hmi.test.v1.externalDisplayProbeState
 import ca.stefanm.e39hmi.test.v1.powerProbeState
+import ca.stefanm.e39hmi.test.v1.weatherCitySummary
+import ca.stefanm.e39hmi.test.v1.weatherProbeState
+import ca.stefanm.ibus.gui.apps.weather.impl.models.CurrentConditions
+import ca.stefanm.ibus.gui.apps.weather.impl.models.WeatherAlert
+import ca.stefanm.ibus.gui.apps.weather.impl.repo.FakeWeatherRepository
+import ca.stefanm.ibus.gui.apps.weather.impl.repo.WeatherRepository
+import ca.stefanm.ibus.gui.apps.weather.impl.repo.WeatherScenarioPreset
 import ca.stefanm.ibus.lib.system.FakeSystemPowerController
 import ca.stefanm.ibus.lib.system.SystemPowerController
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
@@ -214,6 +223,7 @@ class TestProbe @Inject constructor(
     private val bottomBarStatusChipRegistry: BottomBarStatusChipRegistry,
     private val externalDisplayRepository: ExternalDisplayRepository,
     private val systemPowerController: SystemPowerController,
+    private val weatherRepository: WeatherRepository,
     private val logger: Logger,
 ) {
     companion object {
@@ -366,6 +376,27 @@ class TestProbe @Inject constructor(
                 canPowerControl = caps.canPowerControl
                 canRestartHmi = caps.canRestartHmi
                 actionHistory.addAll(systemPowerController.actionHistory.value.map { it.action.wireCommand })
+            }
+            fakeWeather = weatherRepository is FakeWeatherRepository
+            weather = weatherProbeState {
+                val reps = weatherRepository.reports.value
+                reportCount = reps.size
+                lastSyncError = weatherRepository.lastSyncError.value ?: ""
+                lastCacheHit = weatherRepository.lastCacheHit.value
+                cities.addAll(
+                    reps.values.sortedBy { it.city.siteId }.map { rep ->
+                        weatherCitySummary {
+                            siteId = rep.city.siteId
+                            name = rep.city.name
+                            temperatureC = rep.current?.temperatureC ?: Double.NaN
+                            iconCode = rep.current?.iconCode ?: -1
+                            conditionText = rep.current?.conditionText ?: ""
+                            alertCount = rep.alerts.size
+                            fromCache = rep.fromCache
+                            dailyCount = rep.dailyForecasts.size
+                        }
+                    }
+                )
             }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
@@ -1055,6 +1086,56 @@ class TestProbe @Inject constructor(
                 canPowerControl = request.canPowerControl,
                 canRestartHmi = request.canRestartHmi,
             )
+            return state()
+        }
+
+        override suspend fun setFakeWeather(request: SetFakeWeatherRequest): HmiState {
+            val fake = weatherRepository as? FakeWeatherRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "weather is not simulated (weatherConfig.useFakeData is off)"))
+            val siteId = request.siteId.trim().lowercase().ifEmpty { FakeWeatherRepository.OTTAWA.siteId }
+            if (request.preset.isNotBlank()) {
+                val preset = WeatherScenarioPreset.entries.firstOrNull {
+                    it.name.equals(request.preset.trim(), ignoreCase = true)
+                } ?: throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown preset ${request.preset}"))
+                fake.applyPreset(siteId, preset)
+            }
+            if (request.hasTemperatureC || request.hasIconCode || request.conditionText.isNotBlank() || request.alertHeadline.isNotBlank()) {
+                fake.updateReport(siteId) { report ->
+                    val cc = report.current ?: CurrentConditions()
+                    val nextCurrent = cc.copy(
+                        temperatureC = if (request.hasTemperatureC) request.temperatureC else cc.temperatureC,
+                        iconCode = if (request.hasIconCode) request.iconCode else cc.iconCode,
+                        conditionText = if (request.conditionText.isNotBlank()) request.conditionText else cc.conditionText,
+                    )
+                    val nextAlerts = if (request.alertHeadline.isNotBlank()) {
+                        listOf(
+                            WeatherAlert(
+                                type = "warning",
+                                priority = "urgent",
+                                headline = request.alertHeadline,
+                                issuedAt = java.time.Instant.now(),
+                            )
+                        )
+                    } else {
+                        report.alerts
+                    }
+                    report.copy(current = nextCurrent, alerts = nextAlerts)
+                }
+            }
+            if (request.simulatedError.isNotBlank()) {
+                fake.setSimulatedError(request.simulatedError)
+            } else if (request.clearError) {
+                fake.setSimulatedError(null)
+            }
+            return state()
+        }
+
+        override suspend fun resetFakeWeather(request: ResetFakeWeatherRequest): HmiState {
+            val fake = weatherRepository as? FakeWeatherRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "weather is not simulated (weatherConfig.useFakeData is off)"))
+            fake.reset()
             return state()
         }
     }

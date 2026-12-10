@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.WindowSize
 import ca.stefanm.ibus.gui.apps.music.debug.MpdDebugWindow
+import ca.stefanm.ibus.gui.apps.weather.debug.WeatherAppViewDebugWindow
 import ca.stefanm.ibus.gui.chat.screens.debug.MatrixServiceDebugWindow
 import ca.stefanm.ibus.gui.debug.windows.commsDebug.PicoCommsDebugWindow
 import ca.stefanm.ibus.gui.map.guidance.GuidanceDebugWindow
@@ -57,6 +58,7 @@ class DebugLaunchpad @Inject constructor(
     private val powerDebugWindow: PowerDebugWindow,
     private val agendaPartsDebugWindow: AgendaPartsDebugWindow,
     private val mpdDebugWindow: MpdDebugWindow,
+    private val weatherAppViewDebugWindow: WeatherAppViewDebugWindow,
 ) : WindowManager.E39Window {
 
     override val tag: Any
@@ -69,7 +71,7 @@ class DebugLaunchpad @Inject constructor(
             notificationSpammerDebug, hmiNavigatorDebugWindow, logViewerWindow, guidanceDebugWindow,
             picoCommsDebugWindow, matrixServiceDebugWindow, calendarDebugWindow, mailDebugWindow,
             contactsDebugWindow, themeDesignerDebugWindow, displayDebugWindow, bottomBarDebugWindow,
-            powerDebugWindow, agendaPartsDebugWindow, mpdDebugWindow,
+            powerDebugWindow, agendaPartsDebugWindow, mpdDebugWindow, weatherAppViewDebugWindow,
         )
 
     override val title = "Debug Launchpad"
@@ -153,6 +155,10 @@ class DebugLaunchpad @Inject constructor(
 
             Button(onClick = { windowManager.openDebugWindow(mpdDebugWindow)}) {
                 Text("Music (MPD) Debug")
+            }
+
+            Button(onClick = { windowManager.openDebugWindow(weatherAppViewDebugWindow)}) {
+                Text("Weather Debug")
             }
         }
     }
