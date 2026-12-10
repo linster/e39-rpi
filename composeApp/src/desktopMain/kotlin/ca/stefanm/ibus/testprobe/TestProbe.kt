@@ -4,15 +4,22 @@ import androidx.compose.runtime.snapshots.Snapshot
 import ca.stefanm.e39hmi.test.v1.ClearDebugStatusChipsRequest
 import ca.stefanm.e39hmi.test.v1.ClearNotificationRequest
 import ca.stefanm.e39hmi.test.v1.OpenImageViewerRequest
+import ca.stefanm.e39hmi.test.v1.ResetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakePowerRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugBottomBarCenterRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugStatusChipRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
+import ca.stefanm.e39hmi.test.v1.batteryProbeState
 import ca.stefanm.e39hmi.test.v1.bottomBarChipState
 import ca.stefanm.e39hmi.test.v1.externalDisplayProbeState
 import ca.stefanm.e39hmi.test.v1.powerProbeState
+import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryChargeState
+import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryStatus
+import ca.stefanm.ibus.lib.hardwareDrivers.battery.FakeBatteryRepository
 import ca.stefanm.ibus.lib.system.FakeSystemPowerController
 import ca.stefanm.ibus.lib.system.SystemPowerController
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
@@ -214,6 +221,7 @@ class TestProbe @Inject constructor(
     private val bottomBarStatusChipRegistry: BottomBarStatusChipRegistry,
     private val externalDisplayRepository: ExternalDisplayRepository,
     private val systemPowerController: SystemPowerController,
+    private val batteryRepository: BatteryRepository,
     private val logger: Logger,
 ) {
     companion object {
@@ -366,6 +374,24 @@ class TestProbe @Inject constructor(
                 canPowerControl = caps.canPowerControl
                 canRestartHmi = caps.canRestartHmi
                 actionHistory.addAll(systemPowerController.actionHistory.value.map { it.action.wireCommand })
+            }
+            fakeBattery = batteryRepository is FakeBatteryRepository
+            battery = batteryProbeState {
+                val bat = batteryRepository.status.value
+                present = bat != null
+                if (bat != null) {
+                    capacityPercent = bat.capacityPercent
+                    chargeState = bat.chargeState.name
+                    voltageMv = bat.voltageVolts?.let { kotlin.math.round(it * 1000.0).toInt() } ?: 0
+                    currentMa = bat.currentMa ?: 0
+                    tempDecic = bat.tempCelsius?.let { kotlin.math.round(it * 10.0).toInt() } ?: 0
+                    chargeNowMah = bat.chargeNowMah ?: 0
+                    chargeFullMah = bat.chargeFullMah ?: 0
+                    cycleCount = bat.cycleCount ?: 0
+                    health = bat.health ?: ""
+                    technology = bat.technology ?: ""
+                    deviceName = bat.deviceName ?: ""
+                }
             }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
@@ -1055,6 +1081,54 @@ class TestProbe @Inject constructor(
                 canPowerControl = request.canPowerControl,
                 canRestartHmi = request.canRestartHmi,
             )
+            return state()
+        }
+
+        override suspend fun setFakeBattery(request: SetFakeBatteryRequest): HmiState {
+            val fake = batteryRepository as? FakeBatteryRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "battery is not simulated (windowManagerConfig.useFakeBattery is off)"))
+            if (!request.present) {
+                fake.simulateMissing()
+                return state()
+            }
+            val parsedState = request.chargeState.trim().takeIf { it.isNotEmpty() }?.let { raw ->
+                BatteryChargeState.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+                    ?: BatteryChargeState.fromSysfs(raw)
+            } ?: BatteryChargeState.DISCHARGING
+
+            val next = if (request.omitOptionalTelemetry) {
+                BatteryStatus(
+                    capacityPercent = request.capacityPercent.coerceIn(0, 100),
+                    chargeState = parsedState,
+                    deviceName = request.deviceName.takeIf { it.isNotBlank() },
+                )
+            } else {
+                val base = fake.status.value ?: FakeBatteryRepository.DEFAULT_STATUS
+                BatteryStatus(
+                    capacityPercent = request.capacityPercent.coerceIn(0, 100),
+                    chargeState = parsedState,
+                    voltageVolts = if (request.voltageMv > 0) request.voltageMv / 1000.0 else base.voltageVolts,
+                    currentMa = if (request.currentMa != 0) request.currentMa else base.currentMa,
+                    tempCelsius = if (request.tempDecic != 0) request.tempDecic / 10.0 else base.tempCelsius,
+                    chargeNowMah = if (request.chargeNowMah > 0) request.chargeNowMah else base.chargeNowMah,
+                    chargeFullMah = if (request.chargeFullMah > 0) request.chargeFullMah else base.chargeFullMah,
+                    designCapacityMah = base.designCapacityMah,
+                    cycleCount = if (request.cycleCount > 0) request.cycleCount else base.cycleCount,
+                    health = request.health.takeIf { it.isNotBlank() } ?: base.health,
+                    technology = request.technology.takeIf { it.isNotBlank() } ?: base.technology,
+                    deviceName = request.deviceName.takeIf { it.isNotBlank() } ?: base.deviceName,
+                )
+            }
+            fake.simulate(next)
+            return state()
+        }
+
+        override suspend fun resetFakeBattery(request: ResetFakeBatteryRequest): HmiState {
+            val fake = batteryRepository as? FakeBatteryRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "battery is not simulated (windowManagerConfig.useFakeBattery is off)"))
+            fake.reset()
             return state()
         }
     }

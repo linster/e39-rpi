@@ -52,7 +52,7 @@ def test_cardputer_hdmi_tv_mode_and_photo_presentation(hmi):
         texts = [t.text for t in hmi.texts()]
         assert any("Active: Built-in LCD (320×170)" in t for t in texts), texts
         assert any("HDMI Cable: Not connected" in t for t in texts), texts
-        assert len(hmi.state().bottom_bar_chips) == 0
+        assert not any(c.id == "hdmi" for c in hmi.state().bottom_bar_chips)
         hmi.shot("cardputer-lcd-display-settings")
 
         # 2. Simulate plugging in a 1080p TV via DisplayDebugWindow -> HDMI chip appears & 1080p WIDE layout!
@@ -67,7 +67,7 @@ def test_cardputer_hdmi_tv_mode_and_photo_presentation(hmi):
         st = hmi.state()
         assert st.external_display.active_output == "HDMI"
         assert st.external_display.hdmi_connected
-        assert [c.label for c in st.bottom_bar_chips] == ["HDMI"]
+        assert any(c.id == "hdmi" and c.label == "HDMI" for c in st.bottom_bar_chips)
 
         # Main menu on 1080p TV with live HDMI chip.
         hmi.go_root()
@@ -99,7 +99,7 @@ def test_cardputer_hdmi_tv_mode_and_photo_presentation(hmi):
         hmi.set_fake_external_display(hdmi_connected=False, active_output="LCD",
                                       width_px=320, height_px=170, sync_display_preview=True)
         hmi.wait_for(lambda _s: screenshot_size(hmi) == (320, 170), "back to 320x170 LCD")
-        assert len(hmi.state().bottom_bar_chips) == 0
+        assert not any(c.id == "hdmi" for c in hmi.state().bottom_bar_chips)
         hmi.open_image_viewer(photo)
         hmi.wait_for(lambda s: s.screen == "ImageViewerScreen", "ImageViewer on 320x170")
         hmi.wait_idle(from_now=True)

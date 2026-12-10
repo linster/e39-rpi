@@ -18,13 +18,15 @@ interface CarPlatformConfiguration {
         val hasExternalHdmiOutput : Boolean = false,
         /** Dedicated Power Menu in Settings (battery-powered handhelds without car ignition). */
         val hasPowerMenu : Boolean = false,
+        /** Rechargeable battery monitored via /sys/class/power_supply (#128, #151). */
+        val hasBattery : Boolean = false,
     ) {
         /** The BMW E39 head unit. */
-        E39(hasBmwIBus = true, hasPim = true, hasExternalHdmiOutput = false, hasPowerMenu = false),
+        E39(hasBmwIBus = true, hasPim = true, hasExternalHdmiOutput = false, hasPowerMenu = false, hasBattery = false),
         /** A Volvo P2: Waveshare 4" DSI LCD, a GPIO knob, Bluetooth audio to a speaker. */
-        VOLVO_P2(hasBmwIBus = false, hasPim = true, hasExternalHdmiOutput = false, hasPowerMenu = false),
+        VOLVO_P2(hasBmwIBus = false, hasPim = true, hasExternalHdmiOutput = false, hasPowerMenu = false, hasBattery = false),
         /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in. */
-        CARDPUTER_ZERO(hasBmwIBus = false, hasPim = false, hasExternalHdmiOutput = true, hasPowerMenu = true);
+        CARDPUTER_ZERO(hasBmwIBus = false, hasPim = false, hasExternalHdmiOutput = true, hasPowerMenu = true, hasBattery = true);
 
         /**
          * Service groups (car/platform/ServiceGroups.kt) for hardware this
@@ -39,6 +41,9 @@ interface CarPlatformConfiguration {
                 }
                 if (!hasPim) {
                     add("Pim")
+                }
+                if (!hasBattery) {
+                    add("Battery")
                 }
             }
     }

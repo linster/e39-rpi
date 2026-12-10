@@ -112,6 +112,10 @@ service HmiTestProbe {
   // and toggle simulated poweroff/reboot/restartHmi capabilities.
   rpc ResetFakePower(ResetFakePowerRequest) returns (HmiState);
   rpc SetFakePowerCapabilities(SetFakePowerCapabilitiesRequest) returns (HmiState);
+
+  // Battery Monitor & Diagnostics (#128, #151): simulate battery telemetry or missing battery.
+  rpc SetFakeBattery(SetFakeBatteryRequest) returns (HmiState);
+  rpc ResetFakeBattery(ResetFakeBatteryRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -199,6 +203,25 @@ message HmiState {
   bool fake_power = 37;
   string last_power_action = 38;
   PowerProbeState power = 39;
+  // BatteryRepository telemetry (#128, #151).
+  bool fake_battery = 40;
+  BatteryProbeState battery = 41;
+}
+
+message BatteryProbeState {
+  bool present = 1;
+  int32 capacity_percent = 2;
+  // CHARGING, DISCHARGING, FULL, NOT_CHARGING, UNKNOWN.
+  string charge_state = 3;
+  int32 voltage_mv = 4;
+  int32 current_ma = 5;
+  int32 temp_decic = 6;
+  int32 charge_now_mah = 7;
+  int32 charge_full_mah = 8;
+  int32 cycle_count = 9;
+  string health = 10;
+  string technology = 11;
+  string device_name = 12;
 }
 
 message PowerProbeState {
@@ -519,3 +542,23 @@ message SetFakePowerCapabilitiesRequest {
   bool can_power_control = 1;
   bool can_restart_hmi = 2;
 }
+
+message SetFakeBatteryRequest {
+  bool present = 1;
+  int32 capacity_percent = 2;
+  // CHARGING, DISCHARGING, FULL, NOT_CHARGING, UNKNOWN.
+  string charge_state = 3;
+  int32 voltage_mv = 4;
+  int32 current_ma = 5;
+  int32 temp_decic = 6;
+  int32 charge_now_mah = 7;
+  int32 charge_full_mah = 8;
+  int32 cycle_count = 9;
+  string health = 10;
+  string technology = 11;
+  string device_name = 12;
+  // When true, sets optional telemetry fields (voltage, current, temp, capacity mAh, cycles, health, tech) to null.
+  bool omit_optional_telemetry = 13;
+}
+
+message ResetFakeBatteryRequest {}

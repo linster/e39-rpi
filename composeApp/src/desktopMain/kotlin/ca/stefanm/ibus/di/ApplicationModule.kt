@@ -22,6 +22,7 @@ import ca.stefanm.ibus.gui.GuiMain
 import ca.stefanm.ibus.gui.di.GuiModule
 import ca.stefanm.ibus.gui.di.MapModule
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarChipsModule
+import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryModule
 import ca.stefanm.ibus.lib.hardwareDrivers.display.ExternalDisplayModule
 import ca.stefanm.ibus.lib.system.SystemPowerModule
 import ca.stefanm.ibus.gui.map.widget.tile.TileFetcher
@@ -64,6 +65,7 @@ annotation class ApplicationScope
     BottomBarChipsModule::class,
     ExternalDisplayModule::class,
     SystemPowerModule::class,
+    BatteryModule::class,
     NavigationModule::class,
 //    MapDatabaseModule::class,
 //    NavigationBindsModule::class,

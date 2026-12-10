@@ -115,3 +115,9 @@ annotation class GpsLocationProvidersDebugServiceGroup
     description = "Services that integrate MPD playback with BMW track info displays and steering-wheel track buttons."
 )
 annotation class MpdServiceGroup
+
+@PlatformServiceGroup(
+    name = "Battery",
+    description = "Monitors /sys/class/power_supply battery telemetry and posts low-battery warnings on handhelds."
+)
+annotation class BatteryServiceGroup

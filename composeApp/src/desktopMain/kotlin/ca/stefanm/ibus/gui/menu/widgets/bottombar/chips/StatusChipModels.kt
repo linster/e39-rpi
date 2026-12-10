@@ -12,7 +12,7 @@ enum class StatusChipTone(val severity: Int) {
     CRITICAL(3),
 }
 
-/** Built-in vector icons drawn via Compose Canvas (no external font glyph dependencies). */
+/** Built-in monochrome SVG status-chip icons (`drawable/status-chip-*.svg`). */
 enum class StatusChipIcon {
     BATTERY,
     BATTERY_CHARGING,
