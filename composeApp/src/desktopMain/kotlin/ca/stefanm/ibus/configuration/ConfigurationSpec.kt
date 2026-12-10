@@ -199,6 +199,12 @@ object E39Config : ConfigSpec() {
             "useFakeClock",
             "Simulate system clock & hardware RTC status in FakeClockSettingsRepository (for desktop dev and UI tests; #152)."
         )
+
+        val useFakeUsbMode by optional(
+            false,
+            "useFakeUsbMode",
+            "Simulate CardputerZero USB Host / Gadget mode switching in FakeUsbModeRepository (for desktop dev and UI tests; #144)."
+        )
     }
 
     object LoadingWindowConfig : ConfigSpec() {
