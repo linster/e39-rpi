@@ -491,6 +491,17 @@ class Hmi:
     def reset_fake_usb_mode(self):
         return self.stub.ResetFakeUsbMode(pb2.ResetFakeUsbModeRequest(), timeout=self.timeout_s)
 
+    # --- Grove & EXT 5V expansion ports (#148) -----------------------------
+
+    def set_fake_expansion_ports(self, switches=None, permission_error=False):
+        return self.stub.SetFakeExpansionPorts(pb2.SetFakeExpansionPortsRequest(
+            switches=dict(switches or {}),
+            permission_error=permission_error,
+        ), timeout=self.timeout_s)
+
+    def reset_fake_expansion_ports(self):
+        return self.stub.ResetFakeExpansionPorts(pb2.ResetFakeExpansionPortsRequest(), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):

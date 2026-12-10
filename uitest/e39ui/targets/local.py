@@ -40,6 +40,7 @@ CONFIG = """e39Config {{
         useFakeRadioPower=true
         useFakeClock=true
         useFakeUsbMode=true
+        useFakeExpansionPorts=true
 {window_manager_config}
     }}
     pimConfig {{

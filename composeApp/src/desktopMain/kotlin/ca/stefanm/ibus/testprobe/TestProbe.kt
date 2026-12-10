@@ -9,6 +9,7 @@ import ca.stefanm.e39hmi.test.v1.ResetFakeAudioRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeBacklightRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeClockRequest
+import ca.stefanm.e39hmi.test.v1.ResetFakeExpansionPortsRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakePowerRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeRadioPowerRequest
@@ -21,6 +22,7 @@ import ca.stefanm.e39hmi.test.v1.SetFakeAudioOutputsRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeBacklightRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeClockRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeExpansionPortsRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeKeyboardModifiersRequest
 import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
@@ -56,6 +58,10 @@ import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryChargeState
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryStatus
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.FakeBatteryRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.ports.ExpansionPortSwitch
+import ca.stefanm.ibus.lib.hardwareDrivers.ports.ExpansionPortsRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.ports.ExpansionPortsState
+import ca.stefanm.ibus.lib.hardwareDrivers.ports.FakeExpansionPortsRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.usb.FakeUsbModeRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.usb.UsbModeRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.usb.UsbModeStatus
@@ -286,6 +292,7 @@ class TestProbe @Inject constructor(
     private val radioPowerRepository: RadioPowerRepository,
     private val clockSettingsRepository: ClockSettingsRepository,
     private val usbModeRepository: UsbModeRepository,
+    private val expansionPortsRepository: ExpansionPortsRepository,
     private val logger: Logger,
 ) {
     companion object {
@@ -527,6 +534,12 @@ class TestProbe @Inject constructor(
                 vbus5VEnabled = usbStatus.vbus5vEnabled
                 simulated = usbStatus.simulated
                 canChange = usbModeRepository.canChange()
+            }
+            fakeExpansionPorts = expansionPortsRepository is FakeExpansionPortsRepository
+            expansionPortsRepository.state.value.let { ports ->
+                ports.available.forEach { portSwitch ->
+                    expansionPorts[portSwitch.sysfsName] = ports.isEnabled(portSwitch)
+                }
             }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
@@ -1475,6 +1488,29 @@ class TestProbe @Inject constructor(
             val fake = usbModeRepository as? FakeUsbModeRepository
                 ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
                     "USB mode is not simulated (windowManagerConfig.useFakeUsbMode is off)"))
+            fake.reset()
+            return state()
+        }
+
+        override suspend fun setFakeExpansionPorts(request: SetFakeExpansionPortsRequest): HmiState {
+            val fake = expansionPortsRepository as? FakeExpansionPortsRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "expansion ports are not simulated (windowManagerConfig.useFakeExpansionPorts is off)"))
+            val switches = mutableMapOf<ExpansionPortSwitch, Boolean>()
+            for ((sysfsName, enabled) in request.switchesMap) {
+                val portSwitch = ExpansionPortSwitch.fromSysfsName(sysfsName)
+                    ?: throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown switch $sysfsName"))
+                switches[portSwitch] = enabled
+            }
+            fake.setPermissionError(request.permissionError)
+            fake.simulate(ExpansionPortsState(switches = switches, available = switches.keys.toSet()))
+            return state()
+        }
+
+        override suspend fun resetFakeExpansionPorts(request: ResetFakeExpansionPortsRequest): HmiState {
+            val fake = expansionPortsRepository as? FakeExpansionPortsRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "expansion ports are not simulated (windowManagerConfig.useFakeExpansionPorts is off)"))
             fake.reset()
             return state()
         }

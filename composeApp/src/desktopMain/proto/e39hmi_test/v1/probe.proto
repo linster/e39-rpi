@@ -145,6 +145,10 @@ service HmiTestProbe {
   // CardputerZero USB Host / Gadget Mode (#144): simulate USB mode state & capabilities.
   rpc SetFakeUsbMode(SetFakeUsbModeRequest) returns (HmiState);
   rpc ResetFakeUsbMode(ResetFakeUsbModeRequest) returns (HmiState);
+
+  // CardputerZero Grove & EXT 5V Expansion Ports (#148): simulate LED switches & availability.
+  rpc SetFakeExpansionPorts(SetFakeExpansionPortsRequest) returns (HmiState);
+  rpc ResetFakeExpansionPorts(ResetFakeExpansionPortsRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -252,6 +256,10 @@ message HmiState {
   // USB Host / Gadget Mode state (#144).
   bool fake_usb_mode = 51;
   UsbModeProbeState usb_mode = 52;
+  // Grove & EXT 5V Expansion Ports state (#148).
+  bool fake_expansion_ports = 53;
+  // Keyed by sysfsName (grove_5v_out, ext_5v_out, grove_fun, ext_usb_gpio_fun); absent = unavailable.
+  map<string, bool> expansion_ports = 54;
 }
 
 message KeyboardModifierProbeState {
@@ -768,3 +776,11 @@ message SetFakeUsbModeRequest {
 }
 
 message ResetFakeUsbModeRequest {}
+
+message SetFakeExpansionPortsRequest {
+  // Keyed by sysfsName; only keys in this map are marked available (empty map = none available).
+  map<string, bool> switches = 1;
+  bool permission_error = 2;
+}
+
+message ResetFakeExpansionPortsRequest {}
