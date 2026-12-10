@@ -29,6 +29,7 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SnapshotPair
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
 import ca.stefanm.ibus.lib.logging.Logger
 import com.ginsberg.cirkle.circular
 import kotlinx.coroutines.CoroutineDispatcher
@@ -65,7 +66,8 @@ class SlideshowService @Inject constructor(
     private val logger: Logger,
     @Named(ConfiguredCarModule.SERVICE_COROUTINE_SCOPE) private val coroutineScope: CoroutineScope,
     @Named(ConfiguredCarModule.SERVICE_COROUTINE_DISPATCHER) parsingDispatcher: CoroutineDispatcher,
-    private val configurablePlatform: ConfigurablePlatform
+    private val configurablePlatform: ConfigurablePlatform,
+    private val screenTimeoutController: ScreenTimeoutController,
 ) : LongRunningService(coroutineScope, parsingDispatcher) {
 
     companion object {
@@ -114,11 +116,13 @@ class SlideshowService @Inject constructor(
 
     override fun onCreate() {
         serviceIsRunning = true
+        screenTimeoutController.setInhibit("slideshow", true)
         super.onCreate()
         initializeBottomBarViewState()
     }
     override fun onShutdown() {
         serviceIsRunning = false
+        screenTimeoutController.setInhibit("slideshow", false)
         bottomBarController.bottomBarViewState.value = BottomBarController.BottomBarViewState.DateTime
         GlobalScope.launch {
             delay(10)

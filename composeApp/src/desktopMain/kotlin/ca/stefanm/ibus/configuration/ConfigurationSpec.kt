@@ -459,6 +459,30 @@ object E39Config : ConfigSpec() {
         )
     }
 
+    /** Hardware PWM backlight & idle screen timeout settings (CardputerZero; #145). */
+    object BacklightConfig : ConfigSpec() {
+        val brightnessPercent by optional(
+            75,
+            "brightnessPercent",
+            "Preferred hardware backlight brightness (5..100%)."
+        )
+        val screenTimeoutSeconds by optional(
+            60,
+            "screenTimeoutSeconds",
+            "Idle screen timeout in seconds (0 = Never)."
+        )
+        val keepScreenOnDuringMedia by optional(
+            true,
+            "keepScreenOnDuringMedia",
+            "Keep screen awake during active video playback or slideshows."
+        )
+        val useFakeData by optional(
+            false,
+            "useFakeData",
+            "Simulate hardware backlight in FakeBacklightRepository (for desktop dev and UI tests; #145)."
+        )
+    }
+
     /** Music Player Daemon (MPD) settings for the Music Player app and MPD platform services. */
     object MpdConfig : ConfigSpec() {
         val host by optional(

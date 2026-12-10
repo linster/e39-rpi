@@ -42,6 +42,7 @@ import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
 import ca.stefanm.ibus.lib.logging.Logger
 import com.ginsberg.cirkle.circular
 import io.github.kdroidfilter.composemediaplayer.InitialPlayerState
@@ -92,7 +93,8 @@ class VideoPlayerScreen @Inject constructor(
 
     private val bottomBarController: BottomBarController,
 
-    private val modalVolumePaneService: VolumePaneService
+    private val modalVolumePaneService: VolumePaneService,
+    private val screenTimeoutController: ScreenTimeoutController,
 
 ) : NavigationNode<VideoPlayerScreen.VideoPlayerScreenResult> {
 
@@ -229,6 +231,11 @@ class VideoPlayerScreen @Inject constructor(
         }
 
 
+
+        DisposableEffect(Unit) {
+            val inhibit = screenTimeoutController.acquireInhibit("video")
+            onDispose { inhibit.close() }
+        }
 
         var overlayEnabled by remember { mutableStateOf(false) }
 

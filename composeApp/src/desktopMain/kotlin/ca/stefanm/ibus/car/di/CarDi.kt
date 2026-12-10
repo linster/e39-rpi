@@ -36,6 +36,7 @@ import ca.stefanm.ibus.gui.apps.music.services.MpdTrackInfoService
 import ca.stefanm.ibus.gui.pim.email.notifier.MailNotifierService
 import ca.stefanm.ibus.lib.system.FirstBootNotifierService
 import ca.stefanm.ibus.lib.audio.BluetoothAudioRoleService
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutService
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryMonitorService
 import ca.stefanm.ibus.lib.hardwareDrivers.gps.FakeLocationService
 import ca.stefanm.ibus.lib.hardwareDrivers.gps.GpsdService
@@ -105,6 +106,7 @@ interface ConfiguredCarComponent {
     fun discoveredServiceMpdEventDispatcherService() : MpdEventDispatcherService
 
     fun discoveredServiceBatteryMonitorService() : BatteryMonitorService
+    fun discoveredServiceScreenTimeoutService() : ScreenTimeoutService
 }
 
 @Module
