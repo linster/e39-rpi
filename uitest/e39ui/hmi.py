@@ -468,6 +468,19 @@ class Hmi:
     def reset_fake_radio_power(self):
         return self.stub.ResetFakeRadioPower(pb2.ResetFakeRadioPowerRequest(), timeout=self.timeout_s)
 
+    # --- clock & hardware RTC (#152) ---------------------------------------
+
+    def set_fake_clock(self, ntp_enabled=True, ntp_synchronized=True, rtc_present=True,
+                       rtc_name="rtc-rx8130", rtc_epoch_seconds=-1, can_change=True):
+        return self.stub.SetFakeClock(pb2.SetFakeClockRequest(
+            ntp_enabled=ntp_enabled, ntp_synchronized=ntp_synchronized,
+            rtc_present=rtc_present, rtc_name=rtc_name,
+            rtc_epoch_seconds=rtc_epoch_seconds, can_change=can_change,
+        ), timeout=self.timeout_s)
+
+    def reset_fake_clock(self):
+        return self.stub.ResetFakeClock(pb2.ResetFakeClockRequest(), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):

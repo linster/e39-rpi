@@ -8,6 +8,7 @@ import ca.stefanm.e39hmi.test.v1.ResetCardputerKeyboardRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeAudioRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeBacklightRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeBatteryRequest
+import ca.stefanm.e39hmi.test.v1.ResetFakeClockRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakePowerRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeRadioPowerRequest
@@ -18,6 +19,7 @@ import ca.stefanm.e39hmi.test.v1.SetDebugStatusChipRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeAudioOutputsRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeBacklightRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeBatteryRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeClockRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeKeyboardModifiersRequest
 import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
@@ -28,6 +30,7 @@ import ca.stefanm.e39hmi.test.v1.audioProbeState
 import ca.stefanm.e39hmi.test.v1.backlightProbeState
 import ca.stefanm.e39hmi.test.v1.batteryProbeState
 import ca.stefanm.e39hmi.test.v1.bottomBarChipState
+import ca.stefanm.e39hmi.test.v1.clockProbeState
 import ca.stefanm.e39hmi.test.v1.externalDisplayProbeState
 import ca.stefanm.e39hmi.test.v1.keyboardModifierProbeState
 import ca.stefanm.e39hmi.test.v1.powerProbeState
@@ -50,11 +53,16 @@ import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryChargeState
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryStatus
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.FakeBatteryRepository
+import ca.stefanm.ibus.lib.system.ClockSettings
+import ca.stefanm.ibus.lib.system.ClockSettingsRepository
+import ca.stefanm.ibus.lib.system.ClockStatus
+import ca.stefanm.ibus.lib.system.FakeClockSettingsRepository
 import ca.stefanm.ibus.lib.system.FakeSystemPowerController
 import ca.stefanm.ibus.lib.system.SystemPowerController
 import ca.stefanm.ibus.lib.system.radio.FakeRadioPowerRepository
 import ca.stefanm.ibus.lib.system.radio.RadioPowerRepository
 import ca.stefanm.ibus.lib.system.radio.RadioPowerState
+import java.time.Instant
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.menu.display.DisplayProfile
 import ca.stefanm.ibus.gui.menu.osd.OsdHub
@@ -269,6 +277,7 @@ class TestProbe @Inject constructor(
     private val screenTimeoutController: ScreenTimeoutController,
     private val osdHub: OsdHub,
     private val radioPowerRepository: RadioPowerRepository,
+    private val clockSettingsRepository: ClockSettingsRepository,
     private val logger: Logger,
 ) {
     companion object {
@@ -489,6 +498,18 @@ class TestProbe @Inject constructor(
                 airplaneMode = radioState.isAirplaneMode
                 canControlWifi = radioState.canControlWifi
                 canControlBt = radioState.canControlBluetooth
+            }
+            fakeClock = clockSettingsRepository is FakeClockSettingsRepository
+            clock = clockProbeState {
+                val clockStatus = clockSettingsRepository.status.value
+                ntpEnabled = clockStatus?.internetTime ?: false
+                ntpSynchronized = clockStatus?.synchronized ?: false
+                rtcPresent = clockStatus?.rtcPresent ?: false
+                rtcName = clockStatus?.rtcName ?: ""
+                rtcSynced = clockStatus?.isRtcSynced() ?: false
+                canChange = clockSettingsRepository.canChange()
+                val manualTime = (clockSettingsRepository as? FakeClockSettingsRepository)?.lastManualTime?.value
+                lastManualTime = manualTime?.format(ClockSettings.SET_TIME_FORMAT) ?: ""
             }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
@@ -1380,6 +1401,36 @@ class TestProbe @Inject constructor(
             val fake = radioPowerRepository as? FakeRadioPowerRepository
                 ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
                     "radio power is not simulated (windowManagerConfig.useFakeRadioPower is off)"))
+            fake.reset()
+            return state()
+        }
+
+        override suspend fun setFakeClock(request: SetFakeClockRequest): HmiState {
+            val fake = clockSettingsRepository as? FakeClockSettingsRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "clock is not simulated (windowManagerConfig.useFakeClock is off)"))
+            fake.setCanChange(request.canChange)
+            val rtcUtc = when {
+                !request.rtcPresent -> null
+                request.rtcEpochSeconds < 0L -> Instant.now()
+                else -> Instant.ofEpochSecond(request.rtcEpochSeconds)
+            }
+            fake.simulate(
+                ClockStatus(
+                    internetTime = request.ntpEnabled,
+                    synchronized = request.ntpSynchronized,
+                    rtcPresent = request.rtcPresent,
+                    rtcName = if (request.rtcPresent) request.rtcName.takeIf { it.isNotBlank() } ?: "rtc-rx8130" else null,
+                    rtcTimeUtc = rtcUtc,
+                )
+            )
+            return state()
+        }
+
+        override suspend fun resetFakeClock(request: ResetFakeClockRequest): HmiState {
+            val fake = clockSettingsRepository as? FakeClockSettingsRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "clock is not simulated (windowManagerConfig.useFakeClock is off)"))
             fake.reset()
             return state()
         }
