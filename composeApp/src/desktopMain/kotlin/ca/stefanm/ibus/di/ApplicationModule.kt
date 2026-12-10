@@ -28,6 +28,7 @@ import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryModule
 import ca.stefanm.ibus.lib.hardwareDrivers.display.ExternalDisplayModule
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardModule
 import ca.stefanm.ibus.lib.system.SystemPowerModule
+import ca.stefanm.ibus.lib.system.radio.RadioPowerModule
 import ca.stefanm.ibus.gui.map.widget.tile.TileFetcher
 import ca.stefanm.ibus.gui.map.widget.tile.TileServerImageCacheClearer
 import ca.stefanm.ibus.gui.menu.navigator.NavigationModule
@@ -72,6 +73,7 @@ annotation class ApplicationScope
     HardwareKeyboardModule::class,
     AudioModule::class,
     BacklightModule::class,
+    RadioPowerModule::class,
     NavigationModule::class,
 //    MapDatabaseModule::class,
 //    NavigationBindsModule::class,
