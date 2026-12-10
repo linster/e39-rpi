@@ -27,6 +27,7 @@ import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BacklightModule
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryModule
 import ca.stefanm.ibus.lib.hardwareDrivers.display.ExternalDisplayModule
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardModule
+import ca.stefanm.ibus.lib.system.ClockModule
 import ca.stefanm.ibus.lib.system.SystemPowerModule
 import ca.stefanm.ibus.lib.system.radio.RadioPowerModule
 import ca.stefanm.ibus.gui.map.widget.tile.TileFetcher
@@ -74,6 +75,7 @@ annotation class ApplicationScope
     AudioModule::class,
     BacklightModule::class,
     RadioPowerModule::class,
+    ClockModule::class,
     NavigationModule::class,
 //    MapDatabaseModule::class,
 //    NavigationBindsModule::class,
