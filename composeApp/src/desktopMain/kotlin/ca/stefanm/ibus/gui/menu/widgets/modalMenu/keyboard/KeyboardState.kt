@@ -119,27 +119,27 @@ internal fun StateManagedKeyboard(
         fun removeSelf() {
             window.removeKeyListener(this)
         }
-        override fun keyTyped(e: KeyEvent?) {
-            if (e == null || e.isConsumed) return
-            when (e.keyChar) {
+        override fun keyTyped(event: KeyEvent?) {
+            if (event == null || event.isConsumed) return
+            when (event.keyChar) {
                 CHAR_UNDEFINED, '\n', '\r', '\u001B', '\u007F' -> {}
                 '\b' -> {
                     QwertyKeyDefinition(BackSpaceLabel, BackSpaceLabel, keySize = QwertyKeyDefinition.KeySize.FLEX, specialTag = SpecialTags.BackSpace).onSelected()
                 }
                 else -> {
-                    if (!e.keyChar.isISOControl()) {
-                        e.keyChar.toString().appendToState()
+                    if (!event.keyChar.isISOControl()) {
+                        event.keyChar.toString().appendToState()
                     }
                 }
             }
         }
 
-        override fun keyPressed(e: KeyEvent?) {
-            if (e == null || e.isConsumed) return
-            when (e.keyCode) {
+        override fun keyPressed(event: KeyEvent?) {
+            if (event == null || event.isConsumed) return
+            when (event.keyCode) {
                 VK_BACK_SPACE -> {
                     // Handled in keyTyped for standard AWT events; keep fallback only if keyChar is undefined.
-                    if (e.keyChar == CHAR_UNDEFINED) {
+                    if (event.keyChar == CHAR_UNDEFINED) {
                         QwertyKeyDefinition(BackSpaceLabel, BackSpaceLabel, keySize = QwertyKeyDefinition.KeySize.FLEX, specialTag = SpecialTags.BackSpace).onSelected()
                     }
                 }
@@ -164,14 +164,14 @@ internal fun StateManagedKeyboard(
                 }
             }
         }
-        override fun keyReleased(e: KeyEvent?) {}
+        override fun keyReleased(event: KeyEvent?) {}
     }
 
     val hostWindow = KeyboardWindowProvider.Window.current
     DisposableEffect(hostWindow) {
-        val listener = hostWindow?.let { w ->
-            w.requestFocus()
-            OskKeyListener(w).also { w.addKeyListener(it) }
+        val listener = hostWindow?.let { window ->
+            window.requestFocus()
+            OskKeyListener(window).also { window.addKeyListener(it) }
         }
         onDispose {
             listener?.removeSelf()

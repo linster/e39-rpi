@@ -25,26 +25,26 @@ class CardputerKeyboardSettingsRepository internal constructor(
         logger: Logger,
     ) : this(
         readInitial = {
-            val c = configurationStorage.config
+            val config = configurationStorage.config
             CardputerKeyBindings(
-                knobLeftKey = CardputerKeyBindings.normalizeKeyToken(c[E39Config.CardputerKeyboardConfig.knobLeftKey]),
-                prevTrackKey = CardputerKeyBindings.normalizeKeyToken(c[E39Config.CardputerKeyboardConfig.prevTrackKey]),
-                nextTrackKey = CardputerKeyBindings.normalizeKeyToken(c[E39Config.CardputerKeyboardConfig.nextTrackKey]),
-                knobPressKey = CardputerKeyBindings.normalizeKeyToken(c[E39Config.CardputerKeyboardConfig.knobPressKey]),
-                knobRightKey = CardputerKeyBindings.normalizeKeyToken(c[E39Config.CardputerKeyboardConfig.knobRightKey]),
-                menuKey = CardputerKeyBindings.normalizeKeyToken(c[E39Config.CardputerKeyboardConfig.menuKey]),
-                arrowNavigationEnabled = c[E39Config.CardputerKeyboardConfig.arrowNavigationEnabled],
+                knobLeftKey = CardputerKeyBindings.normalizeKeyToken(config[E39Config.CardputerKeyboardConfig.knobLeftKey]),
+                prevTrackKey = CardputerKeyBindings.normalizeKeyToken(config[E39Config.CardputerKeyboardConfig.prevTrackKey]),
+                nextTrackKey = CardputerKeyBindings.normalizeKeyToken(config[E39Config.CardputerKeyboardConfig.nextTrackKey]),
+                knobPressKey = CardputerKeyBindings.normalizeKeyToken(config[E39Config.CardputerKeyboardConfig.knobPressKey]),
+                knobRightKey = CardputerKeyBindings.normalizeKeyToken(config[E39Config.CardputerKeyboardConfig.knobRightKey]),
+                menuKey = CardputerKeyBindings.normalizeKeyToken(config[E39Config.CardputerKeyboardConfig.menuKey]),
+                arrowNavigationEnabled = config[E39Config.CardputerKeyboardConfig.arrowNavigationEnabled],
             )
         },
         persist = { next ->
-            val c = configurationStorage.config
-            c[E39Config.CardputerKeyboardConfig.knobLeftKey] = next.knobLeftKey
-            c[E39Config.CardputerKeyboardConfig.prevTrackKey] = next.prevTrackKey
-            c[E39Config.CardputerKeyboardConfig.nextTrackKey] = next.nextTrackKey
-            c[E39Config.CardputerKeyboardConfig.knobPressKey] = next.knobPressKey
-            c[E39Config.CardputerKeyboardConfig.knobRightKey] = next.knobRightKey
-            c[E39Config.CardputerKeyboardConfig.menuKey] = next.menuKey
-            c[E39Config.CardputerKeyboardConfig.arrowNavigationEnabled] = next.arrowNavigationEnabled
+            val config = configurationStorage.config
+            config[E39Config.CardputerKeyboardConfig.knobLeftKey] = next.knobLeftKey
+            config[E39Config.CardputerKeyboardConfig.prevTrackKey] = next.prevTrackKey
+            config[E39Config.CardputerKeyboardConfig.nextTrackKey] = next.nextTrackKey
+            config[E39Config.CardputerKeyboardConfig.knobPressKey] = next.knobPressKey
+            config[E39Config.CardputerKeyboardConfig.knobRightKey] = next.knobRightKey
+            config[E39Config.CardputerKeyboardConfig.menuKey] = next.menuKey
+            config[E39Config.CardputerKeyboardConfig.arrowNavigationEnabled] = next.arrowNavigationEnabled
         },
         logger = logger,
     )
