@@ -89,21 +89,21 @@ object PwDump {
         deviceFormFactor: String? = null,
         iconName: String? = null,
     ): AudioOutputKind {
-        val n = name.lowercase()
-        val d = description.lowercase()
-        val ff = deviceFormFactor?.lowercase().orEmpty()
+        val lowerName = name.lowercase()
+        val lowerDescription = description.lowercase()
+        val formFactor = deviceFormFactor?.lowercase().orEmpty()
         val icon = iconName?.lowercase().orEmpty()
         return when {
-            n.startsWith("bluez_output") || icon.contains("bluetooth") -> AudioOutputKind.BLUETOOTH
-            n.contains("hdmi") || d.contains("hdmi") || icon.contains("hdmi") -> AudioOutputKind.HDMI
-            n.contains("headphone") || n.contains("headset") ||
-                d.contains("headphone") || d.contains("headset") ||
-                ff == "headphone" || ff == "headset" ||
+            lowerName.startsWith("bluez_output") || icon.contains("bluetooth") -> AudioOutputKind.BLUETOOTH
+            lowerName.contains("hdmi") || lowerDescription.contains("hdmi") || icon.contains("hdmi") -> AudioOutputKind.HDMI
+            lowerName.contains("headphone") || lowerName.contains("headset") ||
+                lowerDescription.contains("headphone") || lowerDescription.contains("headset") ||
+                formFactor == "headphone" || formFactor == "headset" ||
                 icon.contains("headphone") || icon.contains("headset") -> AudioOutputKind.HEADPHONES
-            n.contains("es8389") || n.contains("es8390") ||
-                d.contains("speaker") || d.contains("cardputer") ||
-                d.contains("built-in") || n.contains("analog-stereo") ||
-                ff == "speaker" || ff == "internal" -> AudioOutputKind.SPEAKER
+            lowerName.contains("es8389") || lowerName.contains("es8390") ||
+                lowerDescription.contains("speaker") || lowerDescription.contains("cardputer") ||
+                lowerDescription.contains("built-in") || lowerName.contains("analog-stereo") ||
+                formFactor == "speaker" || formFactor == "internal" -> AudioOutputKind.SPEAKER
             else -> AudioOutputKind.OTHER
         }
     }

@@ -14,7 +14,7 @@ AUDIO_WINDOW = "Audio & Volume"
 
 
 def mute_chip(hmi):
-    return next((c for c in hmi.state().bottom_bar_chips if c.id == "audio_mute"), None)
+    return next((chip for chip in hmi.state().bottom_bar_chips if chip.id == "audio_mute"), None)
 
 
 def test_cardputer_audio_outputs_hotkeys_osd_and_mute_chip(hmi):
@@ -28,23 +28,23 @@ def test_cardputer_audio_outputs_hotkeys_osd_and_mute_chip(hmi):
         hmi.go("SettingsRootMenu")
         hmi.wait_idle(from_now=True)
         hmi.select(r"^Audio$")
-        hmi.wait_for(lambda s: s.screen == "AudioSettingsScreen", "AudioSettingsScreen open")
+        hmi.wait_for(lambda state: state.screen == "AudioSettingsScreen", "AudioSettingsScreen open")
         hmi.wait_idle(from_now=True)
         hmi.select(r"^Outputs and volume$")
-        hmi.wait_for(lambda s: s.screen == "AudioOutputsScreen", "AudioOutputsScreen open")
+        hmi.wait_for(lambda state: state.screen == "AudioOutputsScreen", "AudioOutputsScreen open")
         hmi.wait_idle(from_now=True)
-        texts = [t.text for t in hmi.texts()]
-        assert any("Cardputer Speaker" in t for t in texts), texts
-        assert any("Headphones" in t for t in texts), texts
-        assert any("JBL Go Speaker" in t for t in texts), texts
+        texts = [node.text for node in hmi.texts()]
+        assert any("Cardputer Speaker" in text for text in texts), texts
+        assert any("Headphones" in text for text in texts), texts
+        assert any("JBL Go Speaker" in text for text in texts), texts
         hmi.shot("audio-outputs-320x170")
 
         # 2. Switch default output to Bluetooth Speaker via side pane.
         hmi.select(r"JBL Go Speaker")
-        hmi.wait_for(lambda s: s.side_pane_open, "BT sink side pane open")
+        hmi.wait_for(lambda state: state.side_pane_open, "BT sink side pane open")
         hmi.wait_idle(from_now=True)
         hmi.select(r"^Use as default output$")
-        hmi.wait_for(lambda s: s.audio.default_output_kind == "BLUETOOTH", "BT speaker is default")
+        hmi.wait_for(lambda state: state.audio.default_output_kind == "BLUETOOTH", "BT speaker is default")
         hmi.wait_idle(from_now=True)
         assert hmi.state().audio.default_output_name == "JBL Go Speaker"
 
@@ -53,16 +53,16 @@ def test_cardputer_audio_outputs_hotkeys_osd_and_mute_chip(hmi):
         hmi.wait_idle(from_now=True)
         assert mute_chip(hmi) is None
         hmi.trigger_volume_key("UP")
-        hmi.wait_for(lambda s: s.audio.volume_percent == 65 and s.audio.osd_visible, "Vol+ OSD visible")
+        hmi.wait_for(lambda state: state.audio.volume_percent == 65 and state.audio.osd_visible, "Vol+ OSD visible")
         hmi.wait_idle(from_now=True)
-        osd_texts = [t.text for t in hmi.texts()]
-        assert any("Bluetooth: JBL Go Speaker" in t for t in osd_texts), osd_texts
-        assert any("65%" in t for t in osd_texts), osd_texts
+        osd_texts = [node.text for node in hmi.texts()]
+        assert any("Bluetooth: JBL Go Speaker" in text for text in osd_texts), osd_texts
+        assert any("65%" in text for text in osd_texts), osd_texts
         hmi.shot("volume-osd-main-menu-320x170")
 
         # 4. Trigger MUTE -> MUTE chip appears in BottomBar + OSD shows Muted!
         hmi.trigger_volume_key("MUTE")
-        hmi.wait_for(lambda s: s.audio.muted and mute_chip(hmi) is not None, "MUTE chip visible")
+        hmi.wait_for(lambda state: state.audio.muted and mute_chip(hmi) is not None, "MUTE chip visible")
         hmi.wait_idle(from_now=True)
         chip = mute_chip(hmi)
         assert chip is not None and chip.label == "MUTE" and chip.tone == "WARNING" and chip.icon == "MUTE"
@@ -70,14 +70,14 @@ def test_cardputer_audio_outputs_hotkeys_osd_and_mute_chip(hmi):
 
         # 5. Trigger Vol+ while muted -> auto-unmutes and hides MUTE chip!
         hmi.trigger_volume_key("UP")
-        hmi.wait_for(lambda s: not s.audio.muted and s.audio.volume_percent == 70, "auto-unmuted on Vol+")
+        hmi.wait_for(lambda state: not state.audio.muted and state.audio.volume_percent == 70, "auto-unmuted on Vol+")
         assert mute_chip(hmi) is None
 
         # 6. AudioDebugWindow interactive controls.
         hmi.open_debug_window(AUDIO_WINDOW)
         hmi.wait_idle(from_now=True)
         hmi.click(AUDIO_WINDOW, "Toggle HDMI TV")
-        hmi.wait_for(lambda s: s.audio.default_output_kind == "HDMI", "HDMI TV sink plugged in")
+        hmi.wait_for(lambda state: state.audio.default_output_kind == "HDMI", "HDMI TV sink plugged in")
         hmi.shot("audio-debug-window", window=AUDIO_WINDOW)
         hmi.close_debug_window(AUDIO_WINDOW)
     finally:
@@ -98,8 +98,8 @@ def test_e39_audio_settings_and_unmuted_bottom_bar(hmi):
     hmi.go("SettingsRootMenu")
     hmi.wait_idle(from_now=True)
     hmi.select(r"^Audio$")
-    hmi.wait_for(lambda s: s.screen == "AudioSettingsScreen", "E39 AudioSettingsScreen")
+    hmi.wait_for(lambda state: state.screen == "AudioSettingsScreen", "E39 AudioSettingsScreen")
     hmi.select(r"^Outputs and volume$")
-    hmi.wait_for(lambda s: s.screen == "AudioOutputsScreen", "E39 AudioOutputsScreen")
+    hmi.wait_for(lambda state: state.screen == "AudioOutputsScreen", "E39 AudioOutputsScreen")
     hmi.wait_idle(from_now=True)
     hmi.shot("e39-audio-outputs-400x234")
