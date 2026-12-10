@@ -470,4 +470,23 @@ object E39Config : ConfigSpec() {
             "Show sample music data instead of talking to MPD (for working on screens / UI tests). Takes effect after a restart."
         )
     }
+
+    /** Environment Canada Weather app settings (#171, #174). */
+    object WeatherConfig : ConfigSpec() {
+        val useFakeData by optional(
+            false,
+            "useFakeData",
+            "Use FakeWeatherRepository instead of live api.weather.gc.ca (for desktop dev and UI tests; #171)."
+        )
+        val defaultSiteId by optional(
+            "on-118",
+            "defaultSiteId",
+            "Default Environment Canada citypage site identifier (e.g. on-118 for Ottawa)."
+        )
+        val refreshIntervalMinutes by optional(
+            15,
+            "refreshIntervalMinutes",
+            "Minimum minutes between automatic live API fetches per city."
+        )
+    }
 }

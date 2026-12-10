@@ -39,6 +39,7 @@ import ca.stefanm.ibus.lib.logging.LogDistributionHub
 import dagger.Component
 import ca.stefanm.ibus.gui.apps.music.repo.MpdModule
 import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
+import ca.stefanm.ibus.gui.apps.weather.impl.di.WeatherModule
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.AccountModule
 import ca.stefanm.ibus.gui.pim.contacts.repo.ContactsModule
 import ca.stefanm.ibus.gui.pim.email.repo.MailModule
@@ -74,6 +75,7 @@ annotation class ApplicationScope
     ContactsModule::class,
     AccountModule::class,
     MpdModule::class,
+    WeatherModule::class,
 ])
 @ApplicationScope
 interface ApplicationComponent {
