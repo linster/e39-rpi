@@ -6,6 +6,7 @@ import ca.stefanm.e39hmi.test.v1.ClearNotificationRequest
 import ca.stefanm.e39hmi.test.v1.OpenImageViewerRequest
 import ca.stefanm.e39hmi.test.v1.ResetCardputerKeyboardRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeAudioRequest
+import ca.stefanm.e39hmi.test.v1.ResetFakeBacklightRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakePowerRequest
@@ -14,12 +15,15 @@ import ca.stefanm.e39hmi.test.v1.SendHardwareKeyResponse
 import ca.stefanm.e39hmi.test.v1.SetDebugBottomBarCenterRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugStatusChipRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeAudioOutputsRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeBacklightRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeKeyboardModifiersRequest
 import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
+import ca.stefanm.e39hmi.test.v1.TriggerIdleBlankRequest
 import ca.stefanm.e39hmi.test.v1.TriggerVolumeKeyRequest
 import ca.stefanm.e39hmi.test.v1.audioProbeState
+import ca.stefanm.e39hmi.test.v1.backlightProbeState
 import ca.stefanm.e39hmi.test.v1.batteryProbeState
 import ca.stefanm.e39hmi.test.v1.bottomBarChipState
 import ca.stefanm.e39hmi.test.v1.externalDisplayProbeState
@@ -33,6 +37,12 @@ import ca.stefanm.ibus.lib.audio.BluetoothAudioRole
 import ca.stefanm.ibus.lib.audio.FakeAudioOutputsRepository
 import ca.stefanm.ibus.lib.audio.HardwareVolumeController
 import ca.stefanm.ibus.lib.audio.VolumeKeyAction
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BacklightMath
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BacklightRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BacklightState
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BrightnessKeyAction
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.FakeBacklightRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryChargeState
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryStatus
@@ -247,6 +257,8 @@ class TestProbe @Inject constructor(
     private val cardputerKeyboardSettingsRepository: CardputerKeyboardSettingsRepository,
     private val audioOutputsRepository: AudioOutputsRepository,
     private val hardwareVolumeController: HardwareVolumeController,
+    private val backlightRepository: BacklightRepository,
+    private val screenTimeoutController: ScreenTimeoutController,
     private val logger: Logger,
 ) {
     companion object {
@@ -439,6 +451,23 @@ class TestProbe @Inject constructor(
                 ).configValue
                 osdVisible = hardwareVolumeController.osdState.value != null
                 outputCount = audioOutputsRepository.outputs.value.size
+            }
+            fakeBacklight = backlightRepository is FakeBacklightRepository
+            backlight = backlightProbeState {
+                val backlightState = backlightRepository.state.value
+                present = backlightState != null
+                if (backlightState != null) {
+                    percent = backlightState.percent
+                    rawBrightness = backlightState.rawBrightness
+                    maxBrightness = backlightState.maxBrightness
+                    screenOn = backlightState.screenOn
+                    dimmed = backlightState.dimmed
+                    timeoutSeconds = backlightState.timeoutSeconds
+                    deviceName = backlightState.deviceName ?: ""
+                }
+                inhibited = screenTimeoutController.isInhibited
+                osdVisible = screenTimeoutController.osdState.value != null
+                wakeConsumedCount = screenTimeoutController.wakeConsumedCount.value
             }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
@@ -1254,6 +1283,57 @@ class TestProbe @Inject constructor(
                     "audio is not simulated (audioConfig.useFakeData is off)"))
             hardwareVolumeController.dismissOsd()
             fake.reset()
+            return state()
+        }
+
+        override suspend fun setFakeBacklight(request: SetFakeBacklightRequest): HmiState {
+            val fake = backlightRepository as? FakeBacklightRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "backlight is not simulated (backlightConfig.useFakeData is off)"))
+            fake.setCanControl(request.canControl)
+            if (!request.present) {
+                fake.simulateMissing()
+                return state()
+            }
+            val max = if (request.maxBrightness > 0) request.maxBrightness else 100
+            val pct = BacklightMath.clampActivePercent(if (request.percent > 0) request.percent else 75)
+            val raw = when {
+                !request.screenOn -> 0
+                request.dimmed -> BacklightMath.percentToRaw(minOf(pct, BacklightMath.DIM_PERCENT), max)
+                else -> BacklightMath.percentToRaw(pct, max)
+            }
+            fake.simulate(
+                BacklightState(
+                    percent = pct,
+                    rawBrightness = raw,
+                    maxBrightness = max,
+                    screenOn = request.screenOn,
+                    dimmed = request.dimmed && request.screenOn,
+                    timeoutSeconds = request.timeoutSeconds.coerceAtLeast(0),
+                    deviceName = request.deviceName.takeIf { it.isNotBlank() } ?: "fake_backlight",
+                )
+            )
+            return state()
+        }
+
+        override suspend fun triggerIdleBlank(request: TriggerIdleBlankRequest): HmiState {
+            when (request.action.trim().uppercase()) {
+                "", "BLANK" -> screenTimeoutController.forceBlank()
+                "DIM" -> screenTimeoutController.forceDim()
+                "WAKE" -> screenTimeoutController.wake()
+                "BRIGHTNESS_UP", "UP" -> screenTimeoutController.handleBrightnessKey(BrightnessKeyAction.UP)
+                "BRIGHTNESS_DOWN", "DOWN" -> screenTimeoutController.handleBrightnessKey(BrightnessKeyAction.DOWN)
+                else -> throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown idle blank action ${request.action}"))
+            }
+            return state()
+        }
+
+        override suspend fun resetFakeBacklight(request: ResetFakeBacklightRequest): HmiState {
+            val fake = backlightRepository as? FakeBacklightRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "backlight is not simulated (backlightConfig.useFakeData is off)"))
+            fake.reset()
+            screenTimeoutController.resetDiagnostics()
             return state()
         }
     }

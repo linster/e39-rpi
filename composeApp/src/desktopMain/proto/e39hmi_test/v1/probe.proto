@@ -127,6 +127,12 @@ service HmiTestProbe {
   rpc SetFakeAudioOutputs(SetFakeAudioOutputsRequest) returns (HmiState);
   rpc TriggerVolumeKey(TriggerVolumeKeyRequest) returns (HmiState);
   rpc ResetFakeAudio(ResetFakeAudioRequest) returns (HmiState);
+
+  // Hardware Backlight & Idle Screen Timeout (#145): simulate backlight state,
+  // dim/blank/wake transitions, and brightness hotkeys.
+  rpc SetFakeBacklight(SetFakeBacklightRequest) returns (HmiState);
+  rpc TriggerIdleBlank(TriggerIdleBlankRequest) returns (HmiState);
+  rpc ResetFakeBacklight(ResetFakeBacklightRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -222,6 +228,9 @@ message HmiState {
   AudioProbeState audio = 43;
   // Physical keyboard modifier/layer state (#147).
   KeyboardModifierProbeState keyboard_modifiers = 44;
+  // Hardware Backlight & Idle Screen Timeout state (#145).
+  bool fake_backlight = 45;
+  BacklightProbeState backlight = 46;
 }
 
 message KeyboardModifierProbeState {
@@ -257,6 +266,20 @@ message AudioProbeState {
   string bt_role = 6;
   bool osd_visible = 7;
   int32 output_count = 8;
+}
+
+message BacklightProbeState {
+  bool present = 1;
+  int32 percent = 2;
+  int32 raw_brightness = 3;
+  int32 max_brightness = 4;
+  bool screen_on = 5;
+  bool dimmed = 6;
+  int32 timeout_seconds = 7;
+  bool inhibited = 8;
+  bool osd_visible = 9;
+  int32 wake_consumed_count = 10;
+  string device_name = 11;
 }
 
 message PowerProbeState {
@@ -646,3 +669,21 @@ message TriggerVolumeKeyRequest {
 }
 
 message ResetFakeAudioRequest {}
+
+message SetFakeBacklightRequest {
+  bool present = 1;
+  int32 percent = 2;
+  bool screen_on = 3;
+  bool dimmed = 4;
+  int32 timeout_seconds = 5;
+  int32 max_brightness = 6;
+  bool can_control = 7;
+  string device_name = 8;
+}
+
+message TriggerIdleBlankRequest {
+  // DIM, BLANK, WAKE, BRIGHTNESS_UP, or BRIGHTNESS_DOWN (empty defaults to BLANK).
+  string action = 1;
+}
+
+message ResetFakeBacklightRequest {}
