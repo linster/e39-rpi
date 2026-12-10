@@ -20,15 +20,15 @@ object BatteryDiagnosticsLabels {
     fun electricalLine(status: BatteryStatus?): String {
         if (status == null) return "Power: $MISSING"
         val parts = mutableListOf<String>()
-        status.voltageVolts?.let { v ->
-            parts += String.format(Locale.US, "%.2f V", v)
+        status.voltageVolts?.let { voltageVolts ->
+            parts += String.format(Locale.US, "%.2f V", voltageVolts)
         }
-        status.currentMa?.let { ma ->
-            val sign = if (ma > 0) "+" else ""
-            parts += "${sign}${ma} mA"
+        status.currentMa?.let { currentMa ->
+            val sign = if (currentMa > 0) "+" else ""
+            parts += "${sign}${currentMa} mA"
         }
-        status.effectivePowerMw?.let { mw ->
-            parts += String.format(Locale.US, "%.2f W", abs(mw) / 1000.0)
+        status.effectivePowerMw?.let { powerMw ->
+            parts += String.format(Locale.US, "%.2f W", abs(powerMw) / 1000.0)
         }
         return if (parts.isEmpty()) "Power: $MISSING" else "Power: ${parts.joinToString(" · ")}"
     }

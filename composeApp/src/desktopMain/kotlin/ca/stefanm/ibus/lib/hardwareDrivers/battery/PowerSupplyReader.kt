@@ -78,8 +78,8 @@ class PowerSupplyReader(
     }
 
     private fun readText(dir: File, attr: String): String? = runCatching {
-        val f = File(dir, attr)
-        if (f.isFile && f.canRead()) f.readText().trim() else null
+        val file = File(dir, attr)
+        if (file.isFile && file.canRead()) file.readText().trim() else null
     }.getOrNull()
 
     private fun readInt(dir: File, attr: String): Int? = readText(dir, attr)?.toIntOrNull()

@@ -174,4 +174,10 @@ class BottomBarStatusChipTest {
         assertEquals(customWarningBg, warning.background)
         assertEquals(customWarningFg, warning.foreground)
     }
+
+    @Test
+    fun everyStatusChipIconMapsToDistinctSvgDrawable() {
+        val drawables = StatusChipIcon.entries.map { statusChipIconDrawable(it) }
+        assertEquals(StatusChipIcon.entries.size, drawables.toSet().size)
+    }
 }
