@@ -31,6 +31,7 @@ import ca.stefanm.ibus.lib.hardwareDrivers.ports.ExpansionPortsModule
 import ca.stefanm.ibus.lib.hardwareDrivers.usb.UsbModeModule
 import ca.stefanm.ibus.lib.system.ClockModule
 import ca.stefanm.ibus.lib.system.SystemPowerModule
+import ca.stefanm.ibus.lib.system.backends.OnDemandBackendsModule
 import ca.stefanm.ibus.lib.system.radio.RadioPowerModule
 import ca.stefanm.ibus.gui.map.widget.tile.TileFetcher
 import ca.stefanm.ibus.gui.map.widget.tile.TileServerImageCacheClearer
@@ -72,6 +73,7 @@ annotation class ApplicationScope
     BottomBarChipsModule::class,
     ExternalDisplayModule::class,
     SystemPowerModule::class,
+    OnDemandBackendsModule::class,
     BatteryModule::class,
     HardwareKeyboardModule::class,
     AudioModule::class,
