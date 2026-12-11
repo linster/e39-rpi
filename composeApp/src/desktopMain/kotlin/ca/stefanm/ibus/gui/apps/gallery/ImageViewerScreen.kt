@@ -9,6 +9,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -17,6 +18,8 @@ import androidx.compose.ui.layout.ContentScale
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
+import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
+import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonPriority
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.gallery.impl.GalleryPhotoHelper
 import ca.stefanm.ibus.gui.apps.gallery.impl.ImageViewerToolbars
@@ -28,6 +31,7 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
+import ca.stefanm.ibus.gui.menu.widgets.RegisterTrackButtonHandler
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
@@ -40,6 +44,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
@@ -62,7 +67,8 @@ class ImageViewerScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val notificationHub: NotificationHub,
     private val modalMenuService: ModalMenuService,
-    private val bottomBarController: BottomBarController
+    private val bottomBarController: BottomBarController,
+    private val trackButtonArbiter: TrackButtonArbiter,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -149,7 +155,7 @@ class ImageViewerScreen @Inject constructor(
         }
 
         val displayMetrics = LocalDisplayMetrics.current
-        val (decodeW, decodeH) = remember(displayMetrics.targetWidthPx, displayMetrics.targetHeightPx) {
+        val (decodeWidth, decodeHeight) = remember(displayMetrics.targetWidthPx, displayMetrics.targetHeightPx) {
             GalleryPhotoHelper.targetDecodeSizePx(displayMetrics)
         }
 
@@ -179,11 +185,33 @@ class ImageViewerScreen @Inject constructor(
             }
         }
 
+        val coroutineScope = rememberCoroutineScope()
+
+        // Claim steering-wheel/radio Prev/NextTrack through TrackButtonArbiter while viewing
+        // a slideshow with chrome hidden so background MPD/Bluetooth does not also skip tracks.
+        RegisterTrackButtonHandler(
+            arbiter = trackButtonArbiter,
+            name = TAG,
+            priority = TrackButtonPriority.FOREGROUND_APP,
+            enabled = !overlayVisible && openParameters is ImageViewerScreenOpenParameters.SlideShow,
+            onNext = {
+                if (openParameters is ImageViewerScreenOpenParameters.SlideShow && openParameters.hasNext()) {
+                    coroutineScope.launch { openParameters.onImageNavigateForward(false) }
+                }
+            },
+            onPrev = {
+                if (openParameters is ImageViewerScreenOpenParameters.SlideShow && openParameters.hasPrev()) {
+                    coroutineScope.launch { openParameters.onImageNavigateBackward() }
+                }
+            },
+        )
+
         // When chrome is hidden (TV presentation): knob press reveals toolbar, Menu exits,
-        // and in SlideShow mode knob turns / Prev/NextTrack delegate to SlideshowService.
+        // and in SlideShow mode knob turns delegate to SlideshowService.
+        // filterEvents = false is required so BMBTMenuPressed reaches this collector.
         LaunchedEffect(overlayVisible, openParameters) {
             if (!overlayVisible) {
-                knobListenerServiceMain.knobTurnEvents().collect { event ->
+                knobListenerServiceMain.knobTurnEvents(filterEvents = false).collect { event ->
                     when (event) {
                         is InputEvent.NavKnobPressed -> overlayVisible = true
                         is InputEvent.BMBTMenuPressed -> {
@@ -202,16 +230,6 @@ class ImageViewerScreen @Inject constructor(
                                 }
                             }
                         }
-                        is InputEvent.NextTrack -> {
-                            if (openParameters is ImageViewerScreenOpenParameters.SlideShow && openParameters.hasNext()) {
-                                openParameters.onImageNavigateForward(false)
-                            }
-                        }
-                        is InputEvent.PrevTrack -> {
-                            if (openParameters is ImageViewerScreenOpenParameters.SlideShow && openParameters.hasPrev()) {
-                                openParameters.onImageNavigateBackward()
-                            }
-                        }
                         else -> {}
                     }
                 }
@@ -224,10 +242,10 @@ class ImageViewerScreen @Inject constructor(
             is ImageViewerScreenOpenParameters.SingleFile -> openParameters.image
             is ImageViewerScreenOpenParameters.SlideShow -> openParameters.image
         }
-        val imageRequest = remember(modelData, decodeW, decodeH) {
+        val imageRequest = remember(modelData, decodeWidth, decodeHeight) {
             ImageRequest.Builder(platformContext)
                 .data(modelData)
-                .size(decodeW, decodeH)
+                .size(decodeWidth, decodeHeight)
                 .build()
         }
 

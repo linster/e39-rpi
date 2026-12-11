@@ -2,6 +2,7 @@ package ca.stefanm.ibus.gui.apps.gallery.impl
 
 import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
 import java.io.File
+import java.util.Locale
 import javax.imageio.ImageIO
 
 /**
@@ -18,9 +19,9 @@ object GalleryPhotoHelper {
 
     /** Memory-safe Coil target decode dimensions bounded to the active viewport (capped at 1920×1080). */
     fun targetDecodeSizePx(metrics: DisplayMetrics): Pair<Int, Int> {
-        val w = metrics.targetWidthPx.coerceIn(160, MAX_DECODE_WIDTH_PX)
-        val h = metrics.targetHeightPx.coerceIn(120, MAX_DECODE_HEIGHT_PX)
-        return w to h
+        val width = metrics.targetWidthPx.coerceIn(160, MAX_DECODE_WIDTH_PX)
+        val height = metrics.targetHeightPx.coerceIn(120, MAX_DECODE_HEIGHT_PX)
+        return width to height
     }
 
     /** Read image pixel dimensions from file header without decoding the full bitmap, or `null`. */
@@ -44,7 +45,7 @@ object GalleryPhotoHelper {
     /** Compact photo caption for the optional info bar (e.g. `"vacation.jpg · 1920×1080 · 420 KB"`). */
     fun formatPhotoInfo(file: File, dimensions: Pair<Int, Int>? = null): String {
         val parts = mutableListOf(file.name)
-        dimensions?.let { (w, h) -> parts += "${w}×${h}" }
+        dimensions?.let { (width, height) -> parts += "${width}×${height}" }
         val bytes = runCatching { file.length() }.getOrDefault(0L)
         if (bytes > 0L) {
             parts += formatSize(bytes)
@@ -52,8 +53,8 @@ object GalleryPhotoHelper {
         return parts.joinToString(" · ")
     }
 
-    private fun formatSize(bytes: Long): String = when {
-        bytes >= 1024L * 1024L -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
+    internal fun formatSize(bytes: Long): String = when {
+        bytes >= 1024L * 1024L -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
         bytes >= 1024L -> "${(bytes + 512L) / 1024L} KB"
         else -> "$bytes B"
     }

@@ -29,6 +29,8 @@ import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
+import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
+import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonPriority
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -36,6 +38,7 @@ import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.RegisterTrackButtonHandler
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
@@ -54,9 +57,6 @@ import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.utils.toKotlinxIoPath
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
@@ -96,11 +96,26 @@ class VideoPlayerScreen @Inject constructor(
 
     private val modalVolumePaneService: VolumePaneService,
     private val screenTimeoutController: ScreenTimeoutController,
+    private val trackButtonArbiter: TrackButtonArbiter,
 
 ) : NavigationNode<VideoPlayerScreen.VideoPlayerScreenResult> {
 
     companion object {
         const val TAG = "VideoPlayerScreen"
+
+        /** ComposeMediaPlayer represents playback position on a 0..1000 per-mille scale. */
+        const val SLIDER_MIN_PER_MILLE = 0f
+        const val SLIDER_MAX_PER_MILLE = 1000f
+
+        /**
+         * Relative seek step on the 0..1000 slider scale (10 per-mille = 1% of video duration),
+         * shared by the overlay ⏪/⏩ buttons, the Seek slider, and hidden-overlay Prev/NextTrack.
+         */
+        const val SEEK_STEP_PER_MILLE = 10f
+
+        /** Computes the clamped target slider position after stepping [steps] × [SEEK_STEP_PER_MILLE]. */
+        fun steppedSeekPosition(currentSliderPos: Float, steps: Int): Float =
+            (currentSliderPos + steps * SEEK_STEP_PER_MILLE).coerceIn(SLIDER_MIN_PER_MILLE, SLIDER_MAX_PER_MILLE)
 
         fun openWithFile(
             navigationNodeTraverser: NavigationNodeTraverser,
@@ -239,26 +254,48 @@ class VideoPlayerScreen @Inject constructor(
         }
 
         var overlayEnabled by remember { mutableStateOf(false) }
+        val coroutineScope = rememberCoroutineScope()
+
+        // Claim steering-wheel/radio Prev/NextTrack through TrackButtonArbiter while the overlay
+        // is hidden so seeking by 1% of video duration (10 per-mille) preempts background MPD/Bluetooth.
+        RegisterTrackButtonHandler(
+            arbiter = trackButtonArbiter,
+            name = TAG,
+            priority = TrackButtonPriority.FOREGROUND_APP,
+            enabled = !overlayEnabled,
+            onNext = {
+                coroutineScope.launch {
+                    playerState.seekTo(steppedSeekPosition(playerState.sliderPos, steps = 1))
+                }
+            },
+            onPrev = {
+                coroutineScope.launch {
+                    playerState.seekTo(steppedSeekPosition(playerState.sliderPos, steps = -1))
+                }
+            },
+        )
 
         LaunchedEffect(overlayEnabled) {
-            // While controls overlay is hidden: knob click opens overlay, Prev/NextTrack
-            // seek ±10s (great with CardputerZero's 2/3 thumb keys on a TV), Menu exits.
+            // While controls overlay is hidden: knob click opens overlay and Menu exits.
+            // filterEvents = false is required so BMBTMenuPressed reaches this collector.
             if (!overlayEnabled) {
-                knobListenerService.knobTurnEvents()
+                knobListenerService.knobTurnEvents(filterEvents = false)
                     .collect { event ->
                         when (event) {
                             is InputEvent.NavKnobPressed -> {
                                 logger.d(TAG, "Nav knob pressed while no overlay")
                                 overlayEnabled = true
                             }
-                            is InputEvent.NextTrack -> {
-                                playerState.seekTo((playerState.sliderPos + 10f).coerceIn(0f, 1000f))
-                            }
-                            is InputEvent.PrevTrack -> {
-                                playerState.seekTo((playerState.sliderPos - 10f).coerceIn(0f, 1000f))
-                            }
                             is InputEvent.BMBTMenuPressed -> {
-                                navigationNodeTraverser.goBack()
+                                playerState.stop()
+                                if (inputParams.endButonGoesBack) {
+                                    navigationNodeTraverser.setResultAndGoBack(
+                                        this@VideoPlayerScreen,
+                                        calculateResultFromState(playerState)
+                                    )
+                                } else {
+                                    playerState.onPlaybackEnded?.invoke()
+                                }
                             }
                             else -> {}
                         }
@@ -371,7 +408,7 @@ class VideoPlayerScreen @Inject constructor(
                         chipOrientation = ItemChipOrientation.S,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                             playerState.pause()
-                            playerState.sliderPos = (playerState.sliderPos - 10).coerceIn(0F, 1000F)
+                            playerState.sliderPos = steppedSeekPosition(playerState.sliderPos, steps = -1)
                             playerState.play()
                         }
                     )
@@ -386,7 +423,7 @@ class VideoPlayerScreen @Inject constructor(
                         chipOrientation = ItemChipOrientation.S,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                             playerState.pause()
-                            playerState.sliderPos = (playerState.sliderPos + 10).coerceIn(0F, 1000F)
+                            playerState.sliderPos = steppedSeekPosition(playerState.sliderPos, steps = 1)
                             playerState.play()
                         }
                     )
@@ -407,7 +444,7 @@ class VideoPlayerScreen @Inject constructor(
                                 modalMenuService.showIntSlider(
                                     hintText = "Seek",
                                     initialValue = playerState.sliderPos.toInt(),
-                                    validItems = 0 .. 1000 step 10,
+                                    validItems = SLIDER_MIN_PER_MILLE.toInt()..SLIDER_MAX_PER_MILLE.toInt() step SEEK_STEP_PER_MILLE.toInt(),
                                     onCurrentValueChanged = {
                                         playerState.seekTo(it.toFloat())
                                     },

@@ -143,4 +143,62 @@ class TrackButtonArbiterTest {
             arbiter.close()
         }
     }
+
+    @Test
+    fun `inputEvents flow routes NextTrack and PrevTrack exclusively to active foreground media viewer and falls back when disabled or unregistered`() = runBlocking {
+        val events = MutableSharedFlow<InputEvent>(extraBufferCapacity = 32)
+        val arbiter = TrackButtonArbiter(events, silentLogger, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+        try {
+            val received = CopyOnWriteArrayList<String>()
+            var overlayHidden = true
+            var mpdPlaying = true
+
+            val btReg = arbiter.register(
+                name = "Bluetooth",
+                priority = TrackButtonPriority.BACKGROUND_FALLBACK,
+                isActive = { true },
+            ) { received.add("BT:$it") }
+
+            val mpdReg = arbiter.register(
+                name = "MPD",
+                priority = TrackButtonPriority.BACKGROUND_MEDIA,
+                isActive = { mpdPlaying },
+            ) { received.add("MPD:$it") }
+
+            val viewerReg = arbiter.register(
+                name = "VideoPlayerScreen",
+                priority = TrackButtonPriority.FOREGROUND_APP,
+                isActive = { overlayHidden },
+            ) { received.add("VIDEO:$it") }
+
+            while (events.subscriptionCount.value == 0) delay(10)
+
+            suspend fun emitAndWait(event: InputEvent, expectedSize: Int) {
+                events.emit(event)
+                val deadline = System.currentTimeMillis() + 2000
+                while (received.size < expectedSize && System.currentTimeMillis() < deadline) delay(10)
+            }
+
+            // Overlay hidden: foreground viewer receives NextTrack/PrevTrack exclusively.
+            emitAndWait(InputEvent.NextTrack, 1)
+            emitAndWait(InputEvent.PrevTrack, 2)
+            assertEquals(listOf("VIDEO:NEXT", "VIDEO:PREV"), received.toList())
+
+            // Overlay shown: foreground viewer yields cleanly to background MPD.
+            overlayHidden = false
+            emitAndWait(InputEvent.NextTrack, 3)
+            assertEquals(listOf("VIDEO:NEXT", "VIDEO:PREV", "MPD:NEXT"), received.toList())
+
+            // Viewer closed and MPD paused: falls back to Bluetooth.
+            viewerReg.unregister()
+            mpdPlaying = false
+            emitAndWait(InputEvent.PrevTrack, 4)
+            assertEquals(listOf("VIDEO:NEXT", "VIDEO:PREV", "MPD:NEXT", "BT:PREV"), received.toList())
+
+            mpdReg.unregister()
+            btReg.unregister()
+        } finally {
+            arbiter.close()
+        }
+    }
 }

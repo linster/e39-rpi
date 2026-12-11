@@ -2,6 +2,7 @@ package ca.stefanm.ibus.lib.hardwareDrivers.display
 
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
 import ca.stefanm.ibus.gui.apps.gallery.impl.GalleryPhotoHelper
+import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
 import ca.stefanm.ibus.gui.menu.display.DisplayProfile
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipIcon
@@ -15,8 +16,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.awt.image.BufferedImage
 import java.io.File
 import java.nio.file.Files
+import javax.imageio.ImageIO
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ExternalDisplayAndGalleryTest {
@@ -113,5 +116,54 @@ class ExternalDisplayAndGalleryTest {
 
         val fourK = DisplayMetrics.resolve(DisplayProfile.CUSTOM, 3840 to 2160, isKiosk = true)
         assertEquals(1920 to 1080, GalleryPhotoHelper.targetDecodeSizePx(fourK))
+    }
+
+    @Test
+    fun galleryPhotoHelperReadsImageDimensionsAndFormatsInfoBar() {
+        val dir = Files.createTempDirectory("gallery-photo-helper").toFile()
+        try {
+            val pngFile = File(dir, "alps.png")
+            val image = BufferedImage(320, 180, BufferedImage.TYPE_INT_RGB)
+            ImageIO.write(image, "png", pngFile)
+
+            val dimensions = GalleryPhotoHelper.readImageDimensions(pngFile)
+            assertEquals(320 to 180, dimensions)
+
+            val infoWithDims = GalleryPhotoHelper.formatPhotoInfo(pngFile, dimensions)
+            assertTrue(infoWithDims.startsWith("alps.png · 320×180 · "))
+
+            val infoWithoutDims = GalleryPhotoHelper.formatPhotoInfo(pngFile, dimensions = null)
+            assertTrue(infoWithoutDims.startsWith("alps.png · "))
+            assertFalse(infoWithoutDims.contains("320×180"))
+
+            val nonImage = File(dir, "notes.txt").apply { writeText("hello") }
+            assertNull(GalleryPhotoHelper.readImageDimensions(nonImage))
+            assertEquals("notes.txt · 5 B", GalleryPhotoHelper.formatPhotoInfo(nonImage))
+
+            val missing = File(dir, "missing.jpg")
+            assertNull(GalleryPhotoHelper.readImageDimensions(missing))
+            assertEquals("missing.jpg", GalleryPhotoHelper.formatPhotoInfo(missing))
+
+            assertEquals("512 B", GalleryPhotoHelper.formatSize(512L))
+            assertEquals("1 KB", GalleryPhotoHelper.formatSize(1024L))
+            assertEquals("420 KB", GalleryPhotoHelper.formatSize(420L * 1024L))
+            assertEquals("2.5 MB", GalleryPhotoHelper.formatSize((2.5 * 1024 * 1024).toLong()))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun videoPlayerSteppedSeekPositionStepsByOnePercentAndClamps() {
+        assertEquals(10f, VideoPlayerScreen.SEEK_STEP_PER_MILLE, 0.0001f)
+        assertEquals(510f, VideoPlayerScreen.steppedSeekPosition(500f, steps = 1), 0.0001f)
+        assertEquals(490f, VideoPlayerScreen.steppedSeekPosition(500f, steps = -1), 0.0001f)
+        assertEquals(50f, VideoPlayerScreen.steppedSeekPosition(0f, steps = 5), 0.0001f)
+
+        // Clamped at lower and upper slider bounds (0..1000 per-mille).
+        assertEquals(0f, VideoPlayerScreen.steppedSeekPosition(5f, steps = -1), 0.0001f)
+        assertEquals(0f, VideoPlayerScreen.steppedSeekPosition(0f, steps = -1), 0.0001f)
+        assertEquals(1000f, VideoPlayerScreen.steppedSeekPosition(995f, steps = 1), 0.0001f)
+        assertEquals(1000f, VideoPlayerScreen.steppedSeekPosition(1000f, steps = 1), 0.0001f)
     }
 }
