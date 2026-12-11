@@ -21,6 +21,7 @@ import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.PromptSecretScreen
 import ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen
+import ca.stefanm.ibus.gui.generalSettings.BacklightSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.BatteryDiagnosticsScreen
 import ca.stefanm.ibus.gui.generalSettings.CardputerKeyboardSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.ExternalDisplaySettingsScreen
@@ -236,6 +237,7 @@ class NavigationModule {
         griffinPowermateConfigScreen: GriffinPowermateConfigScreen,
         externalDisplaySettingsScreen: ExternalDisplaySettingsScreen,
         batteryDiagnosticsScreen: BatteryDiagnosticsScreen,
+        backlightSettingsScreen: BacklightSettingsScreen,
         powerMenuScreen: PowerMenuScreen,
         cardputerKeyboardSettingsScreen: CardputerKeyboardSettingsScreen,
         networkSetupMenu: NetworkSetupMenu,
@@ -376,6 +378,7 @@ class NavigationModule {
         griffinPowermateConfigScreen,
         externalDisplaySettingsScreen,
         batteryDiagnosticsScreen,
+        backlightSettingsScreen,
         powerMenuScreen,
         cardputerKeyboardSettingsScreen,
         networkSetupMenu,

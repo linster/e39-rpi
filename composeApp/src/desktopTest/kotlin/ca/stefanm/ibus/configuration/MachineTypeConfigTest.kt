@@ -47,13 +47,15 @@ internal class MachineTypeConfigTest {
 
     @Test
     fun `service groups for missing hardware are unavailable`() {
-        assertEquals(setOf("Battery"), MachineType.E39.unavailableServiceGroups)
+        assertEquals(setOf("Battery", "Backlight"), MachineType.E39.unavailableServiceGroups)
         assertTrue("SerialInterface" in MachineType.VOLVO_P2.unavailableServiceGroups)
         assertTrue("PicoToPiParsers" in MachineType.VOLVO_P2.unavailableServiceGroups)
         assertTrue("Battery" in MachineType.VOLVO_P2.unavailableServiceGroups)
+        assertTrue("Backlight" in MachineType.VOLVO_P2.unavailableServiceGroups)
         assertFalse("Pim" in MachineType.VOLVO_P2.unavailableServiceGroups)
         assertTrue("Pim" in MachineType.CARDPUTER_ZERO.unavailableServiceGroups)
         assertFalse("Battery" in MachineType.CARDPUTER_ZERO.unavailableServiceGroups)
+        assertFalse("Backlight" in MachineType.CARDPUTER_ZERO.unavailableServiceGroups)
         assertFalse("Bluetooth" in MachineType.CARDPUTER_ZERO.unavailableServiceGroups)
     }
 

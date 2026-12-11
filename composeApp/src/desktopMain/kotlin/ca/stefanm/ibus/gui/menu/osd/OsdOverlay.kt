@@ -1,4 +1,4 @@
-package ca.stefanm.ibus.gui.menu.widgets.modalMenu.volume
+package ca.stefanm.ibus.gui.menu.osd
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,35 +23,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
-import ca.stefanm.ibus.lib.audio.HardwareVolumeController
-import ca.stefanm.ibus.lib.audio.VolumeOsdState
 
 /**
- * Compact, non-focus-stealing transient Volume OSD shown at the top-center of
- * `MenuWindow` when hardware `Vol+` / `Vol-` / `Mute` keys are pressed (#146).
+ * Renders the currently active [OsdMessage] from [OsdHub] at the top-center of
+ * the HMI without stealing knob or keyboard focus.
  */
 @Composable
-fun VolumeOsdOverlay(
-    hardwareVolumeController: HardwareVolumeController,
+fun OsdOverlay(
+    osdHub: OsdHub,
     modifier: Modifier = Modifier,
 ) {
-    val state by hardwareVolumeController.osdState.collectAsState()
-    val osd = state ?: return
-    VolumeOsdBanner(osd = osd, modifier = modifier)
+    val isVisible by osdHub.isOsdVisible.collectAsState()
+    val currentMessage by osdHub.currentOsd.collectAsState()
+    val message = if (isVisible) currentMessage else null
+    if (message == null) return
+    OsdBanner(message = message, modifier = modifier)
 }
 
 @Composable
-internal fun VolumeOsdBanner(
-    osd: VolumeOsdState,
+fun OsdBanner(
+    message: OsdMessage,
     modifier: Modifier = Modifier,
 ) {
     val theme = ThemeWrapper.ThemeHandle.current
-    val bg = theme.colors.menuBackground.copy(alpha = 0.94f)
-    val borderColor = if (osd.muted) theme.statusChipColors.warningBg else theme.colors.sideMenuBorder
-    val fillColor = if (osd.muted) theme.statusChipColors.warningBg else theme.colors.selectedColor
+    val backgroundColor = theme.colors.menuBackground.copy(alpha = 0.94f)
+    val borderColor = if (message.isWarning) theme.statusChipColors.warningBg else theme.colors.sideMenuBorder
+    val fillColor = if (message.isWarning) theme.statusChipColors.warningBg else theme.colors.selectedColor
     val trackColor = theme.colors.TEXT_WHITE.copy(alpha = 0.22f)
-    val valueText = if (osd.muted) "Muted" else "${osd.volumePercent}%"
-    val fraction = (osd.volumePercent.coerceIn(0, 100) / 100f)
+    val valueColor = if (message.isWarning) theme.statusChipColors.warningBg else theme.colors.TEXT_WHITE
+    val fraction = message.progressFraction.coerceIn(0f, 1f)
 
     Box(
         modifier = modifier
@@ -63,7 +63,7 @@ internal fun VolumeOsdBanner(
             modifier = Modifier
                 .widthIn(min = 180.dp, max = 260.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(bg)
+                .background(backgroundColor)
                 .border(1.5.dp, borderColor, RoundedCornerShape(4.dp))
                 .padding(horizontal = 8.dp, vertical = 5.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -74,7 +74,7 @@ internal fun VolumeOsdBanner(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "${osd.outputKind.label}: ${osd.outputName}",
+                    text = message.title,
                     color = theme.colors.TEXT_WHITE,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Medium,
@@ -83,8 +83,8 @@ internal fun VolumeOsdBanner(
                     modifier = Modifier.weight(1f, fill = false).padding(end = 6.dp),
                 )
                 Text(
-                    text = valueText,
-                    color = if (osd.muted) theme.statusChipColors.warningBg else theme.colors.TEXT_WHITE,
+                    text = message.valueText,
+                    color = valueColor,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

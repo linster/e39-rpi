@@ -26,6 +26,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.WindowScope
 import ca.stefanm.ibus.gui.menu.navigator.WindowManager
+import ca.stefanm.ibus.gui.menu.osd.OsdHub
+import ca.stefanm.ibus.gui.menu.osd.OsdMessage
 import ca.stefanm.ibus.lib.audio.AudioOutputsRepository
 import ca.stefanm.ibus.lib.audio.FakeAudioOutputsRepository
 import ca.stefanm.ibus.lib.audio.HardwareVolumeController
@@ -40,6 +42,7 @@ import javax.inject.Inject
 class AudioDebugWindow @Inject constructor(
     private val audioOutputsRepository: AudioOutputsRepository,
     private val hardwareVolumeController: HardwareVolumeController,
+    private val osdHub: OsdHub,
 ) : WindowManager.E39Window {
 
     override val tag: Any get() = this
@@ -51,7 +54,8 @@ class AudioDebugWindow @Inject constructor(
     override fun content(): @Composable WindowScope.() -> Unit = {
         val outputs by audioOutputsRepository.outputs.collectAsState()
         val defaultOutput by audioOutputsRepository.defaultOutput.collectAsState()
-        val osd by hardwareVolumeController.osdState.collectAsState()
+        val isOsdVisible by osdHub.isOsdVisible.collectAsState()
+        val currentOsd by osdHub.currentOsd.collectAsState()
         val fake = audioOutputsRepository as? FakeAudioOutputsRepository
         val scope = rememberCoroutineScope()
         var canChangeState by remember { mutableStateOf(audioOutputsRepository.canChange()) }
@@ -77,7 +81,7 @@ class AudioDebugWindow @Inject constructor(
                     "${it.description} [${it.kind.label}] — ${if (it.muted) "MUTED" else "${it.volumePercent}%"}"
                 } ?: "(none)")
             )
-            Text("OSD visible: ${osd != null}")
+            Text("OSD visible: ${isOsdVisible && currentOsd is OsdMessage.Volume}")
 
             Divider()
             Text("Hardware Volume Keys", fontWeight = FontWeight.SemiBold)

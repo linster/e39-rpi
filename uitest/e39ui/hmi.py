@@ -438,6 +438,23 @@ class Hmi:
     def reset_fake_audio(self):
         return self.stub.ResetFakeAudio(pb2.ResetFakeAudioRequest(), timeout=self.timeout_s)
 
+    # --- hardware backlight & idle screen timeout (#145) -------------------
+
+    def set_fake_backlight(self, present=True, percent=75, screen_on=True, dimmed=False,
+                           timeout_seconds=60, max_brightness=100, can_control=True,
+                           device_name="fake_backlight"):
+        return self.stub.SetFakeBacklight(pb2.SetFakeBacklightRequest(
+            present=present, percent=percent, screen_on=screen_on, dimmed=dimmed,
+            timeout_seconds=timeout_seconds, max_brightness=max_brightness,
+            can_control=can_control, device_name=device_name,
+        ), timeout=self.timeout_s)
+
+    def trigger_idle_blank(self, action="BLANK"):
+        return self.stub.TriggerIdleBlank(pb2.TriggerIdleBlankRequest(action=action), timeout=self.timeout_s)
+
+    def reset_fake_backlight(self):
+        return self.stub.ResetFakeBacklight(pb2.ResetFakeBacklightRequest(), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):

@@ -30,13 +30,16 @@ import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.navigator.WindowManager
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.notifications.toView
+import ca.stefanm.ibus.gui.menu.osd.OsdHub
+import ca.stefanm.ibus.gui.menu.osd.OsdOverlay
+import ca.stefanm.ibus.gui.menu.widgets.backlight.ScreenBlankOverlay
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BmwFullScreenBottomBar
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarClock
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.*
-import ca.stefanm.ibus.gui.menu.widgets.modalMenu.volume.VolumeOsdOverlay
-import ca.stefanm.ibus.lib.audio.HardwareVolumeController
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BacklightRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -72,7 +75,9 @@ class MenuWindow @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val tileFetcher: TileFetcher,
     private val displayMetricsRepository: DisplayMetricsRepository,
-    private val hardwareVolumeController: HardwareVolumeController,
+    private val osdHub: OsdHub,
+    private val backlightRepository: BacklightRepository,
+    private val screenTimeoutController: ScreenTimeoutController,
 ) : WindowManager.E39Window {
 
     companion object {
@@ -183,7 +188,11 @@ class MenuWindow @Inject constructor(
                         }
                     }
                 )
-                VolumeOsdOverlay(hardwareVolumeController = hardwareVolumeController)
+                OsdOverlay(osdHub = osdHub)
+                ScreenBlankOverlay(
+                    backlightRepository = backlightRepository,
+                    screenTimeoutController = screenTimeoutController,
+                )
             }
         }
     }

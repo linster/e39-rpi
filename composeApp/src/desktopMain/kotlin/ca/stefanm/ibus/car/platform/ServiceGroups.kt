@@ -121,3 +121,9 @@ annotation class MpdServiceGroup
     description = "Monitors /sys/class/power_supply battery telemetry and posts low-battery warnings on handhelds."
 )
 annotation class BatteryServiceGroup
+
+@PlatformServiceGroup(
+    name = "Backlight",
+    description = "Manages hardware backlight dimming, idle screen blanking, and wake-on-input for battery handhelds."
+)
+annotation class BacklightServiceGroup

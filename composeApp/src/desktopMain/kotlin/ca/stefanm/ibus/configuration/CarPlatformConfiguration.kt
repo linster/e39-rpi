@@ -22,6 +22,8 @@ interface CarPlatformConfiguration {
         val hasBattery : Boolean = false,
         /** Built-in physical keyboard (CardputerZero's 46-key TCA8418 matrix). */
         val hasPhysicalKeyboard : Boolean = false,
+        /** Real PWM hardware backlight (`/sys/class/backlight/<dev>`) & idle screen timeout (#145). */
+        val hasHardwareBacklight : Boolean = false,
     ) {
         /** The BMW E39 head unit. */
         E39(
@@ -31,6 +33,7 @@ interface CarPlatformConfiguration {
             hasPowerMenu = false,
             hasBattery = false,
             hasPhysicalKeyboard = false,
+            hasHardwareBacklight = false,
         ),
         /** A Volvo P2: Waveshare 4" DSI LCD, a GPIO knob, Bluetooth audio to a speaker. */
         VOLVO_P2(
@@ -40,6 +43,7 @@ interface CarPlatformConfiguration {
             hasPowerMenu = false,
             hasBattery = false,
             hasPhysicalKeyboard = false,
+            hasHardwareBacklight = false,
         ),
         /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in. */
         CARDPUTER_ZERO(
@@ -49,6 +53,7 @@ interface CarPlatformConfiguration {
             hasPowerMenu = true,
             hasBattery = true,
             hasPhysicalKeyboard = true,
+            hasHardwareBacklight = true,
         );
 
         /**
@@ -67,6 +72,9 @@ interface CarPlatformConfiguration {
                 }
                 if (!hasBattery) {
                     add("Battery")
+                }
+                if (!hasHardwareBacklight) {
+                    add("Backlight")
                 }
             }
     }
