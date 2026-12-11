@@ -193,6 +193,12 @@ object E39Config : ConfigSpec() {
             "useFakeRadioPower",
             "Simulate Wi-Fi/Bluetooth radio power & Airplane Mode in FakeRadioPowerRepository (for desktop dev and UI tests; #149)."
         )
+
+        val useFakeClock by optional(
+            false,
+            "useFakeClock",
+            "Simulate system clock & hardware RTC status in FakeClockSettingsRepository (for desktop dev and UI tests; #152)."
+        )
     }
 
     object LoadingWindowConfig : ConfigSpec() {

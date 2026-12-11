@@ -137,6 +137,10 @@ service HmiTestProbe {
   // Radio Power / Airplane Mode (#149): simulate Wi-Fi & Bluetooth radios and permission errors.
   rpc SetFakeRadioPower(SetFakeRadioPowerRequest) returns (HmiState);
   rpc ResetFakeRadioPower(ResetFakeRadioPowerRequest) returns (HmiState);
+
+  // Hardware RTC & Date/Time settings (#152): simulate NTP & RTC status.
+  rpc SetFakeClock(SetFakeClockRequest) returns (HmiState);
+  rpc ResetFakeClock(ResetFakeClockRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -238,6 +242,9 @@ message HmiState {
   // Radio Power & Airplane Mode state (#149).
   bool fake_radio_power = 47;
   RadioPowerProbeState radio_power = 48;
+  // Clock & Hardware RTC state (#152).
+  bool fake_clock = 49;
+  ClockProbeState clock = 50;
 }
 
 message KeyboardModifierProbeState {
@@ -297,6 +304,16 @@ message RadioPowerProbeState {
   bool airplane_mode = 5;
   bool can_control_wifi = 6;
   bool can_control_bt = 7;
+}
+
+message ClockProbeState {
+  bool ntp_enabled = 1;
+  bool ntp_synchronized = 2;
+  bool rtc_present = 3;
+  string rtc_name = 4;
+  bool rtc_synced = 5;
+  bool can_change = 6;
+  string last_manual_time = 7;
 }
 
 message PowerProbeState {
@@ -714,3 +731,15 @@ message SetFakeRadioPowerRequest {
 }
 
 message ResetFakeRadioPowerRequest {}
+
+message SetFakeClockRequest {
+  bool ntp_enabled = 1;
+  bool ntp_synchronized = 2;
+  bool rtc_present = 3;
+  string rtc_name = 4;
+  // Epoch seconds for the hardware RTC (-1 = current system time, 0 = dead/reset 1970).
+  int64 rtc_epoch_seconds = 5;
+  bool can_change = 6;
+}
+
+message ResetFakeClockRequest {}

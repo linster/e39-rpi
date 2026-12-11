@@ -38,6 +38,7 @@ CONFIG = """e39Config {{
         useFakePower=true
         useFakeBattery=true
         useFakeRadioPower=true
+        useFakeClock=true
 {window_manager_config}
     }}
     pimConfig {{
