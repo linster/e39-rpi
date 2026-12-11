@@ -251,7 +251,13 @@ class WindowManager @Inject constructor(
                                 ?: SwingUtilities.getWindowAncestor(keyEvent.component)
                             if (targetWindow !== window) return@KeyEventDispatcher false
                             when (keyEvent.id) {
-                                KeyEvent.KEY_PRESSED -> hardwareKeyboardRepository.handleAwtKeyEvent(keyEvent, pressed = true)
+                                KeyEvent.KEY_PRESSED -> {
+                                    if (screenTimeoutController.onUserKeyOrPointerActivity()) {
+                                        keyEvent.consume()
+                                        return@KeyEventDispatcher true
+                                    }
+                                    hardwareKeyboardRepository.handleAwtKeyEvent(keyEvent, pressed = true)
+                                }
                                 KeyEvent.KEY_RELEASED -> hardwareKeyboardRepository.handleAwtKeyEvent(keyEvent, pressed = false)
                                 else -> false
                             }

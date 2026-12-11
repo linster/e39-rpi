@@ -91,8 +91,8 @@ class BacklightDebugWindow @Inject constructor(
             val sliderVal = (state?.percent ?: 75).toFloat()
             Slider(
                 value = sliderVal,
-                onValueChange = { v ->
-                    scope.launch { backlightRepository.setPercent(v.roundToInt(), persist = true) }
+                onValueChange = { sliderValue ->
+                    scope.launch { backlightRepository.setPercent(sliderValue.roundToInt(), persist = true) }
                 },
                 valueRange = 5f..100f,
                 enabled = backlightRepository.canControl(),

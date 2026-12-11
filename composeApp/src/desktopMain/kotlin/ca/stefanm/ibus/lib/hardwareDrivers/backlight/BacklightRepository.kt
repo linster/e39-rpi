@@ -225,14 +225,14 @@ class SysfsBacklightRepository internal constructor(
     private fun readMaxBrightness(dev: File): Int? = readInt(dev, "max_brightness")?.takeIf { it > 0 }
 
     private fun readInt(dev: File, attr: String): Int? = runCatching {
-        val f = File(dev, attr)
-        if (f.isFile && f.canRead()) f.readText().trim().toIntOrNull() else null
+        val file = File(dev, attr)
+        if (file.isFile && file.canRead()) file.readText().trim().toIntOrNull() else null
     }.getOrNull()
 
     private fun writeBrightness(dev: File, raw: Int) {
-        val f = File(dev, "brightness")
-        check(f.isFile && f.canWrite()) { "${f.path} is not writable" }
-        f.writeText("$raw\n")
+        val file = File(dev, "brightness")
+        check(file.isFile && file.canWrite()) { "${file.path} is not writable" }
+        file.writeText("$raw\n")
         val actual = File(dev, "actual_brightness")
         if (actual.isFile && actual.canWrite()) {
             runCatching { actual.writeText("$raw\n") }
@@ -240,9 +240,9 @@ class SysfsBacklightRepository internal constructor(
     }
 
     private fun writeBlPowerIfWritable(dev: File, value: Int): Boolean {
-        val f = File(dev, "bl_power")
-        if (!f.isFile || !f.canWrite()) return false
-        f.writeText("$value\n")
+        val file = File(dev, "bl_power")
+        if (!file.isFile || !file.canWrite()) return false
+        file.writeText("$value\n")
         return true
     }
 }
