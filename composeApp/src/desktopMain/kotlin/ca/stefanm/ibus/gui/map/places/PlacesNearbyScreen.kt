@@ -129,7 +129,11 @@ class PlacesNearbyScreen @Inject constructor(
     }
 
     private fun searchByName(near: PlacesQuery) {
-        modalMenuService.showKeyboard(Keyboard.KeyboardType.FULL, "") { entered ->
+        modalMenuService.showKeyboard(
+            type = Keyboard.KeyboardType.FULL,
+            prefilled = "",
+            prompt = "Search Places",
+        ) { entered ->
             val name = entered.trim()
             if (name.isEmpty()) return@showKeyboard
             PlacesListScreen.open(navigationNodeTraverser, near.copy(nameContains = name))

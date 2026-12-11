@@ -717,6 +717,7 @@ class CalendarEventEditScreen @Inject constructor(
                                 modalMenuService.showKeyboard(
                                     Keyboard.KeyboardType.FULL,
                                     prefilled = "",
+                                    prompt = "Event Title",
                                     onTextEntered = { new -> onNewEventName(new) }
                                 )
                             }

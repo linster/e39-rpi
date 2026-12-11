@@ -109,13 +109,21 @@ class ContactEditScreen @Inject constructor(
                 add(row(ContactDetailsRepo.phoneLabel(p), p.number) { showPhone(i, p) })
             }
             add(row("Add Phone Number...", "") {
-                modalMenuService.showKeyboard(Keyboard.KeyboardType.TELEPHONE, "") { if (it.isNotBlank()) editRepo.addPhone(it) }
+                modalMenuService.showKeyboard(
+                    type = Keyboard.KeyboardType.TELEPHONE,
+                    prefilled = "",
+                    prompt = "Phone Number",
+                ) { if (it.isNotBlank()) editRepo.addPhone(it) }
             })
             input.emails.forEachIndexed { i, e ->
                 add(row(ContactDetailsRepo.emailLabel(e), e.address) { showEmail(i, e) })
             }
             add(row("Add E-mail Address...", "") {
-                modalMenuService.showKeyboard(Keyboard.KeyboardType.FULL, "") { if (it.isNotBlank()) editRepo.addEmail(it) }
+                modalMenuService.showKeyboard(
+                    type = Keyboard.KeyboardType.FULL,
+                    prefilled = "",
+                    prompt = "Email Address",
+                ) { if (it.isNotBlank()) editRepo.addEmail(it) }
             })
             input.addresses.forEachIndexed { i, a ->
                 add(row(ContactDetailsRepo.addressLabel(a), ContactDetailsRepo.addressText(a).ifBlank { "(empty)" }, lines = 3) { showAddress(i, a) })
@@ -136,7 +144,12 @@ class ContactEditScreen @Inject constructor(
                 }
             })
             add(row("Note", input.note.ifBlank { "Write..." }, lines = 3, dim = input.note.isBlank()) {
-                modalMenuService.showKeyboard(Keyboard.KeyboardType.FULL, input.note) { v -> editRepo.change { it.copy(note = v) } }
+                modalMenuService.showKeyboard(
+                    type = Keyboard.KeyboardType.FULL,
+                    prefilled = input.note,
+                    prompt = "Contact Note",
+                    multiline = true,
+                ) { v -> editRepo.change { it.copy(note = v) } }
             })
             add(row(if (saving.value) "Saving..." else "Save", "") {
                 if (!saving.value) save(scope, draft, saving, leaving)

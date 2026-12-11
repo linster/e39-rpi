@@ -98,6 +98,7 @@ class PromptSecretScreen @Inject constructor(
                             modalMenuService.showKeyboard(
                                 type = Keyboard.KeyboardType.FULL,
                                 prefilled = secret.value,
+                                prompt = "Wi-Fi Password",
                                 onTextEntered = { entered -> secret.value = entered }
                             )
                         }

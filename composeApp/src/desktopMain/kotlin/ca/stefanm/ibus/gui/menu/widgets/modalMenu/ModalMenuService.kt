@@ -43,6 +43,8 @@ import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambda
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.Keyboard
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.Keyboard.KeyboardType
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.KeyboardViews
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.parseFlexibleTime
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardRepository
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
@@ -227,7 +229,8 @@ class ModalMenuService @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MODAL)
     private val knobListenerServiceModal: KnobListenerService,
     private val logger: Logger,
-    private val notificationHub: NotificationHub
+    private val notificationHub: NotificationHub,
+    private val hardwareKeyboardRepository: HardwareKeyboardRepository,
 ) {
     private val _modalMenuOverlay = MutableStateFlow<(@Composable () -> Unit)?>(null)
     val modalMenuOverlay = _modalMenuOverlay.asStateFlow()
@@ -315,6 +318,7 @@ class ModalMenuService @Inject constructor(
     }
 
     fun closeModalMenu() {
+        isKeyboardShowing.value = false
         _modalMenuOverlay.value = null
         knobListenerServiceMain.enableListener()
     }
@@ -323,6 +327,8 @@ class ModalMenuService @Inject constructor(
         type : Keyboard.KeyboardType,
         prefilled : String = "",
         onCloseWithoutEntry : () -> Unit = this::closeModalMenu,
+        prompt : String? = null,
+        multiline : Boolean = false,
         onTextEntered : (entered : String) -> Unit,
     ) {
         isKeyboardShowing.value = true
@@ -340,7 +346,10 @@ class ModalMenuService @Inject constructor(
                 prefilled = prefilled,
                 knobListenerService = knobListenerServiceModal,
                 onTextEntered = { isKeyboardShowing.value = false; onTextEntered(it); closeModalMenu() },
-                closeWithoutEntry = { isKeyboardShowing.value = false; onCloseWithoutEntry() }
+                closeWithoutEntry = { isKeyboardShowing.value = false; onCloseWithoutEntry() },
+                prompt = prompt,
+                multiline = multiline,
+                hardwareKeyboardRepository = hardwareKeyboardRepository,
             )()
         }
     }
@@ -625,62 +634,20 @@ class ModalMenuService @Inject constructor(
         showKeyboard(
             type = KeyboardType.TIME_PICKER,
             prefilled = prefilledText,
-            onTextEntered = {
-
-                //If the text has "AM" or "PM" in it, parse it as an AM/PM time
-                if (it.contains("AM") || it.contains("PM")) {
-                    runCatching { LocalTime.parse(it, LocalTime.Format {
-                        amPmHour(padding = Padding.NONE)
-                        char(':')
-                        minute()
-                        char(' ')
-                        amPmMarker("AM", "PM")
-                    })}.fold(
-                        onSuccess = { parsed -> onLocalTimePicked(parsed)},
-                        onFailure = { throwable ->
-                            if (throwable.cause is IllegalArgumentException && throwable?.cause?.cause is DateTimeException) {
-                                logger.e("TimePicker", "AM/PM exception", throwable)
-                                notificationHub.postNotificationBackground(Notification(
-                                    Notification.NotificationImage.ALERT_TRIANGLE,
-                                    "Invalid time",
-                                    "Time should be HH:MM AM/PM"
-                                ))
-                            } else {
-                                logger.e("TimePicker", "AM/PM other exception", throwable)
-                                notificationHub.postNotificationBackground(Notification(
-                                    Notification.NotificationImage.ALERT_TRIANGLE,
-                                    "Format Exception",
-                                    "Could not parse LocalTime: ${throwable.message}"
-                                ))
-                            }
-                        }
-                    )
+            prompt = "Enter Time (12h or 24h)",
+            onTextEntered = { entered ->
+                val parsed = parseFlexibleTime(entered)
+                if (parsed != null) {
+                    onLocalTimePicked(parsed)
                 } else {
-                    runCatching { LocalTime.parse(it, LocalTime.Format {
-                        hour(padding = Padding.NONE)
-                        char(':')
-                        minute()
-                    })}.fold(
-                        onSuccess = { parsed -> onLocalTimePicked(parsed)},
-                        onFailure = { throwable ->
-                            if (throwable.cause is IllegalArgumentException && throwable?.cause?.cause is DateTimeException) {
-                                logger.e("TimePicker", "parse exception", throwable)
-                                notificationHub.postNotificationBackground(Notification(
-                                    Notification.NotificationImage.ALERT_TRIANGLE,
-                                    "Invalid time",
-                                    "Time should be HH:MM"
-                                ))
-                            } else {
-                                logger.e("TimePicker", "parse exception", throwable)
-                                notificationHub.postNotificationBackground(Notification(
-                                    Notification.NotificationImage.ALERT_TRIANGLE,
-                                    "Format Exception",
-                                    "Could not parse LocalTime: ${throwable.message}"
-                                ))
-                            }
-                        }
+                    logger.e("TimePicker", "Could not parse LocalTime from '$entered'")
+                    notificationHub.postNotificationBackground(
+                        Notification(
+                            Notification.NotificationImage.ALERT_TRIANGLE,
+                            "Invalid time",
+                            "Time should be HH:MM or HH:MM AM/PM",
+                        )
                     )
-
                 }
             }
         )

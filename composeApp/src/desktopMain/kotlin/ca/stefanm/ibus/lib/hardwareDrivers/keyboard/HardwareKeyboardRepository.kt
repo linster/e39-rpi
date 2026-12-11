@@ -56,6 +56,12 @@ interface HardwareKeyboardRepository {
 
     /** Process a raw AWT [KeyEvent] from `WindowManager`; returns true if consumed. */
     fun handleAwtKeyEvent(event: KeyEvent, pressed: Boolean): Boolean
+
+    /**
+     * Register an active physical-keyboard text input handler while a text prompt is open (#156).
+     * Returns a cleanup callback that unregisters the handler when the prompt closes.
+     */
+    fun registerTextInputHandler(handler: (HardwareKeyEvent) -> Boolean): () -> Unit
 }
 
 @ApplicationScope
@@ -96,6 +102,18 @@ class DefaultHardwareKeyboardRepository internal constructor(
 
     private val _lastMappedInputEvent = MutableStateFlow<InputEvent?>(null)
     override val lastMappedInputEvent: StateFlow<InputEvent?> = _lastMappedInputEvent.asStateFlow()
+
+    @Volatile
+    private var activeTextInputHandler: ((HardwareKeyEvent) -> Boolean)? = null
+
+    override fun registerTextInputHandler(handler: (HardwareKeyEvent) -> Boolean): () -> Unit {
+        activeTextInputHandler = handler
+        return {
+            if (activeTextInputHandler === handler) {
+                activeTextInputHandler = null
+            }
+        }
+    }
 
     override fun currentMachineType(): MachineType = machineTypeProvider()
 
@@ -148,10 +166,21 @@ class DefaultHardwareKeyboardRepository internal constructor(
             }
         }
 
+        // When a keyboard overlay is open, never trigger thumb-key navigation bindings.
+        // Instead, route directly to any registered physical-keyboard text input pane (#156).
+        if (isKeyboardOpen()) {
+            val textInputHandler = activeTextInputHandler
+            if (textInputHandler != null) {
+                val handled = textInputHandler(event)
+                return HardwareKeyDispatchResult(consumed = handled, mappedInputEvent = null)
+            }
+            return HardwareKeyDispatchResult(consumed = false)
+        }
+
         // Thumb-key / navigation mapping is active ONLY on machines with a physical
         // keyboard (CardputerZero) AND when no on-screen keyboard overlay is open!
         val machineType = currentMachineType()
-        if (!machineType.hasPhysicalKeyboard || isKeyboardOpen()) {
+        if (!machineType.hasPhysicalKeyboard) {
             return HardwareKeyDispatchResult(consumed = false)
         }
 

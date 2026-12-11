@@ -200,6 +200,8 @@ object CardputerKeyMapper {
             KeyEvent.VK_TAB -> "TAB"
             KeyEvent.VK_BACK_SPACE -> "BACKSPACE"
             KeyEvent.VK_DELETE -> "DELETE"
+            KeyEvent.VK_HOME -> "HOME"
+            KeyEvent.VK_END -> "END"
             KeyEvent.VK_LEFT -> "LEFT"
             KeyEvent.VK_RIGHT -> "RIGHT"
             KeyEvent.VK_UP -> "UP"
