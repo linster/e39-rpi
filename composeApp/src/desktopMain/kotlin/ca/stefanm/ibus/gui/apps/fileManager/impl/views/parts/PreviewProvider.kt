@@ -29,7 +29,6 @@ import dev.nucleusframework.pdfium.PdfPage
 import dev.nucleusframework.pdfium.rememberPdfReaderState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import org.apache.commons.io.FileUtils
 import java.io.File
 import javax.inject.Inject
 import kotlin.math.min
@@ -54,7 +53,11 @@ class PreviewProvider @Inject constructor(
 
     @Composable
     fun FilePreview(file: File, type : FileType) {
-        val fileSize = FileUtils.sizeOf(file)
+        if (!file.isFile || !file.canRead()) {
+            NoFilePreview()
+            return
+        }
+        val fileSize = file.length()
         if (fileSize > 25 * 1024 * 1024) {
             NoFilePreview()
             return
@@ -144,6 +147,12 @@ class PreviewProvider @Inject constructor(
 
     @Composable
     fun TextPreview(file : File) {
+        val previewText = runCatching {
+            file.useLines { lines -> lines.take(10).joinToString("\n") }
+        }.getOrElse { e ->
+            logger.w("TextPreview", "Could not read preview for $file: ${e.message}")
+            ""
+        }
         Box(
             Modifier
                 .aspectRatio(2F)
@@ -155,7 +164,7 @@ class PreviewProvider @Inject constructor(
                     .fillMaxSize(),
                 fontSize = 10.sp,
                 softWrap = false,
-                text = file.readLines().take(10).reduce { acc, string -> "$acc\n$string" }
+                text = previewText
             )
         }
     }
