@@ -10,8 +10,11 @@ import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.debug.GetDevi
 import ca.stefanm.ibus.gui.networkSetup.debug.ui.NetworkManagerDebugLaunchpad
 import ca.stefanm.ibus.gui.networkSetup.ui.SetHostnameScreen
 import ca.stefanm.ibus.gui.networkSetup.editConnection.screens.EditConnectionScreen
+import ca.stefanm.ibus.gui.networkSetup.radio.RadioPowerScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.configuration.ConfigurationStorage
+import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.docs.NetworkScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -29,6 +32,7 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(EditConnectionScreen::class, linkDescription = "Edit a connection"),
         ScreenDoc.NavigateTo(ActivateConnectionScreen::class, linkDescription = "Activate a connection"),
         ScreenDoc.NavigateTo(SetHostnameScreen::class, linkDescription = "Set system hostname"),
+        ScreenDoc.NavigateTo(RadioPowerScreen::class, linkDescription = "Radio Power / Airplane"),
         ScreenDoc.NavigateTo(NetworkManagerDebugLaunchpad::class, linkDescription = "Debug"),
     ]
 )
@@ -37,6 +41,7 @@ import javax.inject.Inject
 @AutoDiscover
 class NetworkSetupMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
+    private val configurationStorage: ConfigurationStorage,
     private val logger: Logger
 ) : NavigationNode<Nothing> {
 
@@ -44,13 +49,24 @@ class NetworkSetupMenu @Inject constructor(
         get() = NetworkSetupMenu::class.java
 
     override fun provideMainContent(): @Composable ((Navigator.IncomingResult?) -> Unit) = {
+        val machineType = configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType]
+
         Column(Modifier.fillMaxSize()) {
             BmwSingleLineHeader("Network Setup (Network Manager)")
 
             FullScreenMenu.TwoColumnFillFromCorners(
-                nw = listOf(
-
-                ),
+                nw = buildList {
+                    if (machineType.hasRadioPowerControls) {
+                        add(
+                            TextMenuItem(
+                                "Radio Power / Airplane",
+                                onClicked = {
+                                    navigationNodeTraverser.navigateToNode(RadioPowerScreen::class.java)
+                                }
+                            )
+                        )
+                    }
+                },
                 ne = listOf(
                     TextMenuItem(
                         "Edit a connection",

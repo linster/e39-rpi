@@ -10,6 +10,7 @@ import ca.stefanm.e39hmi.test.v1.ResetFakeBacklightRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakePowerRequest
+import ca.stefanm.e39hmi.test.v1.ResetFakeRadioPowerRequest
 import ca.stefanm.e39hmi.test.v1.SendHardwareKeyRequest
 import ca.stefanm.e39hmi.test.v1.SendHardwareKeyResponse
 import ca.stefanm.e39hmi.test.v1.SetDebugBottomBarCenterRequest
@@ -20,6 +21,7 @@ import ca.stefanm.e39hmi.test.v1.SetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeKeyboardModifiersRequest
 import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeRadioPowerRequest
 import ca.stefanm.e39hmi.test.v1.TriggerIdleBlankRequest
 import ca.stefanm.e39hmi.test.v1.TriggerVolumeKeyRequest
 import ca.stefanm.e39hmi.test.v1.audioProbeState
@@ -29,6 +31,7 @@ import ca.stefanm.e39hmi.test.v1.bottomBarChipState
 import ca.stefanm.e39hmi.test.v1.externalDisplayProbeState
 import ca.stefanm.e39hmi.test.v1.keyboardModifierProbeState
 import ca.stefanm.e39hmi.test.v1.powerProbeState
+import ca.stefanm.e39hmi.test.v1.radioPowerProbeState
 import ca.stefanm.e39hmi.test.v1.sendHardwareKeyResponse
 import ca.stefanm.ibus.lib.audio.AudioOutput
 import ca.stefanm.ibus.lib.audio.AudioOutputKind
@@ -49,6 +52,9 @@ import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryStatus
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.FakeBatteryRepository
 import ca.stefanm.ibus.lib.system.FakeSystemPowerController
 import ca.stefanm.ibus.lib.system.SystemPowerController
+import ca.stefanm.ibus.lib.system.radio.FakeRadioPowerRepository
+import ca.stefanm.ibus.lib.system.radio.RadioPowerRepository
+import ca.stefanm.ibus.lib.system.radio.RadioPowerState
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.menu.display.DisplayProfile
 import ca.stefanm.ibus.gui.menu.osd.OsdHub
@@ -262,6 +268,7 @@ class TestProbe @Inject constructor(
     private val backlightRepository: BacklightRepository,
     private val screenTimeoutController: ScreenTimeoutController,
     private val osdHub: OsdHub,
+    private val radioPowerRepository: RadioPowerRepository,
     private val logger: Logger,
 ) {
     companion object {
@@ -471,6 +478,17 @@ class TestProbe @Inject constructor(
                 inhibited = screenTimeoutController.isInhibited
                 osdVisible = osdHub.isOsdVisible.value && osdHub.currentOsd.value is OsdMessage.Brightness
                 wakeConsumedCount = screenTimeoutController.wakeConsumedCount.value
+            }
+            fakeRadioPower = radioPowerRepository is FakeRadioPowerRepository
+            radioPower = radioPowerProbeState {
+                val radioState = radioPowerRepository.state.value
+                wifiAvailable = radioState.wifiAvailable
+                wifiEnabled = radioState.wifiEnabled
+                btAvailable = radioState.bluetoothAvailable
+                btEnabled = radioState.bluetoothEnabled
+                airplaneMode = radioState.isAirplaneMode
+                canControlWifi = radioState.canControlWifi
+                canControlBt = radioState.canControlBluetooth
             }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
@@ -1337,6 +1355,32 @@ class TestProbe @Inject constructor(
                     "backlight is not simulated (backlightConfig.useFakeData is off)"))
             fake.reset()
             screenTimeoutController.resetDiagnostics()
+            return state()
+        }
+
+        override suspend fun setFakeRadioPower(request: SetFakeRadioPowerRequest): HmiState {
+            val fake = radioPowerRepository as? FakeRadioPowerRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "radio power is not simulated (windowManagerConfig.useFakeRadioPower is off)"))
+            fake.setPermissionError(request.permissionError)
+            fake.simulate(
+                RadioPowerState(
+                    wifiAvailable = request.wifiAvailable,
+                    wifiEnabled = request.wifiAvailable && request.wifiEnabled,
+                    bluetoothAvailable = request.btAvailable,
+                    bluetoothEnabled = request.btAvailable && request.btEnabled,
+                    canControlWifi = request.wifiAvailable,
+                    canControlBluetooth = request.btAvailable,
+                )
+            )
+            return state()
+        }
+
+        override suspend fun resetFakeRadioPower(request: ResetFakeRadioPowerRequest): HmiState {
+            val fake = radioPowerRepository as? FakeRadioPowerRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "radio power is not simulated (windowManagerConfig.useFakeRadioPower is off)"))
+            fake.reset()
             return state()
         }
     }

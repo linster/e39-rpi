@@ -24,6 +24,8 @@ interface CarPlatformConfiguration {
         val hasPhysicalKeyboard : Boolean = false,
         /** Real PWM hardware backlight (`/sys/class/backlight/<dev>`) & idle screen timeout (#145). */
         val hasHardwareBacklight : Boolean = false,
+        /** Wi-Fi / Bluetooth radio power & Airplane Mode screen on NetworkSetupMenu (#149). */
+        val hasRadioPowerControls : Boolean = false,
     ) {
         /** The BMW E39 head unit. */
         E39(
@@ -34,6 +36,7 @@ interface CarPlatformConfiguration {
             hasBattery = false,
             hasPhysicalKeyboard = false,
             hasHardwareBacklight = false,
+            hasRadioPowerControls = false,
         ),
         /** A Volvo P2: Waveshare 4" DSI LCD, a GPIO knob, Bluetooth audio to a speaker. */
         VOLVO_P2(
@@ -44,6 +47,7 @@ interface CarPlatformConfiguration {
             hasBattery = false,
             hasPhysicalKeyboard = false,
             hasHardwareBacklight = false,
+            hasRadioPowerControls = false,
         ),
         /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in. */
         CARDPUTER_ZERO(
@@ -54,6 +58,7 @@ interface CarPlatformConfiguration {
             hasBattery = true,
             hasPhysicalKeyboard = true,
             hasHardwareBacklight = true,
+            hasRadioPowerControls = true,
         );
 
         /**

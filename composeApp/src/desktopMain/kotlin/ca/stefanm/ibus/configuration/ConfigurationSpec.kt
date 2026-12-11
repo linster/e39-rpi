@@ -187,6 +187,12 @@ object E39Config : ConfigSpec() {
             "useFakeBattery",
             "Simulate battery telemetry in FakeBatteryRepository (for desktop dev and UI tests; #128, #151)."
         )
+
+        val useFakeRadioPower by optional(
+            false,
+            "useFakeRadioPower",
+            "Simulate Wi-Fi/Bluetooth radio power & Airplane Mode in FakeRadioPowerRepository (for desktop dev and UI tests; #149)."
+        )
     }
 
     object LoadingWindowConfig : ConfigSpec() {

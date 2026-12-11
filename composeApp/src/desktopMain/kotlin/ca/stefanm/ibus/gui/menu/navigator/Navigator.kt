@@ -30,6 +30,7 @@ import ca.stefanm.ibus.gui.generalSettings.DateTimeScreen
 import ca.stefanm.ibus.gui.generalSettings.AudioSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.AudioOutputsScreen
 import ca.stefanm.ibus.gui.networkSetup.NetworkSetupMenu
+import ca.stefanm.ibus.gui.networkSetup.radio.RadioPowerScreen
 import ca.stefanm.ibus.gui.networkSetup.editConnection.screens.EditConnectionScreen
 import ca.stefanm.ibus.gui.networkSetup.debug.ui.DummyConnectionListScreen
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.ActivateConnectionScreen
@@ -241,6 +242,7 @@ class NavigationModule {
         powerMenuScreen: PowerMenuScreen,
         cardputerKeyboardSettingsScreen: CardputerKeyboardSettingsScreen,
         networkSetupMenu: NetworkSetupMenu,
+        radioPowerScreen: RadioPowerScreen,
         setHostnameScreen: SetHostnameScreen,
         activateConnectionScreen: ActivateConnectionScreen,
         dummyConnectionListScreen: DummyConnectionListScreen,
@@ -382,6 +384,7 @@ class NavigationModule {
         powerMenuScreen,
         cardputerKeyboardSettingsScreen,
         networkSetupMenu,
+        radioPowerScreen,
         setHostnameScreen,
         activateConnectionScreen,
         dummyConnectionListScreen,
