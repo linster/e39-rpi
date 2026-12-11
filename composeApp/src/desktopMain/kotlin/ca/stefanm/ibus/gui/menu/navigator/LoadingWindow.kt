@@ -8,8 +8,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.window.*
+import java.io.File
+import org.jetbrains.skia.Image as SkiaImage
 import ca.stefanm.ibus.gui.apps.weather.debug.WeatherAppViewDebugWindow
 import ca.stefanm.ibus.gui.pim.calendar.debug.CalendarDebugWindow
 import ca.stefanm.ibus.gui.pim.email.debug.MailDebugWindow
@@ -205,15 +211,40 @@ class LoadingWindow @Inject constructor(
             }
         }
 
-        Image(
-            painter = painterResource(Res.drawable.bmw_navigation),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize()
-                .background(Color.Black)
-                .clickable {
-                    openMenuWindow()
-                }
-        )
+        val kiosk = E39Config.WindowManagerConfig.isKiosk(configurationStorage.config)
+        val useDesktopBg = configurationStorage.config[E39Config.LoadingWindowConfig.useDesktopBackground]
+        val desktopBgPath = configurationStorage.config[E39Config.LoadingWindowConfig.desktopBackgroundPath]
+        val desktopBitmap = remember(kiosk, useDesktopBg, desktopBgPath) {
+            loadKioskDesktopBackground(
+                isKiosk = kiosk,
+                useDesktopBackground = useDesktopBg,
+                path = desktopBgPath,
+            )
+        }
+
+        if (desktopBitmap != null) {
+            Image(
+                bitmap = desktopBitmap,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                filterQuality = FilterQuality.None,
+                modifier = Modifier.fillMaxSize()
+                    .background(Color.Black)
+                    .clickable {
+                        openMenuWindow()
+                    }
+            )
+        } else {
+            Image(
+                painter = painterResource(Res.drawable.bmw_navigation),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize()
+                    .background(Color.Black)
+                    .clickable {
+                        openMenuWindow()
+                    }
+            )
+        }
 
         if (configurationStorage.config[E39Config.LoadingWindowConfig.autoLaunchHmi]) {
             LaunchedEffect(true) {
@@ -233,4 +264,19 @@ class LoadingWindow @Inject constructor(
     private fun openMenuWindow() {
         windowManager.get().openHmiMainWindow()
     }
+}
+
+internal fun loadKioskDesktopBackground(
+    isKiosk: Boolean,
+    useDesktopBackground: Boolean,
+    path: String,
+): ImageBitmap? {
+    if (!isKiosk || !useDesktopBackground) return null
+    val trimmed = path.trim()
+    if (trimmed.isEmpty()) return null
+    val file = File(trimmed)
+    if (!file.isFile || !file.canRead()) return null
+    return runCatching {
+        SkiaImage.makeFromEncoded(file.readBytes()).toComposeImageBitmap()
+    }.getOrNull()
 }

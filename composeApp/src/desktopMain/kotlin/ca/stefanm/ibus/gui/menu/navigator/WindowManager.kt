@@ -16,6 +16,7 @@ import androidx.compose.ui.window.*
 import java.awt.Insets
 import java.awt.KeyEventDispatcher
 import java.awt.KeyboardFocusManager
+import java.awt.Toolkit
 import java.awt.Window as AwtWindow
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
@@ -128,13 +129,21 @@ class WindowManager @Inject constructor(
 
 
         val kiosk = E39Config.WindowManagerConfig.isKiosk(configurationStorage.config)
+        val kioskScreenSize = remember(kiosk) {
+            if (!kiosk) null
+            else runCatching {
+                val dim = Toolkit.getDefaultToolkit().screenSize
+                if (dim.width > 0 && dim.height > 0) DpSize(dim.width.dp, dim.height.dp) else null
+            }.getOrNull()
+        }
 
         // #78: on a crash, the error screen instead of the HMI window (and of Compose's error dialog).
         val crash by crashHandler.crash.collectAsState()
         crash?.let { ErrorScreen(crashHandler, it) }
 
         val mainWindowState = rememberWindowState(
-            size = DEFAULT_SIZE,
+            position = if (kiosk) WindowPosition(0.dp, 0.dp) else WindowPosition.PlatformDefault,
+            size = kioskScreenSize ?: DEFAULT_SIZE,
             placement = if (kiosk) {
                 WindowPlacement.Maximized
             } else {
@@ -153,7 +162,9 @@ class WindowManager @Inject constructor(
                     configurablePlatform.stop()
                     exitApplication()
                 },
-                resizable = false,
+                // JWM refuses to maximize a window whose WM_NORMAL_HINTS locks min==max
+                // (resizable = false). Undecorated kiosk windows have no borders to drag anyway.
+                resizable = kiosk,
                 visible = true,
                 undecorated = kiosk
             ) {
@@ -166,21 +177,25 @@ class WindowManager @Inject constructor(
         if (hmiWindowState.value.isHmiWindowOpen && crash == null) {
             val displayMetrics by displayMetricsRepository.metrics.collectAsState()
             val hmiComposeWindowState = rememberWindowState(
-                position = mainWindowState.position.let {
-                    if (configurationStorage.config[E39Config.WindowManagerConfig.hmiShiftRight]) {
-                        //This blows up on Matthias' machine, and I'm not sure why yet.
-                        //> Task :run
-                        //Exception in thread "main" java.lang.IllegalArgumentException: Cannot round NaN value.
-                        //at kotlin.math.MathKt__MathJVMKt.roundToInt(MathJVM.kt:1132)
-                        //at androidx.compose.ui.util.Windows_desktopKt.setPositionSafely(Windows.desktop.kt:102)
-                        //at androidx.compose.ui.util.Windows_desktopKt.setPositionSafely(Windows.desktop.kt:57)
-                        //at
-                        WindowPosition(it.x + 900.dp, it.y)
-                    } else {
-                        it
+                position = if (kiosk) {
+                    WindowPosition(0.dp, 0.dp)
+                } else {
+                    mainWindowState.position.let {
+                        if (configurationStorage.config[E39Config.WindowManagerConfig.hmiShiftRight]) {
+                            //This blows up on Matthias' machine, and I'm not sure why yet.
+                            //> Task :run
+                            //Exception in thread "main" java.lang.IllegalArgumentException: Cannot round NaN value.
+                            //at kotlin.math.MathKt__MathJVMKt.roundToInt(MathJVM.kt:1132)
+                            //at androidx.compose.ui.util.Windows_desktopKt.setPositionSafely(Windows.desktop.kt:102)
+                            //at androidx.compose.ui.util.Windows_desktopKt.setPositionSafely(Windows.desktop.kt:57)
+                            //at
+                            WindowPosition(it.x + 900.dp, it.y)
+                        } else {
+                            it
+                        }
                     }
                 },
-                size = displayMetrics.windowSize,
+                size = kioskScreenSize ?: displayMetrics.windowSize,
                 placement = if (kiosk) {
                     WindowPlacement.Maximized
                 } else {
@@ -194,7 +209,8 @@ class WindowManager @Inject constructor(
                     state = hmiComposeWindowState,
                     title = "E39 Menu",
                     undecorated = kiosk,
-                    resizable = !kiosk,
+                    // Allow WM maximize on JWM in kiosk mode (undecorated has no user drag handles).
+                    resizable = true,
                     alwaysOnTop = true,
                     enabled = true,
                     onPreviewKeyEvent = { keyEvent ->

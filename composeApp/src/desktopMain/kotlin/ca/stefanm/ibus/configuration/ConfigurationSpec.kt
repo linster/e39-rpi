@@ -245,6 +245,18 @@ object E39Config : ConfigSpec() {
             "The string to use when hiding the loading menu."
         )
 
+        val useDesktopBackground by optional(
+            false,
+            "UseDesktopBackground",
+            "In kiosk mode (real device), show the system desktop splash image in the loading window instead of the BMW navigation splash."
+        )
+
+        val desktopBackgroundPath by optional(
+            "/usr/share/e39rpi/splash.png",
+            "DesktopBackgroundPath",
+            "Path to the desktop background image used when UseDesktopBackground is true in kiosk mode."
+        )
+
         //Auto-launch platform on open?
         //Hide Menu?
     }
