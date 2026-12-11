@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.util.fastFilterNotNull
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.MultiCityListRepo
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
@@ -142,6 +143,8 @@ class MultiCityListEditorScreen @Inject constructor(
 
     ) {
 
+        val reorderableInputItems : SnapshotStateList<T> = remember { inputItems.toMutableStateList() }
+
         var isSelectionMode by remember { mutableStateOf(false) }
 
         var wereChangesMade by remember { mutableStateOf(false) }
@@ -149,49 +152,86 @@ class MultiCityListEditorScreen @Inject constructor(
         val backItem = remember { TextMenuItem(title = "Go back", onClicked = { onBackSelected(wereChangesMade) }).toDynamicLambda() }
         val newItem = remember { newItemOptionProvider?.invoke().let { it?.toDynamicLambda() } }
 
-        fun <S> selectThisSpotComposable(
-            item : S,
-            /* The index that this composable will notify what the "new index of the item" is.
-             * (Ceil of the one before it).
-             */
-            index : Int,
-            onPlaceSelected : (item : S, selectedIndex : Int) -> Unit,
-        ) : @Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit = { allocatedIndex, currentIndex ->
+        fun selectionHelperSyntheticItem(
+            text : String,
+            onClicked : () -> Unit
+        ): @Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit = { allocatedIndex, currentIndex ->
+            CallWhen(currentIndexIs = allocatedIndex) {
+                onClicked()
+            }
             ArbitraryContentsMenuItem(
                 chipOrientation = ItemChipOrientation.W,
                 isSelected = allocatedIndex == currentIndex,
                 isSmallSize = true,
-                onClicked = { onPlaceSelected(item, index) }
+                onClicked = { onClicked() }
             ) {
                 //TODO make this pretty small.
-                Text("Move item to this position.")
+                Text(text)
             }
+
+        }
+
+        fun cancelSelectionModeComposable(
+        ) : @Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit = selectionHelperSyntheticItem(
+            text = "Cancel Move"
+        ) {
+            isSelectionMode = false
+        }
+
+        val cancelItem = remember { cancelSelectionModeComposable() }
+
+        fun <S> selectThisSpotComposable(
+            item : S,
+            /* The index into inputItems that this composable will notify what the "new index of the item" is.
+             * (Ceil of the one before it).
+             */
+            index : Int
+        ) : @Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit = selectionHelperSyntheticItem(
+            text = "↳ Place here"
+        ) {
+            isSelectionMode = false
+            wereChangesMade = true
+            //TODO also reorder reorderable list?
+
+            //onNewlyOrderedInputItems(items.mapNotNull { it.first })
         }
 
         val items : SnapshotStateList<Pair<T?, @Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit>> =
-            SnapshotStateList()
+            remember { SnapshotStateList() }
 
 
-        LaunchedEffect(Unit, isSelectionMode, items) {
+        LaunchedEffect(Unit, isSelectionMode) {
             //TODO maybe move this in the key so there's no race condition on the index?
             logger.d(TAG, "Update items")
-            items.clear()
-            items.addAll(buildList {
-                add(null to backItem)
-                newItem?.let { add(null to it) }
-                items.forEachIndexed { index, (item, menuItem) ->
-                    if (isSelectionMode) {
-                        add(null to selectThisSpotComposable(item, index) { selectedItem, selectedIndex ->
-                            isSelectionMode = false
-                            wereChangesMade = true
-                            items.removeIf { it.first == selectedItem }
-                            items.add (selectedIndex, selectedItem to inputItems.find { it == item }!!.let { inputItemViewFactory.invoke(it) })
-                        })
+
+            if (items.isEmpty()) {
+                //Never been set up, add the base case
+                items.addAll( buildList {
+                    add(null to backItem)
+                    newItem?.let { add(null to it) }
+                    //TODO need a way for clicks on the item to enter selection mode.
+                    reorderableInputItems.forEach {
+                        add(it to inputItemViewFactory(it))
                     }
-                    add(item to menuItem)
+                })
+            } else {
+                items.clear()
+                items.addAll(buildList {
+                    add(null to backItem)
+                    newItem?.let { add(null to it) }
+                })
+                if (!isSelectionMode) {
+                    items.addAll(reorderableInputItems.map { it to inputItemViewFactory(it) })
+                } else {
+                    items.add(null to cancelItem)
+                    reorderableInputItems.forEachIndexed { index, t ->
+                        items.add(null to selectThisSpotComposable(t, index))
+                        items.add(t to inputItemViewFactory(t))
+                        //TODO move this
+                        items.add(null to selectThisSpotComposable(t, index + 1))
+                    }
                 }
-            })
-            onNewlyOrderedInputItems(items.mapNotNull { it.first })
+            }
         }
 
         key (isSelectionMode, items) {
