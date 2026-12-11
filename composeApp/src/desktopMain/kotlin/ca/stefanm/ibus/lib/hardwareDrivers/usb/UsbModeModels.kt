@@ -7,14 +7,12 @@ enum class UsbPortMode(
     val chipLabel: String?,
 ) {
     HOST("host", "USB Host", null),
-    GADGET_ETHERNET("gadget-ethernet", "USB Device (Ethernet / SSH)", "ETH"),
-    GADGET_STORAGE("gadget-storage", "USB Device (Mass Storage)", "USB");
+    GADGET_ETHERNET("gadget-ethernet", "USB Ethernet (SSH / SFTP)", "ETH");
 
     companion object {
         fun fromWireToken(raw: String?): UsbPortMode? = when (raw?.trim()?.lowercase()) {
             "host" -> HOST
             "gadget-ethernet", "ethernet", "gadget_ethernet" -> GADGET_ETHERNET
-            "gadget-storage", "storage", "gadget_storage" -> GADGET_STORAGE
             else -> null
         }
     }
@@ -33,23 +31,23 @@ data class UsbModeStatus(
 
     companion object {
         fun parseStateFile(text: String): UsbModeStatus {
-            val map = text.lineSequence()
+            val values = text.lineSequence()
                 .map { it.trim() }
                 .filter { it.isNotEmpty() && !it.startsWith("#") && '=' in it }
                 .associate { line ->
-                    val idx = line.indexOf('=')
-                    line.substring(0, idx).trim() to line.substring(idx + 1).trim()
+                    val separatorIndex = line.indexOf('=')
+                    line.substring(0, separatorIndex).trim() to line.substring(separatorIndex + 1).trim()
                 }
-            val mode = UsbPortMode.fromWireToken(map["mode"]) ?: UsbPortMode.HOST
-            val ip = map["usb0_ip"]?.takeIf { it.isNotBlank() }
-            val vbus = map["vbus_5v"]?.let { it == "1" || it.equals("true", ignoreCase = true) }
+            val mode = UsbPortMode.fromWireToken(values["mode"]) ?: UsbPortMode.HOST
+            val usb0Ip = values["usb0_ip"]?.takeIf { it.isNotBlank() }
+            val vbus5vEnabled = values["vbus_5v"]?.let { it == "1" || it.equals("true", ignoreCase = true) }
                 ?: (mode == UsbPortMode.HOST)
-            val sim = map["simulated"]?.let { it == "1" || it.equals("true", ignoreCase = true) } ?: false
+            val simulated = values["simulated"]?.let { it == "1" || it.equals("true", ignoreCase = true) } ?: false
             return UsbModeStatus(
                 mode = mode,
-                usb0Ip = ip,
-                vbus5vEnabled = vbus,
-                simulated = sim,
+                usb0Ip = usb0Ip,
+                vbus5vEnabled = vbus5vEnabled,
+                simulated = simulated,
             )
         }
     }

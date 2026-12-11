@@ -30,7 +30,7 @@ import javax.inject.Named
 
 @ScreenDoc(
     screenName = "UsbModeSettingsScreen",
-    description = "CardputerZero USB-C Host / Device (USB Ethernet & Mass Storage) mode switcher (#144)"
+    description = "CardputerZero USB-C Host / USB Ethernet (SSH & SFTP) mode switcher (#144)"
 )
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
@@ -62,10 +62,16 @@ class UsbModeSettingsScreen @Inject constructor(
         }
 
         val items = buildList<Pair<String, NavigationNodeTraverser.() -> Unit>> {
-            val simSuffix = if (status.simulated) " (sim)" else ""
-            add("Active: ${status.mode.label}$simSuffix" to {})
-            status.usb0Ip?.let { ip ->
-                add("USB Ethernet IP: $ip" to {})
+            val simulatedSuffix = if (status.simulated) " (sim)" else ""
+            add("Active: ${status.mode.label}$simulatedSuffix" to {})
+            if (status.mode == UsbPortMode.GADGET_ETHERNET) {
+                val ipAddress = status.usb0Ip
+                if (ipAddress != null) {
+                    add("USB Ethernet IP: $ipAddress" to {})
+                    add("SSH / SFTP: hmi@$ipAddress" to {})
+                } else {
+                    add("USB Ethernet IP: pending (NetworkManager)" to {})
+                }
             }
             add("VBUS 5V Power: ${if (status.vbus5vEnabled) "On" else "Off"}" to {})
 
@@ -76,11 +82,7 @@ class UsbModeSettingsScreen @Inject constructor(
                     val prefix = if (target == status.mode) "★ " else ""
                     add("$prefix${target.label}" to {
                         if (target != status.mode) {
-                            if (status.mode == UsbPortMode.GADGET_ETHERNET || target == UsbPortMode.GADGET_ETHERNET) {
-                                openSwitchConfirmation(current = status.mode, target = target) {
-                                    scope.launch { applyMode(target) }
-                                }
-                            } else {
+                            openSwitchConfirmation(current = status.mode, target = target) {
                                 scope.launch { applyMode(target) }
                             }
                         }
@@ -151,12 +153,12 @@ class UsbModeSettingsScreen @Inject constructor(
                     )
                 )
             },
-            onFailure = { err ->
+            onFailure = { error ->
                 notificationHub.postNotificationBackground(
                     Notification(
                         image = Notification.NotificationImage.ALERT_OCTAGON,
                         topText = "USB Mode Failed",
-                        contentText = err.message ?: err.toString(),
+                        contentText = error.message ?: error.toString(),
                     )
                 )
             },

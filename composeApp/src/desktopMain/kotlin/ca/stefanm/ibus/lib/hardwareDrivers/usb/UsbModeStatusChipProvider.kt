@@ -16,9 +16,9 @@ import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 /**
- * Pluggable `BottomBar` status chip (#142, #144) emitting `"ETH"` (USB Ethernet) or
- * `"USB"` (Mass Storage) with `StatusChipIcon.USB` (`ACCENT` tone) when CardputerZero
- * is in a USB Device/Gadget mode, and `null` (hidden) in normal Host mode or on non-Cardputer machines.
+ * Pluggable `BottomBar` status chip (#142, #144) emitting `"ETH"` (USB Ethernet)
+ * with `StatusChipIcon.USB` (`ACCENT` tone) when CardputerZero is in USB Ethernet
+ * gadget mode, and `null` (hidden) in normal Host mode or on non-Cardputer machines.
  */
 @ApplicationScope
 class UsbModeStatusChipProvider internal constructor(

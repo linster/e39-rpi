@@ -84,9 +84,6 @@ class UsbModeDebugWindow @Inject constructor(
                 Button(onClick = { scope.launch { usbModeRepository.setMode(UsbPortMode.GADGET_ETHERNET) } }) {
                     Text("USB Ethernet")
                 }
-                Button(onClick = { scope.launch { usbModeRepository.setMode(UsbPortMode.GADGET_STORAGE) } }) {
-                    Text("Mass Storage")
-                }
             }
 
             if (fake != null) {

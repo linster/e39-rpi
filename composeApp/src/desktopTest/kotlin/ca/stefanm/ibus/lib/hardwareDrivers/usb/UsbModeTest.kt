@@ -23,7 +23,7 @@ class UsbModeTest {
 
     @Test
     fun parsesStateFileAcrossAllModes() {
-        val eth = UsbModeStatus.parseStateFile(
+        val ethernetStatus = UsbModeStatus.parseStateFile(
             """
             mode=gadget-ethernet
             usb0_ip=10.42.0.1
@@ -31,70 +31,79 @@ class UsbModeTest {
             simulated=1
             """.trimIndent()
         )
-        assertEquals(UsbPortMode.GADGET_ETHERNET, eth.mode)
-        assertEquals("10.42.0.1", eth.usb0Ip)
-        assertFalse(eth.vbus5vEnabled)
-        assertTrue(eth.simulated)
-        assertTrue(eth.isGadget)
+        assertEquals(UsbPortMode.GADGET_ETHERNET, ethernetStatus.mode)
+        assertEquals("10.42.0.1", ethernetStatus.usb0Ip)
+        assertFalse(ethernetStatus.vbus5vEnabled)
+        assertTrue(ethernetStatus.simulated)
+        assertTrue(ethernetStatus.isGadget)
 
-        val host = UsbModeStatus.parseStateFile("mode=host\nusb0_ip=\nvbus_5v=1\nsimulated=0\n")
-        assertEquals(UsbPortMode.HOST, host.mode)
-        assertNull(host.usb0Ip)
-        assertTrue(host.vbus5vEnabled)
-        assertFalse(host.simulated)
-        assertFalse(host.isGadget)
+        val hostStatus = UsbModeStatus.parseStateFile("mode=host\nusb0_ip=\nvbus_5v=1\nsimulated=0\n")
+        assertEquals(UsbPortMode.HOST, hostStatus.mode)
+        assertNull(hostStatus.usb0Ip)
+        assertTrue(hostStatus.vbus5vEnabled)
+        assertFalse(hostStatus.simulated)
+        assertFalse(hostStatus.isGadget)
     }
 
     @Test
-    fun systemUsbModeRepositoryRoundTripsIpcAndHandlesMissingDirAndErrors() = runTest {
+    fun systemUsbModeRepositoryRoundTripsIpcPrefersLiveUsb0IpAndHandlesErrors() = runTest {
         val root = Files.createTempDirectory("usb-mode-ipc-test").toFile()
         try {
-            val missingReq = File(root, "no-req-dir")
+            val missingRequestDir = File(root, "no-req-dir")
             val stateDir = File(root, "state").apply { mkdirs() }
             val absentRepo = SystemUsbModeRepository(
                 logger = StdOutLogger(),
-                requestDir = missingReq,
+                requestDir = missingRequestDir,
                 stateDir = stateDir,
                 pollTimeoutMs = 300L,
+                usb0IpProvider = { null },
             )
             assertFalse(absentRepo.canChange())
             assertTrue(absentRepo.setMode(UsbPortMode.GADGET_ETHERNET).isFailure)
 
-            val reqDir = File(root, "req").apply { mkdirs() }
-            val repo = SystemUsbModeRepository(
+            val requestDir = File(root, "req").apply { mkdirs() }
+            var liveUsb0Ip: String? = null
+            val repository = SystemUsbModeRepository(
                 logger = StdOutLogger(),
-                requestDir = reqDir,
+                requestDir = requestDir,
                 stateDir = stateDir,
                 pollTimeoutMs = 2_000L,
+                usb0IpProvider = { liveUsb0Ip },
             )
-            assertTrue(repo.canChange())
+            assertTrue(repository.canChange())
 
             // Simulate the systemd .path helper consuming request and writing state + result.
             val helperJob = launch(Dispatchers.IO) {
-                val reqFile = File(reqDir, "request")
-                while (!reqFile.isFile) delay(20)
-                val token = reqFile.readText().trim()
-                reqFile.delete()
-                File(stateDir, "state").writeText("mode=$token\nusb0_ip=10.42.0.1\nvbus_5v=0\nsimulated=1\n")
+                val requestFile = File(requestDir, "request")
+                while (!requestFile.isFile) delay(20)
+                val token = requestFile.readText().trim()
+                requestFile.delete()
+                File(stateDir, "state").writeText("mode=$token\nusb0_ip=10.42.0.1\nvbus_5v=0\nsimulated=0\n")
                 File(stateDir, "result").writeText("ok $token\n")
             }
-            val ok = repo.setMode(UsbPortMode.GADGET_ETHERNET)
+            val switchResult = repository.setMode(UsbPortMode.GADGET_ETHERNET)
             helperJob.join()
-            assertTrue(ok.isSuccess)
-            assertEquals(UsbPortMode.GADGET_ETHERNET, ok.getOrNull()?.mode)
-            assertEquals("10.42.0.1", repo.status.value.usb0Ip)
+            assertTrue(switchResult.isSuccess)
+            assertEquals(UsbPortMode.GADGET_ETHERNET, switchResult.getOrNull()?.mode)
+            assertEquals("10.42.0.1", repository.status.value.usb0Ip)
+
+            // When NetworkManager assigns or updates usb0's IPv4 address (e.g. via EditConnectionScreen),
+            // refresh() reflects the live interface IP instead of a stale state-file snapshot.
+            liveUsb0Ip = "192.168.7.2"
+            val refreshed = repository.refresh()
+            assertEquals("192.168.7.2", refreshed.usb0Ip)
 
             // Simulate helper error response.
-            val errJob = launch(Dispatchers.IO) {
-                val reqFile = File(reqDir, "request")
-                while (!reqFile.isFile) delay(20)
-                reqFile.delete()
+            val errorJob = launch(Dispatchers.IO) {
+                val requestFile = File(requestDir, "request")
+                while (!requestFile.isFile) delay(20)
+                requestFile.delete()
                 File(stateDir, "result").writeText("error UDC busy\n")
             }
-            val fail = repo.setMode(UsbPortMode.GADGET_STORAGE)
-            errJob.join()
-            assertTrue(fail.isFailure)
-            assertTrue(fail.exceptionOrNull()?.message.orEmpty().contains("UDC busy"))
+            val errorResult = repository.setMode(UsbPortMode.HOST)
+            errorJob.join()
+            assertTrue(errorResult.isFailure)
+            assertTrue(errorResult.exceptionOrNull()?.message.orEmpty().contains("UDC busy"))
         } finally {
             root.deleteRecursively()
         }
@@ -103,34 +112,30 @@ class UsbModeTest {
     @Test
     fun fakeUsbModeRepositoryAndChipProviderWorkAcrossModesAndMachineTypes() = runTest(UnconfinedTestDispatcher()) {
         val fake = FakeUsbModeRepository(StdOutLogger())
-        val chip = UsbModeStatusChipProvider(fake, backgroundScope)
+        val chipProvider = UsbModeStatusChipProvider(fake, backgroundScope)
 
-        assertTrue(chip.supportedOn(MachineType.CARDPUTER_ZERO))
-        assertFalse(chip.supportedOn(MachineType.E39))
-        assertFalse(chip.supportedOn(MachineType.VOLVO_P2))
+        assertTrue(chipProvider.supportedOn(MachineType.CARDPUTER_ZERO))
+        assertFalse(chipProvider.supportedOn(MachineType.E39))
+        assertFalse(chipProvider.supportedOn(MachineType.VOLVO_P2))
 
         // Default HOST -> hidden chip.
         assertEquals(UsbPortMode.HOST, fake.status.value.mode)
-        assertNull(chip.chip.value)
+        assertNull(chipProvider.chip.value)
 
         // Switch to USB Ethernet -> ETH chip with USB icon + ACCENT tone.
         assertTrue(fake.setMode(UsbPortMode.GADGET_ETHERNET).isSuccess)
         assertEquals("10.42.0.1", fake.status.value.usb0Ip)
-        assertEquals("ETH", chip.chip.value?.label)
-        assertEquals(StatusChipIcon.USB, chip.chip.value?.icon)
-        assertEquals(StatusChipTone.ACCENT, chip.chip.value?.tone)
-
-        // Switch to Mass Storage -> USB chip.
-        assertTrue(fake.setMode(UsbPortMode.GADGET_STORAGE).isSuccess)
-        assertEquals("USB", chip.chip.value?.label)
+        assertEquals("ETH", chipProvider.chip.value?.label)
+        assertEquals(StatusChipIcon.USB, chipProvider.chip.value?.icon)
+        assertEquals(StatusChipTone.ACCENT, chipProvider.chip.value?.tone)
 
         // Simulated next failure does not clobber mode.
         fake.setFailNext("Simulated bind error")
         assertTrue(fake.setMode(UsbPortMode.HOST).isFailure)
-        assertEquals(UsbPortMode.GADGET_STORAGE, fake.status.value.mode)
+        assertEquals(UsbPortMode.GADGET_ETHERNET, fake.status.value.mode)
 
         fake.reset()
         assertEquals(UsbPortMode.HOST, fake.status.value.mode)
-        assertNull(chip.chip.value)
+        assertNull(chipProvider.chip.value)
     }
 }

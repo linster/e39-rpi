@@ -9,14 +9,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.Inet4Address
+import java.net.NetworkInterface
 import javax.inject.Inject
 
 /**
- * Abstraction for CardputerZero USB Host / Device (Gadget) mode switching (#144).
+ * Abstraction for CardputerZero USB Host / Device (USB Ethernet) mode switching (#144).
  *
  * Production uses [SystemUsbModeRepository] talking to `e39rpi-usb-mode` via
- * `/run/e39rpi-usb-mode/request` (`systemd .path`) and `/var/lib/e39rpi-usb-mode/{state,result}`;
- * desktop dev and `uitest` use [FakeUsbModeRepository].
+ * `/run/e39rpi-usb-mode/request` (`systemd .path`) and `/var/lib/e39rpi-usb-mode/{state,result}`,
+ * while querying the live `usb0` IPv4 address so NetworkManager profile edits (#166) are
+ * reflected immediately; desktop dev and `uitest` use [FakeUsbModeRepository].
  */
 interface UsbModeRepository {
     val isFake: Boolean
@@ -29,13 +32,14 @@ interface UsbModeRepository {
 
 /**
  * File-IPC implementation matching `e39rpi-timezone` / `e39rpi-display` (`e39-rpi-yocto#31`),
- * with injectable directories and timeout for deterministic unit tests.
+ * with injectable directories, timeout, and `usb0` IP lookup for deterministic unit tests.
  */
 class SystemUsbModeRepository internal constructor(
     private val logger: Logger,
     private val requestDir: File,
     private val stateDir: File,
     private val pollTimeoutMs: Long,
+    private val usb0IpProvider: () -> String? = ::detectLiveUsb0Ipv4,
 ) : UsbModeRepository {
 
     constructor(logger: Logger) : this(
@@ -43,6 +47,7 @@ class SystemUsbModeRepository internal constructor(
         requestDir = DEFAULT_REQUEST_DIR,
         stateDir = DEFAULT_STATE_DIR,
         pollTimeoutMs = DEFAULT_TIMEOUT_MS,
+        usb0IpProvider = ::detectLiveUsb0Ipv4,
     )
 
     companion object {
@@ -51,6 +56,15 @@ class SystemUsbModeRepository internal constructor(
         val DEFAULT_STATE_DIR = File("/var/lib/e39rpi-usb-mode")
         const val DEFAULT_TIMEOUT_MS = 10_000L
         private const val POLL_INTERVAL_MS = 100L
+        private const val USB_ETHERNET_INTERFACE = "usb0"
+
+        internal fun detectLiveUsb0Ipv4(): String? = runCatching {
+            val networkInterface = NetworkInterface.getByName(USB_ETHERNET_INTERFACE) ?: return null
+            networkInterface.inetAddresses.asSequence()
+                .filterIsInstance<Inet4Address>()
+                .firstOrNull { !it.isLoopbackAddress }
+                ?.hostAddress
+        }.getOrNull()
     }
 
     override val isFake: Boolean = false
@@ -72,28 +86,28 @@ class SystemUsbModeRepository internal constructor(
 
     override suspend fun setMode(mode: UsbPortMode): Result<UsbModeStatus> = withContext(Dispatchers.IO) {
         if (!canChange()) {
-            val err = IllegalStateException("USB mode helper isn't installed on this system")
-            _status.value = _status.value.copy(busy = false, lastError = err.message)
-            return@withContext Result.failure(err)
+            val error = IllegalStateException("USB mode helper isn't installed on this system")
+            _status.value = _status.value.copy(busy = false, lastError = error.message)
+            return@withContext Result.failure(error)
         }
 
         _status.value = _status.value.copy(busy = true, lastError = null)
-        val beforeMtime = if (resultFile.isFile) resultFile.lastModified() else -1L
-        val beforeText = runCatching { resultFile.readText().trim() }.getOrNull()
+        val previousModifiedMs = if (resultFile.isFile) resultFile.lastModified() else -1L
+        val previousResultText = runCatching { resultFile.readText().trim() }.getOrNull()
 
         val outcome = runCatching {
-            val tmp = File(requestDir, "request.new")
-            tmp.writeText("${mode.wireToken}\n")
-            check(tmp.renameTo(requestFile)) { "Could not write ${requestFile.path}" }
+            val tempRequestFile = File(requestDir, "request.new")
+            tempRequestFile.writeText("${mode.wireToken}\n")
+            check(tempRequestFile.renameTo(requestFile)) { "Could not write ${requestFile.path}" }
 
             val deadline = System.currentTimeMillis() + pollTimeoutMs
             var resultLine: String? = null
             while (System.currentTimeMillis() < deadline) {
                 val requestConsumed = !requestFile.exists()
-                val curMtime = if (resultFile.isFile) resultFile.lastModified() else -1L
-                val curText = if (resultFile.isFile) runCatching { resultFile.readText().trim() }.getOrNull() else null
-                if (requestConsumed && curText != null && (curMtime != beforeMtime || curText != beforeText)) {
-                    resultLine = curText
+                val currentModifiedMs = if (resultFile.isFile) resultFile.lastModified() else -1L
+                val currentResultText = if (resultFile.isFile) runCatching { resultFile.readText().trim() }.getOrNull() else null
+                if (requestConsumed && currentResultText != null && (currentModifiedMs != previousModifiedMs || currentResultText != previousResultText)) {
+                    resultLine = currentResultText
                     break
                 }
                 delay(POLL_INTERVAL_MS)
@@ -105,18 +119,24 @@ class SystemUsbModeRepository internal constructor(
             val next = readStateFile().copy(busy = false, lastError = null)
             _status.value = next
             next
-        }.onFailure { err ->
-            logger.w(TAG, "setMode(${mode.wireToken}) failed: ${err.message}")
-            _status.value = readStateFile().copy(busy = false, lastError = err.message ?: err.toString())
+        }.onFailure { error ->
+            logger.w(TAG, "setMode(${mode.wireToken}) failed: ${error.message}")
+            _status.value = readStateFile().copy(busy = false, lastError = error.message ?: error.toString())
         }
         outcome
     }
 
     private fun readStateFile(): UsbModeStatus = runCatching {
-        if (stateFile.isFile && stateFile.canRead()) {
+        val parsed = if (stateFile.isFile && stateFile.canRead()) {
             UsbModeStatus.parseStateFile(stateFile.readText())
         } else {
             UsbModeStatus()
+        }
+        if (parsed.mode == UsbPortMode.GADGET_ETHERNET && !parsed.simulated) {
+            val liveIp = usb0IpProvider()?.takeIf { it.isNotBlank() }
+            parsed.copy(usb0Ip = liveIp ?: parsed.usb0Ip)
+        } else {
+            parsed
         }
     }.getOrDefault(UsbModeStatus())
 }
@@ -173,10 +193,10 @@ class FakeUsbModeRepository @Inject constructor(
         if (!_canChange) {
             return Result.failure(IllegalStateException("USB mode helper unavailable (simulated)"))
         }
-        nextErrorMessage?.let { msg ->
+        nextErrorMessage?.let { errorMessage ->
             nextErrorMessage = null
-            _status.value = _status.value.copy(lastError = msg)
-            return Result.failure(IllegalStateException(msg))
+            _status.value = _status.value.copy(lastError = errorMessage)
+            return Result.failure(IllegalStateException(errorMessage))
         }
         val next = when (mode) {
             UsbPortMode.HOST -> UsbModeStatus(
@@ -188,12 +208,6 @@ class FakeUsbModeRepository @Inject constructor(
             UsbPortMode.GADGET_ETHERNET -> UsbModeStatus(
                 mode = UsbPortMode.GADGET_ETHERNET,
                 usb0Ip = "10.42.0.1",
-                vbus5vEnabled = false,
-                simulated = true,
-            )
-            UsbPortMode.GADGET_STORAGE -> UsbModeStatus(
-                mode = UsbPortMode.GADGET_STORAGE,
-                usb0Ip = null,
                 vbus5vEnabled = false,
                 simulated = true,
             )
