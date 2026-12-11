@@ -92,9 +92,10 @@ class OsdHub internal constructor(
 
     @Synchronized
     private fun hideIfCurrent(message: OsdMessage) {
+        // Keep currentOsd intact while PaneManager's AnimatedVisibility exit runs,
+        // matching NotificationHub.hideIfCurrent.
         if (_currentOsd.value === message) {
             _isOsdVisible.value = false
-            _currentOsd.value = null
         }
     }
 

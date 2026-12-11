@@ -169,13 +169,12 @@ internal class AudioTest {
         // OSD auto-dismisses after defaultDurationMs.
         advanceTimeBy(2_100L)
         runCurrent()
-        assertNull(osdHub.currentOsd.value)
         assertFalse(osdHub.isOsdVisible.value)
 
         // Disabled when canChange() == false.
         fake.setCanChange(false)
         assertFalse(controller.handleKey(VolumeKeyAction.DOWN))
-        assertNull(osdHub.currentOsd.value)
+        assertFalse(osdHub.isOsdVisible.value)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
