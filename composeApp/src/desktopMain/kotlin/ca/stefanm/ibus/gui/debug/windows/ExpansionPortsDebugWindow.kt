@@ -50,7 +50,7 @@ class ExpansionPortsDebugWindow @Inject constructor(
         val state by expansionPortsRepository.state.collectAsState()
         val fake = expansionPortsRepository as? FakeExpansionPortsRepository
         val scope = rememberCoroutineScope()
-        var permError by remember { mutableStateOf(fake?.isSimulatingPermissionError() == true) }
+        var permissionError by remember { mutableStateOf(fake?.isSimulatingPermissionError() == true) }
 
         Column(
             modifier = Modifier
@@ -70,9 +70,9 @@ class ExpansionPortsDebugWindow @Inject constructor(
             Text("Available switches: ${state.available.size} / ${ExpansionPortSwitch.entries.size}")
 
             Divider()
-            ExpansionPortSwitch.entries.forEach { sw ->
-                val avail = state.isAvailable(sw)
-                val on = state.isEnabled(sw)
+            ExpansionPortSwitch.entries.forEach { portSwitch ->
+                val available = state.isAvailable(portSwitch)
+                val enabled = state.isEnabled(portSwitch)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -80,21 +80,21 @@ class ExpansionPortsDebugWindow @Inject constructor(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Checkbox(
-                            checked = on,
-                            enabled = avail,
+                            checked = enabled,
+                            enabled = available,
                             onCheckedChange = { checked ->
-                                scope.launch { expansionPortsRepository.setEnabled(sw, checked) }
+                                scope.launch { expansionPortsRepository.setEnabled(portSwitch, checked) }
                             },
                         )
-                        Text("${sw.label} (${sw.sysfsName})")
+                        Text("${portSwitch.label} (${portSwitch.sysfsName})")
                     }
                     if (fake != null) {
                         Button(onClick = {
-                            val nextAvail = if (avail) state.available - sw else state.available + sw
-                            val nextSwitches = if (avail) state.switches - sw else state.switches + (sw to false)
-                            fake.simulate(ExpansionPortsState(switches = nextSwitches, available = nextAvail))
+                            val nextAvailable = if (available) state.available - portSwitch else state.available + portSwitch
+                            val nextSwitches = if (available) state.switches - portSwitch else state.switches + (portSwitch to false)
+                            fake.simulate(ExpansionPortsState(switches = nextSwitches, available = nextAvailable))
                         }) {
-                            Text(if (avail) "Hide" else "Show")
+                            Text(if (available) "Hide" else "Show")
                         }
                     }
                 }
@@ -104,9 +104,9 @@ class ExpansionPortsDebugWindow @Inject constructor(
                 Divider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
-                        checked = permError,
+                        checked = permissionError,
                         onCheckedChange = { checked ->
-                            permError = checked
+                            permissionError = checked
                             fake.setPermissionError(checked)
                         },
                     )
@@ -128,7 +128,7 @@ class ExpansionPortsDebugWindow @Inject constructor(
                     }
                     Button(onClick = {
                         fake.reset()
-                        permError = false
+                        permissionError = false
                     }) {
                         Text("Reset Ports")
                     }

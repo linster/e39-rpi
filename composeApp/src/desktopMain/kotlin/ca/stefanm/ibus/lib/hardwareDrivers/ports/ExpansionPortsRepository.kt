@@ -18,7 +18,7 @@ interface ExpansionPortsRepository {
     val state: StateFlow<ExpansionPortsState>
 
     suspend fun refresh(): ExpansionPortsState
-    suspend fun setEnabled(sw: ExpansionPortSwitch, enabled: Boolean): Result<Unit>
+    suspend fun setEnabled(portSwitch: ExpansionPortSwitch, enabled: Boolean): Result<Unit>
 }
 
 /**
@@ -56,31 +56,31 @@ class SysfsExpansionPortsRepository internal constructor(
         next
     }
 
-    override suspend fun setEnabled(sw: ExpansionPortSwitch, enabled: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
+    override suspend fun setEnabled(portSwitch: ExpansionPortSwitch, enabled: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val f = brightnessFile(sw)
-            check(f.isFile) { "${sw.label} isn't present on this system (${f.path})" }
-            check(f.canWrite()) { "${f.path} is not writable" }
-            f.writeText(if (enabled) "1\n" else "0\n")
+            val file = brightnessFile(portSwitch)
+            check(file.isFile) { "${portSwitch.label} isn't present on this system (${file.path})" }
+            check(file.canWrite()) { "${file.path} is not writable" }
+            file.writeText(if (enabled) "1\n" else "0\n")
             Unit
         }.onFailure {
-            logger.w(TAG, "setEnabled(${sw.sysfsName}, $enabled) failed: ${it.message}")
+            logger.w(TAG, "setEnabled(${portSwitch.sysfsName}, $enabled) failed: ${it.message}")
         }.also {
             _state.value = readState()
         }
     }
 
-    private fun brightnessFile(sw: ExpansionPortSwitch): File = File(File(ledsRoot, sw.sysfsName), "brightness")
+    private fun brightnessFile(portSwitch: ExpansionPortSwitch): File = File(File(ledsRoot, portSwitch.sysfsName), "brightness")
 
     private fun readState(): ExpansionPortsState {
         val available = mutableSetOf<ExpansionPortSwitch>()
         val values = mutableMapOf<ExpansionPortSwitch, Boolean>()
-        for (sw in ExpansionPortSwitch.entries) {
-            val f = brightnessFile(sw)
-            if (f.isFile && f.canRead()) {
-                available += sw
-                val raw = runCatching { f.readText().trim().toIntOrNull() }.getOrNull() ?: 0
-                values[sw] = raw > 0
+        for (portSwitch in ExpansionPortSwitch.entries) {
+            val file = brightnessFile(portSwitch)
+            if (file.isFile && file.canRead()) {
+                available += portSwitch
+                val raw = runCatching { file.readText().trim().toIntOrNull() }.getOrNull() ?: 0
+                values[portSwitch] = raw > 0
             }
         }
         return ExpansionPortsState(switches = values, available = available)
@@ -127,16 +127,16 @@ class FakeExpansionPortsRepository @Inject constructor(
 
     override suspend fun refresh(): ExpansionPortsState = _state.value
 
-    override suspend fun setEnabled(sw: ExpansionPortSwitch, enabled: Boolean): Result<Unit> {
-        val cur = _state.value
-        if (!cur.isAvailable(sw)) {
-            return Result.failure(IllegalStateException("${sw.label} unavailable on this system"))
+    override suspend fun setEnabled(portSwitch: ExpansionPortSwitch, enabled: Boolean): Result<Unit> {
+        val currentState = _state.value
+        if (!currentState.isAvailable(portSwitch)) {
+            return Result.failure(IllegalStateException("${portSwitch.label} unavailable on this system"))
         }
         if (simulatePermissionError) {
-            return Result.failure(SecurityException("Simulated permission error writing ${sw.sysfsName}"))
+            return Result.failure(SecurityException("Simulated permission error writing ${portSwitch.sysfsName}"))
         }
-        logger.d(TAG, "Simulated ${sw.sysfsName} -> ${if (enabled) 1 else 0}")
-        _state.value = cur.copy(switches = cur.switches + (sw to enabled))
+        logger.d(TAG, "Simulated ${portSwitch.sysfsName} -> ${if (enabled) 1 else 0}")
+        _state.value = currentState.copy(switches = currentState.switches + (portSwitch to enabled))
         return Result.success(Unit)
     }
 }

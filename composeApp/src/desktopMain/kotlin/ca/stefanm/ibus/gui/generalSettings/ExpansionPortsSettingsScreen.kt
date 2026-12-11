@@ -55,20 +55,20 @@ class ExpansionPortsSettingsScreen @Inject constructor(
             if (state.available.isEmpty()) {
                 add(TextMenuItem("Unavailable on this system", isSelectable = false, onClicked = {}))
             } else {
-                ExpansionPortSwitch.entries.forEach { sw ->
-                    if (state.isAvailable(sw)) {
+                ExpansionPortSwitch.entries.forEach { portSwitch ->
+                    if (state.isAvailable(portSwitch)) {
                         add(
                             CheckBoxMenuItem(
-                                title = sw.label,
-                                isChecked = state.isEnabled(sw),
+                                title = portSwitch.label,
+                                isChecked = state.isEnabled(portSwitch),
                                 onCheckChanged = { checked ->
                                     scope.launch {
-                                        expansionPortsRepository.setEnabled(sw, checked).onFailure { err ->
+                                        expansionPortsRepository.setEnabled(portSwitch, checked).onFailure { error ->
                                             notificationHub.postNotificationBackground(
                                                 Notification(
                                                     image = Notification.NotificationImage.ALERT_TRIANGLE,
-                                                    topText = "${sw.label} failed",
-                                                    contentText = err.message ?: err.toString(),
+                                                    topText = "${portSwitch.label} failed",
+                                                    contentText = error.message ?: error.toString(),
                                                 )
                                             )
                                         }
@@ -77,7 +77,7 @@ class ExpansionPortsSettingsScreen @Inject constructor(
                             )
                         )
                     } else {
-                        add(TextMenuItem("${sw.label}: Unavailable", isSelectable = false, onClicked = {}))
+                        add(TextMenuItem("${portSwitch.label}: Unavailable", isSelectable = false, onClicked = {}))
                     }
                 }
             }

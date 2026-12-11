@@ -22,7 +22,7 @@ def test_cardputer_expansion_ports_toggles_and_debug_window(hmi):
         hmi.go("SettingsRootMenu")
         hmi.wait_idle(from_now=True)
         hmi.select(r"^Expansion Ports$")
-        hmi.wait_for(lambda s: s.screen == "ExpansionPortsSettingsScreen", "ExpansionPortsSettingsScreen open")
+        hmi.wait_for(lambda state: state.screen == "ExpansionPortsSettingsScreen", "ExpansionPortsSettingsScreen open")
         hmi.wait_idle(from_now=True)
         ports = dict(hmi.state().expansion_ports)
         assert ports["grove_5v_out"] is False
@@ -31,7 +31,7 @@ def test_cardputer_expansion_ports_toggles_and_debug_window(hmi):
 
         # 2. Enable Grove 5V Power -> state updates to True.
         hmi.select(r"Grove 5V Power")
-        hmi.wait_for(lambda s: s.expansion_ports.get("grove_5v_out") is True, "Grove 5V enabled")
+        hmi.wait_for(lambda state: state.expansion_ports.get("grove_5v_out") is True, "Grove 5V enabled")
         hmi.wait_idle(from_now=True)
         hmi.shot("expansion-ports-grove-on-320x170")
 
@@ -40,11 +40,11 @@ def test_cardputer_expansion_ports_toggles_and_debug_window(hmi):
         hmi.wait_idle(from_now=True)
         hmi.shot("expansion-ports-debug-window", window=PORTS_WINDOW)
         hmi.click(PORTS_WINDOW, "Simulate Missing")
-        hmi.wait_for(lambda s: len(s.expansion_ports) == 0, "all switches marked missing")
+        hmi.wait_for(lambda state: len(state.expansion_ports) == 0, "all switches marked missing")
         hmi.close_debug_window(PORTS_WINDOW)
         hmi.wait_idle(from_now=True)
-        texts = [t.text for t in hmi.texts()]
-        assert any("Unavailable on this system" in t for t in texts), texts
+        texts = [node.text for node in hmi.texts()]
+        assert any("Unavailable on this system" in text for text in texts), texts
     finally:
         hmi.reset_fake_expansion_ports()
 
@@ -55,6 +55,6 @@ def test_e39_hides_expansion_ports_in_settings(hmi):
 
     hmi.go("SettingsRootMenu")
     hmi.wait_idle(from_now=True)
-    texts = [t.text for t in hmi.texts()]
+    texts = [node.text for node in hmi.texts()]
     assert "Expansion Ports" not in texts, texts
     hmi.shot("e39-settings-no-expansion-ports-400x234")

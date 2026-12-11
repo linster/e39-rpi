@@ -25,6 +25,6 @@ data class ExpansionPortsState(
     val switches: Map<ExpansionPortSwitch, Boolean> = emptyMap(),
     val available: Set<ExpansionPortSwitch> = emptySet(),
 ) {
-    fun isAvailable(sw: ExpansionPortSwitch): Boolean = sw in available
-    fun isEnabled(sw: ExpansionPortSwitch): Boolean = switches[sw] == true
+    fun isAvailable(portSwitch: ExpansionPortSwitch): Boolean = portSwitch in available
+    fun isEnabled(portSwitch: ExpansionPortSwitch): Boolean = switches[portSwitch] == true
 }
