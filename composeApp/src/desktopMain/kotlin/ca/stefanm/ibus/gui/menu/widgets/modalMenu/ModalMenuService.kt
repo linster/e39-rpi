@@ -247,6 +247,15 @@ class ModalMenuService @Inject constructor(
 
     val isKeyboardShowing = MutableStateFlow(false)
 
+    /**
+     * True ONLY while a text-entry keyboard overlay ([showKeyboard]) is open.
+     * Knob-driven bottom overlays ([showIntSlider], [showDayPicker],
+     * [showArbitraryToolbar]) still set [isKeyboardShowing] for layout, but
+     * keep [isTextKeyboardShowing] false so CardputerZero physical thumb/arrow
+     * keys continue emitting knob [InputEvent]s instead of locking the user out.
+     */
+    val isTextKeyboardShowing = MutableStateFlow(false)
+
     interface ModalMenuDimensions {
         val menuTopLeft: IntOffset
         val menuWidth: Int
@@ -319,6 +328,7 @@ class ModalMenuService @Inject constructor(
 
     fun closeModalMenu() {
         isKeyboardShowing.value = false
+        isTextKeyboardShowing.value = false
         _modalMenuOverlay.value = null
         knobListenerServiceMain.enableListener()
     }
@@ -332,6 +342,7 @@ class ModalMenuService @Inject constructor(
         onTextEntered : (entered : String) -> Unit,
     ) {
         isKeyboardShowing.value = true
+        isTextKeyboardShowing.value = true
         _modalMenuOverlay.value = {
             LaunchedEffect(Unit) {
                 knobListenerServiceMain.disableListener()
@@ -345,8 +356,17 @@ class ModalMenuService @Inject constructor(
                 type = type,
                 prefilled = prefilled,
                 knobListenerService = knobListenerServiceModal,
-                onTextEntered = { isKeyboardShowing.value = false; onTextEntered(it); closeModalMenu() },
-                closeWithoutEntry = { isKeyboardShowing.value = false; onCloseWithoutEntry() },
+                onTextEntered = {
+                    isKeyboardShowing.value = false
+                    isTextKeyboardShowing.value = false
+                    onTextEntered(it)
+                    closeModalMenu()
+                },
+                closeWithoutEntry = {
+                    isKeyboardShowing.value = false
+                    isTextKeyboardShowing.value = false
+                    onCloseWithoutEntry()
+                },
                 prompt = prompt,
                 multiline = multiline,
                 hardwareKeyboardRepository = hardwareKeyboardRepository,
@@ -928,6 +948,14 @@ class ModalMenuService @Inject constructor(
                 logger,
                 "intSlider"
             )
+
+            LaunchedEffect(Unit) {
+                knobListenerServiceModal.knobTurnEvents().collect {
+                    if (it is InputEvent.BMBTMenuPressed) {
+                        closeModalMenu()
+                    }
+                }
+            }
 
             LaunchedEffect(scrollOnLeftPane.value) {
                 if (scrollOnLeftPane.value) {

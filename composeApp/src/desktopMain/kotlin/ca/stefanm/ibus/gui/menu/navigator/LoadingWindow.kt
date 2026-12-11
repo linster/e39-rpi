@@ -36,10 +36,12 @@ import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.debug.windows.*
 import ca.stefanm.ibus.gui.menu.MenuWindow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.Resource
 import javax.inject.Inject
 import javax.inject.Provider
@@ -256,7 +258,10 @@ class LoadingWindow @Inject constructor(
         if (configurationStorage.config[E39Config.LoadingWindowConfig.autoLaunchPlatformOnOpen]) {
             LaunchedEffect(true) {
                 delay(100)
-                startPlatform()
+                withContext(Dispatchers.Default) {
+                    runCatching { startPlatform() }
+                        .onFailure { it.printStackTrace() }
+                }
             }
         }
     }

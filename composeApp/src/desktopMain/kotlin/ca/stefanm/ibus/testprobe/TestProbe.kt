@@ -865,6 +865,7 @@ class TestProbe @Inject constructor(
                 modal.closeSidePaneOverlay(true)
                 modal.closeModalMenu()
                 modal.isKeyboardShowing.value = false
+                modal.isTextKeyboardShowing.value = false
                 notificationHub.clearNotification()
             }
             return state()

@@ -1,7 +1,10 @@
 package ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard
 
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyMapper
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyEvent
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.KeyboardModifierState
+import java.awt.Component
+import java.awt.event.KeyEvent
 import kotlinx.datetime.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -215,5 +218,35 @@ internal class PhysicalKeyboardInputTest {
 
         // Now Enter submits
         assertEquals(PhysicalKeyAction.Submit("9:30 PM"), applyKey(state, "ENTER", Keyboard.KeyboardType.TIME_PICKER))
+    }
+
+    @Test
+    fun allCardputerSymPunctuationCharactersResolveFromAwtEvents() {
+        val dummyComponent = object : Component() {}
+        // All 32 SYM-layer symbols mapped by CardputerZero's XKB cardputer layout.
+        val symChars = "!@#\$%^&*()~`_-+=[]{};:'\"<>\\|,./?"
+        var state = PhysicalKeyboardEditorState("")
+        for (ch in symChars) {
+            val awtEvent = KeyEvent(
+                dummyComponent,
+                KeyEvent.KEY_PRESSED,
+                0L,
+                0,
+                KeyEvent.VK_UNDEFINED,
+                ch,
+            )
+            val normalized = CardputerKeyMapper.fromAwtKeyEvent(awtEvent, pressed = true)
+            requireNotNull(normalized) { "Expected AWT event for SYM char '$ch' to normalize" }
+            val action = reducePhysicalKeyEvent(
+                currentState = state,
+                event = normalized,
+                modifiers = KeyboardModifierState(),
+                keyboardType = Keyboard.KeyboardType.FULL,
+                multiline = false,
+            )
+            assertEquals("Expected Updated for SYM char '$ch'", PhysicalKeyAction.Updated::class, action::class)
+            state = (action as PhysicalKeyAction.Updated).state
+        }
+        assertEquals(symChars, state.text)
     }
 }

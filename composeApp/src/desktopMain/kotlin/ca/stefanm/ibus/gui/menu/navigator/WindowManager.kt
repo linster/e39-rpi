@@ -165,7 +165,10 @@ class WindowManager @Inject constructor(
                 // JWM refuses to maximize a window whose WM_NORMAL_HINTS locks min==max
                 // (resizable = false). Undecorated kiosk windows have no borders to drag anyway.
                 resizable = kiosk,
-                visible = true,
+                // In kiosk mode, hide LoadingWindow once the HMI window is open so JWM cannot
+                // stack or focus LoadingWindow on top of the HMI (and to free its Skia surface
+                // on 512 MB CardputerZero). On dev laptops, keep LoadingWindow visible for MenuBar.
+                visible = !(kiosk && hmiWindowState.value.isHmiWindowOpen && crash == null),
                 undecorated = kiosk
             ) {
                 loadingWindow.get().contents()()
@@ -252,9 +255,17 @@ class WindowManager @Inject constructor(
                                 if (current != frameInsets) {
                                     frameInsets = Insets(current.top, current.left, current.bottom, current.right)
                                 }
+                                if (kiosk) {
+                                    window.toFront()
+                                    window.requestFocus()
+                                }
                             }
                         }
                         window.addComponentListener(listener)
+                        if (kiosk) {
+                            window.toFront()
+                            window.requestFocus()
+                        }
                         onDispose { window.removeComponentListener(listener) }
                     }
                     // Route physical keyboard events aimed at the HMI window (whether focus is on

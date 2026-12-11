@@ -86,7 +86,7 @@ class DefaultHardwareKeyboardRepository internal constructor(
         settingsRepository = settingsRepository,
         inputEventsWriter = inputEventsWriter,
         machineTypeProvider = { configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType] },
-        keyboardShowingProvider = { modalMenuService.get().isKeyboardShowing.value },
+        keyboardShowingProvider = { modalMenuService.get().isTextKeyboardShowing.value },
         logger = logger,
     )
 
