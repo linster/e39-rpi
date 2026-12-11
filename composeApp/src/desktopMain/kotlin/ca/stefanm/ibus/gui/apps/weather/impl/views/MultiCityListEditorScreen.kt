@@ -81,7 +81,7 @@ class MultiCityListEditorScreen @Inject constructor(
         // Get the items from the parameters
         val givenList = multiCityListRepo.getMultiCityList().value
 
-        val mutableList = SnapshotStateList<MultiCityListRepo.City>().apply { addAll(givenList) }
+        val mutableList = remember { SnapshotStateList<MultiCityListRepo.City>().apply { addAll(givenList) } }
 
         ReorderableListScreen(
             "Re-order Weather Cities",
@@ -94,10 +94,7 @@ class MultiCityListEditorScreen @Inject constructor(
             },
             inputItemViewFactory = { item ->
                 // Quick and dirty, could also be a two line where the detail is much smaller.
-                TextMenuItem(
-                    title = "${item.cityDisplayName()} (${item.cityDetail()})",
-                    onClicked = {}
-                ).toDynamicLambda()
+                Text("${item.cityDisplayName()} (${item.cityDetail()})")
             },
             onBackSelected = { changesMade ->
                 if (!changesMade) {
@@ -130,7 +127,7 @@ class MultiCityListEditorScreen @Inject constructor(
 
         inputItems : List<T>,
 
-        inputItemViewFactory : (T) -> @Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit,
+        inputItemViewFactory : @Composable (T) -> Unit,
 
         onNewlyOrderedInputItems : (List<T>) -> Unit,
 
@@ -145,6 +142,7 @@ class MultiCityListEditorScreen @Inject constructor(
 
         val reorderableInputItems : SnapshotStateList<T> = remember { inputItems.toMutableStateList() }
 
+        var itemBeingMoved by remember { mutableStateOf<T?>(null)}
         var isSelectionMode by remember { mutableStateOf(false) }
 
         var wereChangesMade by remember { mutableStateOf(false) }
@@ -176,12 +174,13 @@ class MultiCityListEditorScreen @Inject constructor(
             text = "Cancel Move"
         ) {
             isSelectionMode = false
+            itemBeingMoved = null
         }
 
         val cancelItem = remember { cancelSelectionModeComposable() }
 
-        fun <S> selectThisSpotComposable(
-            item : S,
+        fun selectThisSpotComposable(
+            item : T,
             /* The index into inputItems that this composable will notify what the "new index of the item" is.
              * (Ceil of the one before it).
              */
@@ -189,52 +188,71 @@ class MultiCityListEditorScreen @Inject constructor(
         ) : @Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit = selectionHelperSyntheticItem(
             text = "↳ Place here"
         ) {
+            val fromIndex = reorderableInputItems.indexOf(item)
+            if (fromIndex != -1) {
+                val insertAt = if (index > fromIndex) index - 1 else index
+                if (insertAt != fromIndex) {
+                    reorderableInputItems.removeAt(fromIndex)
+                    reorderableInputItems.add(insertAt, item)
+                    onNewlyOrderedInputItems(reorderableInputItems.toList())
+                    wereChangesMade = true
+                }
+            }
+            itemBeingMoved = null
             isSelectionMode = false
-            wereChangesMade = true
-            //TODO also reorder reorderable list?
+        }
 
-            //onNewlyOrderedInputItems(items.mapNotNull { it.first })
+        fun reorderableItemRow(
+            item : T,
+            onClicked : () -> Unit
+        ): @Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit = { allocatedIndex, currentIndex ->
+            CallWhen(currentIndexIs = allocatedIndex) {
+                onClicked()
+            }
+            ArbitraryContentsMenuItem(
+                chipOrientation = ItemChipOrientation.W,
+                isSelected = allocatedIndex == currentIndex,
+                onClicked = { onClicked() }
+            ) {
+                inputItemViewFactory(item)
+            }
         }
 
         val items : SnapshotStateList<Pair<T?, @Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit>> =
             remember { SnapshotStateList() }
 
 
-        LaunchedEffect(Unit, isSelectionMode) {
-            //TODO maybe move this in the key so there's no race condition on the index?
+        LaunchedEffect(isSelectionMode, reorderableInputItems.toList()) {
             logger.d(TAG, "Update items")
-
-            if (items.isEmpty()) {
-                //Never been set up, add the base case
-                items.addAll( buildList {
-                    add(null to backItem)
-                    newItem?.let { add(null to it) }
-                    //TODO need a way for clicks on the item to enter selection mode.
-                    reorderableInputItems.forEach {
-                        add(it to inputItemViewFactory(it))
+            items.clear()
+            items.addAll(buildList {
+                add(null to backItem)
+                newItem?.let { add(null to it) }
+            })
+            if (!isSelectionMode) {
+                items.addAll(reorderableInputItems.map { city ->
+                    city to reorderableItemRow(city) {
+                        itemBeingMoved = city
+                        isSelectionMode = true
                     }
                 })
             } else {
-                items.clear()
-                items.addAll(buildList {
-                    add(null to backItem)
-                    newItem?.let { add(null to it) }
-                })
-                if (!isSelectionMode) {
-                    items.addAll(reorderableInputItems.map { it to inputItemViewFactory(it) })
-                } else {
-                    items.add(null to cancelItem)
-                    reorderableInputItems.forEachIndexed { index, t ->
-                        items.add(null to selectThisSpotComposable(t, index))
-                        items.add(t to inputItemViewFactory(t))
-                        //TODO move this
-                        items.add(null to selectThisSpotComposable(t, index + 1))
+                items.add(null to cancelItem)
+                val beingMoved = itemBeingMoved
+                if (beingMoved != null) {
+                    reorderableInputItems.forEachIndexed { index, currentItem ->
+                        items.add(null to selectThisSpotComposable(beingMoved, index))
+                        items.add(currentItem to reorderableItemRow(currentItem) {
+                            itemBeingMoved = null
+                            isSelectionMode = false
+                        })
                     }
+                    items.add(null to selectThisSpotComposable(beingMoved, reorderableInputItems.size))
                 }
             }
         }
 
-        key (isSelectionMode, items) {
+        key(isSelectionMode, items.size, reorderableInputItems.toList()) {
             smoothScrollContext.OneColumnSmoothScreenCustomViews(
                 header = header,
                 prependGoBackEntry = false,
