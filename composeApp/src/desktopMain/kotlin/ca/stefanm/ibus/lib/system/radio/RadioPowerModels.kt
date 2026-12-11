@@ -35,14 +35,14 @@ class AirplaneModeMemory {
     /** Returns `(targetWifi, targetBluetooth)` when exiting Airplane Mode (`null` means do not touch). */
     fun targetsForExit(state: RadioPowerState): Pair<Boolean?, Boolean?> {
         val wantWifi = if (state.wifiAvailable) (savedWifi ?: true) else null
-        val wantBt = if (state.bluetoothAvailable) (savedBluetooth ?: true) else null
+        val wantBluetooth = if (state.bluetoothAvailable) (savedBluetooth ?: true) else null
         savedWifi = null
         savedBluetooth = null
         // If both saved states happened to be false, turn available radios on so exiting Airplane Mode is meaningful.
-        if (wantWifi != true && wantBt != true) {
+        if (wantWifi != true && wantBluetooth != true) {
             return (if (state.wifiAvailable) true else null) to (if (state.bluetoothAvailable) true else null)
         }
-        return wantWifi to wantBt
+        return wantWifi to wantBluetooth
     }
 
     fun clear() {

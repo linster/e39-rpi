@@ -58,8 +58,8 @@ class RadioPowerScreen @Inject constructor(
                         isChecked = state.isAirplaneMode,
                         onCheckChanged = { checked ->
                             scope.launch {
-                                radioPowerRepository.setAirplaneMode(checked).onFailure { err ->
-                                    notifyFailure("Airplane Mode", err)
+                                radioPowerRepository.setAirplaneMode(checked).onFailure { error ->
+                                    notifyFailure("Airplane Mode", error)
                                 }
                             }
                         },
@@ -73,8 +73,8 @@ class RadioPowerScreen @Inject constructor(
                         isChecked = state.wifiEnabled,
                         onCheckChanged = { checked ->
                             scope.launch {
-                                radioPowerRepository.setWifiEnabled(checked).onFailure { err ->
-                                    notifyFailure("Wi-Fi Radio", err)
+                                radioPowerRepository.setWifiEnabled(checked).onFailure { error ->
+                                    notifyFailure("Wi-Fi Radio", error)
                                 }
                             }
                         },
@@ -91,8 +91,8 @@ class RadioPowerScreen @Inject constructor(
                         isChecked = state.bluetoothEnabled,
                         onCheckChanged = { checked ->
                             scope.launch {
-                                radioPowerRepository.setBluetoothEnabled(checked).onFailure { err ->
-                                    notifyFailure("Bluetooth Radio", err)
+                                radioPowerRepository.setBluetoothEnabled(checked).onFailure { error ->
+                                    notifyFailure("Bluetooth Radio", error)
                                 }
                             }
                         },
@@ -116,12 +116,12 @@ class RadioPowerScreen @Inject constructor(
         }
     }
 
-    private fun notifyFailure(what: String, err: Throwable) {
+    private fun notifyFailure(what: String, error: Throwable) {
         notificationHub.postNotificationBackground(
             Notification(
                 image = Notification.NotificationImage.ALERT_TRIANGLE,
                 topText = "$what not changed",
-                contentText = err.message ?: err.toString(),
+                contentText = error.message ?: error.toString(),
             )
         )
     }

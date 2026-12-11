@@ -49,7 +49,7 @@ class RadioPowerDebugWindow @Inject constructor(
         val state by radioPowerRepository.state.collectAsState()
         val fake = radioPowerRepository as? FakeRadioPowerRepository
         val scope = rememberCoroutineScope()
-        var permError by remember { mutableStateOf(fake?.isSimulatingPermissionError() == true) }
+        var permissionError by remember { mutableStateOf(fake?.isSimulatingPermissionError() == true) }
 
         Column(
             modifier = Modifier
@@ -92,8 +92,8 @@ class RadioPowerDebugWindow @Inject constructor(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = state.wifiAvailable,
-                        onCheckedChange = { avail ->
-                            fake.simulate(state.copy(wifiAvailable = avail, canControlWifi = avail, wifiEnabled = if (avail) state.wifiEnabled else false))
+                        onCheckedChange = { available ->
+                            fake.simulate(state.copy(wifiAvailable = available, canControlWifi = available, wifiEnabled = if (available) state.wifiEnabled else false))
                         },
                     )
                     Text("Wi-Fi Adapter Present")
@@ -111,8 +111,8 @@ class RadioPowerDebugWindow @Inject constructor(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = state.bluetoothAvailable,
-                        onCheckedChange = { avail ->
-                            fake.simulate(state.copy(bluetoothAvailable = avail, canControlBluetooth = avail, bluetoothEnabled = if (avail) state.bluetoothEnabled else false))
+                        onCheckedChange = { available ->
+                            fake.simulate(state.copy(bluetoothAvailable = available, canControlBluetooth = available, bluetoothEnabled = if (available) state.bluetoothEnabled else false))
                         },
                     )
                     Text("Bluetooth Adapter Present")
@@ -129,9 +129,9 @@ class RadioPowerDebugWindow @Inject constructor(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
-                        checked = permError,
+                        checked = permissionError,
                         onCheckedChange = { checked ->
-                            permError = checked
+                            permissionError = checked
                             fake.setPermissionError(checked)
                         },
                     )
@@ -139,7 +139,7 @@ class RadioPowerDebugWindow @Inject constructor(
                 }
                 Button(onClick = {
                     fake.reset()
-                    permError = false
+                    permissionError = false
                 }) {
                     Text("Reset Simulated Radios")
                 }

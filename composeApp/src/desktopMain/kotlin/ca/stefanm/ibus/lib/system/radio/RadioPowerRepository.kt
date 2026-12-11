@@ -58,33 +58,33 @@ class DbusRadioPowerRepository(
     override val state: StateFlow<RadioPowerState> = _state.asStateFlow()
 
     override suspend fun refresh(): RadioPowerState = withContext(Dispatchers.IO) {
-        val next = runCatching {
+        val nextState = runCatching {
             withSystemBus { dbus ->
-                val (wifiAvail, wifiOn) = readWifiState(dbus)
+                val (wifiAvailable, wifiEnabled) = readWifiState(dbus)
                 val adapters = findBluetoothAdapters(dbus)
-                val btAvail = adapters.isNotEmpty()
-                val btOn = adapters.any { readBluetoothPowered(dbus, it) }
+                val bluetoothAvailable = adapters.isNotEmpty()
+                val bluetoothEnabled = adapters.any { readBluetoothPowered(dbus, it) }
                 RadioPowerState(
-                    wifiAvailable = wifiAvail,
-                    wifiEnabled = wifiOn,
-                    bluetoothAvailable = btAvail,
-                    bluetoothEnabled = btOn,
-                    canControlWifi = wifiAvail,
-                    canControlBluetooth = btAvail,
+                    wifiAvailable = wifiAvailable,
+                    wifiEnabled = wifiEnabled,
+                    bluetoothAvailable = bluetoothAvailable,
+                    bluetoothEnabled = bluetoothEnabled,
+                    canControlWifi = wifiAvailable,
+                    canControlBluetooth = bluetoothAvailable,
                 )
             }
         }.onFailure {
             logger.w(TAG, "Failed refreshing radio power state: ${it.message}")
         }.getOrElse { _state.value }
-        _state.value = next
-        next
+        _state.value = nextState
+        nextState
     }
 
     override suspend fun setWifiEnabled(enabled: Boolean): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             withSystemBus { dbus ->
-                val props = dbus.getRemoteObject(NM_BUS, NM_PATH, Properties::class.java)
-                props.Set(NM_IFACE, "WirelessEnabled", enabled)
+                val properties = dbus.getRemoteObject(NM_BUS, NM_PATH, Properties::class.java)
+                properties.Set(NM_IFACE, "WirelessEnabled", enabled)
             }
             Unit
         }.onFailure {
@@ -100,8 +100,8 @@ class DbusRadioPowerRepository(
                 val adapters = findBluetoothAdapters(dbus)
                 check(adapters.isNotEmpty()) { "No Bluetooth adapter found" }
                 for (adapterPath in adapters) {
-                    val props = dbus.getRemoteObject(BLUEZ_BUS, adapterPath, Properties::class.java)
-                    props.Set(BLUEZ_ADAPTER_IFACE, "Powered", enabled)
+                    val properties = dbus.getRemoteObject(BLUEZ_BUS, adapterPath, Properties::class.java)
+                    properties.Set(BLUEZ_ADAPTER_IFACE, "Powered", enabled)
                 }
             }
             Unit
@@ -113,25 +113,25 @@ class DbusRadioPowerRepository(
     }
 
     override suspend fun setAirplaneMode(enabled: Boolean): Result<Unit> {
-        val current = refresh()
+        val currentState = refresh()
         if (enabled) {
-            memory.snapshotBeforeAirplane(current)
+            memory.snapshotBeforeAirplane(currentState)
             var firstError: Throwable? = null
-            if (current.wifiAvailable && current.wifiEnabled) {
+            if (currentState.wifiAvailable && currentState.wifiEnabled) {
                 setWifiEnabled(false).onFailure { if (firstError == null) firstError = it }
             }
-            if (current.bluetoothAvailable && current.bluetoothEnabled) {
+            if (currentState.bluetoothAvailable && currentState.bluetoothEnabled) {
                 setBluetoothEnabled(false).onFailure { if (firstError == null) firstError = it }
             }
             return if (firstError != null) Result.failure(firstError!!) else Result.success(Unit)
         } else {
-            val (wantWifi, wantBt) = memory.targetsForExit(current)
+            val (wantWifi, wantBluetooth) = memory.targetsForExit(currentState)
             var firstError: Throwable? = null
-            if (wantWifi != null && wantWifi != current.wifiEnabled) {
+            if (wantWifi != null && wantWifi != currentState.wifiEnabled) {
                 setWifiEnabled(wantWifi).onFailure { if (firstError == null) firstError = it }
             }
-            if (wantBt != null && wantBt != current.bluetoothEnabled) {
-                setBluetoothEnabled(wantBt).onFailure { if (firstError == null) firstError = it }
+            if (wantBluetooth != null && wantBluetooth != currentState.bluetoothEnabled) {
+                setBluetoothEnabled(wantBluetooth).onFailure { if (firstError == null) firstError = it }
             }
             return if (firstError != null) Result.failure(firstError!!) else Result.success(Unit)
         }
@@ -144,15 +144,15 @@ class DbusRadioPowerRepository(
     }
 
     private fun readWifiState(dbus: DBusConnection): Pair<Boolean, Boolean> = runCatching {
-        val props = dbus.getRemoteObject(NM_BUS, NM_PATH, Properties::class.java)
-        val hwEnabled = runCatching { props.Get<Boolean>(NM_IFACE, "WirelessHardwareEnabled") }.getOrDefault(true)
-        val enabled = props.Get<Boolean>(NM_IFACE, "WirelessEnabled")
-        hwEnabled to enabled
+        val properties = dbus.getRemoteObject(NM_BUS, NM_PATH, Properties::class.java)
+        val hardwareEnabled = runCatching { properties.Get<Boolean>(NM_IFACE, "WirelessHardwareEnabled") }.getOrDefault(true)
+        val enabled = properties.Get<Boolean>(NM_IFACE, "WirelessEnabled")
+        hardwareEnabled to enabled
     }.getOrDefault(false to false)
 
     private fun findBluetoothAdapters(dbus: DBusConnection): List<String> = runCatching {
-        val om = dbus.getRemoteObject(BLUEZ_BUS, "/", ObjectManager::class.java)
-        om.GetManagedObjects()
+        val objectManager = dbus.getRemoteObject(BLUEZ_BUS, "/", ObjectManager::class.java)
+        objectManager.GetManagedObjects()
             .filter { (_, interfaces) -> interfaces.containsKey(BLUEZ_ADAPTER_IFACE) }
             .keys
             .map { it.path }
@@ -160,8 +160,8 @@ class DbusRadioPowerRepository(
     }.getOrDefault(emptyList())
 
     private fun readBluetoothPowered(dbus: DBusConnection, adapterPath: String): Boolean = runCatching {
-        val props = dbus.getRemoteObject(BLUEZ_BUS, adapterPath, Properties::class.java)
-        props.Get<Boolean>(BLUEZ_ADAPTER_IFACE, "Powered")
+        val properties = dbus.getRemoteObject(BLUEZ_BUS, adapterPath, Properties::class.java)
+        properties.Get<Boolean>(BLUEZ_ADAPTER_IFACE, "Powered")
     }.getOrDefault(false)
 }
 
@@ -212,54 +212,54 @@ class FakeRadioPowerRepository @Inject constructor(
     override suspend fun refresh(): RadioPowerState = _state.value
 
     override suspend fun setWifiEnabled(enabled: Boolean): Result<Unit> {
-        val cur = _state.value
-        if (!cur.wifiAvailable) {
+        val currentState = _state.value
+        if (!currentState.wifiAvailable) {
             return Result.failure(IllegalStateException("Wi-Fi radio unavailable"))
         }
-        if (simulatePermissionError || !cur.canControlWifi) {
+        if (simulatePermissionError || !currentState.canControlWifi) {
             return Result.failure(SecurityException("AccessDenied: cannot change WirelessEnabled"))
         }
         logger.d(TAG, "Simulated Wi-Fi -> $enabled")
-        _state.value = cur.copy(wifiEnabled = enabled)
+        _state.value = currentState.copy(wifiEnabled = enabled)
         return Result.success(Unit)
     }
 
     override suspend fun setBluetoothEnabled(enabled: Boolean): Result<Unit> {
-        val cur = _state.value
-        if (!cur.bluetoothAvailable) {
+        val currentState = _state.value
+        if (!currentState.bluetoothAvailable) {
             return Result.failure(IllegalStateException("Bluetooth radio unavailable"))
         }
-        if (simulatePermissionError || !cur.canControlBluetooth) {
+        if (simulatePermissionError || !currentState.canControlBluetooth) {
             return Result.failure(SecurityException("AccessDenied: cannot change Adapter1.Powered"))
         }
         logger.d(TAG, "Simulated Bluetooth -> $enabled")
-        _state.value = cur.copy(bluetoothEnabled = enabled)
+        _state.value = currentState.copy(bluetoothEnabled = enabled)
         return Result.success(Unit)
     }
 
     override suspend fun setAirplaneMode(enabled: Boolean): Result<Unit> {
-        val cur = _state.value
-        if (!cur.hasAnyRadio) {
+        val currentState = _state.value
+        if (!currentState.hasAnyRadio) {
             return Result.failure(IllegalStateException("No radios available"))
         }
         if (enabled) {
-            memory.snapshotBeforeAirplane(cur)
+            memory.snapshotBeforeAirplane(currentState)
             var firstError: Throwable? = null
-            if (cur.wifiAvailable && cur.wifiEnabled) {
+            if (currentState.wifiAvailable && currentState.wifiEnabled) {
                 setWifiEnabled(false).onFailure { if (firstError == null) firstError = it }
             }
-            if (cur.bluetoothAvailable && cur.bluetoothEnabled) {
+            if (currentState.bluetoothAvailable && currentState.bluetoothEnabled) {
                 setBluetoothEnabled(false).onFailure { if (firstError == null) firstError = it }
             }
             return if (firstError != null) Result.failure(firstError!!) else Result.success(Unit)
         } else {
-            val (wantWifi, wantBt) = memory.targetsForExit(cur)
+            val (wantWifi, wantBluetooth) = memory.targetsForExit(currentState)
             var firstError: Throwable? = null
             if (wantWifi != null && wantWifi != _state.value.wifiEnabled) {
                 setWifiEnabled(wantWifi).onFailure { if (firstError == null) firstError = it }
             }
-            if (wantBt != null && wantBt != _state.value.bluetoothEnabled) {
-                setBluetoothEnabled(wantBt).onFailure { if (firstError == null) firstError = it }
+            if (wantBluetooth != null && wantBluetooth != _state.value.bluetoothEnabled) {
+                setBluetoothEnabled(wantBluetooth).onFailure { if (firstError == null) firstError = it }
             }
             return if (firstError != null) Result.failure(firstError!!) else Result.success(Unit)
         }

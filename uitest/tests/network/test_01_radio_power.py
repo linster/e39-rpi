@@ -12,7 +12,7 @@ RADIO_WINDOW = "Radio Power"
 
 
 def air_chip(hmi):
-    return next((c for c in hmi.state().bottom_bar_chips if c.id == "radio_airplane"), None)
+    return next((chip for chip in hmi.state().bottom_bar_chips if chip.id == "radio_airplane"), None)
 
 
 def test_cardputer_radio_power_screen_and_airplane_chip(hmi):
@@ -25,13 +25,13 @@ def test_cardputer_radio_power_screen_and_airplane_chip(hmi):
         # 1. NetworkSetupMenu shows 'Radio Power / Airplane' on CardputerZero (320x170).
         hmi.go("NetworkSetupMenu")
         hmi.wait_idle(from_now=True)
-        setup_texts = [t.text for t in hmi.texts()]
+        setup_texts = [node.text for node in hmi.texts()]
         assert "Radio Power / Airplane" in setup_texts, setup_texts
         hmi.shot("network-setup-cardputer-320x170")
 
         # 2. Navigate to RadioPowerScreen -> radios on, AIR chip hidden.
         hmi.select(r"^Radio Power / Airplane$")
-        hmi.wait_for(lambda s: s.screen == "RadioPowerScreen", "RadioPowerScreen open")
+        hmi.wait_for(lambda state: state.screen == "RadioPowerScreen", "RadioPowerScreen open")
         hmi.wait_idle(from_now=True)
         assert air_chip(hmi) is None
         assert hmi.state().radio_power.wifi_enabled and hmi.state().radio_power.bt_enabled
@@ -39,13 +39,13 @@ def test_cardputer_radio_power_screen_and_airplane_chip(hmi):
 
         # 3. Turn Bluetooth OFF (leaving Wi-Fi ON).
         hmi.select(r"Bluetooth Radio")
-        hmi.wait_for(lambda s: not s.radio_power.bt_enabled and s.radio_power.wifi_enabled, "BT off, Wi-Fi on")
+        hmi.wait_for(lambda state: not state.radio_power.bt_enabled and state.radio_power.wifi_enabled, "BT off, Wi-Fi on")
         assert not hmi.state().radio_power.airplane_mode
         assert air_chip(hmi) is None
 
         # 4. Enable Airplane Mode -> both radios OFF and 'AIR' chip appears in BottomBar!
         hmi.select(r"Airplane Mode")
-        hmi.wait_for(lambda s: s.radio_power.airplane_mode and air_chip(hmi) is not None, "Airplane Mode ON + AIR chip")
+        hmi.wait_for(lambda state: state.radio_power.airplane_mode and air_chip(hmi) is not None, "Airplane Mode ON + AIR chip")
         hmi.wait_idle(from_now=True)
         chip = air_chip(hmi)
         assert chip is not None and chip.label == "AIR" and chip.tone == "ACCENT" and chip.icon == "AIRPLANE"
@@ -54,7 +54,7 @@ def test_cardputer_radio_power_screen_and_airplane_chip(hmi):
         # 5. Disable Airplane Mode -> restores Wi-Fi ON while keeping Bluetooth OFF!
         hmi.select(r"Airplane Mode")
         hmi.wait_for(
-            lambda s: not s.radio_power.airplane_mode and s.radio_power.wifi_enabled and not s.radio_power.bt_enabled,
+            lambda state: not state.radio_power.airplane_mode and state.radio_power.wifi_enabled and not state.radio_power.bt_enabled,
             "Airplane Mode OFF restored Wi-Fi only",
         )
         assert air_chip(hmi) is None
@@ -63,7 +63,7 @@ def test_cardputer_radio_power_screen_and_airplane_chip(hmi):
         hmi.open_debug_window(RADIO_WINDOW)
         hmi.wait_idle(from_now=True)
         hmi.click(RADIO_WINDOW, "Airplane On")
-        hmi.wait_for(lambda s: s.radio_power.airplane_mode, "RadioPowerDebugWindow Airplane On")
+        hmi.wait_for(lambda state: state.radio_power.airplane_mode, "RadioPowerDebugWindow Airplane On")
         hmi.shot("radio-power-debug-window", window=RADIO_WINDOW)
         hmi.close_debug_window(RADIO_WINDOW)
     finally:
@@ -76,7 +76,7 @@ def test_e39_hides_radio_power_entry_on_network_setup(hmi):
 
     hmi.go("NetworkSetupMenu")
     hmi.wait_idle(from_now=True)
-    texts = [t.text for t in hmi.texts()]
+    texts = [node.text for node in hmi.texts()]
     assert "Radio Power / Airplane" not in texts, texts
     assert air_chip(hmi) is None
     hmi.shot("network-setup-e39-400x234")
