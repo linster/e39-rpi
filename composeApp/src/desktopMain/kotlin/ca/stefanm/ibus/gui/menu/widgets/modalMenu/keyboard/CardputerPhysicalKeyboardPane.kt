@@ -303,25 +303,35 @@ internal fun CardputerPhysicalKeyboardPane(
             // 3. Smart TIME_PICKER preview & quarter-hour / AM / PM / Clear quick-insert presets
             if (type == Keyboard.KeyboardType.TIME_PICKER) {
                 val parsedTime = parseFlexibleTime(editorState.text)
-                val previewText = when {
-                    editorState.text.isBlank() -> "Type 12h or 24h time (e.g. 9:30 PM or 14:30)"
-                    parsedTime != null -> "→ ${formatTimePreview(parsedTime)}"
-                    else -> "Invalid time — try 9:30 PM or 14:30"
+                when {
+                    editorState.text.isBlank() -> {
+                        Text(
+                            text = "Type 12h or 24h time (e.g. 9:30 PM or 14:30)",
+                            color = theme.colors.TEXT_WHITE.copy(alpha = 0.72f),
+                            fontSize = hintFontSize,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    parsedTime != null -> {
+                        Text(
+                            text = "→ ${formatTimePreview(parsedTime)}",
+                            color = theme.colors.selectedColor,
+                            fontSize = hintFontSize,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    else -> {
+                        CompactBadge(
+                            label = "Invalid time — try 9:30 PM or 14:30",
+                            background = theme.statusChipColors.warningBg,
+                            foreground = theme.statusChipColors.warningFg,
+                            fontSize = hintFontSize,
+                        )
+                    }
                 }
-                val previewColor = when {
-                    editorState.text.isBlank() -> theme.colors.TEXT_WHITE.copy(alpha = 0.65f)
-                    parsedTime != null -> theme.colors.selectedColor
-                    else -> theme.colors.TEXT_RED
-                }
-
-                Text(
-                    text = previewText,
-                    color = previewColor,
-                    fontSize = hintFontSize,
-                    fontWeight = if (parsedTime != null) FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
 
                 val presetsFocused = editorState.focus == PhysicalInputFocus.TIME_PRESETS
                 Row(
