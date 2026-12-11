@@ -25,16 +25,16 @@ def test_cardputer_date_time_shows_hardware_rtc_and_manual_set(hmi):
         )
         hmi.go("DateTimeScreen")
         hmi.wait_idle(from_now=True)
-        texts = [t.text for t in hmi.texts()]
-        assert any("Hardware clock: RX8130 (synced)" in t for t in texts), texts
-        assert any("Internet time: synchronized" in t for t in texts), texts
+        texts = [node.text for node in hmi.texts()]
+        assert any("Hardware clock: RX8130 (synced)" in text for text in texts), texts
+        assert any("Internet time: synchronized" in text for text in texts), texts
         hmi.shot("date-time-rtc-synced-320x170")
 
         # 2. Set by hand -> turns NTP off and records manual time.
         hmi.select(r"Set by hand")
         hmi.wait_idle(from_now=True)
         hmi.select(r"^Set the clock:")
-        hmi.wait_for(lambda s: not s.clock.ntp_enabled and bool(s.clock.last_manual_time), "manual time set")
+        hmi.wait_for(lambda state: not state.clock.ntp_enabled and bool(state.clock.last_manual_time), "manual time set")
         hmi.clear_notification()
         hmi.wait_idle(from_now=True)
 
@@ -42,7 +42,7 @@ def test_cardputer_date_time_shows_hardware_rtc_and_manual_set(hmi):
         hmi.open_debug_window(CLOCK_WINDOW)
         hmi.wait_idle(from_now=True)
         hmi.click(CLOCK_WINDOW, "PL031 Synced")
-        hmi.wait_for(lambda s: s.clock.rtc_name == "rtc-pl031" and s.clock.rtc_synced, "PL031 preset applied")
+        hmi.wait_for(lambda state: state.clock.rtc_name == "rtc-pl031" and state.clock.rtc_synced, "PL031 preset applied")
         hmi.shot("clock-debug-window", window=CLOCK_WINDOW)
         hmi.close_debug_window(CLOCK_WINDOW)
     finally:
@@ -61,9 +61,9 @@ def test_e39_date_time_without_hardware_rtc(hmi):
     try:
         hmi.go("DateTimeScreen")
         hmi.wait_idle(from_now=True)
-        texts = [t.text for t in hmi.texts()]
-        assert not any("Hardware clock:" in t for t in texts), texts
-        assert any("Internet time: synchronized" in t for t in texts), texts
+        texts = [node.text for node in hmi.texts()]
+        assert not any("Hardware clock:" in text for text in texts), texts
+        assert any("Internet time: synchronized" in text for text in texts), texts
         hmi.shot("date-time-no-rtc-e39-400x234")
     finally:
         hmi.reset_fake_clock()

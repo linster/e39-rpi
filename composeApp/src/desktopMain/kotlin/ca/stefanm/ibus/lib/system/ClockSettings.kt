@@ -65,12 +65,12 @@ data class ClockStatus(
         }
 
         internal fun parseRtcTimeUSec(raw: String?): Instant? {
-            val s = raw?.trim()?.takeIf { it.isNotEmpty() && !it.equals("n/a", ignoreCase = true) } ?: return null
-            s.toLongOrNull()?.let { usec ->
-                return if (usec > 0L) Instant.ofEpochSecond(usec / 1_000_000L) else null
+            val trimmed = raw?.trim()?.takeIf { it.isNotEmpty() && !it.equals("n/a", ignoreCase = true) } ?: return null
+            trimmed.toLongOrNull()?.let { microseconds ->
+                return if (microseconds > 0L) Instant.ofEpochSecond(microseconds / 1_000_000L) else null
             }
             return runCatching {
-                LocalDateTime.parse(s, SYSTEMD_RTC_FORMAT).toInstant(ZoneOffset.UTC)
+                LocalDateTime.parse(trimmed, SYSTEMD_RTC_FORMAT).toInstant(ZoneOffset.UTC)
             }.getOrNull()
         }
     }
@@ -108,9 +108,9 @@ class RtcSysfsReader(
         return RtcInfo(name = name, timeUtc = instant)
     }
 
-    private fun readText(dir: File, attr: String): String? = runCatching {
-        val f = File(dir, attr)
-        if (f.isFile && f.canRead()) f.readText().trim() else null
+    private fun readText(directory: File, attribute: String): String? = runCatching {
+        val file = File(directory, attribute)
+        if (file.isFile && file.canRead()) file.readText().trim() else null
     }.getOrNull()
 }
 
@@ -263,26 +263,26 @@ class FakeClockSettingsRepository @Inject constructor(
 
     override suspend fun setInternetTime(on: Boolean): Result<Unit> {
         if (!_canChange) return Result.failure(IllegalStateException("Clock can't be changed on this system"))
-        val cur = _status.value ?: defaultStatus()
+        val currentStatus = _status.value ?: defaultStatus()
         logger.d(TAG, "Simulated internetTime -> $on")
-        _status.value = cur.copy(
+        _status.value = currentStatus.copy(
             internetTime = on,
             synchronized = on,
-            rtcTimeUtc = if (cur.rtcPresent && on) Instant.now() else cur.rtcTimeUtc,
+            rtcTimeUtc = if (currentStatus.rtcPresent && on) Instant.now() else currentStatus.rtcTimeUtc,
         )
         return Result.success(Unit)
     }
 
     override suspend fun setTime(time: LocalDateTime): Result<Unit> {
         if (!_canChange) return Result.failure(IllegalStateException("Clock can't be changed on this system"))
-        val cur = _status.value ?: defaultStatus()
+        val currentStatus = _status.value ?: defaultStatus()
         val instant = time.atZone(ZoneId.systemDefault()).toInstant()
         logger.d(TAG, "Simulated manual setTime -> ${ClockSettings.setTimeRequest(time)}")
         _lastManualTime.value = time
-        _status.value = cur.copy(
+        _status.value = currentStatus.copy(
             internetTime = false,
             synchronized = false,
-            rtcTimeUtc = if (cur.rtcPresent) instant else null,
+            rtcTimeUtc = if (currentStatus.rtcPresent) instant else null,
         )
         return Result.success(Unit)
     }

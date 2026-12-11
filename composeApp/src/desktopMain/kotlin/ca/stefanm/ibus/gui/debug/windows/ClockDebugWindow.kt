@@ -141,16 +141,16 @@ class ClockDebugWindow @Inject constructor(
                 }
 
                 Divider()
-                val cur = status ?: FakeClockSettingsRepository.defaultStatus()
+                val currentStatus = status ?: FakeClockSettingsRepository.defaultStatus()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
-                        checked = cur.rtcPresent,
+                        checked = currentStatus.rtcPresent,
                         onCheckedChange = { present ->
                             fake.simulate(
-                                cur.copy(
+                                currentStatus.copy(
                                     rtcPresent = present,
-                                    rtcName = if (present) (cur.rtcName ?: "rtc-rx8130") else null,
-                                    rtcTimeUtc = if (present) (cur.rtcTimeUtc ?: Instant.now()) else null,
+                                    rtcName = if (present) (currentStatus.rtcName ?: "rtc-rx8130") else null,
+                                    rtcTimeUtc = if (present) (currentStatus.rtcTimeUtc ?: Instant.now()) else null,
                                 )
                             )
                         },
@@ -159,19 +159,19 @@ class ClockDebugWindow @Inject constructor(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
-                        checked = cur.internetTime,
-                        onCheckedChange = { on ->
-                            fake.simulate(cur.copy(internetTime = on, synchronized = if (!on) false else cur.synchronized))
+                        checked = currentStatus.internetTime,
+                        onCheckedChange = { enabled ->
+                            fake.simulate(currentStatus.copy(internetTime = enabled, synchronized = if (!enabled) false else currentStatus.synchronized))
                         },
                     )
                     Text("NTP Enabled")
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
-                        checked = cur.synchronized,
-                        enabled = cur.internetTime,
+                        checked = currentStatus.synchronized,
+                        enabled = currentStatus.internetTime,
                         onCheckedChange = { synced ->
-                            fake.simulate(cur.copy(synchronized = synced))
+                            fake.simulate(currentStatus.copy(synchronized = synced))
                         },
                     )
                     Text("NTP Synchronized")
