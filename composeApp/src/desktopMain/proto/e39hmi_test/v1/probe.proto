@@ -116,6 +116,12 @@ service HmiTestProbe {
   // Battery Monitor & Diagnostics (#128, #151): simulate battery telemetry or missing battery.
   rpc SetFakeBattery(SetFakeBatteryRequest) returns (HmiState);
   rpc ResetFakeBattery(ResetFakeBatteryRequest) returns (HmiState);
+
+  // CardputerZero physical keyboard (#147): inject normalized hardware keys,
+  // set modifier layer state (FN/SYM/CAPS/SHIFT), and reset bindings/modifiers.
+  rpc SendHardwareKey(SendHardwareKeyRequest) returns (SendHardwareKeyResponse);
+  rpc SetFakeKeyboardModifiers(SetFakeKeyboardModifiersRequest) returns (HmiState);
+  rpc ResetCardputerKeyboard(ResetCardputerKeyboardRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -206,6 +212,16 @@ message HmiState {
   // BatteryRepository telemetry (#128, #151).
   bool fake_battery = 40;
   BatteryProbeState battery = 41;
+  // Physical keyboard modifier/layer state (#147).
+  // (Field numbers 42-43 reserved for Audio #146.)
+  KeyboardModifierProbeState keyboard_modifiers = 44;
+}
+
+message KeyboardModifierProbeState {
+  bool fn_active = 1;
+  bool sym_active = 2;
+  bool caps_lock = 3;
+  bool shift_active = 4;
 }
 
 message BatteryProbeState {
@@ -562,3 +578,29 @@ message SetFakeBatteryRequest {
 }
 
 message ResetFakeBatteryRequest {}
+
+message SendHardwareKeyRequest {
+  // Normalized key token, e.g. "1", "2", "3", "9", "0", "ESCAPE", "ENTER", "LEFT", "FN", "SYM", "CAPS_LOCK".
+  string key = 1;
+  // True for key press, false for key release (default false in proto3, so use `released` below).
+  bool released = 2;
+  bool wait_for_idle = 3;
+  int32 quiet_ms = 4;
+  int32 timeout_ms = 5;
+}
+
+message SendHardwareKeyResponse {
+  bool consumed = 1;
+  // Simple name / toString of the mapped InputEvent if any (empty when not mapped).
+  string mapped_input_event = 2;
+  HmiState state = 3;
+}
+
+message SetFakeKeyboardModifiersRequest {
+  bool fn_active = 1;
+  bool sym_active = 2;
+  bool caps_lock = 3;
+  bool shift_active = 4;
+}
+
+message ResetCardputerKeyboardRequest {}

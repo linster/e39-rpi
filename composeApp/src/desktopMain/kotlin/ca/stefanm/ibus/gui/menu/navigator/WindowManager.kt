@@ -11,8 +11,13 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
 import java.awt.Insets
+import java.awt.KeyEventDispatcher
+import java.awt.KeyboardFocusManager
+import java.awt.Window as AwtWindow
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
+import java.awt.event.KeyEvent
+import javax.swing.SwingUtilities
 import ca.stefanm.ibus.car.desktop.input.griffinPowermate.NavigatorMapScreenListener
 import ca.stefanm.ibus.car.platform.ConfigurablePlatform
 import ca.stefanm.ibus.configuration.ConfigurationStorage
@@ -22,6 +27,7 @@ import ca.stefanm.ibus.gui.crash.ErrorScreenWindow.ErrorScreen
 import ca.stefanm.ibus.gui.crash.HmiCrashHandler
 import ca.stefanm.ibus.gui.menu.MenuWindow
 import ca.stefanm.ibus.gui.menu.display.DisplayMetricsRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import javax.inject.Inject
@@ -37,6 +43,7 @@ class WindowManager @Inject constructor(
     private val navigatorMapScreenListener: NavigatorMapScreenListener,
     private val crashHandler: HmiCrashHandler,
     private val displayMetricsRepository: DisplayMetricsRepository,
+    private val hardwareKeyboardRepository: HardwareKeyboardRepository,
 ) {
 
     companion object {
@@ -208,6 +215,24 @@ class WindowManager @Inject constructor(
                         }
                         window.addComponentListener(listener)
                         onDispose { window.removeComponentListener(listener) }
+                    }
+                    // Route physical keyboard events aimed at the HMI window (whether focus is on
+                    // SkiaLayer during normal navigation or on the ComposeWindow frame while
+                    // OskKeyListener is active) without intercepting debug or loading windows (#147).
+                    DisposableEffect(window) {
+                        val focusManager = KeyboardFocusManager.getCurrentKeyboardFocusManager()
+                        val dispatcher = KeyEventDispatcher { keyEvent ->
+                            val targetWindow = (keyEvent.component as? AwtWindow)
+                                ?: SwingUtilities.getWindowAncestor(keyEvent.component)
+                            if (targetWindow !== window) return@KeyEventDispatcher false
+                            when (keyEvent.id) {
+                                KeyEvent.KEY_PRESSED -> hardwareKeyboardRepository.handleAwtKeyEvent(keyEvent, pressed = true)
+                                KeyEvent.KEY_RELEASED -> hardwareKeyboardRepository.handleAwtKeyEvent(keyEvent, pressed = false)
+                                else -> false
+                            }
+                        }
+                        focusManager.addKeyEventDispatcher(dispatcher)
+                        onDispose { focusManager.removeKeyEventDispatcher(dispatcher) }
                     }
                     LaunchedEffect(displayMetrics.windowSize, frameInsets, kiosk) {
                         if (!kiosk) {

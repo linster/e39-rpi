@@ -245,6 +245,7 @@ def hmi(request, hmi_session, out_dir):
     h.set_debug_bottom_bar_center("DATE_TIME")
     if state.fake_external_display:
         h.reset_fake_external_display()
+    h.reset_cardputer_keyboard()
     h.go_root()
     h.reset_mail_app()
     h.reset_contacts_app()

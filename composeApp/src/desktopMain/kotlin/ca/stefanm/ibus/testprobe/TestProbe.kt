@@ -4,18 +4,24 @@ import androidx.compose.runtime.snapshots.Snapshot
 import ca.stefanm.e39hmi.test.v1.ClearDebugStatusChipsRequest
 import ca.stefanm.e39hmi.test.v1.ClearNotificationRequest
 import ca.stefanm.e39hmi.test.v1.OpenImageViewerRequest
+import ca.stefanm.e39hmi.test.v1.ResetCardputerKeyboardRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakePowerRequest
+import ca.stefanm.e39hmi.test.v1.SendHardwareKeyRequest
+import ca.stefanm.e39hmi.test.v1.SendHardwareKeyResponse
 import ca.stefanm.e39hmi.test.v1.SetDebugBottomBarCenterRequest
 import ca.stefanm.e39hmi.test.v1.SetDebugStatusChipRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeBatteryRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeKeyboardModifiersRequest
 import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
 import ca.stefanm.e39hmi.test.v1.batteryProbeState
 import ca.stefanm.e39hmi.test.v1.bottomBarChipState
 import ca.stefanm.e39hmi.test.v1.externalDisplayProbeState
+import ca.stefanm.e39hmi.test.v1.keyboardModifierProbeState
 import ca.stefanm.e39hmi.test.v1.powerProbeState
+import ca.stefanm.e39hmi.test.v1.sendHardwareKeyResponse
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryChargeState
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryStatus
@@ -34,6 +40,10 @@ import ca.stefanm.ibus.lib.hardwareDrivers.display.DisplayOutputPolicy
 import ca.stefanm.ibus.lib.hardwareDrivers.display.DisplayOutputTarget
 import ca.stefanm.ibus.lib.hardwareDrivers.display.ExternalDisplayRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.display.FakeExternalDisplayRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyboardSettingsRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyEvent
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.KeyboardModifierState
 import kotlinx.coroutines.flow.flowOf
 import java.io.File
 import ca.stefanm.e39hmi.test.v1.ReopenHmiWindowRequest
@@ -222,6 +232,8 @@ class TestProbe @Inject constructor(
     private val externalDisplayRepository: ExternalDisplayRepository,
     private val systemPowerController: SystemPowerController,
     private val batteryRepository: BatteryRepository,
+    private val hardwareKeyboardRepository: HardwareKeyboardRepository,
+    private val cardputerKeyboardSettingsRepository: CardputerKeyboardSettingsRepository,
     private val logger: Logger,
 ) {
     companion object {
@@ -391,6 +403,14 @@ class TestProbe @Inject constructor(
                     health = bat.health ?: ""
                     technology = bat.technology ?: ""
                     deviceName = bat.deviceName ?: ""
+                }
+            }
+            hardwareKeyboardRepository.modifierState.value.let { mods ->
+                keyboardModifiers = keyboardModifierProbeState {
+                    fnActive = mods.fnActive
+                    symActive = mods.symActive
+                    capsLock = mods.capsLock
+                    shiftActive = mods.shiftActive
                 }
             }
             fakeMail = mailRepository.get() is FakeMailRepository
@@ -1129,6 +1149,45 @@ class TestProbe @Inject constructor(
                 ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
                     "battery is not simulated (windowManagerConfig.useFakeBattery is off)"))
             fake.reset()
+            return state()
+        }
+
+        override suspend fun sendHardwareKey(request: SendHardwareKeyRequest): SendHardwareKeyResponse {
+            if (request.key.isBlank()) {
+                throw StatusException(Status.INVALID_ARGUMENT.withDescription("key is required"))
+            }
+            if (request.waitForIdle) waitForIdle(request.quietMs, request.timeoutMs)
+            val sentAt = System.currentTimeMillis()
+            val result = hardwareKeyboardRepository.dispatchKeyEventSuspend(
+                HardwareKeyEvent(
+                    keyToken = request.key,
+                    pressed = !request.released,
+                )
+            )
+            if (request.waitForIdle) waitForIdle(request.quietMs, request.timeoutMs, since = sentAt)
+            val after = state()
+            return sendHardwareKeyResponse {
+                consumed = result.consumed
+                mappedInputEvent = result.mappedInputEvent?.toString() ?: ""
+                state = after
+            }
+        }
+
+        override suspend fun setFakeKeyboardModifiers(request: SetFakeKeyboardModifiersRequest): HmiState {
+            hardwareKeyboardRepository.setModifiers(
+                KeyboardModifierState(
+                    fnActive = request.fnActive,
+                    symActive = request.symActive,
+                    capsLock = request.capsLock,
+                    shiftActive = request.shiftActive,
+                )
+            )
+            return state()
+        }
+
+        override suspend fun resetCardputerKeyboard(request: ResetCardputerKeyboardRequest): HmiState {
+            hardwareKeyboardRepository.clearModifiers()
+            cardputerKeyboardSettingsRepository.resetToDefaults()
             return state()
         }
     }

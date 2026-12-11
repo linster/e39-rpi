@@ -119,63 +119,62 @@ internal fun StateManagedKeyboard(
         fun removeSelf() {
             window.removeKeyListener(this)
         }
-        override fun keyTyped(e: KeyEvent?) {
-            if (e != null) {
-//                        if (e.isShiftDown) {
-//                            isModifierCapitalized.value = !isModifierCapitalized.value
-//                        }
-                when (e.keyChar) {
-                    CHAR_UNDEFINED -> {}
-                    '\b' -> {
+        override fun keyTyped(event: KeyEvent?) {
+            if (event == null || event.isConsumed) return
+            when (event.keyChar) {
+                CHAR_UNDEFINED, '\n', '\r', '\u001B', '\u007F' -> {}
+                '\b' -> {
+                    QwertyKeyDefinition(BackSpaceLabel, BackSpaceLabel, keySize = QwertyKeyDefinition.KeySize.FLEX, specialTag = SpecialTags.BackSpace).onSelected()
+                }
+                else -> {
+                    if (!event.keyChar.isISOControl()) {
+                        event.keyChar.toString().appendToState()
+                    }
+                }
+            }
+        }
+
+        override fun keyPressed(event: KeyEvent?) {
+            if (event == null || event.isConsumed) return
+            when (event.keyCode) {
+                VK_BACK_SPACE -> {
+                    // Handled in keyTyped for standard AWT events; keep fallback only if keyChar is undefined.
+                    if (event.keyChar == CHAR_UNDEFINED) {
                         QwertyKeyDefinition(BackSpaceLabel, BackSpaceLabel, keySize = QwertyKeyDefinition.KeySize.FLEX, specialTag = SpecialTags.BackSpace).onSelected()
                     }
-                    else -> {
-                        e.keyChar.toString().appendToState()
+                }
+                VK_DELETE -> {
+                    if (cursorPosition.value < enteredText.value.length) {
+                        enteredText.value = enteredText.value.removeRange(cursorPosition.value, cursorPosition.value + 1)
                     }
+                }
+                VK_END -> { cursorPosition.value = enteredText.value.length }
+                VK_HOME -> { cursorPosition.value = 0 }
+                VK_RIGHT -> {
+                    QwertyKeyDefinition(RightArrowLabel, RightArrowLabel, specialTag = SpecialTags.RightArrow).onSelected()
+                }
+                VK_LEFT -> {
+                    QwertyKeyDefinition(LeftArrowLabel, LeftArrowLabel, specialTag = SpecialTags.LeftArrow).onSelected()
+                }
+                VK_ENTER -> {
+                    onTextEntered(enteredText.value)
+                }
+                VK_ESCAPE -> {
+                    closeWithoutEntry()
                 }
             }
         }
-
-        override fun keyPressed(e: KeyEvent?) {
-            if (e != null) {
-                if (e.isActionKey) {
-                    when (e.keyCode) {
-                        VK_BACK_SPACE -> {
-                            //Backspace is not an action key for some reason
-                            QwertyKeyDefinition(BackSpaceLabel, BackSpaceLabel, keySize = QwertyKeyDefinition.KeySize.FLEX, specialTag = SpecialTags.BackSpace).onSelected()
-                        }
-                        VK_END -> { cursorPosition.value = enteredText.value.length }
-                        VK_HOME -> { cursorPosition.value = 0}
-                        VK_RIGHT -> {
-                            QwertyKeyDefinition(RightArrowLabel, RightArrowLabel, specialTag = SpecialTags.RightArrow).onSelected()
-                        }
-                        VK_LEFT -> {
-                            QwertyKeyDefinition(LeftArrowLabel, LeftArrowLabel, specialTag = SpecialTags.LeftArrow).onSelected()
-                        }
-                        VK_ENTER -> {
-                            onTextEntered(enteredText.value)
-                        }
-                    }
-                }
-            }
-        }
-        override fun keyReleased(e: KeyEvent?) {}
+        override fun keyReleased(event: KeyEvent?) {}
     }
 
-    val oskKeyListener = remember { mutableStateOf<OskKeyListener?>(null) }
-
-    KeyboardWindowProvider.Window.current?.let { window ->
-        window.requestFocus()
-        oskKeyListener.value?.removeSelf()
-        if (oskKeyListener.value == null) {
-            oskKeyListener.value = OskKeyListener(window)
-            window.addKeyListener(OskKeyListener(window))
+    val hostWindow = KeyboardWindowProvider.Window.current
+    DisposableEffect(hostWindow) {
+        val listener = hostWindow?.let { window ->
+            window.requestFocus()
+            OskKeyListener(window).also { window.addKeyListener(it) }
         }
-    }
-
-    DisposableEffect(KeyboardWindowProvider.Window.current) {
-        this.onDispose {
-            oskKeyListener.value?.removeSelf()
+        onDispose {
+            listener?.removeSelf()
         }
     }
 
