@@ -26,6 +26,8 @@ interface CarPlatformConfiguration {
         val hasHardwareBacklight : Boolean = false,
         /** Wi-Fi / Bluetooth radio power & Airplane Mode screen on NetworkSetupMenu (#149). */
         val hasRadioPowerControls : Boolean = false,
+        /** USB-C Host / Device (Gadget) mode switching (CardputerZero OTG; #144). */
+        val hasUsbModeSwitch : Boolean = false,
     ) {
         /** The BMW E39 head unit. */
         E39(
@@ -37,6 +39,7 @@ interface CarPlatformConfiguration {
             hasPhysicalKeyboard = false,
             hasHardwareBacklight = false,
             hasRadioPowerControls = false,
+            hasUsbModeSwitch = false,
         ),
         /** A Volvo P2: Waveshare 4" DSI LCD, a GPIO knob, Bluetooth audio to a speaker. */
         VOLVO_P2(
@@ -48,6 +51,7 @@ interface CarPlatformConfiguration {
             hasPhysicalKeyboard = false,
             hasHardwareBacklight = false,
             hasRadioPowerControls = false,
+            hasUsbModeSwitch = false,
         ),
         /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in. */
         CARDPUTER_ZERO(
@@ -59,6 +63,7 @@ interface CarPlatformConfiguration {
             hasPhysicalKeyboard = true,
             hasHardwareBacklight = true,
             hasRadioPowerControls = true,
+            hasUsbModeSwitch = true,
         );
 
         /**

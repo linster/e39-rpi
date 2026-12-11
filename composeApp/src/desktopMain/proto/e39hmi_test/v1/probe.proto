@@ -141,6 +141,10 @@ service HmiTestProbe {
   // Hardware RTC & Date/Time settings (#152): simulate NTP & RTC status.
   rpc SetFakeClock(SetFakeClockRequest) returns (HmiState);
   rpc ResetFakeClock(ResetFakeClockRequest) returns (HmiState);
+
+  // CardputerZero USB Host / Gadget Mode (#144): simulate USB mode state & capabilities.
+  rpc SetFakeUsbMode(SetFakeUsbModeRequest) returns (HmiState);
+  rpc ResetFakeUsbMode(ResetFakeUsbModeRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -245,6 +249,9 @@ message HmiState {
   // Clock & Hardware RTC state (#152).
   bool fake_clock = 49;
   ClockProbeState clock = 50;
+  // USB Host / Gadget Mode state (#144).
+  bool fake_usb_mode = 51;
+  UsbModeProbeState usb_mode = 52;
 }
 
 message KeyboardModifierProbeState {
@@ -314,6 +321,15 @@ message ClockProbeState {
   bool rtc_synced = 5;
   bool can_change = 6;
   string last_manual_time = 7;
+}
+
+message UsbModeProbeState {
+  // HOST, GADGET_ETHERNET.
+  string mode = 1;
+  string usb0_ip = 2;
+  bool vbus_5v_enabled = 3;
+  bool simulated = 4;
+  bool can_change = 5;
 }
 
 message PowerProbeState {
@@ -743,3 +759,12 @@ message SetFakeClockRequest {
 }
 
 message ResetFakeClockRequest {}
+
+message SetFakeUsbModeRequest {
+  // HOST, GADGET_ETHERNET (or wire tokens host / gadget-ethernet).
+  string mode = 1;
+  string usb0_ip = 2;
+  bool can_change = 3;
+}
+
+message ResetFakeUsbModeRequest {}

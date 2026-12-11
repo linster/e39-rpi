@@ -12,6 +12,7 @@ import ca.stefanm.e39hmi.test.v1.ResetFakeClockRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakePowerRequest
 import ca.stefanm.e39hmi.test.v1.ResetFakeRadioPowerRequest
+import ca.stefanm.e39hmi.test.v1.ResetFakeUsbModeRequest
 import ca.stefanm.e39hmi.test.v1.SendHardwareKeyRequest
 import ca.stefanm.e39hmi.test.v1.SendHardwareKeyResponse
 import ca.stefanm.e39hmi.test.v1.SetDebugBottomBarCenterRequest
@@ -24,6 +25,7 @@ import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeKeyboardModifiersRequest
 import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeRadioPowerRequest
+import ca.stefanm.e39hmi.test.v1.SetFakeUsbModeRequest
 import ca.stefanm.e39hmi.test.v1.TriggerIdleBlankRequest
 import ca.stefanm.e39hmi.test.v1.TriggerVolumeKeyRequest
 import ca.stefanm.e39hmi.test.v1.audioProbeState
@@ -36,6 +38,7 @@ import ca.stefanm.e39hmi.test.v1.keyboardModifierProbeState
 import ca.stefanm.e39hmi.test.v1.powerProbeState
 import ca.stefanm.e39hmi.test.v1.radioPowerProbeState
 import ca.stefanm.e39hmi.test.v1.sendHardwareKeyResponse
+import ca.stefanm.e39hmi.test.v1.usbModeProbeState
 import ca.stefanm.ibus.lib.audio.AudioOutput
 import ca.stefanm.ibus.lib.audio.AudioOutputKind
 import ca.stefanm.ibus.lib.audio.AudioOutputsRepository
@@ -53,6 +56,10 @@ import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryChargeState
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryStatus
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.FakeBatteryRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.usb.FakeUsbModeRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.usb.UsbModeRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.usb.UsbModeStatus
+import ca.stefanm.ibus.lib.hardwareDrivers.usb.UsbPortMode
 import ca.stefanm.ibus.lib.system.ClockSettings
 import ca.stefanm.ibus.lib.system.ClockSettingsRepository
 import ca.stefanm.ibus.lib.system.ClockStatus
@@ -278,6 +285,7 @@ class TestProbe @Inject constructor(
     private val osdHub: OsdHub,
     private val radioPowerRepository: RadioPowerRepository,
     private val clockSettingsRepository: ClockSettingsRepository,
+    private val usbModeRepository: UsbModeRepository,
     private val logger: Logger,
 ) {
     companion object {
@@ -510,6 +518,15 @@ class TestProbe @Inject constructor(
                 canChange = clockSettingsRepository.canChange()
                 val manualTime = (clockSettingsRepository as? FakeClockSettingsRepository)?.lastManualTime?.value
                 lastManualTime = manualTime?.format(ClockSettings.SET_TIME_FORMAT) ?: ""
+            }
+            fakeUsbMode = usbModeRepository is FakeUsbModeRepository
+            usbMode = usbModeProbeState {
+                val usbStatus = usbModeRepository.status.value
+                mode = usbStatus.mode.name
+                usb0Ip = usbStatus.usb0Ip ?: ""
+                vbus5VEnabled = usbStatus.vbus5vEnabled
+                simulated = usbStatus.simulated
+                canChange = usbModeRepository.canChange()
             }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
@@ -1431,6 +1448,33 @@ class TestProbe @Inject constructor(
             val fake = clockSettingsRepository as? FakeClockSettingsRepository
                 ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
                     "clock is not simulated (windowManagerConfig.useFakeClock is off)"))
+            fake.reset()
+            return state()
+        }
+
+        override suspend fun setFakeUsbMode(request: SetFakeUsbModeRequest): HmiState {
+            val fake = usbModeRepository as? FakeUsbModeRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "USB mode is not simulated (windowManagerConfig.useFakeUsbMode is off)"))
+            val mode = UsbPortMode.fromWireToken(request.mode)
+                ?: throw StatusException(Status.INVALID_ARGUMENT.withDescription("unknown usb mode ${request.mode}"))
+            fake.setCanChange(request.canChange)
+            fake.simulate(
+                UsbModeStatus(
+                    mode = mode,
+                    usb0Ip = request.usb0Ip.takeIf { it.isNotBlank() }
+                        ?: if (mode == UsbPortMode.GADGET_ETHERNET) "10.42.0.1" else null,
+                    vbus5vEnabled = mode == UsbPortMode.HOST,
+                    simulated = true,
+                )
+            )
+            return state()
+        }
+
+        override suspend fun resetFakeUsbMode(request: ResetFakeUsbModeRequest): HmiState {
+            val fake = usbModeRepository as? FakeUsbModeRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "USB mode is not simulated (windowManagerConfig.useFakeUsbMode is off)"))
             fake.reset()
             return state()
         }
