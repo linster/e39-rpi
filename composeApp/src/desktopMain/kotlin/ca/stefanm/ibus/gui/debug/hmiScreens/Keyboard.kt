@@ -51,13 +51,28 @@ class DebugHmiKeyboard @Inject constructor(
                         isSelectable = false,
                         onClicked = {}
                     )
-                ) + Keyboard.KeyboardType.values().map {
+                ) + Keyboard.KeyboardType.values().map { keyboardType ->
                     TextMenuItem(
-                        title = "Open Keyboard Type ${it.name}"
+                        title = "Open Keyboard Type ${keyboardType.name}"
                     ) {
-                        modalMenuService.showKeyboard(it, "") { text -> enteredText.value  =text }
+                        modalMenuService.showKeyboard(
+                            type = keyboardType,
+                            prefilled = "",
+                            prompt = "Debug ${keyboardType.name}",
+                        ) { text -> enteredText.value = text }
                     }
-                }
+                } + listOf(
+                    TextMenuItem(
+                        title = "Open Keyboard Type FULL (Multiline)"
+                    ) {
+                        modalMenuService.showKeyboard(
+                            type = Keyboard.KeyboardType.FULL,
+                            prefilled = "",
+                            prompt = "Multiline Notes",
+                            multiline = true,
+                        ) { text -> enteredText.value = text }
+                    }
+                )
             )
         }
     }

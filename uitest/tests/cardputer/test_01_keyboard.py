@@ -87,7 +87,8 @@ def test_cardputer_thumb_keys_settings_suppression_and_modifier_chip(hmi):
     hmi.wait_idle(from_now=True)
     assert any("Knob Left: [1]" in node.text for node in hmi.texts())
 
-    # 4. When an on-screen keyboard IS open, thumb keys 1/2/3/9/0 are NOT intercepted!
+    # 4. When a text prompt IS open on CARDPUTER_ZERO, thumb keys 1/2/3/9/0 type
+    #    digits into CardputerPhysicalKeyboardPane instead of triggering nav events (#147, #156).
     hmi.go("DebugHmiKeyboard")
     hmi.wait_idle(from_now=True)
     hmi.select(r"^Open Keyboard Type FULL$")
@@ -95,8 +96,10 @@ def test_cardputer_thumb_keys_settings_suppression_and_modifier_chip(hmi):
     hmi.wait_idle(from_now=True)
     for key in ("1", "2", "3", "9", "0"):
         res = hmi.send_hardware_key(key, wait_for_idle=False)
-        assert not res.consumed, f"thumb key {key} must not be intercepted while keyboard is open"
-    hmi.select(r"^Cancel$")
+        assert res.mapped_input_event == "", f"thumb key {key} must not map to InputEvent while keyboard is open"
+    hmi.wait_idle(from_now=True)
+    assert any(node.text == "12390" for node in hmi.texts()), [node.text for node in hmi.texts()]
+    hmi.send_hardware_key("ESCAPE")
     hmi.wait_for(lambda state: not state.keyboard_open, "keyboard closed")
 
     # 5. Real Dagger-bound KeyboardModifierStatusChipProvider renders FN / FN+CAPS in BottomBar!

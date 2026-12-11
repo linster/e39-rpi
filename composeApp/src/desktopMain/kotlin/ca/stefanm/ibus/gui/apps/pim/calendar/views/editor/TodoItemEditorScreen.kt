@@ -205,13 +205,22 @@ class TodoItemEditorScreen @Inject constructor(
     // --- Changing the draft --------------------------------------------------
 
     private fun editSummary(draft: MutableState<Draft>) {
-        modalMenuService.showKeyboard(Keyboard.KeyboardType.FULL, draft.value.summary) { entered ->
+        modalMenuService.showKeyboard(
+            type = Keyboard.KeyboardType.FULL,
+            prefilled = draft.value.summary,
+            prompt = "Todo Summary",
+        ) { entered ->
             draft.value = draft.value.copy(summary = entered.trim())
         }
     }
 
     private fun editNotes(draft: MutableState<Draft>) {
-        modalMenuService.showKeyboard(Keyboard.KeyboardType.FULL, draft.value.description) { entered ->
+        modalMenuService.showKeyboard(
+            type = Keyboard.KeyboardType.FULL,
+            prefilled = draft.value.description,
+            prompt = "Todo Notes",
+            multiline = true,
+        ) { entered ->
             draft.value = draft.value.copy(description = entered.trim())
         }
     }

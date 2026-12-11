@@ -108,10 +108,19 @@ class MailComposeScreen @Inject constructor(
             add(row("To", recipientsText(draft.to), dim = draft.to.isEmpty()) { showRecipientsPane(RecipientField.TO, draft.to) })
             add(row("Cc", recipientsText(draft.cc), dim = draft.cc.isEmpty()) { showRecipientsPane(RecipientField.CC, draft.cc) })
             add(row("Subject", draft.subject.ifBlank { "(no subject)" }, dim = draft.subject.isBlank()) {
-                modalMenuService.showKeyboard(Keyboard.KeyboardType.FULL, draft.subject) { composeRepo.setSubject(it) }
+                modalMenuService.showKeyboard(
+                    type = Keyboard.KeyboardType.FULL,
+                    prefilled = draft.subject,
+                    prompt = "Subject",
+                ) { composeRepo.setSubject(it) }
             })
             add(row("Message", draft.text.ifBlank { "Write..." }, lines = 3, dim = draft.text.isBlank()) {
-                modalMenuService.showKeyboard(Keyboard.KeyboardType.FULL, draft.text) { composeRepo.setText(it) }
+                modalMenuService.showKeyboard(
+                    type = Keyboard.KeyboardType.FULL,
+                    prefilled = draft.text,
+                    prompt = "Message Body",
+                    multiline = true,
+                ) { composeRepo.setText(it) }
             })
             if (quickReplies.isNotEmpty()) {
                 add(row("Quick Reply...", "") { showQuickReplies(quickReplies) })
