@@ -240,14 +240,22 @@ class MultiCityListEditorScreen @Inject constructor(
                 items.add(null to cancelItem)
                 val beingMoved = itemBeingMoved
                 if (beingMoved != null) {
+                    val pickedIndex = reorderableInputItems.indexOf(beingMoved)
+                    fun shouldShowPlacementSlot(slotIndex: Int): Boolean =
+                        pickedIndex == -1 || (slotIndex != pickedIndex && slotIndex != pickedIndex + 1)
+
                     reorderableInputItems.forEachIndexed { index, currentItem ->
-                        items.add(null to selectThisSpotComposable(beingMoved, index))
+                        if (shouldShowPlacementSlot(index)) {
+                            items.add(null to selectThisSpotComposable(beingMoved, index))
+                        }
                         items.add(currentItem to reorderableItemRow(currentItem) {
                             itemBeingMoved = null
                             isSelectionMode = false
                         })
                     }
-                    items.add(null to selectThisSpotComposable(beingMoved, reorderableInputItems.size))
+                    if (shouldShowPlacementSlot(reorderableInputItems.size)) {
+                        items.add(null to selectThisSpotComposable(beingMoved, reorderableInputItems.size))
+                    }
                 }
             }
         }
