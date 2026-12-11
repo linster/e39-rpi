@@ -32,6 +32,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(SmoothScrollTest::class, linkDescription = "Smooth Scroll test"),
         ScreenDoc.NavigateTo(SmoothGridScrollTest::class, linkDescription = "Smooth Grid Scroll test"),
         ScreenDoc.NavigateTo(SmoothScrollToolbarTest::class, linkDescription = "Smooth Scroll Toolbar test"),
+        ScreenDoc.NavigateTo(ReorderableListTestScreen::class, linkDescription = "Reorderable List test"),
     ]
 )
 @ScreenDoc.AllowsGoBack
@@ -88,6 +89,12 @@ class DebugHmiRoot @Inject constructor(
                         title = "Smooth Scroll Toolbar Test",
                         onClicked = {
                             navigationNodeTraverser.navigateToNode(SmoothScrollToolbarTest::class.java)
+                        }
+                    ),
+                    TextMenuItem(
+                        title = "Reorderable List Test",
+                        onClicked = {
+                            navigationNodeTraverser.navigateToNode(ReorderableListTestScreen::class.java)
                         }
                     )
                 ).toDynamicLambdas()

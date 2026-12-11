@@ -67,6 +67,7 @@ import ca.stefanm.ibus.gui.chat.screens.ChatAppHomeScreen
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.*
 import ca.stefanm.ibus.gui.chat.screens.setup.ChatSetupMenuRoot
 import ca.stefanm.ibus.gui.debug.hmiScreens.*
+import ca.stefanm.ibus.gui.debug.hmiScreens.ReorderableListTestScreen
 import ca.stefanm.ibus.gui.debug.hmiScreens.SmoothScrollTest
 import ca.stefanm.ibus.gui.generalSettings.BrightnessCompensationScreen
 import ca.stefanm.ibus.gui.generalSettings.CarPlatformConfigScreen
@@ -174,6 +175,7 @@ class NavigationModule {
         debughmimenutesttwocolumn: DebugHmiMenuTestTwoColumn,
         debughmimenutestonecolumn: DebugHmiMenuTestOneColumn,
         smoothScrollTest: SmoothScrollTest,
+        reorderableListTestScreen: ReorderableListTestScreen,
         debughmiroot: DebugHmiRoot,
         optionPromptTest: OptionPromptTest,
         mapScreen: MapScreen,
@@ -318,6 +320,7 @@ class NavigationModule {
         debughmimenutesttwocolumn,
         debughmimenutestonecolumn,
         smoothScrollTest,
+        reorderableListTestScreen,
         debughmiroot,
         optionPromptTest,
         mapScreen,
