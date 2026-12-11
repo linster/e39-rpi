@@ -35,7 +35,6 @@ import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarClock
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.*
-import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardRepository
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -71,7 +70,6 @@ class MenuWindow @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val tileFetcher: TileFetcher,
     private val displayMetricsRepository: DisplayMetricsRepository,
-    private val hardwareKeyboardRepository: HardwareKeyboardRepository,
 ) : WindowManager.E39Window {
 
     companion object {
@@ -98,20 +96,6 @@ class MenuWindow @Inject constructor(
                 density = osDensity.density * displayMetrics.effectiveDensityScale,
                 fontScale = 1f,
             )
-        }
-        DisposableEffect(window) {
-            val listener = object : KeyAdapter() {
-                override fun keyPressed(e: KeyEvent) {
-                    hardwareKeyboardRepository.handleAwtKeyEvent(e, pressed = true)
-                }
-                override fun keyReleased(e: KeyEvent) {
-                    hardwareKeyboardRepository.handleAwtKeyEvent(e, pressed = false)
-                }
-            }
-            window.addKeyListener(listener)
-            onDispose {
-                window.removeKeyListener(listener)
-            }
         }
         CompositionLocalProvider(
             LocalDensity provides hmiDensity,

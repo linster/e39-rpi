@@ -192,8 +192,8 @@ object CardputerKeyMapper {
     }
 
     /** Convert an AWT [KeyEvent] into a normalized key token, or `null` if unrecognized. */
-    fun fromAwtKeyEvent(e: KeyEvent, pressed: Boolean): HardwareKeyEvent? {
-        val token = when (e.keyCode) {
+    fun fromAwtKeyEvent(event: KeyEvent, pressed: Boolean): HardwareKeyEvent? {
+        val token = when (event.keyCode) {
             KeyEvent.VK_ESCAPE -> "ESCAPE"
             KeyEvent.VK_ENTER -> "ENTER"
             KeyEvent.VK_SPACE -> "SPACE"
@@ -208,19 +208,19 @@ object CardputerKeyMapper {
             KeyEvent.VK_SHIFT -> "SHIFT"
             KeyEvent.VK_F13 -> "FN"
             KeyEvent.VK_F14 -> "SYM"
-            in KeyEvent.VK_0..KeyEvent.VK_9 -> ('0' + (e.keyCode - KeyEvent.VK_0)).toString()
-            in KeyEvent.VK_A..KeyEvent.VK_Z -> ('A' + (e.keyCode - KeyEvent.VK_A)).toString()
+            in KeyEvent.VK_0..KeyEvent.VK_9 -> ('0' + (event.keyCode - KeyEvent.VK_0)).toString()
+            in KeyEvent.VK_A..KeyEvent.VK_Z -> ('A' + (event.keyCode - KeyEvent.VK_A)).toString()
             else -> {
                 // Linux/X11 multimedia / TCA8418 Fn/Sym keysyms mapped via raw/extended codes.
-                when (e.extendedKeyCode) {
+                when (event.extendedKeyCode) {
                     0x1008FF16 -> "MEDIA_PREV" // XF86AudioPrev
                     0x1008FF17 -> "MEDIA_NEXT" // XF86AudioNext
                     0x1008FF53 -> "SYM"        // XF86CD (TCA8418 KEY_CD)
                     0x1008FF54 -> "FN"         // XF86DVD (TCA8418 KEY_DVD)
                     else -> {
-                        val ch = e.keyChar
-                        if (ch != KeyEvent.CHAR_UNDEFINED && !ch.isISOControl()) {
-                            CardputerKeyBindings.normalizeKeyToken(ch.toString())
+                        val keyChar = event.keyChar
+                        if (keyChar != KeyEvent.CHAR_UNDEFINED && !keyChar.isISOControl()) {
+                            CardputerKeyBindings.normalizeKeyToken(keyChar.toString())
                         } else {
                             null
                         }
@@ -229,12 +229,12 @@ object CardputerKeyMapper {
             }
         } ?: return null
 
-        val ch = e.keyChar.takeUnless { it == KeyEvent.CHAR_UNDEFINED }
+        val keyChar = event.keyChar.takeUnless { it == KeyEvent.CHAR_UNDEFINED }
         return HardwareKeyEvent(
             keyToken = token,
-            keyChar = ch,
+            keyChar = keyChar,
             pressed = pressed,
-            isShiftDown = e.isShiftDown,
+            isShiftDown = event.isShiftDown,
         )
     }
 }

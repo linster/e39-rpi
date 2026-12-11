@@ -54,8 +54,8 @@ interface HardwareKeyboardRepository {
     /** Process a normalized [HardwareKeyEvent] and suspend until any mapped [InputEvent] is emitted. */
     suspend fun dispatchKeyEventSuspend(event: HardwareKeyEvent): HardwareKeyDispatchResult
 
-    /** Process a raw AWT [KeyEvent] from `MenuWindow`; returns true if consumed. */
-    fun handleAwtKeyEvent(e: KeyEvent, pressed: Boolean): Boolean
+    /** Process a raw AWT [KeyEvent] from `WindowManager`; returns true if consumed. */
+    fun handleAwtKeyEvent(event: KeyEvent, pressed: Boolean): Boolean
 }
 
 @ApplicationScope
@@ -180,11 +180,11 @@ class DefaultHardwareKeyboardRepository internal constructor(
         return result
     }
 
-    override fun handleAwtKeyEvent(e: KeyEvent, pressed: Boolean): Boolean {
-        val normalized = CardputerKeyMapper.fromAwtKeyEvent(e, pressed) ?: return false
+    override fun handleAwtKeyEvent(event: KeyEvent, pressed: Boolean): Boolean {
+        val normalized = CardputerKeyMapper.fromAwtKeyEvent(event, pressed) ?: return false
         val result = dispatchKeyEvent(normalized)
         if (result.consumed) {
-            e.consume()
+            event.consume()
         }
         return result.consumed
     }
