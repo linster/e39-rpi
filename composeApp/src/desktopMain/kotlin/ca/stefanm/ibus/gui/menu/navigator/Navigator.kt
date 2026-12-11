@@ -24,6 +24,7 @@ import ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen
 import ca.stefanm.ibus.gui.generalSettings.BacklightSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.BatteryDiagnosticsScreen
 import ca.stefanm.ibus.gui.generalSettings.CardputerKeyboardSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.ExpansionPortsSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.ExternalDisplaySettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.PowerMenuScreen
 import ca.stefanm.ibus.gui.generalSettings.UsbModeSettingsScreen
@@ -241,6 +242,7 @@ class NavigationModule {
         batteryDiagnosticsScreen: BatteryDiagnosticsScreen,
         backlightSettingsScreen: BacklightSettingsScreen,
         usbModeSettingsScreen: UsbModeSettingsScreen,
+        expansionPortsSettingsScreen: ExpansionPortsSettingsScreen,
         powerMenuScreen: PowerMenuScreen,
         cardputerKeyboardSettingsScreen: CardputerKeyboardSettingsScreen,
         networkSetupMenu: NetworkSetupMenu,
@@ -384,6 +386,7 @@ class NavigationModule {
         batteryDiagnosticsScreen,
         backlightSettingsScreen,
         usbModeSettingsScreen,
+        expansionPortsSettingsScreen,
         powerMenuScreen,
         cardputerKeyboardSettingsScreen,
         networkSetupMenu,

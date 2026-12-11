@@ -205,6 +205,12 @@ object E39Config : ConfigSpec() {
             "useFakeUsbMode",
             "Simulate CardputerZero USB Host / Gadget mode switching in FakeUsbModeRepository (for desktop dev and UI tests; #144)."
         )
+
+        val useFakeExpansionPorts by optional(
+            false,
+            "useFakeExpansionPorts",
+            "Simulate CardputerZero Grove/EXT 5V expansion port switches in FakeExpansionPortsRepository (for desktop dev and UI tests; #148)."
+        )
     }
 
     object LoadingWindowConfig : ConfigSpec() {

@@ -27,6 +27,7 @@ import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BacklightModule
 import ca.stefanm.ibus.lib.hardwareDrivers.battery.BatteryModule
 import ca.stefanm.ibus.lib.hardwareDrivers.display.ExternalDisplayModule
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardModule
+import ca.stefanm.ibus.lib.hardwareDrivers.ports.ExpansionPortsModule
 import ca.stefanm.ibus.lib.hardwareDrivers.usb.UsbModeModule
 import ca.stefanm.ibus.lib.system.ClockModule
 import ca.stefanm.ibus.lib.system.SystemPowerModule
@@ -78,6 +79,7 @@ annotation class ApplicationScope
     RadioPowerModule::class,
     ClockModule::class,
     UsbModeModule::class,
+    ExpansionPortsModule::class,
     NavigationModule::class,
 //    MapDatabaseModule::class,
 //    NavigationBindsModule::class,
