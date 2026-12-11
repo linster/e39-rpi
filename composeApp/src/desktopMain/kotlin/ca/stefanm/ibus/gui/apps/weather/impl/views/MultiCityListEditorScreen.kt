@@ -1,6 +1,5 @@
 package ca.stefanm.ibus.gui.apps.weather.impl.views
 
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -11,6 +10,7 @@ import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.ReorderableListItemLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.ReorderableListScreen
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
@@ -62,7 +62,10 @@ class MultiCityListEditorScreen @Inject constructor(
                 multiCityListRepo.updateCityList(reordered)
             },
             inputItemViewFactory = { item ->
-                Text("${item.cityDisplayName()} (${item.cityDetail()})")
+                ReorderableListItemLabel(
+                    title = item.cityDisplayName(),
+                    subtitle = item.cityDetail(),
+                )
             },
             onBackSelected = { changesMade ->
                 val result = if (changesMade) Result.NewOrderRequested else Result.NoChangesRequested

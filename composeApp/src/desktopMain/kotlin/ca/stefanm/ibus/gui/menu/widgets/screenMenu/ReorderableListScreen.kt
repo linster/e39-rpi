@@ -1,6 +1,7 @@
 package ca.stefanm.ibus.gui.menu.widgets.screenMenu
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.LocalContentColor
@@ -48,6 +49,46 @@ internal fun <T> moveItemToSlot(items: List<T>, fromIndex: Int, slotIndex: Int):
  */
 internal fun shouldShowPlacementSlot(pickedIndex: Int, slotIndex: Int): Boolean =
     pickedIndex < 0 || (slotIndex != pickedIndex && slotIndex != pickedIndex + 1)
+
+/**
+ * Standard themed row label for [ReorderableListScreen] matching `MenuItem` typography
+ * (`bigItem.fontSize`, theme foreground color, and an optional compact `smallItem.fontSize`
+ * subtitle line). Respects `LocalContentColor` so picked-up `[Moving]` rows pick up the
+ * accent highlight automatically without ever falling back to black text.
+ */
+@Composable
+fun ReorderableListItemLabel(
+    title: String,
+    subtitle: String? = null,
+    color: Color = LocalContentColor.current,
+) {
+    val theme = ThemeWrapper.ThemeHandle.current
+    val resolvedColor = if (color == Color.Unspecified || color == Color.Black) {
+        theme.colors.TEXT_WHITE
+    } else {
+        color
+    }
+    if (subtitle.isNullOrBlank()) {
+        Text(
+            text = title,
+            color = resolvedColor,
+            fontSize = theme.bigItem.fontSize,
+        )
+    } else {
+        Column {
+            Text(
+                text = title,
+                color = resolvedColor,
+                fontSize = theme.bigItem.fontSize,
+            )
+            Text(
+                text = subtitle,
+                color = resolvedColor.copy(alpha = 0.78f),
+                fontSize = theme.smallItem.fontSize,
+            )
+        }
+    }
+}
 
 /**
  * Reusable knob-driven reorderable list screen (#172).
@@ -137,12 +178,14 @@ fun <T> ReorderableListScreen(
                 onClicked()
             }
             ArbitraryContentsMenuItem(
+                labelColor = if (isPickedUp) theme.colors.selectedColor else theme.colors.TEXT_WHITE,
                 chipOrientation = ItemChipOrientation.W,
                 isSelected = allocatedIndex == currentIndex,
                 onClicked = onClicked,
             ) {
                 val contentColor = if (isPickedUp) theme.colors.selectedColor else theme.colors.TEXT_WHITE
                 val textStyle = LocalTextStyle.current.copy(
+                    color = contentColor,
                     fontSize = theme.bigItem.fontSize,
                     fontWeight = if (isPickedUp) FontWeight.Bold else FontWeight.Normal,
                 )

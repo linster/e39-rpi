@@ -1,6 +1,5 @@
 package ca.stefanm.ibus.gui.debug.hmiScreens
 
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +11,7 @@ import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.ReorderableListItemLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.ReorderableListScreen
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
@@ -55,7 +55,7 @@ class ReorderableListTestScreen @Inject constructor(
             header = "Reorderable List Test",
             smoothScrollContext = context,
             inputItems = sampleItems,
-            inputItemViewFactory = { item -> Text(item) },
+            inputItemViewFactory = { item -> ReorderableListItemLabel(title = item) },
             onNewlyOrderedInputItems = { reordered -> sampleItems = reordered },
             onBackSelected = { navigationNodeTraverser.goBack() },
             newItemOptionProvider = {
