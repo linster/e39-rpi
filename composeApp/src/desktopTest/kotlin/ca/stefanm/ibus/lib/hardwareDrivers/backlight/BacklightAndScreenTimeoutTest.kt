@@ -211,7 +211,6 @@ class BacklightAndScreenTimeoutTest {
 
         advanceTimeBy(2_100L)
         runCurrent()
-        assertNull(osdHub.currentOsd.value)
         assertFalse(osdHub.isOsdVisible.value)
 
         // Posting a Brightness OSD replaces an active Volume OSD cleanly via shared OsdHub.

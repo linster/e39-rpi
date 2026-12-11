@@ -18,6 +18,8 @@ import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.PaneManager
 import ca.stefanm.ibus.gui.menu.navigator.WindowManager
 import ca.stefanm.ibus.gui.menu.notifications.toView
+import ca.stefanm.ibus.gui.menu.osd.OsdBanner
+import ca.stefanm.ibus.gui.menu.osd.OsdMessage
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalChipMenuWindowOverlay
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenu
@@ -57,6 +59,19 @@ class PaneManagerDebug @Inject constructor(
 
         val sideSplitVisible = remember { mutableStateOf(false)}
         val topPopInVisible = remember { mutableStateOf(false)}
+        val osdOverlayEnabled = remember { mutableStateOf(true) }
+        val osdOverlayVisible = remember { mutableStateOf(false) }
+        val fullScreenCoverEnabled = remember { mutableStateOf(false) }
+        val sampleOsdMessage = remember {
+            mutableStateOf<OsdMessage>(
+                OsdMessage.Volume(
+                    outputLabel = "Bluetooth",
+                    outputName = "JBL Go Speaker",
+                    volumePercent = 65,
+                    muted = false,
+                )
+            )
+        }
 
 
         @Composable fun MutableState<Boolean>.toToggleCheckbox(label : String) {
@@ -80,7 +95,7 @@ class PaneManagerDebug @Inject constructor(
 
         Row {
             NestingCard(
-                Modifier.width(300.dp)
+                Modifier.width(300.dp).verticalScroll(rememberScrollState())
             ) {
 
                 NestingCardHeader("Pane Debug")
@@ -91,6 +106,8 @@ class PaneManagerDebug @Inject constructor(
                 sideSplitEnabled.toToggleCheckbox(label = "Side-split Enabled")
                 bottomPanelEnabled.toToggleCheckbox(label = "Bottom Panel Enabled")
                 keyboardOverlayEnabled.toToggleCheckbox("Keyboard Overlay enabled")
+                osdOverlayEnabled.toToggleCheckbox("OSD Overlay Enabled")
+                fullScreenCoverEnabled.toToggleCheckbox("Screen Blank Cover")
                 Spacer(Modifier.height(10.dp))
                 mainContentFillSize.toToggleCheckbox(label = "MainContent Fill size?")
                 bannerFillSize.toToggleCheckbox(label = "Banner Fill size?")
@@ -98,10 +115,11 @@ class PaneManagerDebug @Inject constructor(
                 sideSplitFillSize.toToggleCheckbox(label = "Side-split Fill size?")
                 bottomPanelFillSize.toToggleCheckbox(label = "Bottom Panel Fill size?")
                 keyboardOverlayFillSize.toToggleCheckbox(label = "Keyboard overlay Fill size?")
-                Spacer(Modifier.height(30.dp))
+                Spacer(Modifier.height(20.dp))
                 sideSplitVisible.toToggleCheckbox("Side-split visible")
                 topPopInVisible.toToggleCheckbox("Top Pop-in visible")
-                Spacer(Modifier.height(30.dp))
+                osdOverlayVisible.toToggleCheckbox("OSD Overlay visible")
+                Spacer(Modifier.height(20.dp))
 
                 Button(
                     onClick = { topPopInComposable.value = topPopInComposableDefault}
@@ -110,6 +128,43 @@ class PaneManagerDebug @Inject constructor(
                 Button(
                     onClick = { topPopInComposable.value =  {topPopInComposableNotification.toView()} }
                 ) { Text("Show Notification")}
+
+                Button(
+                    onClick = {
+                        sampleOsdMessage.value = OsdMessage.Volume(
+                            outputLabel = "Bluetooth",
+                            outputName = "JBL Go Speaker",
+                            volumePercent = 65,
+                            muted = false,
+                        )
+                        osdOverlayEnabled.value = true
+                        osdOverlayVisible.value = true
+                    }
+                ) { Text("Show Volume OSD") }
+
+                Button(
+                    onClick = {
+                        sampleOsdMessage.value = OsdMessage.Volume(
+                            outputLabel = "Speaker",
+                            outputName = "Cardputer Speaker",
+                            volumePercent = 65,
+                            muted = true,
+                        )
+                        osdOverlayEnabled.value = true
+                        osdOverlayVisible.value = true
+                    }
+                ) { Text("Show Muted OSD") }
+
+                Button(
+                    onClick = {
+                        sampleOsdMessage.value = OsdMessage.Brightness(
+                            percent = 80,
+                            screenOn = true,
+                        )
+                        osdOverlayEnabled.value = true
+                        osdOverlayVisible.value = true
+                    }
+                ) { Text("Show Brightness OSD") }
 
             }
 
@@ -139,7 +194,18 @@ class PaneManagerDebug @Inject constructor(
                     mainContent = getContentFiller(),
                     sideSplitVisible = sideSplitVisible.value,
                     topPopInVisible = topPopInVisible.value,
-                    mainContentOverlay = mainContentOverlay.value
+                    mainContentOverlay = mainContentOverlay.value,
+                    osdOverlay = if (osdOverlayEnabled.value) {
+                        { OsdBanner(message = sampleOsdMessage.value) }
+                    } else {
+                        null
+                    },
+                    osdOverlayVisible = osdOverlayVisible.value,
+                    fullScreenCover = if (fullScreenCoverEnabled.value) {
+                        { Box(Modifier.fillMaxSize().background(Color.Black)) }
+                    } else {
+                        null
+                    },
                 )
             }
         }

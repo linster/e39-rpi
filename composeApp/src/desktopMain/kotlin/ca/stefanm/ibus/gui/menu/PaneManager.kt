@@ -37,7 +37,14 @@ fun PaneManager(
     //Children should use max size.
     mainContent: @Composable () -> Unit,
 
-    mainContentOverlay : (@Composable () -> Unit)? = null
+    mainContentOverlay : (@Composable () -> Unit)? = null,
+
+    // Transient non-focus-stealing OSD banners (volume, brightness) hosted by OsdHub (#165).
+    osdOverlay: (@Composable () -> Unit)? = null,
+    osdOverlayVisible: Boolean = false,
+
+    // Topmost full-screen cover (e.g. hardware screen-blank scrim for desktop/QEMU previews).
+    fullScreenCover: (@Composable () -> Unit)? = null,
 ) {
 
     Box(Modifier.fillMaxSize()) {
@@ -115,5 +122,21 @@ fun PaneManager(
                 topPopIn?.invoke()
             }
         }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopCenter)
+        ) {
+            AnimatedVisibility(
+                visible = osdOverlayVisible && osdOverlay != null,
+                enter = fadeIn(),
+                exit = fadeOut(),
+            ) {
+                osdOverlay?.invoke()
+            }
+        }
+
+        fullScreenCover?.invoke()
     }
 }
