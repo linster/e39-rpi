@@ -1,6 +1,8 @@
 package ca.stefanm.ibus.lib.hardwareDrivers.backlight
 
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
+import ca.stefanm.ibus.gui.menu.osd.OsdHub
+import ca.stefanm.ibus.gui.menu.osd.OsdMessage
 import ca.stefanm.ibus.lib.logging.StdOutLogger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -138,8 +140,10 @@ class BacklightAndScreenTimeoutTest {
         val fake = FakeBacklightRepository(StdOutLogger())
         fake.setTimeoutSeconds(30) // 30s timeout, 10s dim lead -> dim at 20s, blank at 30s
         val events = MutableSharedFlow<InputEvent>(extraBufferCapacity = 4)
+        val osdHub = OsdHub(scope = backgroundScope, defaultDurationMs = 2_000L)
         val controller = ScreenTimeoutController(
             backlightRepository = fake,
+            osdHub = osdHub,
             inputEvents = events,
             knobMain = null,
             knobMainAux = null,
@@ -147,7 +151,6 @@ class BacklightAndScreenTimeoutTest {
             logger = StdOutLogger(),
             scope = backgroundScope,
             dimLeadTimeMs = 10_000L,
-            osdDurationMs = 2_000L,
             initialKeepScreenOnDuringMedia = true,
             saveKeepScreenOnDuringMedia = {},
         )
@@ -183,7 +186,7 @@ class BacklightAndScreenTimeoutTest {
         assertEquals(1, controller.wakeConsumedCount.value)
 
         // Video playback inhibitor suppresses dimming and blanking indefinitely.
-        val videoToken = controller.acquireInhibit("video")
+        val videoToken = controller.acquireInhibit(ScreenBlankInhibitor.VideoPlayback)
         assertTrue(controller.isInhibited)
         advanceTimeBy(60_000L)
         runCurrent()
@@ -197,16 +200,33 @@ class BacklightAndScreenTimeoutTest {
         runCurrent()
         assertFalse(fake.state.value!!.screenOn)
 
-        // Brightness hotkey wakes, steps +10% (75 -> 85), shows OSD, then auto-dismisses OSD.
+        // Brightness hotkey wakes, steps +10% (75 -> 85), posts to OsdHub, then auto-dismisses.
         assertTrue(controller.handleBrightnessKey(BrightnessKeyAction.UP))
         assertTrue(fake.state.value!!.screenOn)
         assertEquals(85, fake.state.value!!.percent)
-        assertNotNull(controller.osdState.value)
-        assertEquals(85, controller.osdState.value?.percent)
+        val brightnessOsd = osdHub.currentOsd.value as? OsdMessage.Brightness
+        assertNotNull(brightnessOsd)
+        assertEquals(85, brightnessOsd?.percent)
+        assertTrue(osdHub.isOsdVisible.value)
 
         advanceTimeBy(2_100L)
         runCurrent()
-        assertNull(controller.osdState.value)
+        assertNull(osdHub.currentOsd.value)
+        assertFalse(osdHub.isOsdVisible.value)
+
+        // Posting a Brightness OSD replaces an active Volume OSD cleanly via shared OsdHub.
+        osdHub.postOsd(
+            OsdMessage.Volume(
+                outputLabel = "Speaker",
+                outputName = "Cardputer Speaker",
+                volumePercent = 65,
+                muted = false,
+            )
+        )
+        assertTrue(osdHub.currentOsd.value is OsdMessage.Volume)
+        assertTrue(controller.handleBrightnessKey(BrightnessKeyAction.DOWN))
+        assertTrue(osdHub.currentOsd.value is OsdMessage.Brightness)
+        assertEquals(75, (osdHub.currentOsd.value as OsdMessage.Brightness).percent)
 
         monitorJob.cancel()
     }

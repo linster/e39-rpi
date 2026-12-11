@@ -83,14 +83,17 @@ class BacklightDebugWindow @Inject constructor(
                 } ?: "—")
             )
             Text("Idle Timeout: ${ScreenTimeoutOption.formatSeconds(state?.timeoutSeconds ?: 0)}")
-            Text("Keep awake (media): $keepAwakeMedia · Active inhibitors: ${if (inhibitors.isEmpty()) "(none)" else inhibitors.joinToString()}")
+            Text(
+                "Keep awake (media): $keepAwakeMedia · Active inhibitors: " +
+                    if (inhibitors.isEmpty()) "(none)" else inhibitors.joinToString { it.label }
+            )
             Text("Wake events consumed: $wakeConsumed")
 
             Divider()
             Text("Brightness & Hotkeys", fontWeight = FontWeight.SemiBold)
-            val sliderVal = (state?.percent ?: 75).toFloat()
+            val currentSliderPercent = (state?.percent ?: 75).toFloat()
             Slider(
-                value = sliderVal,
+                value = currentSliderPercent,
                 onValueChange = { sliderValue ->
                     scope.launch { backlightRepository.setPercent(sliderValue.roundToInt(), persist = true) }
                 },

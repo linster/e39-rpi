@@ -42,6 +42,7 @@ import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenBlankInhibitor
 import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
 import ca.stefanm.ibus.lib.logging.Logger
 import com.ginsberg.cirkle.circular
@@ -233,7 +234,7 @@ class VideoPlayerScreen @Inject constructor(
 
 
         DisposableEffect(Unit) {
-            val inhibit = screenTimeoutController.acquireInhibit("video")
+            val inhibit = screenTimeoutController.acquireInhibit(ScreenBlankInhibitor.VideoPlayback)
             onDispose { inhibit.close() }
         }
 

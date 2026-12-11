@@ -43,11 +43,18 @@ enum class BrightnessKeyAction {
     DOWN,
 }
 
-/** Transient non-blocking Brightness OSD banner state (#145). */
-data class BrightnessOsdState(
-    val percent: Int,
-    val screenOn: Boolean,
-)
+/** Strongly-typed reasons that suppress idle screen dimming and blanking (#145). */
+sealed interface ScreenBlankInhibitor {
+    val label: String
+
+    data object VideoPlayback : ScreenBlankInhibitor {
+        override val label: String = "Video playback"
+    }
+
+    data object Slideshow : ScreenBlankInhibitor {
+        override val label: String = "Slideshow"
+    }
+}
 
 /** Pure scaling and clamping helpers between 5..100% and arbitrary `max_brightness` ranges. */
 object BacklightMath {

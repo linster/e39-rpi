@@ -51,6 +51,8 @@ import ca.stefanm.ibus.lib.system.FakeSystemPowerController
 import ca.stefanm.ibus.lib.system.SystemPowerController
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.menu.display.DisplayProfile
+import ca.stefanm.ibus.gui.menu.osd.OsdHub
+import ca.stefanm.ibus.gui.menu.osd.OsdMessage
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarStatusChipRegistry
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChip
@@ -259,6 +261,7 @@ class TestProbe @Inject constructor(
     private val hardwareVolumeController: HardwareVolumeController,
     private val backlightRepository: BacklightRepository,
     private val screenTimeoutController: ScreenTimeoutController,
+    private val osdHub: OsdHub,
     private val logger: Logger,
 ) {
     companion object {
@@ -449,7 +452,7 @@ class TestProbe @Inject constructor(
                 btRole = BluetoothAudioRole.fromConfig(
                     configurationStorage.get().config[E39Config.AudioConfig.bluetoothRole]
                 ).configValue
-                osdVisible = hardwareVolumeController.osdState.value != null
+                osdVisible = osdHub.isOsdVisible.value && osdHub.currentOsd.value is OsdMessage.Volume
                 outputCount = audioOutputsRepository.outputs.value.size
             }
             fakeBacklight = backlightRepository is FakeBacklightRepository
@@ -466,7 +469,7 @@ class TestProbe @Inject constructor(
                     deviceName = backlightState.deviceName ?: ""
                 }
                 inhibited = screenTimeoutController.isInhibited
-                osdVisible = screenTimeoutController.osdState.value != null
+                osdVisible = osdHub.isOsdVisible.value && osdHub.currentOsd.value is OsdMessage.Brightness
                 wakeConsumedCount = screenTimeoutController.wakeConsumedCount.value
             }
             fakeMail = mailRepository.get() is FakeMailRepository
@@ -1281,7 +1284,7 @@ class TestProbe @Inject constructor(
             val fake = audioOutputsRepository as? FakeAudioOutputsRepository
                 ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
                     "audio is not simulated (audioConfig.useFakeData is off)"))
-            hardwareVolumeController.dismissOsd()
+            osdHub.clearOsd()
             fake.reset()
             return state()
         }

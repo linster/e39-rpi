@@ -1,14 +1,11 @@
-package ca.stefanm.ibus.gui.menu.widgets.backlight
+package ca.stefanm.ibus.gui.menu.osd
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -18,62 +15,43 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
-import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BacklightRepository
-import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BrightnessOsdState
-import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
 
 /**
- * Renders:
- * 1. The transient non-focus-stealing Brightness OSD pill when `KEY_BRIGHTNESSUP`/`DOWN` is pressed.
- * 2. A full-screen black scrim when the hardware backlight is blanked (`screenOn == false`) so
- *    desktop/QEMU previews visibly reflect screen-off and consume the first wake tap cleanly (#145).
+ * Renders the currently active [OsdMessage] from [OsdHub] at the top-center of
+ * the HMI without stealing knob or keyboard focus.
  */
 @Composable
-fun BrightnessOsdAndBlankOverlay(
-    backlightRepository: BacklightRepository,
-    screenTimeoutController: ScreenTimeoutController,
+fun OsdOverlay(
+    osdHub: OsdHub,
     modifier: Modifier = Modifier,
 ) {
-    val blState by backlightRepository.state.collectAsState()
-    val osd by screenTimeoutController.osdState.collectAsState()
-
-    if (blState?.screenOn == false) {
-        val interactionSource = remember { MutableInteractionSource() }
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .clickable(interactionSource = interactionSource, indication = null) {
-                    screenTimeoutController.onUserKeyOrPointerActivity()
-                },
-        )
-        return
-    }
-
-    val currentOsd = osd ?: return
-    BrightnessOsdBanner(osd = currentOsd, modifier = modifier)
+    val isVisible by osdHub.isOsdVisible.collectAsState()
+    val currentMessage by osdHub.currentOsd.collectAsState()
+    val message = if (isVisible) currentMessage else null
+    if (message == null) return
+    OsdBanner(message = message, modifier = modifier)
 }
 
 @Composable
-internal fun BrightnessOsdBanner(
-    osd: BrightnessOsdState,
+fun OsdBanner(
+    message: OsdMessage,
     modifier: Modifier = Modifier,
 ) {
     val theme = ThemeWrapper.ThemeHandle.current
-    val bg = theme.colors.menuBackground.copy(alpha = 0.94f)
-    val borderColor = theme.colors.sideMenuBorder
-    val fillColor = theme.colors.selectedColor
+    val backgroundColor = theme.colors.menuBackground.copy(alpha = 0.94f)
+    val borderColor = if (message.isWarning) theme.statusChipColors.warningBg else theme.colors.sideMenuBorder
+    val fillColor = if (message.isWarning) theme.statusChipColors.warningBg else theme.colors.selectedColor
     val trackColor = theme.colors.TEXT_WHITE.copy(alpha = 0.22f)
-    val fraction = (osd.percent.coerceIn(0, 100) / 100f)
+    val valueColor = if (message.isWarning) theme.statusChipColors.warningBg else theme.colors.TEXT_WHITE
+    val fraction = message.progressFraction.coerceIn(0f, 1f)
 
     Box(
         modifier = modifier
@@ -85,7 +63,7 @@ internal fun BrightnessOsdBanner(
             modifier = Modifier
                 .widthIn(min = 180.dp, max = 260.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(bg)
+                .background(backgroundColor)
                 .border(1.5.dp, borderColor, RoundedCornerShape(4.dp))
                 .padding(horizontal = 8.dp, vertical = 5.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -96,15 +74,17 @@ internal fun BrightnessOsdBanner(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Backlight",
+                    text = message.title,
                     color = theme.colors.TEXT_WHITE,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false).padding(end = 6.dp),
                 )
                 Text(
-                    text = "${osd.percent}%",
-                    color = theme.colors.TEXT_WHITE,
+                    text = message.valueText,
+                    color = valueColor,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,

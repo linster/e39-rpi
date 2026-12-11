@@ -59,7 +59,7 @@ class BacklightSettingsScreen @Inject constructor(
         get() = BacklightSettingsScreen::class.java
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = {
-        val state by backlightRepository.state.collectAsState()
+        val backlightState by backlightRepository.state.collectAsState()
         val keepAwakeMedia by screenTimeoutController.keepScreenOnDuringMedia.collectAsState()
         val scope = rememberCoroutineScope()
 
@@ -68,22 +68,22 @@ class BacklightSettingsScreen @Inject constructor(
         }
 
         val items = buildList<Pair<String, NavigationNodeTraverser.() -> Unit>> {
-            val st = state
-            if (st != null && backlightRepository.canControl()) {
-                add("Brightness: ${st.percent}%" to {
-                    val start = snapToSliderStep(st.percent)
+            val currentBacklightState = backlightState
+            if (currentBacklightState != null && backlightRepository.canControl()) {
+                add("Brightness: ${currentBacklightState.percent}%" to {
+                    val startPercent = snapToSliderStep(currentBacklightState.percent)
                     modalMenuService.showIntSlider(
-                        initialValue = start,
+                        initialValue = startPercent,
                         validItems = BRIGHTNESS_SLIDER_RANGE,
                         hintText = "Backlight",
-                        onCurrentValueChanged = { pct ->
+                        onCurrentValueChanged = { percent ->
                             scope.launch {
-                                backlightRepository.setPercent(pct, persist = true).onFailure { err ->
+                                backlightRepository.setPercent(percent, persist = true).onFailure { error ->
                                     notificationHub.postNotificationBackground(
                                         Notification(
                                             image = Notification.NotificationImage.ALERT_TRIANGLE,
                                             topText = "Backlight Error",
-                                            contentText = err.message ?: err.toString(),
+                                            contentText = error.message ?: error.toString(),
                                         )
                                     )
                                 }
@@ -91,19 +91,19 @@ class BacklightSettingsScreen @Inject constructor(
                         },
                     )
                 })
-                add("Screen Timeout: ${ScreenTimeoutOption.formatSeconds(st.timeoutSeconds)}" to {
-                    openTimeoutPicker(st.timeoutSeconds)
+                add("Screen Timeout: ${ScreenTimeoutOption.formatSeconds(currentBacklightState.timeoutSeconds)}" to {
+                    openTimeoutPicker(currentBacklightState.timeoutSeconds)
                 })
                 add("Keep screen on (video/slideshow): ${if (keepAwakeMedia) "On" else "Off"}" to {
                     screenTimeoutController.setKeepScreenOnDuringMedia(!keepAwakeMedia)
                 })
-                st.deviceName?.let { dev ->
-                    add("Device: $dev (${st.rawBrightness}/${st.maxBrightness})" to {})
+                currentBacklightState.deviceName?.let { deviceName ->
+                    add("Device: $deviceName (${currentBacklightState.rawBrightness}/${currentBacklightState.maxBrightness})" to {})
                 }
             } else {
                 add("Hardware backlight unavailable on this system" to {})
-                add("Screen Timeout: ${ScreenTimeoutOption.formatSeconds(st?.timeoutSeconds ?: 0)}" to {
-                    openTimeoutPicker(st?.timeoutSeconds ?: 0)
+                add("Screen Timeout: ${ScreenTimeoutOption.formatSeconds(currentBacklightState?.timeoutSeconds ?: 0)}" to {
+                    openTimeoutPicker(currentBacklightState?.timeoutSeconds ?: 0)
                 })
                 add("Refresh" to {
                     scope.launch { backlightRepository.refresh() }
@@ -134,13 +134,13 @@ class BacklightSettingsScreen @Inject constructor(
                         FontWeight.Normal,
                     )
                 },
-                buttons = ScreenTimeoutOption.entries.map { opt ->
-                    val prefix = if (opt.seconds == currentSeconds) "★ " else ""
+                buttons = ScreenTimeoutOption.entries.map { option ->
+                    val prefix = if (option.seconds == currentSeconds) "★ " else ""
                     TextMenuItem(
-                        title = "$prefix${opt.label}",
+                        title = "$prefix${option.label}",
                         onClicked = {
                             modalMenuService.closeSidePaneOverlay(true)
-                            screenTimeoutController.setTimeoutSeconds(opt.seconds)
+                            screenTimeoutController.setTimeoutSeconds(option.seconds)
                         },
                     )
                 },

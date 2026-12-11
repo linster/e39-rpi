@@ -2,6 +2,8 @@ package ca.stefanm.ibus.lib.audio
 
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
 import ca.stefanm.ibus.gui.generalSettings.AudioLabels
+import ca.stefanm.ibus.gui.menu.osd.OsdHub
+import ca.stefanm.ibus.gui.menu.osd.OsdMessage
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipIcon
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipTone
 import ca.stefanm.ibus.lib.logging.StdOutLogger
@@ -129,24 +131,26 @@ internal class AudioTest {
     @Test
     fun hardwareVolumeControllerStepsClampsAutoUnmutesAndDismissesOsd() = runTest(StandardTestDispatcher()) {
         val fake = FakeAudioOutputsRepository(StdOutLogger())
+        val osdHub = OsdHub(scope = backgroundScope, defaultDurationMs = 1_500L)
         val controller = HardwareVolumeController(
             audioOutputsRepository = fake,
+            osdHub = osdHub,
             logger = StdOutLogger(),
             scope = backgroundScope,
-            osdDurationMs = 1_500L,
         )
 
         // Default speaker starts at 65% unmuted.
         assertTrue(controller.handleKey(VolumeKeyAction.UP))
         assertEquals(70, fake.defaultOutput.value?.volumePercent)
-        assertNotNull(controller.osdState.value)
-        assertEquals(70, controller.osdState.value?.volumePercent)
-        assertFalse(controller.osdState.value!!.muted)
+        val volumeOsd = osdHub.currentOsd.value as? OsdMessage.Volume
+        assertNotNull(volumeOsd)
+        assertEquals(70, volumeOsd?.volumePercent)
+        assertFalse(volumeOsd!!.muted)
 
         // Mute toggle.
         assertTrue(controller.handleKey(VolumeKeyAction.MUTE))
         assertTrue(fake.defaultOutput.value!!.muted)
-        assertTrue(controller.osdState.value!!.muted)
+        assertTrue((osdHub.currentOsd.value as OsdMessage.Volume).muted)
 
         // Vol+ while muted auto-unmutes and steps up.
         assertTrue(controller.handleKey(VolumeKeyAction.UP))
@@ -162,15 +166,16 @@ internal class AudioTest {
         assertTrue(controller.handleKey(VolumeKeyAction.UP))
         assertEquals(100, fake.defaultOutput.value?.volumePercent)
 
-        // OSD auto-dismisses after osdDurationMs.
-        advanceTimeBy(1_600L)
+        // OSD auto-dismisses after defaultDurationMs.
+        advanceTimeBy(2_100L)
         runCurrent()
-        assertNull(controller.osdState.value)
+        assertNull(osdHub.currentOsd.value)
+        assertFalse(osdHub.isOsdVisible.value)
 
         // Disabled when canChange() == false.
         fake.setCanChange(false)
         assertFalse(controller.handleKey(VolumeKeyAction.DOWN))
-        assertNull(controller.osdState.value)
+        assertNull(osdHub.currentOsd.value)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
