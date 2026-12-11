@@ -2,6 +2,8 @@ package ca.stefanm.ibus.gui.generalSettings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -23,7 +25,7 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.lib.audio.AudioOutput
-import ca.stefanm.ibus.lib.audio.AudioOutputs
+import ca.stefanm.ibus.lib.audio.AudioOutputsRepository
 import ca.stefanm.ibus.lib.audio.BluetoothAudioRole
 import ca.stefanm.ibus.lib.audio.BluetoothAudioRoleApplier
 import kotlinx.coroutines.CoroutineScope
@@ -139,7 +141,7 @@ class AudioSettingsScreen @Inject constructor(
 class AudioOutputsScreen @Inject constructor(
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
-    private val audioOutputs: AudioOutputs,
+    private val audioOutputs: AudioOutputsRepository,
 ) : NavigationNode<Nothing> {
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -147,26 +149,33 @@ class AudioOutputsScreen @Inject constructor(
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { params ->
         val scope = rememberCoroutineScope()
-        val outputs = remember(params) { mutableStateOf<List<AudioOutput>?>(null) }
+        val liveOutputs by audioOutputs.outputs.collectAsState()
+        val loaded = remember(params) { mutableStateOf(audioOutputs.isFake || liveOutputs.isNotEmpty()) }
 
         // Outputs come and go (a Bluetooth speaker connects); volumes change
         // elsewhere too (a phone's absolute volume).
         LaunchedEffect(params) {
-            while (true) {
-                outputs.value = audioOutputs.list()
-                delay(2_000)
+            if (audioOutputs.isFake) {
+                audioOutputs.refresh()
+                loaded.value = true
+            } else {
+                while (true) {
+                    audioOutputs.refresh()
+                    loaded.value = true
+                    delay(2_000)
+                }
             }
         }
 
-        val items: List<MenuItem> = when (val list = outputs.value) {
-            null -> listOf(TextMenuItem("Looking for outputs...", isSelectable = false, onClicked = {}))
-            emptyList<AudioOutput>() -> listOf(TextMenuItem("No audio outputs", isSelectable = false, onClicked = {}))
-            else -> list.map { output ->
+        val items: List<MenuItem> = when {
+            !loaded.value -> listOf(TextMenuItem("Looking for outputs...", isSelectable = false, onClicked = {}))
+            liveOutputs.isEmpty() -> listOf(TextMenuItem("No audio outputs", isSelectable = false, onClicked = {}))
+            else -> liveOutputs.map { output ->
                 TextMenuItem(AudioLabels.outputLine(output), onClicked = { showOutput(scope, output) })
             }
         }
 
-        key(outputs.value) {
+        key(loaded.value, liveOutputs) {
             SmoothScroll.MenuWindowSmoothScrollContext("AudioOutputsScreen").OneColumnSmoothScreen(
                 header = "Outputs and volume",
                 prependGoBackEntry = true,
@@ -231,10 +240,9 @@ object AudioLabels {
                 (if (output.muted) "muted" else "${output.volumePercent}%")
 
     fun outputDetails(output: AudioOutput): String = buildString {
-        append("Volume ${output.volumePercent}%")
+        append("${output.kind.label} · Volume ${output.volumePercent}%")
         if (output.muted) append(", muted")
         if (output.isDefault) append(". The default output: everything plays here.")
-        if (output.isBluetooth) append(" (Bluetooth)")
     }
 
     /** The slider's starting point: the volume, on the slider's 5 % steps. */

@@ -35,6 +35,8 @@ import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarClock
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.*
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.volume.VolumeOsdOverlay
+import ca.stefanm.ibus.lib.audio.HardwareVolumeController
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -70,6 +72,7 @@ class MenuWindow @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val tileFetcher: TileFetcher,
     private val displayMetricsRepository: DisplayMetricsRepository,
+    private val hardwareVolumeController: HardwareVolumeController,
 ) : WindowManager.E39Window {
 
     companion object {
@@ -133,52 +136,55 @@ class MenuWindow @Inject constructor(
         ThemeWrapper.ThemedUiWrapper(
             themeConfigurationStorage.getTheme().collectAsState(themeConfigurationStorage.getStoredTheme()).value
         ) {
-            PaneManager(
-                banner = null,
-                sideSplit = @Composable {
-                    modalMenuService.sidePaneOverlay.collectAsState().value.let {
-                        CompositionLocalProvider(
-                            MenuWindowKnobListener provides knobListenerServiceModal
-                        ) {
-                            it.ui?.invoke()
-                        }
-                    }
-                },
-                darkenBackgroundOnSideSplitDisplay = modalMenuService.sidePaneOverlay.collectAsState().value.darkenBackground,
-                sideSplitVisible = modalMenuService.sidePaneOverlay.collectAsState().value.ui != null,
-                bottomPanel = {
-                    bottomBarController.BottomPanelView()
-                },
-                topPopIn = {
-                    notificationHub.currentNotification.collectAsState().value?.toView()
-                },
-                topPopInVisible = notificationHub.currentNotificationIsVisible.collectAsState(false).value,
-                mainContent = {
-                    Box(
-                        Modifier.fillMaxSize()
-                    ) {
-                        val currentNode = navigator.mainContentScreen.collectAsState()
-
-                        logger.d("MenuWindow", currentNode.value.node.thisClass.canonicalName)
-                        logger.d("MenuWindow", currentNode.value.incomingResult.toString())
-
-
-                        CompositionLocalProvider(
-                            MenuWindowKnobListener provides knobListenerServiceMain
-                        ) {
-                            with(currentNode.value) {
-                                node.provideMainContent().invoke(incomingResult)
+            Box(Modifier.fillMaxSize()) {
+                PaneManager(
+                    banner = null,
+                    sideSplit = @Composable {
+                        modalMenuService.sidePaneOverlay.collectAsState().value.let {
+                            CompositionLocalProvider(
+                                MenuWindowKnobListener provides knobListenerServiceModal
+                            ) {
+                                it.ui?.invoke()
                             }
                         }
+                    },
+                    darkenBackgroundOnSideSplitDisplay = modalMenuService.sidePaneOverlay.collectAsState().value.darkenBackground,
+                    sideSplitVisible = modalMenuService.sidePaneOverlay.collectAsState().value.ui != null,
+                    bottomPanel = {
+                        bottomBarController.BottomPanelView()
+                    },
+                    topPopIn = {
+                        notificationHub.currentNotification.collectAsState().value?.toView()
+                    },
+                    topPopInVisible = notificationHub.currentNotificationIsVisible.collectAsState(false).value,
+                    mainContent = {
+                        Box(
+                            Modifier.fillMaxSize()
+                        ) {
+                            val currentNode = navigator.mainContentScreen.collectAsState()
 
+                            logger.d("MenuWindow", currentNode.value.node.thisClass.canonicalName)
+                            logger.d("MenuWindow", currentNode.value.incomingResult.toString())
+
+
+                            CompositionLocalProvider(
+                                MenuWindowKnobListener provides knobListenerServiceMain
+                            ) {
+                                with(currentNode.value) {
+                                    node.provideMainContent().invoke(incomingResult)
+                                }
+                            }
+
+                        }
+                    },
+                    mainContentOverlay = {
+                        modalMenuService.modalMenuOverlay.collectAsState().value.let {
+                            it?.invoke()
+                        }
                     }
-                },
-                mainContentOverlay = {
-                    modalMenuService.modalMenuOverlay.collectAsState().value.let {
-                        it?.invoke()
-                    }
-                }
-            )
+                )
+                VolumeOsdOverlay(hardwareVolumeController = hardwareVolumeController)
+            }
         }
     }
 }

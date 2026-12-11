@@ -122,6 +122,11 @@ service HmiTestProbe {
   rpc SendHardwareKey(SendHardwareKeyRequest) returns (SendHardwareKeyResponse);
   rpc SetFakeKeyboardModifiers(SetFakeKeyboardModifiersRequest) returns (HmiState);
   rpc ResetCardputerKeyboard(ResetCardputerKeyboardRequest) returns (HmiState);
+
+  // Audio Outputs & Hardware Volume (#146): simulate sinks/capabilities and trigger volume keys.
+  rpc SetFakeAudioOutputs(SetFakeAudioOutputsRequest) returns (HmiState);
+  rpc TriggerVolumeKey(TriggerVolumeKeyRequest) returns (HmiState);
+  rpc ResetFakeAudio(ResetFakeAudioRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -212,8 +217,10 @@ message HmiState {
   // BatteryRepository telemetry (#128, #151).
   bool fake_battery = 40;
   BatteryProbeState battery = 41;
+  // AudioOutputsRepository & HardwareVolumeController state (#146).
+  bool fake_audio = 42;
+  AudioProbeState audio = 43;
   // Physical keyboard modifier/layer state (#147).
-  // (Field numbers 42-43 reserved for Audio #146.)
   KeyboardModifierProbeState keyboard_modifiers = 44;
 }
 
@@ -238,6 +245,18 @@ message BatteryProbeState {
   string health = 10;
   string technology = 11;
   string device_name = 12;
+}
+
+message AudioProbeState {
+  string default_output_name = 1;
+  // SPEAKER, HEADPHONES, HDMI, BLUETOOTH, OTHER, or empty.
+  string default_output_kind = 2;
+  int32 volume_percent = 3;
+  bool muted = 4;
+  bool can_change = 5;
+  string bt_role = 6;
+  bool osd_visible = 7;
+  int32 output_count = 8;
 }
 
 message PowerProbeState {
@@ -604,3 +623,26 @@ message SetFakeKeyboardModifiersRequest {
 }
 
 message ResetCardputerKeyboardRequest {}
+
+message FakeAudioSinkSpec {
+  int32 id = 1;
+  string name = 2;
+  string description = 3;
+  int32 volume_percent = 4;
+  bool muted = 5;
+  bool is_default = 6;
+  // SPEAKER, HEADPHONES, HDMI, BLUETOOTH, OTHER.
+  string kind = 7;
+}
+
+message SetFakeAudioOutputsRequest {
+  repeated FakeAudioSinkSpec outputs = 1;
+  bool can_change = 2;
+}
+
+message TriggerVolumeKeyRequest {
+  // UP, DOWN, or MUTE.
+  string action = 1;
+}
+
+message ResetFakeAudioRequest {}

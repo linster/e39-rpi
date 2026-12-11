@@ -55,6 +55,7 @@ enum class BluetoothAudioRole(
  */
 class BluetoothAudioRoleApplier @Inject constructor(
     private val logger: Logger,
+    private val audioOutputsRepository: AudioOutputsRepository,
 ) {
     companion object {
         const val TAG = "BluetoothAudioRole"
@@ -63,7 +64,7 @@ class BluetoothAudioRoleApplier @Inject constructor(
 
     private val fragment = File(System.getProperty("user.home"), ".config/wireplumber/wireplumber.conf.d/$FRAGMENT_NAME")
 
-    fun canChange(): Boolean = AudioOutputs.managedHere()
+    fun canChange(): Boolean = audioOutputsRepository.canChange()
 
     /** The role WirePlumber was last told, or null if nothing was written yet. */
     fun current(): BluetoothAudioRole? =
@@ -78,6 +79,10 @@ class BluetoothAudioRoleApplier @Inject constructor(
     suspend fun apply(role: BluetoothAudioRole): Result<Boolean> = withContext(Dispatchers.IO) {
         runCatching {
             check(canChange()) { "Audio isn't managed by the HMI on this system" }
+            if (audioOutputsRepository.isFake) {
+                logger.i(TAG, "Simulated Bluetooth audio role: ${role.configValue}")
+                return@runCatching true
+            }
             val text = role.wirePlumberFragment()
             if (runCatching { fragment.readText() }.getOrNull() == text) return@runCatching false
             fragment.parentFile.mkdirs()

@@ -451,6 +451,12 @@ object E39Config : ConfigSpec() {
         // to the device: the E39) or "source" (the device plays to a
         // Bluetooth speaker). Applied at start-up by BluetoothAudioRoleService.
         val bluetoothRole by optional("sink", "bluetoothRole", "Bluetooth audio role: sink or source")
+
+        val useFakeData by optional(
+            false,
+            "useFakeData",
+            "Simulate PipeWire audio outputs & volume in FakeAudioOutputsRepository (for desktop dev and UI tests; #146)."
+        )
     }
 
     /** Music Player Daemon (MPD) settings for the Music Player app and MPD platform services. */

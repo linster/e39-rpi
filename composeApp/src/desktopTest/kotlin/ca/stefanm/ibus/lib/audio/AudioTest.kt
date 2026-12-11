@@ -1,8 +1,20 @@
 package ca.stefanm.ibus.lib.audio
 
+import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
 import ca.stefanm.ibus.gui.generalSettings.AudioLabels
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipIcon
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipTone
+import ca.stefanm.ibus.lib.logging.StdOutLogger
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -101,5 +113,82 @@ internal class AudioTest {
         // No hands-free roles for a speaker; the E39 keeps hands-free.
         assertFalse(source.contains("hfp"))
         assertTrue(BluetoothAudioRole.SINK.wirePlumberFragment().contains("[ a2dp_sink bap_sink hfp_hf ]"))
+    }
+
+    @Test
+    fun detectsAudioOutputKindFromPipeWireProperties() {
+        assertEquals(AudioOutputKind.BLUETOOTH, PwDump.detectKind("bluez_output.00_11.1", "JBL Go"))
+        assertEquals(AudioOutputKind.HDMI, PwDump.detectKind("alsa_output.platform-hdmi.stereo", "HDMI 0"))
+        assertEquals(AudioOutputKind.HEADPHONES, PwDump.detectKind("alsa_output.es8389.hp", "Headphones"))
+        assertEquals(AudioOutputKind.SPEAKER, PwDump.detectKind("alsa_output.platform-es8389.stereo", "Cardputer Speaker"))
+        assertEquals(AudioOutputKind.SPEAKER, PwDump.detectKind("alsa_output.pci.analog-stereo", "Built-in Audio Analog Stereo"))
+        assertEquals(AudioOutputKind.OTHER, PwDump.detectKind("virtual_sink", "Custom Loopback"))
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun hardwareVolumeControllerStepsClampsAutoUnmutesAndDismissesOsd() = runTest(StandardTestDispatcher()) {
+        val fake = FakeAudioOutputsRepository(StdOutLogger())
+        val controller = HardwareVolumeController(
+            audioOutputsRepository = fake,
+            logger = StdOutLogger(),
+            scope = backgroundScope,
+            osdDurationMs = 1_500L,
+        )
+
+        // Default speaker starts at 65% unmuted.
+        assertTrue(controller.handleKey(VolumeKeyAction.UP))
+        assertEquals(70, fake.defaultOutput.value?.volumePercent)
+        assertNotNull(controller.osdState.value)
+        assertEquals(70, controller.osdState.value?.volumePercent)
+        assertFalse(controller.osdState.value!!.muted)
+
+        // Mute toggle.
+        assertTrue(controller.handleKey(VolumeKeyAction.MUTE))
+        assertTrue(fake.defaultOutput.value!!.muted)
+        assertTrue(controller.osdState.value!!.muted)
+
+        // Vol+ while muted auto-unmutes and steps up.
+        assertTrue(controller.handleKey(VolumeKeyAction.UP))
+        assertFalse(fake.defaultOutput.value!!.muted)
+        assertEquals(75, fake.defaultOutput.value?.volumePercent)
+
+        // Clamps cleanly at 0 and 100.
+        fake.setVolume(fake.defaultOutput.value!!, 0)
+        assertTrue(controller.handleKey(VolumeKeyAction.DOWN))
+        assertEquals(0, fake.defaultOutput.value?.volumePercent)
+
+        fake.setVolume(fake.defaultOutput.value!!, 100)
+        assertTrue(controller.handleKey(VolumeKeyAction.UP))
+        assertEquals(100, fake.defaultOutput.value?.volumePercent)
+
+        // OSD auto-dismisses after osdDurationMs.
+        advanceTimeBy(1_600L)
+        runCurrent()
+        assertNull(controller.osdState.value)
+
+        // Disabled when canChange() == false.
+        fake.setCanChange(false)
+        assertFalse(controller.handleKey(VolumeKeyAction.DOWN))
+        assertNull(controller.osdState.value)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun audioMuteStatusChipProviderEmitsOnlyWhenDefaultSinkMuted() = runTest(UnconfinedTestDispatcher()) {
+        val fake = FakeAudioOutputsRepository(StdOutLogger())
+        val provider = AudioMuteStatusChipProvider(fake, backgroundScope)
+
+        assertTrue(provider.supportedOn(MachineType.CARDPUTER_ZERO))
+        assertNull(provider.chip.value)
+
+        val speaker = fake.defaultOutput.value!!
+        fake.setMuted(speaker, true)
+        assertEquals("MUTE", provider.chip.value?.label)
+        assertEquals(StatusChipIcon.MUTE, provider.chip.value?.icon)
+        assertEquals(StatusChipTone.WARNING, provider.chip.value?.tone)
+
+        fake.setMuted(speaker, false)
+        assertNull(provider.chip.value)
     }
 }

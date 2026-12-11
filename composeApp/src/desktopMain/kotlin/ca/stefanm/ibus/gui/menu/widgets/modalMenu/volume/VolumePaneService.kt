@@ -2,7 +2,7 @@ package ca.stefanm.ibus.gui.menu.widgets.modalMenu.volume
 
 import ca.stefanm.ibus.gui.generalSettings.AudioLabels
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
-import ca.stefanm.ibus.lib.audio.AudioOutputs
+import ca.stefanm.ibus.lib.audio.AudioOutputsRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,7 +15,7 @@ import javax.inject.Inject
  */
 class VolumePaneService @Inject constructor(
     private val modalMenuService: ModalMenuService,
-    private val audioOutputs: AudioOutputs,
+    private val audioOutputs: AudioOutputsRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
