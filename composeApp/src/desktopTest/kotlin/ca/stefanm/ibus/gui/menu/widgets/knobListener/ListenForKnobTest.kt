@@ -15,7 +15,11 @@ import androidx.compose.ui.test.runComposeUiTest
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent.NavKnobTurned.Direction
 import ca.stefanm.ibus.lib.logging.StdOutLogger
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import javax.inject.Provider
@@ -164,5 +168,61 @@ internal class ListenForKnobTest {
         assertEquals(emptyList<String>(), clicked)
         onNodeWithText("Nothing here").assertIsNotSelected()
         onNodeWithText("Still nothing").assertIsNotSelected()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun knobTurnEvents_defaultFiltersOutMenuPressedAndTrackButtons() = runTest(UnconfinedTestDispatcher()) {
+        val received = mutableListOf<InputEvent>()
+        val job = backgroundScope.launch {
+            service.knobTurnEvents().collect { received += it }
+        }
+
+        events.tryEmit(InputEvent.BMBTMenuPressed)
+        events.tryEmit(InputEvent.NextTrack)
+        events.tryEmit(InputEvent.PrevTrack)
+        events.tryEmit(InputEvent.NavKnobPressed)
+        events.tryEmit(InputEvent.NavKnobTurned(2, Direction.RIGHT))
+
+        job.cancel()
+        assertEquals(
+            listOf(
+                InputEvent.NavKnobPressed,
+                InputEvent.NavKnobTurned(1, Direction.RIGHT),
+                InputEvent.NavKnobTurned(1, Direction.RIGHT),
+            ),
+            received,
+        )
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun knobTurnEvents_filterEventsFalseDeliversMenuPressedAndRespectsListenerEnabled() = runTest(UnconfinedTestDispatcher()) {
+        val received = mutableListOf<InputEvent>()
+        val job = backgroundScope.launch {
+            service.knobTurnEvents(filterEvents = false).collect { received += it }
+        }
+
+        events.tryEmit(InputEvent.BMBTMenuPressed)
+        events.tryEmit(InputEvent.NavKnobPressed)
+        events.tryEmit(InputEvent.NavKnobTurned(2, Direction.LEFT))
+
+        service.disableListener()
+        events.tryEmit(InputEvent.BMBTMenuPressed)
+
+        service.enableListener()
+        events.tryEmit(InputEvent.BMBTMenuPressed)
+
+        job.cancel()
+        assertEquals(
+            listOf(
+                InputEvent.BMBTMenuPressed,
+                InputEvent.NavKnobPressed,
+                InputEvent.NavKnobTurned(1, Direction.LEFT),
+                InputEvent.NavKnobTurned(1, Direction.LEFT),
+                InputEvent.BMBTMenuPressed,
+            ),
+            received,
+        )
     }
 }

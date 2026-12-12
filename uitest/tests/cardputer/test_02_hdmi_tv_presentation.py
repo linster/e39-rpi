@@ -83,19 +83,37 @@ def test_cardputer_hdmi_tv_mode_and_photo_presentation(hmi):
         assert any("HDMI Cable: Connected" in t for t in texts), texts
         hmi.shot("hdmi-1080p-display-settings")
 
-        # 3. Verify photo viewing at 1080p with viewport-bounded Coil decode.
+        # 3. Verify photo viewing at 1080p: full-bleed chrome-free start, knob reveals
+        #    overlay, Info shows dimensions/size bar, Hide hides chrome, Menu exits.
         hmi.open_image_viewer(photo)
         hmi.wait_for(lambda s: s.screen == "ImageViewerScreen", "ImageViewerScreen open")
         hmi.wait_idle(from_now=True)
         assert not hmi.state().bottom_bar_showing
-        assert any(t.text == "Close" for t in hmi.texts())
+        assert not any(t.text == "Close" for t in hmi.texts()), hmi.texts()
         hmi.shot("hdmi-1080p-photo-1")
 
-        # Close viewer back to menu.
-        hmi.select(r"^Close$")
-        hmi.wait_for(lambda s: s.screen != "ImageViewerScreen", "ImageViewer closed")
+        # Knob press reveals the overlay toolbar on WIDE displays.
+        hmi.press()
+        hmi.wait_idle(from_now=True)
+        toolbar_texts = [t.text for t in hmi.texts()]
+        assert "Close" in toolbar_texts and "Info" in toolbar_texts and "Hide" in toolbar_texts, toolbar_texts
 
-        # 4. Unplug TV back to 320x170 LCD and verify single photo on 320x170.
+        # Toggle photo info bar and verify dimensions caption.
+        hmi.select(r"^Info$")
+        hmi.wait_idle(from_now=True)
+        info_texts = [t.text for t in hmi.texts()]
+        assert any("01_alps.png" in t and "1280×720" in t for t in info_texts), info_texts
+        hmi.shot("hdmi-1080p-photo-1-overlay-info")
+
+        # Hide overlay, then exit cleanly via Menu button while chrome is hidden (#159).
+        hmi.select(r"^Hide$")
+        hmi.wait_idle(from_now=True)
+        assert not any(t.text == "Close" for t in hmi.texts()), hmi.texts()
+
+        hmi.menu()
+        hmi.wait_for(lambda s: s.screen != "ImageViewerScreen", "ImageViewer closed by Menu")
+
+        # 4. Unplug TV back to 320x170 LCD and verify single photo starts with toolbar on COMPACT.
         hmi.set_fake_external_display(hdmi_connected=False, active_output="LCD",
                                       width_px=320, height_px=170, sync_display_preview=True)
         hmi.wait_for(lambda _s: screenshot_size(hmi) == (320, 170), "back to 320x170 LCD")
@@ -103,6 +121,7 @@ def test_cardputer_hdmi_tv_mode_and_photo_presentation(hmi):
         hmi.open_image_viewer(photo)
         hmi.wait_for(lambda s: s.screen == "ImageViewerScreen", "ImageViewer on 320x170")
         hmi.wait_idle(from_now=True)
+        assert any(t.text == "Close" for t in hmi.texts()), hmi.texts()
         hmi.shot("cardputer-320x170-photo-1")
     finally:
         hmi.reset_fake_external_display()
