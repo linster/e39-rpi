@@ -419,9 +419,11 @@ internal fun pairAndConnectBluetoothDevice(
     logger: Logger,
     tag: String = "PairingManager",
 ) {
+    var didPair = false
     if (!device.isPaired) {
         try {
             device.pair()
+            didPair = true
         } catch (e: DBusExecutionException) {
             logger.e(tag, "RequestPairToDevice exception: $e", e)
             if (!device.isPaired) {
@@ -439,7 +441,11 @@ internal fun pairAndConnectBluetoothDevice(
             .onFailure { logger.w(tag, "Failed to mark device trusted: ${it.message}") }
     }
 
-    if (!device.isConnected) {
+    // Right after Pair() returns, BlueZ often still holds the temporary pairing ACL
+    // open (isConnected == true) without any audio profiles connected yet; if we skip
+    // connect(), BlueZ drops the idle ACL ~4 seconds later. Always call connect()
+    // after a fresh pair so A2DP/AVRCP profiles come up immediately.
+    if (didPair || !device.isConnected) {
         try {
             device.connect()
         } catch (e: DBusExecutionException) {

@@ -48,6 +48,28 @@ internal class BluetoothPairingLogicTest {
     }
 
     @Test
+    fun freshPairStillCallsConnectWhenBluezHoldsPairingAclOpen() {
+        // BlueZ keeps Connected=true on the temporary pairing ACL right when Pair() returns,
+        // before any A2DP profile is connected. We must still call connect() so profiles come up.
+        val speaker = FakeBluetoothDevice(
+            isPaired = false,
+            isTrusted = false,
+            isConnected = false,
+            onPair = {
+                it.isPaired = true
+                it.isConnected = true
+            },
+        )
+
+        pairAndConnectBluetoothDevice(speaker, SilentLogger)
+
+        assertEquals(listOf("pair", "connect"), speaker.calls)
+        assertTrue(speaker.isPaired)
+        assertTrue(speaker.isTrusted)
+        assertTrue(speaker.isConnected)
+    }
+
+    @Test
     fun alreadyPairedUntrustedConnectedSpeakerDoesNotRePairOrDisconnect() {
         val speaker = FakeBluetoothDevice(
             isPaired = true,
