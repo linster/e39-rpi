@@ -30,6 +30,8 @@ interface CarPlatformConfiguration {
         val hasUsbModeSwitch : Boolean = false,
         /** Grove & 14-pin EXT expansion header 5V/mux toggles (CardputerZero m5ioe1; #148). */
         val hasExpansionPortPower : Boolean = false,
+        /** On-demand mutual-exclusion lifecycle for heavy PIM & Maps backends on 512 MB RAM (e39-rpi-yocto#59). */
+        val hasOnDemandBackends : Boolean = false,
     ) {
         /** The BMW E39 head unit. */
         E39(
@@ -43,6 +45,7 @@ interface CarPlatformConfiguration {
             hasRadioPowerControls = false,
             hasUsbModeSwitch = false,
             hasExpansionPortPower = false,
+            hasOnDemandBackends = false,
         ),
         /** A Volvo P2: Waveshare 4" DSI LCD, a GPIO knob, Bluetooth audio to a speaker. */
         VOLVO_P2(
@@ -56,11 +59,12 @@ interface CarPlatformConfiguration {
             hasRadioPowerControls = false,
             hasUsbModeSwitch = false,
             hasExpansionPortPower = false,
+            hasOnDemandBackends = false,
         ),
-        /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in. */
+        /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in; PIM & Maps run on demand. */
         CARDPUTER_ZERO(
             hasBmwIBus = false,
-            hasPim = false,
+            hasPim = true,
             hasExternalHdmiOutput = true,
             hasPowerMenu = true,
             hasBattery = true,
@@ -69,6 +73,7 @@ interface CarPlatformConfiguration {
             hasRadioPowerControls = true,
             hasUsbModeSwitch = true,
             hasExpansionPortPower = true,
+            hasOnDemandBackends = true,
         );
 
         /**

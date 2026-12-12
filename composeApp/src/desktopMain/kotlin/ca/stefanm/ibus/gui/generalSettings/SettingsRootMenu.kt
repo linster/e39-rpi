@@ -111,6 +111,9 @@ class SettingsRootMenu @Inject constructor(
             if (machineType.hasPhysicalKeyboard) {
                 add("Cardputer Keyboard" to { navigateToNode(CardputerKeyboardSettingsScreen::class.java) })
             }
+            if (machineType.hasOnDemandBackends) {
+                add("PIM & Maps Backends" to { navigateToNode(OnDemandBackendsSettingsScreen::class.java) })
+            }
             add("Griffin Powermate Sensitivity" to { navigateToNode(GriffinPowermateConfigScreen::class.java) })
             add("File Manager Settings" to { navigateToNode(FileManagerSettingsScreen::class.java) })
             add("Weather App Settings" to { navigateToNode(WeatherAppSettingsScreen::class.java) })

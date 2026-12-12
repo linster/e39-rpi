@@ -41,6 +41,7 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.*
 import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BacklightRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
 import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.system.backends.OnDemandBackendsCoordinator
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -78,6 +79,7 @@ class MenuWindow @Inject constructor(
     private val osdHub: OsdHub,
     private val backlightRepository: BacklightRepository,
     private val screenTimeoutController: ScreenTimeoutController,
+    private val onDemandBackendsCoordinator: OnDemandBackendsCoordinator,
 ) : WindowManager.E39Window {
 
     companion object {
@@ -95,6 +97,9 @@ class MenuWindow @Inject constructor(
     override val size get() = displayMetricsRepository.metrics.value.windowSize
 
     override fun content(): @Composable WindowScope.() -> Unit = {
+        LaunchedEffect(Unit) {
+            onDemandBackendsCoordinator.run()
+        }
         val displayMetrics by displayMetricsRepository.metrics.collectAsState()
         val osDensity = LocalDensity.current
         // Scale the entire canonical 1x (400x234 dp) HMI via LocalDensity, locking fontScale = 1f

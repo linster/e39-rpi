@@ -585,4 +585,25 @@ object E39Config : ConfigSpec() {
             "Also map Arrow keys and Enter to knob turns/clicks when no keyboard is open."
         )
     }
+
+    /**
+     * CardputerZero on-demand PIM / Maps backend mutual-exclusion settings & status chips (e39-rpi-yocto#59).
+     */
+    object OnDemandBackendsConfig : ConfigSpec() {
+        val enabled by optional(
+            true,
+            "enabled",
+            "Automatically pause/resume PIM and Maps backends on demand on 512 MB handhelds."
+        )
+        val showPimStatusChip by optional(
+            false,
+            "showPimStatusChip",
+            "Show the PIM backend status chip (running/paused) in the bottom bar."
+        )
+        val showMapsStatusChip by optional(
+            false,
+            "showMapsStatusChip",
+            "Show the Maps backend status chip (running/paused) in the bottom bar."
+        )
+    }
 }
