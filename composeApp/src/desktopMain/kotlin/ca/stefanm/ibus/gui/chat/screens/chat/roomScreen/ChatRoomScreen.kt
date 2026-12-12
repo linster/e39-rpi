@@ -3,6 +3,9 @@ package ca.stefanm.ibus.gui.chat.screens.chat.roomScreen
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -122,11 +125,15 @@ class ChatRoomScreen @Inject constructor(
             return@content
         }
 
-        val room = matrixClient.room.getById(roomId!!).collectAsState(null)
+        val currentRoomId = roomId!!
+        val roomFlow = remember(matrixClient, currentRoomId) {
+            matrixClient.room.getById(currentRoomId)
+        }
+        val room = roomFlow.collectAsState(null)
 
         val roomName = room.value?.name?.explicitName ?: "No Room name"
 
-        DisposableEffect(roomId) {
+        DisposableEffect(currentRoomId) {
             roomScrollMode.value = RoomScrollMode.None
             onDispose {
                 roomScrollMode.value = RoomScrollMode.None
@@ -136,7 +143,7 @@ class ChatRoomScreen @Inject constructor(
         Column(modifier = Modifier.fillMaxSize()) {
 
             BmwSingleLineHeader("Room: $roomName")
-            ChatClientScreenHolder(roomId)
+            ChatClientScreenHolder(currentRoomId)
         }
     }
 
@@ -186,43 +193,39 @@ class ChatRoomScreen @Inject constructor(
         AutoScrollToBottom
     }
 
-    //TODO a method to take the matrix messages and convert to our viewable data types.
     @Composable
     fun ChatClientScreenHolder(roomId : RoomId?) {
 
-        val messages : SnapshotStateList<ChatMessage>  = remember { mutableStateListOf() }
-        val messagesIsEmpty = derivedStateOf { messages.isEmpty() }
+        var messages by remember(roomId) { mutableStateOf<List<ChatMessage>>(emptyList()) }
+        var hasLoaded by remember(roomId) { mutableStateOf(false) }
 
-        LaunchedEffect(Unit, roomId) {
-            launch {
-                roomId?.let { room ->
-                    matrixService.getMatrixClient()?.let { matrixClient ->
-                        MessageFetcher(roomId, matrixClient, logger) {
-                            //Put into a data structure so compose can read it
-                            messages.clear()
-                            messages.addAll(it)
-                        }
+        LaunchedEffect(roomId) {
+            roomId?.let { room ->
+                matrixService.getMatrixClient()?.let { matrixClient ->
+                    MessageFetcher(room, matrixClient, logger) { incoming ->
+                        messages = incoming.filterNot { it is ChatMessage.EmptyMessage }
+                        hasLoaded = true
                     }
                 }
             }
         }
 
-        key(messages, messagesIsEmpty.value) {
-            if (!messagesIsEmpty.value) {
-                ChatClientScreen(messages)
-            } else {
-                FullScreenMenu.OneColumn(
-                    listOf(
+        if (messages.isNotEmpty()) {
+            ChatClientScreen(messages)
+        } else {
+            FullScreenMenu.OneColumn(
+                listOf(
                     TextMenuItem(
-                        title = "Loading Chats...",
+                        title = if (hasLoaded) "No messages in room" else "Loading Chats...",
                         isSelectable = false,
-                        onClicked = {}),
+                        onClicked = {}
+                    ),
                     TextMenuItem(
                         "Go Back",
                         onClicked = { navigationNodeTraverser.goBack() }
                     )
-                ))
-            }
+                )
+            )
         }
     }
 
@@ -231,14 +234,8 @@ class ChatRoomScreen @Inject constructor(
     fun ChatClientScreen(
         messages : List<ChatMessage>
     ) {
-
-
-        val selectedIndex = remember { mutableStateOf(messages.size - 1) }
-        val selectableIndices = remember { messages.indices.toList().circular() }
-
-        val stateVertical = rememberScrollState(0)
-
-
+        val selectedIndex = remember { mutableStateOf(messages.lastIndex.coerceAtLeast(0)) }
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = messages.lastIndex.coerceAtLeast(0))
         val roomScrollModeFlow = roomScrollMode.collectAsState(RoomScrollMode.None)
         val latestMessages = rememberUpdatedState(messages)
 
@@ -261,7 +258,7 @@ class ChatRoomScreen @Inject constructor(
                                     InputEvent.NavKnobTurned.Direction.LEFT -> -30F
                                     InputEvent.NavKnobTurned.Direction.RIGHT -> 30F
                                 }
-                                stateVertical.scrollBy(delta)
+                                listState.scrollBy(delta)
                             }
                             else -> {}
                         }
@@ -284,10 +281,12 @@ class ChatRoomScreen @Inject constructor(
                                         InputEvent.NavKnobTurned.Direction.LEFT -> -1
                                         InputEvent.NavKnobTurned.Direction.RIGHT -> 1
                                     }
-                                    selectedIndex.value = Math.floorMod(
+                                    val nextIdx = Math.floorMod(
                                         selectedIndex.value + step,
                                         currentMessages.size
                                     )
+                                    selectedIndex.value = nextIdx
+                                    listState.scrollToItem(nextIdx)
                                 }
                                 else -> {}
                             }
@@ -304,65 +303,52 @@ class ChatRoomScreen @Inject constructor(
 
         LaunchedEffect(roomScrollModeFlow.value) {
             if (roomScrollModeFlow.value == RoomScrollMode.AutoScrollToBottom) {
-                stateVertical.scrollTo(stateVertical.maxValue)
+                if (latestMessages.value.isNotEmpty()) {
+                    listState.scrollToItem(latestMessages.value.lastIndex)
+                }
                 roomScrollMode.value = RoomScrollMode.None
             }
         }
 
-
-        if (roomScrollModeFlow.value == RoomScrollMode.AutoScrollToBottom) {
-            LaunchedEffect(messages.size) {
-                stateVertical.scrollTo(stateVertical.maxValue)
-            }
+        val clampedSelectedIndex = if (messages.isEmpty()) {
+            -1
+        } else {
+            Math.floorMod(selectedIndex.value, messages.size)
         }
 
-        Column {
-            Box(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(stateVertical)
-                        .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
-                        .padding(20.dp)
-                ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                itemsIndexed(
+                    items = messages,
+                    key = { _, message -> message.metadata.eventId.full },
+                ) { index, message ->
+                    val isSelected = index == clampedSelectedIndex
 
-//                    // TODO ScrollableColumn?
-//                    VerticalScrollbar(
-//                        modifier = Modifier.align(Alignment.CenterEnd)
-//                            .fillMaxHeight(),
-//                        adapter = rememberScrollbarAdapter(stateVertical)
-//                    )
-//
+                    when (message) {
+                        is ChatMessage.EmptyMessage -> {}
+                        is ChatMessage.GeoLocation -> {}
+                        is ChatMessage.PollMessage -> {}
+                        is ChatMessage.TextChat -> {
+                            TextMessageView(message, isSelected) { openTextMessagePopup(message) }
+                        }
 
-                    Column(
-                        Modifier.wrapContentHeight()
-                    ) {
-                        messages.forEachIndexed { index, message ->
-                            val isSelected = index == selectableIndices[selectedIndex.value]
-
-                                when (message) {
-                                    is ChatMessage.EmptyMessage -> {}
-                                    is ChatMessage.GeoLocation -> {}
-                                    is ChatMessage.PollMessage -> {}
-                                    is ChatMessage.TextChat -> {
-                                        TextMessageView(message, isSelected) { openTextMessagePopup(message) }
-                                    }
-
-                                    is ChatMessage.ImageMessage -> {
-                                        matrixService.getMatrixClient()?.let { matrixClient ->
-                                            ImageMessageView(matrixClient, message, isSelected) { openImageMessagePopup(message) }
-                                        }
-                                    }
-                                }
-
+                        is ChatMessage.ImageMessage -> {
+                            matrixService.getMatrixClient()?.let { matrixClient ->
+                                ImageMessageView(matrixClient, message, isSelected) { openImageMessagePopup(message) }
+                            }
                         }
                     }
                 }
             }
         }
-
-
-
     }
 
 
