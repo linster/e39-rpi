@@ -67,8 +67,12 @@ class LoginScreen @Inject constructor(
         get() = LoginScreen::class.java
 
     private companion object {
-        /** How long a stored login may take to restore on startup. */
-        const val LOGIN_STATE_TIMEOUT_MS = 15000L
+        /**
+         * How long a stored login may take to restore on startup.
+         * Cold H2 + Exposed schema introspection across ~27 tables plus TLS
+         * `/account/whoami` routinely takes 15–20 s on Raspberry Pi CM0.
+         */
+        const val LOGIN_STATE_TIMEOUT_MS = 60_000L
     }
 
     enum class ScreenState {
