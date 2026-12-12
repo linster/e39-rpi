@@ -52,6 +52,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(ExpansionPortsSettingsScreen::class, linkDescription = "Expansion Ports"),
         ScreenDoc.NavigateTo(PowerMenuScreen::class, linkDescription = "Power"),
         ScreenDoc.NavigateTo(CardputerKeyboardSettingsScreen::class, linkDescription = "Cardputer Keyboard"),
+        ScreenDoc.NavigateTo(OnDemandBackendsSettingsScreen::class, linkDescription = "PIM & Maps Backends"),
         ScreenDoc.NavigateTo(GriffinPowermateConfigScreen::class, linkDescription = "Griffin Powermate Sensitivity"),
         ScreenDoc.NavigateTo(FileManagerSettingsScreen::class, linkDescription = "File Manager Settings"),
         ScreenDoc.NavigateTo(WeatherAppSettingsScreen::class, linkDescription = "Weather App Settings"),
