@@ -17,7 +17,6 @@ import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.prereq.connectio
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.prereq.connections.filter.GetConnectionTypeFromConnectionUseCase
 import ca.stefanm.ibus.gui.networkSetup.editConnection.dbus.SavedConnectionsUseCase
 import ca.stefanm.ibus.lib.logging.Logger
-import io.ktor.network.sockets.Connection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch

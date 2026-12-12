@@ -21,10 +21,10 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
 import kotlinx.datetime.toLocalDateTime
-import net.folivo.trixnity.client.MatrixClient
-import net.folivo.trixnity.client.media
-import net.folivo.trixnity.clientserverapi.model.media.FileTransferProgress
-import net.folivo.trixnity.clientserverapi.model.media.ThumbnailResizingMethod
+import de.connect2x.trixnity.client.MatrixClient
+import de.connect2x.trixnity.client.media
+import de.connect2x.trixnity.clientserverapi.model.media.FileTransferProgress
+import de.connect2x.trixnity.clientserverapi.model.media.ThumbnailResizingMethod
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.skia.Bitmap
@@ -69,10 +69,12 @@ fun ImageMessageView(matrixClient: MatrixClient, imageMessage: ChatMessage.Image
 
     val imageBytes = remember { mutableStateOf(emptyArray<Byte>().toByteArray()) }
 
-    scope.launch {
+    LaunchedEffect(imageMessage.image) {
         if (imageMessage.image != null) {
             matrixClient.media.getEncryptedMedia(
-                encryptedFile = imageMessage.image
+                encryptedFile = imageMessage.image,
+                maxSize = imageMessage.imageFileSize,
+                onProgress = null,
             ).fold(
                 onSuccess = {
                     it.onEach {

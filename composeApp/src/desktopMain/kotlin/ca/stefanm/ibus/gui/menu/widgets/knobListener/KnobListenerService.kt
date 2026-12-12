@@ -9,7 +9,6 @@ import ca.stefanm.ibus.di.ApplicationModule.Companion.KNOB_LISTENER_MAIN
 import ca.stefanm.ibus.di.ApplicationModule.Companion.KNOB_LISTENER_MAIN_AUX
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.lib.logging.Logger
-import co.touchlab.stately.concurrency.value
 import com.ginsberg.cirkle.circular
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*

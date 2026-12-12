@@ -17,7 +17,7 @@ import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import kotlinx.coroutines.launch
-import net.folivo.trixnity.client.verification
+import de.connect2x.trixnity.client.verification
 import javax.inject.Inject
 
 @ScreenDoc(

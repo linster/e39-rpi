@@ -19,12 +19,12 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.flow.flowOf
-import net.folivo.trixnity.client.store.RoomUser
-import net.folivo.trixnity.client.store.avatarUrl
-import net.folivo.trixnity.client.store.membership
-import net.folivo.trixnity.client.user
-import net.folivo.trixnity.core.model.RoomId
-import net.folivo.trixnity.core.model.UserId
+import de.connect2x.trixnity.client.store.RoomUser
+import de.connect2x.trixnity.client.store.avatarUrl
+import de.connect2x.trixnity.client.store.membership
+import de.connect2x.trixnity.client.user
+import de.connect2x.trixnity.core.model.RoomId
+import de.connect2x.trixnity.core.model.UserId
 import javax.inject.Inject
 
 @ScreenDoc(

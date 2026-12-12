@@ -18,8 +18,8 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.ScrollMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
-import net.folivo.trixnity.client.user
-import net.folivo.trixnity.core.model.UserId
+import de.connect2x.trixnity.client.user
+import de.connect2x.trixnity.core.model.UserId
 import javax.inject.Inject
 
 @ScreenDoc(

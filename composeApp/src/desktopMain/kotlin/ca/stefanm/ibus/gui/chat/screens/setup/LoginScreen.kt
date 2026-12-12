@@ -9,15 +9,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.chat.service.MatrixLoginResult
+import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
-import ca.stefanm.ibus.gui.chat.screens.ChatAppHomeScreen
-import ca.stefanm.ibus.gui.chat.screens.setup.ChatSetupMenuRoot
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -31,17 +29,16 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenPrompts
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.logging.Logger
-import javax.inject.Inject
-import ca.stefanm.ibus.resources.bmw_navigation
 import ca.stefanm.ibus.resources.*
 import com.ginsberg.cirkle.circular
+import de.connect2x.trixnity.client.MatrixClient
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import net.folivo.trixnity.client.MatrixClient
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
-///Prompt the user for a server url, username, password
+import javax.inject.Inject
+
+/// Prompt the user for a server url, username, password
 // Skip through this screen if logged in
 @ScreenDoc(
     screenName = "LoginScreen",
@@ -60,14 +57,9 @@ class LoginScreen @Inject constructor(
     private val matrixService: MatrixService,
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
-) : NavigationNode<LoginScreen.LoginScreenResult>{
-
-    // Should return a result if the login is okay so that we don't have
-    // an infinte screen loop
+) : NavigationNode<LoginScreen.LoginScreenResult> {
 
     sealed class LoginScreenResult {
-        // we can't actually fail?
-        //object Failed : LoginScreenResult()
         object Success : LoginScreenResult()
     }
 
@@ -75,65 +67,148 @@ class LoginScreen @Inject constructor(
         get() = LoginScreen::class.java
 
     private companion object {
-        /** How long a stored login may take to show up (it was 8 s on the Pi, 4 s on a laptop). */
-        const val LOGIN_STATE_TIMEOUT_MS = 8000L
+        /** How long a stored login may take to restore on startup. */
+        const val LOGIN_STATE_TIMEOUT_MS = 15000L
     }
 
     enum class ScreenState {
-        LOADING,
+        CHECKING_STORED,
         PROMPT_CREDENTIALS,
+        LOGGING_IN,
         SUCCESS,
         FAILED
     }
+
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = @Composable {
+        var screenState by remember { mutableStateOf(ScreenState.CHECKING_STORED) }
+        var serverUrl by remember { mutableStateOf("https://matrix.org") }
+        var username by remember { mutableStateOf("") }
+        var password by remember { mutableStateOf("") }
+        var failureReason by remember { mutableStateOf<String?>(null) }
 
-        val screenState = remember { mutableStateOf(ScreenState.LOADING) }
+        when (screenState) {
+            ScreenState.CHECKING_STORED -> {
+                LoadingScreen(
+                    header = "Checking Matrix session...",
+                    onCancel = {
+                        matrixService.stop()
+                        navigationNodeTraverser.navigateToRoot()
+                    },
+                )
+                LaunchedEffect(Unit) {
+                    val state = withTimeoutOrNull(LOGIN_STATE_TIMEOUT_MS) {
+                        matrixService.ensureStarted()
+                    }
+                    when (state) {
+                        MatrixClient.LoginState.LOGGED_IN -> screenState = ScreenState.SUCCESS
+                        MatrixClient.LoginState.LOCKED -> {
+                            failureReason = "Could not login, account is locked."
+                            notificationHub.postNotification(
+                                Notification(
+                                    Notification.NotificationImage.MESSAGE_CIRCLE,
+                                    "Matrix Service",
+                                    "Could not login, account is locked.",
+                                    Notification.NotificationDuration.LONG,
+                                )
+                            )
+                            screenState = ScreenState.FAILED
+                        }
+                        MatrixClient.LoginState.LOGGED_OUT_SOFT,
+                        MatrixClient.LoginState.LOGGED_OUT,
+                        null -> screenState = ScreenState.PROMPT_CREDENTIALS
+                    }
+                }
+            }
 
-        when (screenState.value) {
-            ScreenState.LOADING -> { LoadingScreen { newState -> screenState.value = newState} }
-            ScreenState.PROMPT_CREDENTIALS -> { PromptUserCredentialScreen { newState -> screenState.value = newState} }
-            ScreenState.FAILED -> { LoginFailedMessage() }
-            ScreenState.SUCCESS -> { LoginSuccess() }
+            ScreenState.PROMPT_CREDENTIALS -> {
+                PromptUserCredentialScreen(
+                    serverUrl = serverUrl,
+                    username = username,
+                    password = password,
+                    onServerUrlChange = { serverUrl = it },
+                    onUsernameChange = { username = it },
+                    onPasswordChange = { password = it },
+                    onSubmitLogin = {
+                        failureReason = null
+                        screenState = ScreenState.LOGGING_IN
+                    },
+                )
+            }
+
+            ScreenState.LOGGING_IN -> {
+                LoadingScreen(
+                    header = "Logging in...",
+                    onCancel = {
+                        matrixService.stop()
+                        screenState = ScreenState.PROMPT_CREDENTIALS
+                    },
+                )
+                LaunchedEffect(serverUrl, username, password) {
+                    notificationHub.postNotificationBackground(
+                        Notification(
+                            Notification.NotificationImage.MESSAGE_CIRCLE,
+                            "Matrix Service",
+                            "Logging in to $serverUrl...",
+                            Notification.NotificationDuration.SHORT,
+                        )
+                    )
+                    when (val result = matrixService.loginSuspending(serverUrl, username, password)) {
+                        MatrixLoginResult.Success -> {
+                            screenState = ScreenState.SUCCESS
+                        }
+                        is MatrixLoginResult.Failure -> {
+                            failureReason = result.message
+                            screenState = ScreenState.FAILED
+                        }
+                    }
+                }
+            }
+
+            ScreenState.FAILED -> {
+                LoginFailedMessage(
+                    reason = failureReason,
+                    onTryAgain = { screenState = ScreenState.PROMPT_CREDENTIALS },
+                )
+            }
+
+            ScreenState.SUCCESS -> {
+                LoginSuccess()
+            }
         }
     }
 
-
     // A story in 8 pictures
-    enum class LoadingPictures(val drawableResource: DrawableResource){
+    enum class LoadingPictures(val drawableResource: DrawableResource) {
         MAIL(Res.drawable.matrix_login_phone_mail),
         BLUE_BOOK(Res.drawable.matrix_login_phone_blue_book),
         NEWSPAPER(Res.drawable.matrix_login_phone_newspaper),
-
         SCIENCE(Res.drawable.matrix_login_phone_science),
-
         BRIEFCASE(Res.drawable.matrix_login_phone_briefcase),
         UMBRELLA_OPEN(Res.drawable.matrix_login_phone_umbrella_open),
-
         GORBACHEV(Res.drawable.matrix_login_phone_gorbachev),
         NUKE(Res.drawable.matrix_login_phone_nuke),
     }
 
-    @Composable fun LoadingScreen(onRequestScreenStateUpdate : (ScreenState) -> Unit) {
-        /// Show while logging in / checking login state
-        val pictureScope = rememberCoroutineScope()
-        val pictureList = LoadingPictures.values().asList().circular()
-        val pictureIndex = remember { mutableStateOf(0) }
-        pictureScope.launch {
+    @Composable
+    fun LoadingScreen(
+        header: String,
+        onCancel: () -> Unit,
+    ) {
+        val pictureList = remember { LoadingPictures.entries.circular() }
+        var pictureIndex by remember { mutableStateOf(0) }
+        LaunchedEffect(Unit) {
             while (true) {
                 delay(500)
-                pictureIndex.value += 1
+                pictureIndex += 1
             }
         }
 
         FullScreenPrompts.OptionPrompt(
-            header = "Logging in...",
+            header = header,
             options = listOf(
                 TextMenuItem(
                     "Cancel Login",
-                    onClicked = {
-                        matrixService.stop()
-                        navigationNodeTraverser.navigateToRoot()
-                    }
+                    onClicked = onCancel,
                 )
             )
         ) {
@@ -141,114 +216,71 @@ class LoginScreen @Inject constructor(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
             ) {
-
-                key(pictureIndex.value) {
+                key(pictureIndex) {
                     Image(
-                        painter = painterResource(pictureList[pictureIndex.value].drawableResource),
-                        contentDescription = pictureList[pictureIndex.value].name,
+                        painter = painterResource(pictureList[pictureIndex].drawableResource),
+                        contentDescription = pictureList[pictureIndex].name,
                         contentScale = ContentScale.FillHeight,
                         modifier = Modifier.height(128.dp)
                     )
                 }
-
             }
         }
-
-        val scope = rememberCoroutineScope()
-        //TODO Also actually do some work here to log in
-        LaunchedEffect(Unit) {
-
-            //Check if we have stored credentials and can login.
-            // We'll do this by just starting the matrix service and waiting (up to
-            // LOGIN_STATE_TIMEOUT_MS) for its client to have a login state.
-            // If not, go to prompt the user.
-
-            scope.launch {
-                matrixService.start()
-                withTimeoutOrNull(LOGIN_STATE_TIMEOUT_MS) {
-                    while (matrixService.getMatrixClient()?.loginState?.value == null) {
-                        delay(250)
-                    }
-                }
-                when (matrixService.getMatrixClient()?.loginState?.value) {
-                    MatrixClient.LoginState.LOGGED_IN -> onRequestScreenStateUpdate(ScreenState.SUCCESS)
-                    MatrixClient.LoginState.LOGGED_OUT_SOFT -> onRequestScreenStateUpdate(ScreenState.PROMPT_CREDENTIALS)
-                    MatrixClient.LoginState.LOGGED_OUT -> onRequestScreenStateUpdate(ScreenState.PROMPT_CREDENTIALS)
-                    MatrixClient.LoginState.LOCKED -> {
-                        notificationHub.postNotification(
-                            Notification(Notification.NotificationImage.MESSAGE_CIRCLE,
-                                "Matrix Service",
-                                "Could not login, account is locked.",
-                                Notification.NotificationDuration.LONG))
-                        onRequestScreenStateUpdate(ScreenState.FAILED)
-                    }
-                    null -> onRequestScreenStateUpdate(ScreenState.PROMPT_CREDENTIALS)
-                }
-
-            }
-
-        }
-
     }
 
-    @Composable fun PromptUserCredentialScreen(onRequestScreenStateUpdate : (ScreenState) -> Unit) {
-
-        //Set the state to success or fail after completion.
-
-        val scope = rememberCoroutineScope()
+    @Composable
+    fun PromptUserCredentialScreen(
+        serverUrl: String,
+        username: String,
+        password: String,
+        onServerUrlChange: (String) -> Unit,
+        onUsernameChange: (String) -> Unit,
+        onPasswordChange: (String) -> Unit,
+        onSubmitLogin: () -> Unit,
+    ) {
         Column(modifier = Modifier.fillMaxSize()) {
-
             BmwSingleLineHeader("Matrix Login")
-
-            val serverUrl = remember { mutableStateOf("https://example.org") }
-            val username = remember { mutableStateOf("") }
-            val password = remember { mutableStateOf("") }
 
             FullScreenMenu.OneColumn(listOf(
                 TextMenuItem("Go Back", onClicked = { navigationNodeTraverser.goBack() }),
-                TextMenuItem("Server URL: ${serverUrl.value}", onClicked = {
+                TextMenuItem("Server URL: $serverUrl", onClicked = {
                     modalMenuService.showKeyboard(
                         Keyboard.KeyboardType.FULL,
-                        prefilled = "https://somechat.ca",
-                        onTextEntered = { serverUrl.value = it }
+                        prefilled = serverUrl,
+                        onTextEntered = onServerUrlChange,
                     )
                 }),
-                TextMenuItem("Username: ${username.value}", onClicked = {
+                TextMenuItem("Username: $username", onClicked = {
                     modalMenuService.showKeyboard(
                         Keyboard.KeyboardType.FULL,
-                        prefilled = "someuser",
-                        onTextEntered = { username.value = it }
+                        prefilled = username,
+                        onTextEntered = onUsernameChange,
                     )
-
                 }),
-                TextMenuItem("Password: ${ password.value.let { if (it.isEmpty()) "[blank]" else "[entered]" }}", onClicked = {
+                TextMenuItem("Password: ${if (password.isEmpty()) "[blank]" else "[entered]"}", onClicked = {
                     modalMenuService.showKeyboard(
                         Keyboard.KeyboardType.FULL,
                         prefilled = "",
-                        onTextEntered = { password.value = it }
+                        onTextEntered = onPasswordChange,
                     )
                 }),
-                TextMenuItem("Login" , onClicked = {
-                    matrixService.login(serverUrl.value, username.value, password.value)
-                    notificationHub.postNotificationBackground(Notification(
-                        Notification.NotificationImage.MESSAGE_CIRCLE,
-                        "Matrix Service",
-                        "Logging In",
-                        Notification.NotificationDuration.LONG
-                    ))
-                    onRequestScreenStateUpdate(ScreenState.SUCCESS)
-                })
+                TextMenuItem("Login", onClicked = onSubmitLogin),
             ))
         }
     }
 
-    @Composable fun LoginFailedMessage() {
-        //Login failed, redirecting to setup screen
-        // put a button here to go root in case the user gets stuck.
-
+    @Composable
+    fun LoginFailedMessage(
+        reason: String?,
+        onTryAgain: () -> Unit,
+    ) {
         FullScreenPrompts.OptionPrompt(
             header = "Matrix Chat -> Login -> Login Failed",
             options = listOf(
+                TextMenuItem(
+                    "Try Again",
+                    onClicked = onTryAgain,
+                ),
                 TextMenuItem(
                     "Go to Matrix Settings",
                     onClicked = {
@@ -265,19 +297,22 @@ class LoginScreen @Inject constructor(
             )
         ) {
             Column(
-                Modifier.background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
+                modifier = Modifier
+                    .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
+                    .padding(8.dp)
             ) {
-                Text("Login Failed.", color = Color.White, fontSize = 28.sp)
-                Text("Try logging out, clearing cache, or going back.", color = Color.White, fontSize = 28.sp)
+                Text("Login Failed.", color = Color.White, fontSize = 18.sp)
+                if (!reason.isNullOrBlank()) {
+                    Text(reason, color = Color.White, fontSize = 12.sp)
+                }
             }
         }
-
     }
 
-    @Composable fun LoginSuccess() {
-        //Set the state and gtfo
-        navigationNodeTraverser.setResultAndGoBack(this, LoginScreenResult.Success)
+    @Composable
+    fun LoginSuccess() {
+        LaunchedEffect(Unit) {
+            navigationNodeTraverser.setResultAndGoBack(this@LoginScreen, LoginScreenResult.Success)
+        }
     }
-
-
 }

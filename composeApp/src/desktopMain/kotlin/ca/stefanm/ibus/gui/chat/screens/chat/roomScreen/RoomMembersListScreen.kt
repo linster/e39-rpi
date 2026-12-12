@@ -28,11 +28,11 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import net.folivo.trixnity.client.flattenValues
-import net.folivo.trixnity.client.room
-import net.folivo.trixnity.client.store.RoomUser
-import net.folivo.trixnity.client.user
-import net.folivo.trixnity.core.model.RoomId
+import de.connect2x.trixnity.client.flattenValues
+import de.connect2x.trixnity.client.room
+import de.connect2x.trixnity.client.store.RoomUser
+import de.connect2x.trixnity.client.user
+import de.connect2x.trixnity.core.model.RoomId
 import javax.inject.Inject
 
 @ScreenDoc(
