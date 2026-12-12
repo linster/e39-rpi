@@ -43,6 +43,7 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.lib.audio.AudioOutputsRepository
 import ca.stefanm.ibus.lib.logging.Logger
 import ca.stefanm.mpd.MpdSingleMode
 import kotlinx.coroutines.CoroutineScope
@@ -70,6 +71,7 @@ class MusicPlayerScreen @Inject constructor(
     private val mpdRepository: MpdRepository,
     private val modalMenuService: ModalMenuService,
     private val audioFocusSidePane: AudioFocusSidePane,
+    private val audioOutputsRepository: AudioOutputsRepository,
     private val notificationHub: NotificationHub,
     private val trackButtonArbiter: TrackButtonArbiter,
     private val logger: Logger,
@@ -101,6 +103,12 @@ class MusicPlayerScreen @Inject constructor(
             onNext = { mpdRepository.next() },
             onPrev = { mpdRepository.previous() },
         )
+
+        LaunchedEffect(Unit) {
+            if (audioOutputsRepository.canChange()) {
+                audioOutputsRepository.refresh()
+            }
+        }
 
         val currentUri = playbackState.currentSong?.file
         var albumArtBitmap by remember(currentUri) { mutableStateOf<ImageBitmap?>(null) }
@@ -178,6 +186,11 @@ class MusicPlayerScreen @Inject constructor(
             MpdSingleMode.ONESHOT -> "Once"
         }
         val volumeLabel = playbackState.volume?.let { "Volume ($it%)..." } ?: "Volume..."
+        val btOutput = if (audioOutputsRepository.canChange()) {
+            audioOutputsRepository.outputs.value.firstOrNull { it.isBluetooth }
+        } else {
+            null
+        }
 
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
             SidePanelMenu.SmoothScrollSidePanelMenu(
@@ -191,28 +204,56 @@ class MusicPlayerScreen @Inject constructor(
                         song.artist?.let { InfoLabel(it) }
                     }
                 },
-                buttons = listOf(
-                    TextMenuItem(volumeLabel, onClicked = {
+                buttons = buildList {
+                    add(TextMenuItem(volumeLabel, onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         openVolumeSlider(scope, playbackState.volume ?: 50)
-                    }),
-                    TextMenuItem("Repeat: ${if (playbackState.repeat) "On" else "Off"}", onClicked = {
+                    }))
+                    if (btOutput != null) {
+                        add(TextMenuItem("Regain BT speaker focus", onClicked = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            scope.launch {
+                                val liveBt = audioOutputsRepository.refresh().firstOrNull { it.isBluetooth } ?: btOutput
+                                audioOutputsRepository.reclaimBluetoothFocus(liveBt).fold(
+                                    onSuccess = {
+                                        notificationHub.postNotificationBackground(
+                                            Notification(
+                                                Notification.NotificationImage.BLUETOOTH,
+                                                "Bluetooth audio",
+                                                "Reclaimed focus on ${liveBt.description}",
+                                            )
+                                        )
+                                    },
+                                    onFailure = { e ->
+                                        notificationHub.postNotificationBackground(
+                                            Notification(
+                                                Notification.NotificationImage.ALERT_TRIANGLE,
+                                                "Speaker focus not reclaimed",
+                                                e.message ?: "Unknown error",
+                                            )
+                                        )
+                                    },
+                                )
+                            }
+                        }))
+                    }
+                    add(TextMenuItem("Repeat: ${if (playbackState.repeat) "On" else "Off"}", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         scope.launch { mpdRepository.toggleRepeat() }
-                    }),
-                    TextMenuItem("Random: ${if (playbackState.random) "On" else "Off"}", onClicked = {
+                    }))
+                    add(TextMenuItem("Random: ${if (playbackState.random) "On" else "Off"}", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         scope.launch { mpdRepository.toggleRandom() }
-                    }),
-                    TextMenuItem("Single: $singleLabel", onClicked = {
+                    }))
+                    add(TextMenuItem("Single: $singleLabel", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         scope.launch { mpdRepository.cycleSingle() }
-                    }),
-                    TextMenuItem("Consume: ${if (playbackState.consume) "On" else "Off"}", onClicked = {
+                    }))
+                    add(TextMenuItem("Consume: ${if (playbackState.consume) "On" else "Off"}", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         scope.launch { mpdRepository.toggleConsume() }
-                    }),
-                    TextMenuItem("Rescan Library", onClicked = {
+                    }))
+                    add(TextMenuItem("Rescan Library", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         scope.launch {
                             mpdRepository.updateDatabase().fold(
@@ -236,16 +277,16 @@ class MusicPlayerScreen @Inject constructor(
                                 },
                             )
                         }
-                    }),
-                    TextMenuItem("Set Audio Focus", onClicked = {
+                    }))
+                    add(TextMenuItem("Set Audio Focus", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         audioFocusSidePane.show()
-                    }),
-                    TextMenuItem("Music Settings...", onClicked = {
+                    }))
+                    add(TextMenuItem("Music Settings...", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         navigationNodeTraverser.navigateToNode(MusicSettingsScreen::class.java)
-                    }),
-                ),
+                    }))
+                },
             )
         }
     }

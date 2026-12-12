@@ -215,6 +215,25 @@ class AudioOutputsScreen @Inject constructor(
                             scope.launch { report(audioOutputs.makeDefault(output), "Default output") }
                         }))
                     }
+                    if (output.isBluetooth) {
+                        add(TextMenuItem("Regain speaker focus", onClicked = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            scope.launch {
+                                audioOutputs.reclaimBluetoothFocus(output).fold(
+                                    onSuccess = {
+                                        notificationHub.postNotificationBackground(
+                                            Notification(
+                                                Notification.NotificationImage.BLUETOOTH,
+                                                "Bluetooth audio",
+                                                "Reclaimed focus on ${output.description}",
+                                            )
+                                        )
+                                    },
+                                    onFailure = { report(Result.failure(it), "Speaker focus") },
+                                )
+                            }
+                        }))
+                    }
                     add(TextMenuItem("Go Back", onClicked = { modalMenuService.closeSidePaneOverlay(true) }))
                 }
             )
