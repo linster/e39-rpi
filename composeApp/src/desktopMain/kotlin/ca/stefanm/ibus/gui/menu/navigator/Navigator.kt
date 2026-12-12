@@ -26,6 +26,7 @@ import ca.stefanm.ibus.gui.generalSettings.BatteryDiagnosticsScreen
 import ca.stefanm.ibus.gui.generalSettings.CardputerKeyboardSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.ExpansionPortsSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.ExternalDisplaySettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.OnDemandBackendsSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.PowerMenuScreen
 import ca.stefanm.ibus.gui.generalSettings.UsbModeSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.DateTimeScreen
@@ -247,6 +248,7 @@ class NavigationModule {
         expansionPortsSettingsScreen: ExpansionPortsSettingsScreen,
         powerMenuScreen: PowerMenuScreen,
         cardputerKeyboardSettingsScreen: CardputerKeyboardSettingsScreen,
+        onDemandBackendsSettingsScreen: OnDemandBackendsSettingsScreen,
         networkSetupMenu: NetworkSetupMenu,
         radioPowerScreen: RadioPowerScreen,
         setHostnameScreen: SetHostnameScreen,
@@ -392,6 +394,7 @@ class NavigationModule {
         expansionPortsSettingsScreen,
         powerMenuScreen,
         cardputerKeyboardSettingsScreen,
+        onDemandBackendsSettingsScreen,
         networkSetupMenu,
         radioPowerScreen,
         setHostnameScreen,
