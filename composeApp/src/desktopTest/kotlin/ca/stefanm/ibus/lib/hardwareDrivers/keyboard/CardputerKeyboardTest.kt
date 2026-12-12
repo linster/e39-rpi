@@ -198,8 +198,34 @@ class CardputerKeyboardTest {
         repo.dispatchKeyEvent(HardwareKeyEvent("SYM"))
         assertEquals("SYM+CAPS", provider.chip.value?.label)
 
+        // Hardware FSM release of SYM clears SYM while preserving CAPS.
+        repo.dispatchKeyEvent(HardwareKeyEvent("SYM", pressed = false))
+        assertEquals("CAPS", provider.chip.value?.label)
+
         // Clear -> chip hidden again.
         repo.clearModifiers()
+        assertNull(provider.chip.value)
+    }
+
+    @Test
+    fun awtX11F13AndF14KeysymMappingsDriveFnAndSymBadges() = runTest(UnconfinedTestDispatcher()) {
+        val (repo, _, _) = makeRepo()
+        val provider = KeyboardModifierStatusChipProvider(repo, backgroundScope)
+        val dummy = object : java.awt.Component() {}
+
+        fun awtKey(id: Int, vk: Int) = java.awt.event.KeyEvent(
+            dummy, id, 0L, 0, vk, java.awt.event.KeyEvent.CHAR_UNDEFINED
+        )
+
+        // OpenJDK on Linux/X11 maps XK_F14 -> VK_UNDO (SYM) and XK_F13 -> VK_PROPS (FN).
+        assertTrue(repo.handleAwtKeyEvent(awtKey(java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.VK_UNDO), pressed = true))
+        assertEquals("SYM", provider.chip.value?.label)
+        assertTrue(repo.handleAwtKeyEvent(awtKey(java.awt.event.KeyEvent.KEY_RELEASED, java.awt.event.KeyEvent.VK_UNDO), pressed = false))
+        assertNull(provider.chip.value)
+
+        assertTrue(repo.handleAwtKeyEvent(awtKey(java.awt.event.KeyEvent.KEY_PRESSED, java.awt.event.KeyEvent.VK_PROPS), pressed = true))
+        assertEquals("FN", provider.chip.value?.label)
+        assertTrue(repo.handleAwtKeyEvent(awtKey(java.awt.event.KeyEvent.KEY_RELEASED, java.awt.event.KeyEvent.VK_PROPS), pressed = false))
         assertNull(provider.chip.value)
     }
 }
