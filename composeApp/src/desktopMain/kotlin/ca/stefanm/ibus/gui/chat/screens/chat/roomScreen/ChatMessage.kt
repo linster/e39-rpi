@@ -6,9 +6,9 @@ import androidx.compose.runtime.snapshots.StateRecord
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.ChatRoomScreen
 import com.javadocmd.simplelatlng.LatLng
 import kotlinx.datetime.Instant
-import net.folivo.trixnity.core.model.EventId
-import net.folivo.trixnity.core.model.UserId
-import net.folivo.trixnity.core.model.events.m.room.EncryptedFile
+import de.connect2x.trixnity.core.model.EventId
+import de.connect2x.trixnity.core.model.UserId
+import de.connect2x.trixnity.core.model.events.m.room.EncryptedFile
 import java.io.File
 
 

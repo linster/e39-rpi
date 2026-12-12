@@ -1,0 +1,193 @@
+package ca.stefanm.ibus.gui.chat.service
+
+import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
+import ca.stefanm.ibus.lib.logging.SilentLogger
+import com.sun.net.httpserver.HttpServer
+import de.connect2x.trixnity.client.MatrixClient
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.InetSocketAddress
+import java.nio.file.Files
+
+class MatrixServiceTest {
+
+    private class MockMatrixServer(
+        private val validUsers: Map<String, Pair<String, String>> = mapOf(
+            "alice" to ("secret" to "@alice:localhost"),
+            "bob" to ("hunter2" to "@bob:localhost"),
+        ),
+    ) : AutoCloseable {
+        private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val baseUrl: String get() = "http://127.0.0.1:${server.address.port}"
+
+        private val tokens = mutableMapOf<String, Pair<String, String>>()
+
+        init {
+            server.createContext("/") { ex ->
+                val path = ex.requestURI.path
+                val reqBody = ex.requestBody.bufferedReader().readText()
+                val authHeader = ex.requestHeaders.getFirst("Authorization")
+                val bearerToken = authHeader?.removePrefix("Bearer ")?.trim()
+
+                val (status, respBody) = when {
+                    path == "/.well-known/matrix/client" ->
+                        200 to """{"m.homeserver":{"base_url":"$baseUrl"}}"""
+
+                    path == "/_matrix/client/versions" ->
+                        200 to """{"versions":["v1.11"]}"""
+
+                    path.endsWith("/login") -> {
+                        val user = Regex(""""user"\s*:\s*"([^"]+)"""").find(reqBody)?.groupValues?.get(1)
+                        val pass = Regex(""""password"\s*:\s*"([^"]+)"""").find(reqBody)?.groupValues?.get(1)
+                        val match = validUsers[user]
+                        if (match != null && match.first == pass) {
+                            val token = "tok_${user}_${tokens.size + 1}"
+                            val deviceId = "DEV_${user!!.uppercase()}"
+                            tokens[token] = match.second to deviceId
+                            200 to """{"user_id":"${match.second}","access_token":"$token","device_id":"$deviceId"}"""
+                        } else {
+                            403 to """{"errcode":"M_FORBIDDEN","error":"Invalid username or password"}"""
+                        }
+                    }
+
+                    path.endsWith("/account/whoami") -> {
+                        val entry = bearerToken?.let { tokens[it] }
+                        if (entry != null) {
+                            200 to """{"user_id":"${entry.first}","device_id":"${entry.second}"}"""
+                        } else {
+                            401 to """{"errcode":"M_UNKNOWN_TOKEN","error":"Invalid token"}"""
+                        }
+                    }
+
+                    path.endsWith("/keys/upload") ->
+                        200 to """{"one_time_key_counts":{"signed_curve25519":50}}"""
+
+                    path.endsWith("/keys/query") ->
+                        200 to """{"device_keys":{}}"""
+
+                    path.endsWith("/capabilities") ->
+                        200 to """{"capabilities":{}}"""
+
+                    path.endsWith("/filter") ->
+                        200 to """{"filter_id":"f1"}"""
+
+                    path.contains("/profile/") ->
+                        200 to """{"displayname":"Test User"}"""
+
+                    path.endsWith("/sync") ->
+                        200 to """{"next_batch":"s1"}"""
+
+                    path.endsWith("/logout") -> {
+                        bearerToken?.let { tokens.remove(it) }
+                        200 to """{}"""
+                    }
+
+                    else -> 200 to """{}"""
+                }
+
+                val bytes = respBody.toByteArray()
+                ex.responseHeaders.add("Content-Type", "application/json")
+                ex.sendResponseHeaders(status, bytes.size.toLong())
+                ex.responseBody.use { it.write(bytes) }
+            }
+            server.start()
+        }
+
+        override fun close() {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun emptyStoreEnsureStartedReturnsNullCleanly(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("matrix-empty-test").toFile()
+        val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+
+        assertNull(service.ensureStarted())
+        assertNull(service.getMatrixClient())
+        assertFalse(service.serviceRunning.value)
+    }
+
+    @Test
+    fun blankInputsFailValidationWithoutNetworkCall(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("matrix-blank-test").toFile()
+        val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+
+        assertTrue(service.loginSuspending("", "alice", "secret") is MatrixLoginResult.Failure)
+        assertTrue(service.loginSuspending("https://matrix.org", "  ", "secret") is MatrixLoginResult.Failure)
+        assertTrue(service.loginSuspending("https://matrix.org", "alice", "") is MatrixLoginResult.Failure)
+        assertNull(service.getMatrixClient())
+    }
+
+    @Test
+    fun loginWithValidCredentialsPersistsAndRestoresAcrossRestart(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("matrix-login-restore-test").toFile()
+        MockMatrixServer().use { mock ->
+            val service1 = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+            try {
+                val res = service1.loginSuspending(mock.baseUrl, "alice", "secret")
+                assertEquals(MatrixLoginResult.Success, res)
+
+                val client = service1.getMatrixClient()
+                assertNotNull(client)
+                assertEquals(MatrixClient.LoginState.LOGGED_IN, client!!.loginState.value)
+                assertEquals("@alice:localhost", client.userId.full)
+                assertTrue(service1.serviceRunning.value)
+            } finally {
+                service1.stopSuspending()
+            }
+
+            // Simulate app restart against the same persisted H2 database.
+            val service2 = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+            try {
+                val restoredState = service2.ensureStarted()
+                assertEquals(MatrixClient.LoginState.LOGGED_IN, restoredState)
+                assertEquals("@alice:localhost", service2.getMatrixClient()?.userId?.full)
+                assertTrue(service2.serviceRunning.value)
+            } finally {
+                service2.stopSuspending()
+            }
+        }
+    }
+
+    @Test
+    fun loginWithInvalidPasswordReturnsFailureAndDoesNotLeaveClientRunning(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("matrix-bad-pw-test").toFile()
+        MockMatrixServer().use { mock ->
+            val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+            try {
+                val res = service.loginSuspending(mock.baseUrl, "alice", "wrong-password")
+                assertTrue("Expected Failure, got $res", res is MatrixLoginResult.Failure)
+                val failure = res as MatrixLoginResult.Failure
+                assertTrue("Expected forbidden detail in '${failure.message}'", failure.message.contains("Invalid", ignoreCase = true) || failure.message.contains("403"))
+                assertNull(service.getMatrixClient())
+                assertFalse(service.serviceRunning.value)
+            } finally {
+                service.stopSuspending()
+            }
+        }
+    }
+
+    @Test
+    fun loginSwitchingAccountsReplacesStoredDatabaseCleanly(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("matrix-switch-acct-test").toFile()
+        MockMatrixServer().use { mock ->
+            val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+            try {
+                assertEquals(MatrixLoginResult.Success, service.loginSuspending(mock.baseUrl, "alice", "secret"))
+                assertEquals("@alice:localhost", service.getMatrixClient()?.userId?.full)
+
+                assertEquals(MatrixLoginResult.Success, service.loginSuspending(mock.baseUrl, "bob", "hunter2"))
+                assertEquals("@bob:localhost", service.getMatrixClient()?.userId?.full)
+                assertEquals(MatrixClient.LoginState.LOGGED_IN, service.getMatrixClient()?.loginState?.value)
+            } finally {
+                service.stopSuspending()
+            }
+        }
+    }
+}

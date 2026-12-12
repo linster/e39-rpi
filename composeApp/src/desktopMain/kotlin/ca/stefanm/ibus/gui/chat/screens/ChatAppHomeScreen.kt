@@ -25,7 +25,7 @@ import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
-import net.folivo.trixnity.client.MatrixClient
+import de.connect2x.trixnity.client.MatrixClient
 import javax.inject.Inject
 
 @ScreenDoc(

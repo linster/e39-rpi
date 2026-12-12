@@ -43,18 +43,17 @@ import ca.stefanm.ibus.lib.logging.Logger
 import com.ginsberg.cirkle.circular
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
-import net.folivo.trixnity.client.room
-import net.folivo.trixnity.client.room.message.text
-import net.folivo.trixnity.client.room.toFlowList
-import net.folivo.trixnity.client.roomEventEncryptionServices
-import net.folivo.trixnity.client.store.eventId
-import net.folivo.trixnity.client.store.isEncrypted
-import net.folivo.trixnity.client.user
-import net.folivo.trixnity.core.model.RoomId
-import net.folivo.trixnity.core.model.events.*
-import net.folivo.trixnity.core.model.events.m.room.RoomMessageEventContent
+import de.connect2x.trixnity.client.room
+import de.connect2x.trixnity.client.room.message.text
+import de.connect2x.trixnity.client.room.toFlowList
+import de.connect2x.trixnity.client.roomEventEncryptionServices
+import de.connect2x.trixnity.client.store.eventId
+import de.connect2x.trixnity.client.store.isEncrypted
+import de.connect2x.trixnity.client.user
+import de.connect2x.trixnity.core.model.RoomId
+import de.connect2x.trixnity.core.model.events.*
+import de.connect2x.trixnity.core.model.events.m.room.RoomMessageEventContent
 import javax.inject.Inject
 
 @ScreenDoc(

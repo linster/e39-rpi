@@ -3,7 +3,7 @@ package ca.stefanm.ibus.gui.chat
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.lib.logging.Logger
-import net.folivo.trixnity.core.model.RoomId
+import de.connect2x.trixnity.core.model.RoomId
 import javax.inject.Inject
 
 

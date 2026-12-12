@@ -151,8 +151,7 @@ kotlin {
             implementation("net.java.dev.jna:jna:5.18.1")
 
             //Web
-            val ktor_version = "2.1.0"
-            implementation("io.ktor:ktor:${ktor_version}")
+            val ktor_version = "3.5.2"
             implementation("io.ktor:ktor-server-netty:${ktor_version}")
 
             implementation("io.ktor:ktor-client-core:${ktor_version}")
@@ -161,18 +160,20 @@ kotlin {
             implementation("ch.qos.logback:logback-classic:1.4.12")
             implementation("io.ktor:ktor-client-logging:${ktor_version}")
 
-            //Trixnity (https://trixnity.gitlab.io/trixnity/docs/client/create)
-            val trixnityVersion = "4.9.2"
+            // Trixnity 5.x (Kotlin 2.3 / kotlin.time.Clock / Ktor 3.5.x + Vodozemac
+            // crypto driver with bundled linux-x86-64 and linux-aarch64 native libs).
+            val trixnityVersion = "5.12.2"
 
             fun trixnity(module: String, version: String = trixnityVersion) =
-                "net.folivo:trixnity-$module:$version"
+                "de.connect2x.trixnity:trixnity-$module:$version"
 
             implementation(trixnity("client"))
             implementation(trixnity("client-repository-exposed"))
             implementation(trixnity("client-media-okio"))
+            implementation(trixnity("crypto-driver-vodozemac"))
 
-            // So that the Exposed DB for Trixnity writes to a sqlite file
-            implementation("org.xerial:sqlite-jdbc:3.44.1.0")
+            // Pure-JVM R2DBC file database for Trixnity's Exposed repository (works on both x86_64 and aarch64).
+            implementation("io.r2dbc:r2dbc-h2:1.1.0.RELEASE")
 
             implementation("io.github.pablichjenkov:daily-agenda-view:1.2.0")
             implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.7.1")

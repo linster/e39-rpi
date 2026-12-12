@@ -13,7 +13,7 @@ import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import net.folivo.trixnity.core.model.RoomId
+import de.connect2x.trixnity.core.model.RoomId
 import javax.inject.Inject
 
 //List all the uploads for a room (list of small pictures)
