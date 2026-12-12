@@ -43,6 +43,7 @@ import de.connect2x.trixnity.client.verification.ActiveVerificationState
 import de.connect2x.trixnity.client.verification.SelfVerificationMethod
 import de.connect2x.trixnity.client.verification.VerificationService
 import de.connect2x.trixnity.core.model.events.m.key.verification.VerificationMethod
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -175,6 +176,7 @@ class VerificationSetupScreen @Inject constructor(
             ActiveVerificationView(
                 matrixClient = matrixClient,
                 verification = currentVerification,
+                actionScope = scope,
                 canRetry = crossSignedMethod != null && !isStarting,
                 onRetry = startSasRequest,
             )
@@ -246,14 +248,29 @@ class VerificationSetupScreen @Inject constructor(
     private fun ActiveVerificationView(
         matrixClient: MatrixClient,
         verification: ActiveDeviceVerification,
+        actionScope: CoroutineScope,
         canRetry: Boolean,
         onRetry: () -> Unit,
     ) {
-        val scope = rememberCoroutineScope()
         val state by verification.state.collectAsState()
 
+        // Drive automatic SAS progression from a collector scoped to the entire
+        // verification (NOT inside a `when` branch), so state transitions never
+        // cancel in-flight `start()` / `accept()` HTTP requests with
+        // LeftCompositionCancellationException.
+        LaunchedEffect(verification) {
+            verification.state.collect { current ->
+                if (current is ActiveVerificationState.Ready && VerificationMethod.Sas in current.methods) {
+                    actionScope.launch {
+                        runCatching { current.start(VerificationMethod.Sas) }
+                            .onFailure { logger.e(TAG, "Failed to auto-start SAS verification", it) }
+                    }
+                }
+            }
+        }
+
         val cancelVerification: () -> Unit = {
-            scope.launch {
+            actionScope.launch {
                 runCatching { verification.cancel() }
                     .onFailure { logger.w(TAG, "Error cancelling verification: ${it.message}") }
             }
@@ -287,7 +304,7 @@ class VerificationSetupScreen @Inject constructor(
                         TextMenuItem(
                             "Accept",
                             onClicked = {
-                                scope.launch {
+                                actionScope.launch {
                                     runCatching { current.ready() }
                                         .onFailure { logger.e(TAG, "Failed to accept verification request", it) }
                                 }
@@ -302,9 +319,9 @@ class VerificationSetupScreen @Inject constructor(
                 val supportsSas = VerificationMethod.Sas in current.methods
                 StatusPrompt(
                     header = "Matrix Verification",
-                    headline = "Device Ready",
+                    headline = if (supportsSas) "Starting SAS..." else "Device Ready",
                     details = if (supportsSas) {
-                        listOf("Start SAS (emoji / decimal) or start from the other device.")
+                        listOf("Negotiating emoji / decimal verification with other device...")
                     } else {
                         listOf("Other device does not support SAS verification.")
                     },
@@ -314,7 +331,7 @@ class VerificationSetupScreen @Inject constructor(
                                 TextMenuItem(
                                     "Start SAS Verification",
                                     onClicked = {
-                                        scope.launch {
+                                        actionScope.launch {
                                             runCatching { current.start(VerificationMethod.Sas) }
                                                 .onFailure { logger.e(TAG, "Failed to start SAS", it) }
                                         }
@@ -332,6 +349,7 @@ class VerificationSetupScreen @Inject constructor(
                     is ActiveSasVerificationMethod -> {
                         SasVerificationView(
                             method = method,
+                            actionScope = actionScope,
                             onCancel = cancelVerification,
                         )
                     }
@@ -432,10 +450,23 @@ class VerificationSetupScreen @Inject constructor(
     @Composable
     private fun SasVerificationView(
         method: ActiveSasVerificationMethod,
+        actionScope: CoroutineScope,
         onCancel: () -> Unit,
     ) {
-        val scope = rememberCoroutineScope()
         val sasState by method.state.collectAsState()
+
+        // Run accept() on actionScope scoped to the whole method so transitioning
+        // TheirSasStart -> Accept never cancels the in-flight accept HTTP call.
+        LaunchedEffect(method) {
+            method.state.collect { current ->
+                if (current is ActiveSasVerificationState.TheirSasStart) {
+                    actionScope.launch {
+                        runCatching { current.accept() }
+                            .onFailure { logger.e(TAG, "Failed to accept incoming SAS start", it) }
+                    }
+                }
+            }
+        }
 
         when (val current = sasState) {
             is ActiveSasVerificationState.OwnSasStart -> {
@@ -448,10 +479,6 @@ class VerificationSetupScreen @Inject constructor(
             }
 
             is ActiveSasVerificationState.TheirSasStart -> {
-                LaunchedEffect(current) {
-                    runCatching { current.accept() }
-                        .onFailure { logger.e(TAG, "Failed to accept incoming SAS start", it) }
-                }
                 StatusPrompt(
                     header = "SAS Verification",
                     headline = "Accepting SAS...",
@@ -481,7 +508,7 @@ class VerificationSetupScreen @Inject constructor(
                         TextMenuItem(
                             "They Match",
                             onClicked = {
-                                scope.launch {
+                                actionScope.launch {
                                     runCatching { current.match() }
                                         .onFailure { logger.e(TAG, "Failed to confirm SAS match", it) }
                                 }
@@ -490,7 +517,7 @@ class VerificationSetupScreen @Inject constructor(
                         TextMenuItem(
                             "Do NOT Match",
                             onClicked = {
-                                scope.launch {
+                                actionScope.launch {
                                     runCatching { current.noMatch() }
                                         .onFailure { logger.e(TAG, "Failed to reject SAS mismatch", it) }
                                 }
