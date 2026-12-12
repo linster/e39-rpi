@@ -1,6 +1,9 @@
 package ca.stefanm.ibus.gui.menu
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import ca.stefanm.ibus.configuration.ConfigurationStorage
+import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
@@ -55,12 +58,34 @@ class SnootPhoneMainMenu @Inject constructor(
 
     private val logger: Logger,
     private val navigationNodeTraverser: NavigationNodeTraverser,
+    private val configurationStorage: ConfigurationStorage,
 ) : NavigationNode<Nothing> {
 
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = SnootPhoneMainMenu::class.java
 
     override fun provideMainContent(): @Composable ((incomingResult: Navigator.IncomingResult?) -> Unit) = {
+        val platform = remember {
+            E39Config.CarPlatformConfigSpec.toCarPlatformConfiguration(configurationStorage.config)
+        }
+        val items = buildList<Pair<String, NavigationNodeTraverser.() -> Unit>> {
+            add("GPS-Navigation" to { navigateToNode(MapScreen::class.java) })
+            add("Matrix Chat" to { navigateToNode(ChatAppHomeScreen::class.java) })
+            if (platform.machineType.hasPim) {
+                add("Calendar" to { navigateToNode(CalendarScreen::class.java) })
+                add("Mail" to { navigateToNode(MailScreen::class.java) })
+                add("Contacts" to { navigateToNode(ContactsScreen::class.java) })
+            }
+            add("Now Playing" to { navigateToNode(NowPlayingMenu::class.java) })
+            add("Music Player" to { navigateToNode(MusicPlayerScreen::class.java) })
+            add("PDF Viewer" to { navigateToNode(PdfViewerScreen::class.java) })
+            add("File Manager" to { FileManagerScreen.openForBrowsing(navigationNodeTraverser) })
+            add("Video Player" to { navigateToNode(VideoPlayerAppHomeScreen::class.java) })
+            add("Slideshow" to { navigateToNode(SlideShowAppHomeScreen::class.java) })
+            add("Weather" to { navigateToNode(WeatherAppHomeScreen::class.java) })
+            add("Settings" to { navigateToNode(SettingsRootMenu::class.java) })
+        }
+
         FullScreenMenu.OneColumnSmoothScreen(
             header = "Snoot phone main menu",
             knobListenerService = knobListenerServiceMain,
@@ -68,24 +93,7 @@ class SnootPhoneMainMenu @Inject constructor(
             navigationNodeTraverser = navigationNodeTraverser,
             logTag = "SnootPhoneMainMenu",
             prependGoBackEntry = false,
-            items = listOf(
-                "GPS-Navigation" to { navigateToNode(MapScreen::class.java) },
-                "Matrix Chat" to { navigateToNode(ChatAppHomeScreen::class.java) },
-                "Calendar" to { navigateToNode(CalendarScreen::class.java) },
-                "Mail" to { navigateToNode(MailScreen::class.java) },
-                "Contacts" to { navigateToNode(ContactsScreen::class.java) },
-                "Now Playing" to { navigateToNode(NowPlayingMenu::class.java) },
-                "Music Player" to { navigateToNode(MusicPlayerScreen::class.java) },
-                "PDF Viewer" to { navigateToNode(PdfViewerScreen::class.java) },
-                "File Manager" to { FileManagerScreen.openForBrowsing(navigationNodeTraverser) },
-                "Video Player" to { navigateToNode(VideoPlayerAppHomeScreen::class.java) },
-
-                "Slideshow" to { navigateToNode(SlideShowAppHomeScreen::class.java)},
-                //"Image Viewer" to { navigateToNode(ImageViewerScreen::class.java) },
-                "Weather" to { navigateToNode(WeatherAppHomeScreen::class.java)},
-
-                "Settings" to { navigateToNode(SettingsRootMenu::class.java) }
-            )
+            items = items,
         )
     }
 }
