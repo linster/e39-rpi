@@ -5,6 +5,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
@@ -169,6 +170,22 @@ class AudioOutputs @Inject constructor(
     suspend fun makeDefault(output: AudioOutput): Result<Unit> {
         logger.i(TAG, "${output.description} (${output.id}): default output")
         return wpctl("set-default", output.id.toString())
+    }
+
+    /**
+     * Reclaims Bluetooth Multipoint audio focus for a Bluetooth sink by sending
+     * `Node:Suspend` followed by `Node:Start` via `pw-cli`, causing BlueZ to send
+     * `AVDTP_SUSPEND` and a fresh `AVDTP_START` without tearing down the sink or
+     * falling back to another output.
+     */
+    suspend fun reclaimBluetoothFocus(output: AudioOutput): Result<Unit> {
+        if (!managedHere()) return Result.failure(IllegalStateException("Audio isn't managed by the HMI on this system"))
+        if (!output.isBluetooth) return Result.failure(IllegalArgumentException("${output.description} is not a Bluetooth output"))
+        logger.i(TAG, "${output.description} (${output.id}): reclaiming Bluetooth audio focus")
+        val suspendResult = run("pw-cli", "send-command", output.id.toString(), "Suspend", "{}")
+        if (suspendResult.isFailure) return suspendResult.map { }
+        delay(200)
+        return run("pw-cli", "send-command", output.id.toString(), "Start", "{}").map { }
     }
 
     private suspend fun wpctl(vararg args: String): Result<Unit> =

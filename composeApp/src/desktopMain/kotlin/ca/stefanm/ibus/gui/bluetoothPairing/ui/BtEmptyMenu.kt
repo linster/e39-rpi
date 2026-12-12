@@ -48,9 +48,9 @@ class BtEmptyMenu @Inject constructor(
         }
 
         LaunchedEffect(incomingResult) {
-            if (incomingResult?.result is UiResult) {
-                pairingManager.onUiResult(incomingResult.result)
-            }
+            val result = incomingResult?.result as? UiResult ?: return@LaunchedEffect
+            navigationNodeTraverser.consumeIncomingResult()
+            pairingManager.onUiResult(result)
         }
 
         Column {

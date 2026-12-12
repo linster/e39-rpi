@@ -41,7 +41,7 @@ class DeviceListProvider @Inject constructor(
     fun getDeviceForMac(macAddress: String) : BluetoothDevice {
         return dBusConnectionOwningComponent.getDeviceManager()
             .devices
-            .first { it.address == macAddress }
+            .first { runCatching { it.address }.getOrNull() == macAddress }
     }
 
     fun getDevices() : Flow<List<BluetoothDevice>> {
@@ -71,7 +71,8 @@ class DeviceListProvider @Inject constructor(
             yield()
         }
     }.mapNotNull {
-        dBusConnectionOwningComponent.getDeviceManager().devices.firstOrNull { it.address == macAddress }
+        dBusConnectionOwningComponent.getDeviceManager().devices
+            .firstOrNull { runCatching { it.address }.getOrNull() == macAddress }
     }.onStart {
         logger.d("DeviceListProvider", "getLiveDevice() onStart")
         adapter.startDiscovery()

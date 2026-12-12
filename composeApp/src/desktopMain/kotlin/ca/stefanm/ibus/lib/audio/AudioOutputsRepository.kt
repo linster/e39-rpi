@@ -25,6 +25,7 @@ interface AudioOutputsRepository {
     suspend fun setVolume(output: AudioOutput, percent: Int): Result<Unit>
     suspend fun setMuted(output: AudioOutput, muted: Boolean): Result<Unit>
     suspend fun makeDefault(output: AudioOutput): Result<Unit>
+    suspend fun reclaimBluetoothFocus(output: AudioOutput): Result<Unit>
 }
 
 /** Wraps [AudioOutputs] (`pw-dump` / `wpctl`) and publishes reactive [outputs] / [defaultOutput] flows. */
@@ -67,6 +68,9 @@ class PipeWireAudioOutputsRepository @Inject constructor(
                 .sortedWith(compareByDescending<AudioOutput> { it.isDefault }.thenBy { it.description })
             publish(updated)
         }
+
+    override suspend fun reclaimBluetoothFocus(output: AudioOutput): Result<Unit> =
+        audioOutputs.reclaimBluetoothFocus(output)
 
     private fun publish(list: List<AudioOutput>) {
         _outputs.value = list
@@ -137,6 +141,8 @@ class FakeAudioOutputsRepository @Inject constructor(
     private val _defaultOutput = MutableStateFlow<AudioOutput?>(_outputs.value.firstOrNull { it.isDefault })
     override val defaultOutput: StateFlow<AudioOutput?> = _defaultOutput.asStateFlow()
 
+    val reclaimedFocusIds = mutableListOf<Int>()
+
     override fun canChange(): Boolean = _canChange
 
     fun setCanChange(enabled: Boolean) {
@@ -167,6 +173,7 @@ class FakeAudioOutputsRepository @Inject constructor(
 
     fun reset() {
         _canChange = true
+        reclaimedFocusIds.clear()
         publish(sortOutputs(DEFAULT_OUTPUTS))
     }
 
@@ -193,6 +200,14 @@ class FakeAudioOutputsRepository @Inject constructor(
         if (!_canChange) return Result.failure(IllegalStateException("Audio isn't managed by the HMI on this system"))
         logger.i(TAG, "Simulated default output -> ${output.description}")
         publish(sortOutputs(_outputs.value.map { it.copy(isDefault = it.id == output.id) }))
+        return Result.success(Unit)
+    }
+
+    override suspend fun reclaimBluetoothFocus(output: AudioOutput): Result<Unit> {
+        if (!_canChange) return Result.failure(IllegalStateException("Audio isn't managed by the HMI on this system"))
+        if (!output.isBluetooth) return Result.failure(IllegalArgumentException("${output.description} is not a Bluetooth output"))
+        logger.i(TAG, "Simulated reclaim Bluetooth focus -> ${output.description}")
+        reclaimedFocusIds += output.id
         return Result.success(Unit)
     }
 

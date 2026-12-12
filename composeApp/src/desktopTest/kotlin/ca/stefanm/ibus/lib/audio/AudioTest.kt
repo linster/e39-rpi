@@ -195,4 +195,19 @@ internal class AudioTest {
         fake.setMuted(speaker, false)
         assertNull(provider.chip.value)
     }
+
+    @Test
+    fun fakeAudioOutputsRepositoryReclaimsBluetoothFocusOnlyForBluetoothSinks() = runTest {
+        val fake = FakeAudioOutputsRepository(StdOutLogger())
+
+        val btResult = fake.reclaimBluetoothFocus(FakeAudioOutputsRepository.BLUETOOTH_SINK)
+        assertTrue(btResult.isSuccess)
+        assertEquals(listOf(FakeAudioOutputsRepository.BLUETOOTH_SINK.id), fake.reclaimedFocusIds)
+
+        val speakerResult = fake.reclaimBluetoothFocus(FakeAudioOutputsRepository.SPEAKER_SINK)
+        assertTrue(speakerResult.isFailure)
+
+        fake.setCanChange(false)
+        assertTrue(fake.reclaimBluetoothFocus(FakeAudioOutputsRepository.BLUETOOTH_SINK).isFailure)
+    }
 }

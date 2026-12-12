@@ -521,6 +521,23 @@ class Navigator @Inject constructor(
         }
     }
 
+    /**
+     * Clears one-shot child result fields ([IncomingResult.resultFrom] and [IncomingResult.result])
+     * from the current screen's [BackStackRecord] while preserving [IncomingResult.requestParameters].
+     *
+     * Call after handling a child result so navigating forward to another screen and returning via
+     * [goBack] does not replay the same result.
+     */
+    fun consumeIncomingResult() {
+        val current = _mainContentScreen.value
+        val incoming = current.incomingResult ?: return
+        if (incoming.resultFrom == null && incoming.result == null) return
+        val preserved = incoming.requestParameters?.let {
+            IncomingResult(requestParameters = it, resultFrom = null, result = null)
+        }
+        _mainContentScreen.value = current.copy(incomingResult = preserved)
+    }
+
     fun <R> setResultForNodeAndGoBack(node: NavigationNode<R>, result : R) {
         //We're setting a result for the currently displayed node
         //TODO First assert that node is what's on top of the stack.
@@ -649,6 +666,10 @@ class NavigationNodeTraverser @Inject constructor(
 
     fun goBack() {
         navigator.get().goBack()
+    }
+
+    fun consumeIncomingResult() {
+        navigator.get().consumeIncomingResult()
     }
 
     //Remove all items in the backstack below the most recent one that
