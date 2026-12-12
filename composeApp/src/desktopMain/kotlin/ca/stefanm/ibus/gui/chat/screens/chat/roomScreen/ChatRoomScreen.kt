@@ -3,6 +3,9 @@ package ca.stefanm.ibus.gui.chat.screens.chat.roomScreen
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -20,6 +23,7 @@ import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
+import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.ChatMessage
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageAuthor
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageMetadata
@@ -43,7 +47,7 @@ import ca.stefanm.ibus.lib.logging.Logger
 import com.ginsberg.cirkle.circular
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import kotlinx.datetime.Instant
+import kotlin.time.Instant
 import de.connect2x.trixnity.client.room
 import de.connect2x.trixnity.client.room.message.text
 import de.connect2x.trixnity.client.room.toFlowList
@@ -55,6 +59,7 @@ import de.connect2x.trixnity.core.model.RoomId
 import de.connect2x.trixnity.core.model.events.*
 import de.connect2x.trixnity.core.model.events.m.room.RoomMessageEventContent
 import javax.inject.Inject
+import javax.inject.Named
 
 @ScreenDoc(
     screenName = "ChatRoomScreen",
@@ -74,6 +79,7 @@ class ChatRoomScreen @Inject constructor(
     private val notificationHub: NotificationHub,
     private val modalMenuService: ModalMenuService,
     private val matrixService: MatrixService,
+    @Named(ApplicationModule.KNOB_LISTENER_MAIN)
     private val knobListenerService: KnobListenerService,
     private val logger: Logger
 ) : NavigationNode<Nothing>{
@@ -119,19 +125,25 @@ class ChatRoomScreen @Inject constructor(
             return@content
         }
 
-        val room = matrixClient.room.getById(roomId!!).collectAsState(null)
+        val currentRoomId = roomId!!
+        val roomFlow = remember(matrixClient, currentRoomId) {
+            matrixClient.room.getById(currentRoomId)
+        }
+        val room = roomFlow.collectAsState(null)
 
         val roomName = room.value?.name?.explicitName ?: "No Room name"
 
-        val scope = rememberCoroutineScope()
-
-
-
+        DisposableEffect(currentRoomId) {
+            roomScrollMode.value = RoomScrollMode.None
+            onDispose {
+                roomScrollMode.value = RoomScrollMode.None
+            }
+        }
 
         Column(modifier = Modifier.fillMaxSize()) {
 
             BmwSingleLineHeader("Room: $roomName")
-            ChatClientScreenHolder(roomId)
+            ChatClientScreenHolder(currentRoomId)
         }
     }
 
@@ -181,43 +193,39 @@ class ChatRoomScreen @Inject constructor(
         AutoScrollToBottom
     }
 
-    //TODO a method to take the matrix messages and convert to our viewable data types.
     @Composable
     fun ChatClientScreenHolder(roomId : RoomId?) {
 
-        val messages : SnapshotStateList<ChatMessage>  = remember { mutableStateListOf() }
-        val messagesIsEmpty = derivedStateOf { messages.isEmpty() }
+        var messages by remember(roomId) { mutableStateOf<List<ChatMessage>>(emptyList()) }
+        var hasLoaded by remember(roomId) { mutableStateOf(false) }
 
-        LaunchedEffect(Unit, roomId) {
-            launch {
-                roomId?.let { room ->
-                    matrixService.getMatrixClient()?.let { matrixClient ->
-                        MessageFetcher(roomId, matrixClient, logger) {
-                            //Put into a data structure so compose can read it
-                            messages.clear()
-                            messages.addAll(it)
-                        }
+        LaunchedEffect(roomId) {
+            roomId?.let { room ->
+                matrixService.getMatrixClient()?.let { matrixClient ->
+                    MessageFetcher(room, matrixClient, logger) { incoming ->
+                        messages = incoming.filterNot { it is ChatMessage.EmptyMessage }
+                        hasLoaded = true
                     }
                 }
             }
         }
 
-        key(messages, messagesIsEmpty.value) {
-            if (!messagesIsEmpty.value) {
-                ChatClientScreen(messages)
-            } else {
-                FullScreenMenu.OneColumn(
-                    listOf(
+        if (messages.isNotEmpty()) {
+            ChatClientScreen(messages)
+        } else {
+            FullScreenMenu.OneColumn(
+                listOf(
                     TextMenuItem(
-                        title = "Loading Chats...",
+                        title = if (hasLoaded) "No messages in room" else "Loading Chats...",
                         isSelectable = false,
-                        onClicked = {}),
+                        onClicked = {}
+                    ),
                     TextMenuItem(
                         "Go Back",
                         onClicked = { navigationNodeTraverser.goBack() }
                     )
-                ))
-            }
+                )
+            )
         }
     }
 
@@ -226,125 +234,121 @@ class ChatRoomScreen @Inject constructor(
     fun ChatClientScreen(
         messages : List<ChatMessage>
     ) {
-
-
-        val selectedIndex = remember { mutableStateOf(messages.size - 1) }
-        val selectableIndices = remember { messages.indices.toList().circular() }
-
-        val stateVertical = rememberScrollState(0)
-
-
+        val selectedIndex = remember { mutableStateOf(messages.lastIndex.coerceAtLeast(0)) }
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = messages.lastIndex.coerceAtLeast(0))
         val roomScrollModeFlow = roomScrollMode.collectAsState(RoomScrollMode.None)
+        val latestMessages = rememberUpdatedState(messages)
+
+        LaunchedEffect(Unit) {
+            knobListenerService.knobTurnEvents().collect { event ->
+                when (roomScrollMode.value) {
+                    RoomScrollMode.ModalMenu -> {
+                        // Modal/side-pane owns input; ignore stray events.
+                    }
+                    RoomScrollMode.None -> {
+                        if (event is InputEvent.NavKnobPressed) {
+                            openPopupMenu()
+                        }
+                    }
+                    RoomScrollMode.Scroll -> {
+                        when (event) {
+                            is InputEvent.NavKnobPressed -> openPopupMenu()
+                            is InputEvent.NavKnobTurned -> {
+                                val delta = when (event.direction) {
+                                    InputEvent.NavKnobTurned.Direction.LEFT -> -30F
+                                    InputEvent.NavKnobTurned.Direction.RIGHT -> 30F
+                                }
+                                listState.scrollBy(delta)
+                            }
+                            else -> {}
+                        }
+                    }
+                    RoomScrollMode.ScrollSelect -> {
+                        val currentMessages = latestMessages.value
+                        if (currentMessages.isEmpty()) {
+                            if (event is InputEvent.NavKnobPressed) {
+                                openPopupMenu()
+                            }
+                        } else {
+                            when (event) {
+                                is InputEvent.NavKnobPressed -> {
+                                    roomScrollMode.value = RoomScrollMode.None
+                                    val idx = Math.floorMod(selectedIndex.value, currentMessages.size)
+                                    openChatMessagePopup(currentMessages[idx])
+                                }
+                                is InputEvent.NavKnobTurned -> {
+                                    val step = when (event.direction) {
+                                        InputEvent.NavKnobTurned.Direction.LEFT -> -1
+                                        InputEvent.NavKnobTurned.Direction.RIGHT -> 1
+                                    }
+                                    val nextIdx = Math.floorMod(
+                                        selectedIndex.value + step,
+                                        currentMessages.size
+                                    )
+                                    selectedIndex.value = nextIdx
+                                    listState.scrollToItem(nextIdx)
+                                }
+                                else -> {}
+                            }
+                        }
+                    }
+                    RoomScrollMode.AutoScrollToBottom -> {
+                        if (event is InputEvent.NavKnobPressed) {
+                            openPopupMenu()
+                        }
+                    }
+                }
+            }
+        }
 
         LaunchedEffect(roomScrollModeFlow.value) {
-            when (roomScrollModeFlow.value) {
-                RoomScrollMode.ModalMenu -> {
-                    //Do nothing
+            if (roomScrollModeFlow.value == RoomScrollMode.AutoScrollToBottom) {
+                if (latestMessages.value.isNotEmpty()) {
+                    listState.scrollToItem(latestMessages.value.lastIndex)
                 }
-                RoomScrollMode.None -> {
-                        knobListenerService.knobTurnEvents().collect { event ->
-                        if (event is InputEvent.NavKnobPressed) {
-                            openPopupMenu()
+                roomScrollMode.value = RoomScrollMode.None
+            }
+        }
+
+        val clampedSelectedIndex = if (messages.isEmpty()) {
+            -1
+        } else {
+            Math.floorMod(selectedIndex.value, messages.size)
+        }
+
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                itemsIndexed(
+                    items = messages,
+                    key = { _, message -> message.metadata.eventId.full },
+                ) { index, message ->
+                    val isSelected = index == clampedSelectedIndex
+
+                    when (message) {
+                        is ChatMessage.EmptyMessage -> {}
+                        is ChatMessage.GeoLocation -> {}
+                        is ChatMessage.PollMessage -> {}
+                        is ChatMessage.TextChat -> {
+                            TextMessageView(message, isSelected) { openTextMessagePopup(message) }
                         }
-                    }
-                }
-                RoomScrollMode.Scroll -> {
-                    knobListenerService.knobTurnEvents().collect { event ->
-                        if (event is InputEvent.NavKnobPressed) {
-                            roomScrollMode.value = RoomScrollMode.None
-                            openPopupMenu()
-                        }
-                        if (event is InputEvent.NavKnobTurned) {
-                            when (event.direction) {
-                                InputEvent.NavKnobTurned.Direction.LEFT -> {
-                                    stateVertical.scrollBy(-1F * 30)
-                                }
-                                InputEvent.NavKnobTurned.Direction.RIGHT -> {
-                                    stateVertical.scrollBy(30F)
-                                }
+
+                        is ChatMessage.ImageMessage -> {
+                            matrixService.getMatrixClient()?.let { matrixClient ->
+                                ImageMessageView(matrixClient, message, isSelected) { openImageMessagePopup(message) }
                             }
                         }
                     }
                 }
-                RoomScrollMode.ScrollSelect -> {
-                    knobListenerService.knobTurnEvents().collect { event ->
-                        if (event is InputEvent.NavKnobPressed) {
-                            roomScrollMode.value = RoomScrollMode.None
-                            openChatMessagePopup(messages[selectedIndex.value])
-                        }
-                        if (event is InputEvent.NavKnobTurned) {
-                            when (event.direction) {
-                                InputEvent.NavKnobTurned.Direction.LEFT -> {
-                                    selectedIndex.value -= 1
-                                }
-                                InputEvent.NavKnobTurned.Direction.RIGHT -> {
-                                    selectedIndex.value += 1
-                                }
-                            }
-                        }
-                    }
-                }
-                RoomScrollMode.AutoScrollToBottom -> {
-                    stateVertical.scrollTo(stateVertical.maxValue)
-                    roomScrollMode.value = RoomScrollMode.None
-                }
             }
         }
-
-
-        if (roomScrollModeFlow.value == RoomScrollMode.AutoScrollToBottom) {
-            LaunchedEffect(messages.size) {
-                stateVertical.scrollTo(stateVertical.maxValue)
-            }
-        }
-
-        Column {
-            Box(Modifier.fillMaxSize()) {
-                Box(
-                    Modifier
-                        .fillMaxSize()
-                        .verticalScroll(stateVertical)
-                        .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
-                        .padding(20.dp)
-                ) {
-
-//                    // TODO ScrollableColumn?
-//                    VerticalScrollbar(
-//                        modifier = Modifier.align(Alignment.CenterEnd)
-//                            .fillMaxHeight(),
-//                        adapter = rememberScrollbarAdapter(stateVertical)
-//                    )
-//
-
-                    Column(
-                        Modifier.wrapContentHeight()
-                    ) {
-                        messages.forEachIndexed { index, message ->
-                            val isSelected = index == selectableIndices[selectedIndex.value]
-
-                                when (message) {
-                                    is ChatMessage.EmptyMessage -> {}
-                                    is ChatMessage.GeoLocation -> {}
-                                    is ChatMessage.PollMessage -> {}
-                                    is ChatMessage.TextChat -> {
-                                        TextMessageView(message, isSelected) { openTextMessagePopup(message) }
-                                    }
-
-                                    is ChatMessage.ImageMessage -> {
-                                        matrixService.getMatrixClient()?.let { matrixClient ->
-                                            ImageMessageView(matrixClient, message, isSelected) { openImageMessagePopup(message) }
-                                        }
-                                    }
-                                }
-
-                        }
-                    }
-                }
-            }
-        }
-
-
-
     }
 
 
@@ -379,14 +383,19 @@ class ChatRoomScreen @Inject constructor(
             autoCloseOnSelect = false,
             menuData = ModalMenu(
                 chipOrientation = ItemChipOrientation.W,
+                onClose = { roomScrollMode.value = RoomScrollMode.None },
                 items = listOf(
                     ModalMenu.ModalMenuItem(
                         title = "Close Menu",
-                        onClicked = { modalMenuService.closeModalMenu() }
+                        onClicked = {
+                            roomScrollMode.value = RoomScrollMode.None
+                            modalMenuService.closeModalMenu()
+                        }
                     ),
                     ModalMenu.ModalMenuItem(
                         title = "Close Screen",
                         onClicked = {
+                            roomScrollMode.value = RoomScrollMode.None
                             modalMenuService.closeModalMenu()
                             navigationNodeTraverser.goBack()
                         }
@@ -515,12 +524,14 @@ class ChatRoomScreen @Inject constructor(
                         onClicked = {
                             scope.launch {
                                 voteInPoll(pollMessage, it)
+                                roomScrollMode.value = RoomScrollMode.None
                                 modalMenuService.closeSidePaneOverlay(true)
                             }
                         }
                     )
                 } +
                 TextMenuItem("Go Back", onClicked = {
+                    roomScrollMode.value = RoomScrollMode.None
                     modalMenuService.closeSidePaneOverlay(true)
                 })
 
@@ -546,18 +557,23 @@ class ChatRoomScreen @Inject constructor(
                 },
                 listOf(
                     TextMenuItem("Room Members List", onClicked = {
+                        roomScrollMode.value = RoomScrollMode.None
                         modalMenuService.closeSidePaneOverlay(true)
                         roomId?.let {
                             RoomMembersListScreen.openForRoomId(navigationNodeTraverser, it)
                         }
                     }),
                     TextMenuItem("Room Uploads List", onClicked = {
+                        roomScrollMode.value = RoomScrollMode.None
                         modalMenuService.closeSidePaneOverlay(true)
                         roomId?.let {
-                            RoomMembersListScreen.openForRoomId(navigationNodeTraverser, it)
+                            RoomUploadsList.openForRoomId(navigationNodeTraverser, it)
                         }
                     }),
-                    TextMenuItem("Go Back", onClicked = { modalMenuService.closeSidePaneOverlay(true)}),
+                    TextMenuItem("Go Back", onClicked = {
+                        roomScrollMode.value = RoomScrollMode.None
+                        modalMenuService.closeSidePaneOverlay(true)
+                    }),
                 )
             )
         }

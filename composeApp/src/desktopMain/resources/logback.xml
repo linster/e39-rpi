@@ -8,20 +8,17 @@
     </appender>
 
     <logger name="com" level="INFO" />
-    <logger name="org" level="DEBUG" />
-    <logger name="org.freedesktop.dbus.connections" level="ERROR" />
-    <logger name="org.freedesktop.dbus.connections.impl.DirectConnection" level="ERROR" />
-    <logger name="org.freedesktop.dbus.connections.IncomingMessageThread" level="ERROR" />
-    <logger name="org.freedesktop.dbus.connections.transports.TransportBuilder" level="ERROR" />
-    <logger name="org.freedesktop.dbus.errors" level="ERROR" />
-    <logger name="org.freedesktop.dbus.messages" level="ERROR" />
-    <logger name="org.freedesktop.dbus.MessageWriter" level="ERROR" />
-    <logger name="org.freedesktop.dbus.connections.SASL" level="ERROR" />
-    <logger name="org.freedesktop.dbus.connections.ReceivingService" level="ERROR" />
+    <logger name="org" level="INFO" />
+    <logger name="org.freedesktop.dbus" level="ERROR" />
 
-    <logger name="org.freedesktop.dbus.bin" level="ERROR" />
+    <!-- Silence per-query SQL, R2DBC wire frames, Ktor HTTP traces, and verbose Trixnity
+         internals that otherwise flood journald and churn zram on 512 MB Raspberry Pi CM0. -->
+    <logger name="Exposed" level="WARN" />
+    <logger name="io.r2dbc" level="WARN" />
+    <logger name="io.ktor" level="WARN" />
+    <logger name="de.connect2x.trixnity" level="WARN" />
 
-    <root level="TRACE">
+    <root level="INFO">
         <appender-ref ref="STDOUT" />
     </root>
 

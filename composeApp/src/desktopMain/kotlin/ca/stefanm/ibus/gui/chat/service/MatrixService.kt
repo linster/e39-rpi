@@ -19,8 +19,10 @@ import de.connect2x.trixnity.clientserverapi.model.authentication.IdentifierType
 import de.connect2x.trixnity.crypto.driver.CryptoDriver
 import de.connect2x.trixnity.crypto.driver.vodozemac.VodozemacCryptoDriver
 import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,9 +33,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.Path.Companion.toOkioPath
 import org.jetbrains.exposed.v1.r2dbc.R2dbcDatabase
+import org.jetbrains.exposed.v1.r2dbc.transactions.TransactionManager
+import org.jetbrains.exposed.v1.r2dbc.transactions.suspendTransaction
 import org.koin.dsl.module
 import java.io.File
 import javax.inject.Inject
@@ -74,6 +79,9 @@ class MatrixService internal constructor(
     @Volatile
     private var matrixClient: MatrixClient? = null
 
+    @Volatile
+    private var currentDatabase: R2dbcDatabase? = null
+
     private val _serviceRunning = MutableStateFlow(false)
     val serviceRunning: StateFlow<Boolean> = _serviceRunning.asStateFlow()
 
@@ -92,7 +100,30 @@ class MatrixService internal constructor(
         return dir.listFiles()?.any { it.name.startsWith("$H2_DB_NAME.") } == true
     }
 
-    private fun deleteStoredDatabaseFiles() {
+    /**
+     * Explicitly shut down H2 so the database is evicted from H2's in-JVM engine registry
+     * and its MVStore file descriptor is released. Without this, `DB_CLOSE_DELAY=-1` keeps
+     * the old database open in memory even after `deleteStoredDatabaseFiles()` unlinks the
+     * `.mv.db` file on disk, causing subsequent logins to see stale `ACCOUNT` rows and fail
+     * with a deviceId mismatch.
+     */
+    private suspend fun shutdownDatabase() {
+        val db = currentDatabase
+        currentDatabase = null
+        if (db != null) {
+            runCatching {
+                suspendTransaction(db = db) {
+                    exec("SHUTDOWN")
+                }
+            }
+            runCatching {
+                TransactionManager.closeAndUnregister(db)
+            }
+        }
+    }
+
+    private suspend fun deleteStoredDatabaseFiles() {
+        shutdownDatabase()
         val dir = baseFolder
         if (!dir.exists()) return
         dir.listFiles()
@@ -108,6 +139,7 @@ class MatrixService internal constructor(
         val dbPath = h2DatabaseBaseFile().absolutePath
         // Pure-JVM H2 R2DBC file store works identically on x86_64 and aarch64.
         val database = R2dbcDatabase.connect("r2dbc:h2:file:///$dbPath;DB_CLOSE_DELAY=-1")
+        currentDatabase = database
         return RepositoriesModule.exposed(database)
     }
 
@@ -142,33 +174,42 @@ class MatrixService internal constructor(
             return@withLock null
         }
 
-        val restored = MatrixClient.create(
-            repositoriesModule = provideRepositoriesModule(),
-            mediaStoreModule = provideMediaStoreModule(),
-            cryptoDriverModule = provideCryptoDriverModule(),
-            authProviderData = null,
-            configuration = {
-                if (httpClientEngine != null) {
-                    this.httpClientEngine = httpClientEngine
-                }
-            },
-        ).fold(
-            onSuccess = { it },
-            onFailure = { error ->
-                logger.w(TAG, "No usable stored Matrix session: ${error.message}")
-                null
-            },
-        )
+        val restored = try {
+            MatrixClient.create(
+                repositoriesModule = provideRepositoriesModule(),
+                mediaStoreModule = provideMediaStoreModule(),
+                cryptoDriverModule = provideCryptoDriverModule(),
+                authProviderData = null,
+                configuration = {
+                    if (httpClientEngine != null) {
+                        this.httpClientEngine = httpClientEngine
+                    }
+                },
+            ).fold(
+                onSuccess = { it },
+                onFailure = { error ->
+                    if (error is CancellationException) throw error
+                    logger.w(TAG, "No usable stored Matrix session: ${error.message}")
+                    null
+                },
+            )
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) {
+                shutdownDatabase()
+            }
+            throw e
+        }
 
         matrixClient = restored
         if (restored != null) {
-            val state = withTimeoutOrNull(5000L) { restored.loginState.filterNotNull().first() }
+            val state = withTimeoutOrNull(15_000L) { restored.loginState.filterNotNull().first() }
             if (state == MatrixClient.LoginState.LOGGED_IN) {
                 restored.startSync()
                 _serviceRunning.value = true
             }
             state
         } else {
+            shutdownDatabase()
             _serviceRunning.value = false
             null
         }
@@ -189,6 +230,7 @@ class MatrixService internal constructor(
                 .onFailure { logger.w(TAG, "Error closing Matrix client: ${it.message}") }
         }
         matrixClient = null
+        shutdownDatabase()
         _serviceRunning.value = false
         logger.d(TAG, "Matrix service stopped")
     }
@@ -258,27 +300,36 @@ class MatrixService internal constructor(
         // Start from a clean local store so switching accounts or recovering from a broken DB succeeds.
         deleteStoredDatabaseFiles()
 
-        val createdClient = MatrixClient.create(
-            repositoriesModule = provideRepositoriesModule(),
-            mediaStoreModule = provideMediaStoreModule(),
-            cryptoDriverModule = provideCryptoDriverModule(),
-            authProviderData = authProviderData,
-            configuration = {
-                if (httpClientEngine != null) {
-                    this.httpClientEngine = httpClientEngine
-                }
-            },
-        ).getOrElse { error ->
-            val msg = error.message ?: error::class.simpleName ?: "Failed to initialize Matrix client"
-            logger.e(TAG, "Failed to initialize Matrix client after login: $msg", error)
-            postLoginFailureNotification(msg)
-            return@withLock MatrixLoginResult.Failure(msg, error)
+        val createdClient = try {
+            MatrixClient.create(
+                repositoriesModule = provideRepositoriesModule(),
+                mediaStoreModule = provideMediaStoreModule(),
+                cryptoDriverModule = provideCryptoDriverModule(),
+                authProviderData = authProviderData,
+                configuration = {
+                    if (httpClientEngine != null) {
+                        this.httpClientEngine = httpClientEngine
+                    }
+                },
+            ).getOrElse { error ->
+                if (error is CancellationException) throw error
+                shutdownDatabase()
+                val msg = error.message ?: error::class.simpleName ?: "Failed to initialize Matrix client"
+                logger.e(TAG, "Failed to initialize Matrix client after login: $msg", error)
+                postLoginFailureNotification(msg)
+                return@withLock MatrixLoginResult.Failure(msg, error)
+            }
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) {
+                shutdownDatabase()
+            }
+            throw e
         }
 
         matrixClient = createdClient
         // Wait for loginState StateFlow (initialized to null via stateIn) to emit its initial state
         // before returning, so ChatAppHomeScreen immediately sees LOGGED_IN without bouncing.
-        withTimeoutOrNull(5000L) { createdClient.loginState.filterNotNull().first() }
+        withTimeoutOrNull(15_000L) { createdClient.loginState.filterNotNull().first() }
         createdClient.startSync()
         _serviceRunning.value = true
         logger.i(TAG, "Matrix login succeeded as ${createdClient.userId} (device ${createdClient.deviceId})")
@@ -322,7 +373,12 @@ class MatrixService internal constructor(
     }
 
     suspend fun clearCache() = clientMutex.withLock {
-        matrixClient?.clearCache()
+        val client = matrixClient
+        if (client != null) {
+            client.clearCache()
+        } else {
+            deleteStoredDatabaseFiles()
+        }
     }
 
     suspend fun clearMediaCache() = clientMutex.withLock {

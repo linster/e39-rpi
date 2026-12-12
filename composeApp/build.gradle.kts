@@ -176,7 +176,10 @@ kotlin {
             implementation("io.r2dbc:r2dbc-h2:1.1.0.RELEASE")
 
             implementation("io.github.pablichjenkov:daily-agenda-view:1.2.0")
-            implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.7.1")
+            // Match Trixnity 5.12.2 / Exposed 1.4.0 runtime version (0.8.0) on
+            // desktopCompileClasspath too so removed kotlinx.datetime.Instant/Clock
+            // references fail at compile time instead of throwing NoClassDefFoundError.
+            implementation("org.jetbrains.kotlinx:kotlinx-datetime:0.8.0")
 
 //            desktopTestImplementation("junit:junit:4.13.1")
 
