@@ -20,6 +20,7 @@ import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
+import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.ChatMessage
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageAuthor
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageMetadata
@@ -55,6 +56,7 @@ import de.connect2x.trixnity.core.model.RoomId
 import de.connect2x.trixnity.core.model.events.*
 import de.connect2x.trixnity.core.model.events.m.room.RoomMessageEventContent
 import javax.inject.Inject
+import javax.inject.Named
 
 @ScreenDoc(
     screenName = "ChatRoomScreen",
@@ -74,6 +76,7 @@ class ChatRoomScreen @Inject constructor(
     private val notificationHub: NotificationHub,
     private val modalMenuService: ModalMenuService,
     private val matrixService: MatrixService,
+    @Named(ApplicationModule.KNOB_LISTENER_MAIN)
     private val knobListenerService: KnobListenerService,
     private val logger: Logger
 ) : NavigationNode<Nothing>{
@@ -123,10 +126,12 @@ class ChatRoomScreen @Inject constructor(
 
         val roomName = room.value?.name?.explicitName ?: "No Room name"
 
-        val scope = rememberCoroutineScope()
-
-
-
+        DisposableEffect(roomId) {
+            roomScrollMode.value = RoomScrollMode.None
+            onDispose {
+                roomScrollMode.value = RoomScrollMode.None
+            }
+        }
 
         Column(modifier = Modifier.fillMaxSize()) {
 
@@ -235,59 +240,72 @@ class ChatRoomScreen @Inject constructor(
 
 
         val roomScrollModeFlow = roomScrollMode.collectAsState(RoomScrollMode.None)
+        val latestMessages = rememberUpdatedState(messages)
+
+        LaunchedEffect(Unit) {
+            knobListenerService.knobTurnEvents().collect { event ->
+                when (roomScrollMode.value) {
+                    RoomScrollMode.ModalMenu -> {
+                        // Modal/side-pane owns input; ignore stray events.
+                    }
+                    RoomScrollMode.None -> {
+                        if (event is InputEvent.NavKnobPressed) {
+                            openPopupMenu()
+                        }
+                    }
+                    RoomScrollMode.Scroll -> {
+                        when (event) {
+                            is InputEvent.NavKnobPressed -> openPopupMenu()
+                            is InputEvent.NavKnobTurned -> {
+                                val delta = when (event.direction) {
+                                    InputEvent.NavKnobTurned.Direction.LEFT -> -30F
+                                    InputEvent.NavKnobTurned.Direction.RIGHT -> 30F
+                                }
+                                stateVertical.scrollBy(delta)
+                            }
+                            else -> {}
+                        }
+                    }
+                    RoomScrollMode.ScrollSelect -> {
+                        val currentMessages = latestMessages.value
+                        if (currentMessages.isEmpty()) {
+                            if (event is InputEvent.NavKnobPressed) {
+                                openPopupMenu()
+                            }
+                        } else {
+                            when (event) {
+                                is InputEvent.NavKnobPressed -> {
+                                    roomScrollMode.value = RoomScrollMode.None
+                                    val idx = Math.floorMod(selectedIndex.value, currentMessages.size)
+                                    openChatMessagePopup(currentMessages[idx])
+                                }
+                                is InputEvent.NavKnobTurned -> {
+                                    val step = when (event.direction) {
+                                        InputEvent.NavKnobTurned.Direction.LEFT -> -1
+                                        InputEvent.NavKnobTurned.Direction.RIGHT -> 1
+                                    }
+                                    selectedIndex.value = Math.floorMod(
+                                        selectedIndex.value + step,
+                                        currentMessages.size
+                                    )
+                                }
+                                else -> {}
+                            }
+                        }
+                    }
+                    RoomScrollMode.AutoScrollToBottom -> {
+                        if (event is InputEvent.NavKnobPressed) {
+                            openPopupMenu()
+                        }
+                    }
+                }
+            }
+        }
 
         LaunchedEffect(roomScrollModeFlow.value) {
-            when (roomScrollModeFlow.value) {
-                RoomScrollMode.ModalMenu -> {
-                    //Do nothing
-                }
-                RoomScrollMode.None -> {
-                        knobListenerService.knobTurnEvents().collect { event ->
-                        if (event is InputEvent.NavKnobPressed) {
-                            openPopupMenu()
-                        }
-                    }
-                }
-                RoomScrollMode.Scroll -> {
-                    knobListenerService.knobTurnEvents().collect { event ->
-                        if (event is InputEvent.NavKnobPressed) {
-                            roomScrollMode.value = RoomScrollMode.None
-                            openPopupMenu()
-                        }
-                        if (event is InputEvent.NavKnobTurned) {
-                            when (event.direction) {
-                                InputEvent.NavKnobTurned.Direction.LEFT -> {
-                                    stateVertical.scrollBy(-1F * 30)
-                                }
-                                InputEvent.NavKnobTurned.Direction.RIGHT -> {
-                                    stateVertical.scrollBy(30F)
-                                }
-                            }
-                        }
-                    }
-                }
-                RoomScrollMode.ScrollSelect -> {
-                    knobListenerService.knobTurnEvents().collect { event ->
-                        if (event is InputEvent.NavKnobPressed) {
-                            roomScrollMode.value = RoomScrollMode.None
-                            openChatMessagePopup(messages[selectedIndex.value])
-                        }
-                        if (event is InputEvent.NavKnobTurned) {
-                            when (event.direction) {
-                                InputEvent.NavKnobTurned.Direction.LEFT -> {
-                                    selectedIndex.value -= 1
-                                }
-                                InputEvent.NavKnobTurned.Direction.RIGHT -> {
-                                    selectedIndex.value += 1
-                                }
-                            }
-                        }
-                    }
-                }
-                RoomScrollMode.AutoScrollToBottom -> {
-                    stateVertical.scrollTo(stateVertical.maxValue)
-                    roomScrollMode.value = RoomScrollMode.None
-                }
+            if (roomScrollModeFlow.value == RoomScrollMode.AutoScrollToBottom) {
+                stateVertical.scrollTo(stateVertical.maxValue)
+                roomScrollMode.value = RoomScrollMode.None
             }
         }
 
@@ -379,14 +397,19 @@ class ChatRoomScreen @Inject constructor(
             autoCloseOnSelect = false,
             menuData = ModalMenu(
                 chipOrientation = ItemChipOrientation.W,
+                onClose = { roomScrollMode.value = RoomScrollMode.None },
                 items = listOf(
                     ModalMenu.ModalMenuItem(
                         title = "Close Menu",
-                        onClicked = { modalMenuService.closeModalMenu() }
+                        onClicked = {
+                            roomScrollMode.value = RoomScrollMode.None
+                            modalMenuService.closeModalMenu()
+                        }
                     ),
                     ModalMenu.ModalMenuItem(
                         title = "Close Screen",
                         onClicked = {
+                            roomScrollMode.value = RoomScrollMode.None
                             modalMenuService.closeModalMenu()
                             navigationNodeTraverser.goBack()
                         }
@@ -515,12 +538,14 @@ class ChatRoomScreen @Inject constructor(
                         onClicked = {
                             scope.launch {
                                 voteInPoll(pollMessage, it)
+                                roomScrollMode.value = RoomScrollMode.None
                                 modalMenuService.closeSidePaneOverlay(true)
                             }
                         }
                     )
                 } +
                 TextMenuItem("Go Back", onClicked = {
+                    roomScrollMode.value = RoomScrollMode.None
                     modalMenuService.closeSidePaneOverlay(true)
                 })
 
@@ -546,18 +571,23 @@ class ChatRoomScreen @Inject constructor(
                 },
                 listOf(
                     TextMenuItem("Room Members List", onClicked = {
+                        roomScrollMode.value = RoomScrollMode.None
                         modalMenuService.closeSidePaneOverlay(true)
                         roomId?.let {
                             RoomMembersListScreen.openForRoomId(navigationNodeTraverser, it)
                         }
                     }),
                     TextMenuItem("Room Uploads List", onClicked = {
+                        roomScrollMode.value = RoomScrollMode.None
                         modalMenuService.closeSidePaneOverlay(true)
                         roomId?.let {
-                            RoomMembersListScreen.openForRoomId(navigationNodeTraverser, it)
+                            RoomUploadsList.openForRoomId(navigationNodeTraverser, it)
                         }
                     }),
-                    TextMenuItem("Go Back", onClicked = { modalMenuService.closeSidePaneOverlay(true)}),
+                    TextMenuItem("Go Back", onClicked = {
+                        roomScrollMode.value = RoomScrollMode.None
+                        modalMenuService.closeSidePaneOverlay(true)
+                    }),
                 )
             )
         }
