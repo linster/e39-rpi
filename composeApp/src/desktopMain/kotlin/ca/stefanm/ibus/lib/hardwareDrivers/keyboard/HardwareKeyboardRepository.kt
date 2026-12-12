@@ -86,7 +86,7 @@ class DefaultHardwareKeyboardRepository internal constructor(
         settingsRepository = settingsRepository,
         inputEventsWriter = inputEventsWriter,
         machineTypeProvider = { configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType] },
-        keyboardShowingProvider = { modalMenuService.get().isKeyboardShowing.value },
+        keyboardShowingProvider = { modalMenuService.get().isTextKeyboardShowing.value },
         logger = logger,
     )
 
@@ -147,13 +147,25 @@ class DefaultHardwareKeyboardRepository internal constructor(
         val token = CardputerKeyBindings.normalizeKeyToken(event.keyToken)
 
         // Modifier / layer tracking works regardless of whether a keyboard overlay is open.
+        // M5Stack's tca8418_keypad_m5stack kernel FSM already implements press-and-hold,
+        // single-tap oneshot, and double-tap lock in hardware, emitting KEY_PRESSED when
+        // the layer activates and KEY_RELEASED when it deactivates — so mirror event.pressed
+        // directly instead of toggling on press alone.
         when (token) {
             "FN" -> {
-                if (event.pressed) toggleFn()
+                val cur = _modifierState.value
+                _modifierState.value = cur.copy(
+                    fnActive = event.pressed,
+                    symActive = if (event.pressed) false else cur.symActive,
+                )
                 return HardwareKeyDispatchResult(consumed = true)
             }
             "SYM" -> {
-                if (event.pressed) toggleSym()
+                val cur = _modifierState.value
+                _modifierState.value = cur.copy(
+                    symActive = event.pressed,
+                    fnActive = if (event.pressed) false else cur.fnActive,
+                )
                 return HardwareKeyDispatchResult(consumed = true)
             }
             "CAPS_LOCK" -> {
