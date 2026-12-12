@@ -208,8 +208,9 @@ object CardputerKeyMapper {
             KeyEvent.VK_DOWN -> "DOWN"
             KeyEvent.VK_CAPS_LOCK -> "CAPS_LOCK"
             KeyEvent.VK_SHIFT -> "SHIFT"
-            KeyEvent.VK_F13 -> "FN"
-            KeyEvent.VK_F14 -> "SYM"
+            // On Linux/X11, OpenJDK XKeysym maps X11 XK_F13 -> VK_PROPS and XK_F14 -> VK_UNDO.
+            KeyEvent.VK_F13, KeyEvent.VK_PROPS -> "FN"
+            KeyEvent.VK_F14, KeyEvent.VK_UNDO -> "SYM"
             in KeyEvent.VK_0..KeyEvent.VK_9 -> ('0' + (event.keyCode - KeyEvent.VK_0)).toString()
             in KeyEvent.VK_A..KeyEvent.VK_Z -> ('A' + (event.keyCode - KeyEvent.VK_A)).toString()
             KeyEvent.VK_EXCLAMATION_MARK -> "!"
