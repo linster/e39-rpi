@@ -113,7 +113,9 @@ class PairingManager @Inject constructor(
         } catch (e : BluezDoesNotExistException) {
             logger.d(TAG, "Tried to unregister agent that didn't exist at $agentPath")
         }
-        dBusConnectionOwningComponent.getSessionBusConnection().unExportObject(agentPath)
+        runCatching {
+            dBusConnectionOwningComponent.getSystemBusConnection().unExportObject(agentPath)
+        }
     }
 
     private fun DBusSystemConnection.getAgentManager() : AgentManager1? {
@@ -261,22 +263,7 @@ class PairingManager @Inject constructor(
         pairingManagerScope.launch {
             try {
                 val device = deviceListProvider.getDeviceForMac(deviceMac)
-                if (!device.isTrusted) {
-                    try {
-                        device.pair()
-                    } catch (e: DBusExecutionException) {
-                        logger.e(TAG, "RequestPairToDevice exception: $e", e)
-                        device.disconnect()
-                    }
-                } else {
-                    if (!device.isConnected) {
-                        try {
-                            device.connect()
-                        } catch (e : DBusExecutionException) {
-                            logger.e(TAG, "Request Pair to Device exception", e)
-                        }
-                    }
-                }
+                pairAndConnectBluetoothDevice(device.asOps(), logger, TAG)
             } catch (e : Throwable) {
                 logger.e(TAG, "Pair or connect failed for $deviceMac", e)
             } finally {
@@ -284,6 +271,39 @@ class PairingManager @Inject constructor(
             }
         }
     }
+
+    private fun BluetoothDevice.asOps(): BluetoothDeviceOps = object : BluetoothDeviceOps {
+        override val isPaired: Boolean get() = this@asOps.isPaired
+        override var isTrusted: Boolean
+            get() = this@asOps.isTrusted
+            set(value) { this@asOps.isTrusted = value }
+        override val isConnected: Boolean get() = this@asOps.isConnected
+        override fun pair() { this@asOps.pair() }
+        override fun connect() { this@asOps.connect() }
+        override fun disconnect() { this@asOps.disconnect() }
+    }
+
+    private fun BluetoothDevice.toPairableDeviceOrNull(): PairableDeviceChooser.PairableDevice? =
+        runCatching {
+            val mac = address ?: return null
+            PairableDeviceChooser.PairableDevice(
+                address = mac,
+                alias = alias ?: mac,
+                isPaired = isPaired,
+                isConnected = isConnected,
+            )
+        }.getOrNull()
+
+    private fun BluetoothDevice.toCurrentDeviceOrNull(): CurrentDeviceViewer.CurrentDevice? =
+        runCatching {
+            val mac = address ?: return null
+            CurrentDeviceViewer.CurrentDevice(
+                address = mac,
+                alias = alias ?: mac,
+                isPaired = isPaired,
+                isConnected = isConnected,
+            )
+        }.getOrNull()
 
     //Called straight from the pin screen, because the screen underneath it might not be
     //a bluetooth screen when the phone starts the pairing.
@@ -313,14 +333,8 @@ class PairingManager @Inject constructor(
         navigationNodeTraverser.showCurrentDeviceList(
             deviceListProvider.getDevices()
                 .map { list ->
-                    list.map { device ->
-                        PairableDeviceChooser.PairableDevice(
-                            address = device.address,
-                            alias = device.alias,
-                            isPaired = device.isPaired,
-                            isConnected = device.isConnected
-                        )
-                    }.filter { it.isConnected || it.isPaired }
+                    list.mapNotNull { it.toPairableDeviceOrNull() }
+                        .filter { it.isConnected || it.isPaired }
                 }
                 .shareIn(GlobalScope, SharingStarted.WhileSubscribed())
         )
@@ -330,14 +344,7 @@ class PairingManager @Inject constructor(
         navigationNodeTraverser.showPairableDevices(
             deviceListProvider.getDevices()
                 .map { list ->
-                    list.map { device ->
-                        PairableDeviceChooser.PairableDevice(
-                            address = device.address,
-                            alias = device.alias,
-                            isPaired = device.isPaired,
-                            isConnected = device.isConnected
-                        )
-                    }
+                    list.mapNotNull { it.toPairableDeviceOrNull() }
                 }
                 .shareIn(GlobalScope, SharingStarted.WhileSubscribed())
         )
@@ -349,18 +356,11 @@ class PairingManager @Inject constructor(
             is CurrentDeviceChooser.CurrentDeviceChooserResult.RequestViewDevice -> {
                 navigationNodeTraverser.showCurrentDevice(
                     deviceListProvider.getLiveDevice(uiResult.device.address)
-                        .map { device ->
-                            CurrentDeviceViewer.CurrentDevice(
-                                address = device.address,
-                                alias = device.alias,
-                                isPaired = device.isPaired,
-                                isConnected = device.isConnected
-                            )
-                        }
+                        .mapNotNull { it.toCurrentDeviceOrNull() }
                 )
             }
             PairableDeviceChooser.PairableDeviceChooserResult.Cancelled -> {
-                navigationNodeTraverser.goBack()
+                // PairableDeviceChooser already navigated back via setResultAndGoBack().
             }
             is PairableDeviceChooser.PairableDeviceChooserResult.RequestPairToDevice -> {
                 pairOrConnect(uiResult.device.address)
@@ -370,16 +370,27 @@ class PairingManager @Inject constructor(
                 navigationNodeTraverser.goBack()
             }
             is CurrentDeviceViewer.ViewResult.DisconnectDevice -> {
-                deviceListProvider.getDeviceForMac(uiResult.device.address).disconnect()
+                pairingManagerScope.launch {
+                    runCatching {
+                        deviceListProvider.getDeviceForMac(uiResult.device.address).disconnect()
+                    }.onFailure { logger.e(TAG, "Disconnect Device Exception", it) }
+                }
             }
             is CurrentDeviceViewer.ViewResult.ForgetDevice -> {
-                deviceListProvider.getDeviceForMac(uiResult.device.address).isTrusted = false
+                pairingManagerScope.launch {
+                    runCatching {
+                        deviceListProvider.getDeviceForMac(uiResult.device.address).isTrusted = false
+                    }.onFailure { logger.e(TAG, "Forget Device Exception", it) }
+                }
             }
             is CurrentDeviceViewer.ViewResult.ConnectDevice -> {
-                try {
-                    deviceListProvider.getDeviceForMac(uiResult.device.address).connect()
-                } catch (e: DBusExecutionException) {
-                    logger.e(TAG, "Connect Device Exception", e)
+                pairingManagerScope.launch {
+                    try {
+                        val device = deviceListProvider.getDeviceForMac(uiResult.device.address)
+                        connectBluetoothDevice(device.asOps(), logger, TAG)
+                    } catch (e: Throwable) {
+                        logger.e(TAG, "Connect Device Exception", e)
+                    }
                 }
             }
             is CurrentDeviceViewer.ViewResult.SetDeviceForCarPlatform -> {
@@ -391,5 +402,66 @@ class PairingManager @Inject constructor(
 
     fun clearCarPlatformBtDevice() {
         configurationStorage.clearBMBTPairedPhone()
+    }
+}
+
+internal interface BluetoothDeviceOps {
+    val isPaired: Boolean
+    var isTrusted: Boolean
+    val isConnected: Boolean
+    fun pair()
+    fun connect()
+    fun disconnect()
+}
+
+internal fun pairAndConnectBluetoothDevice(
+    device: BluetoothDeviceOps,
+    logger: Logger,
+    tag: String = "PairingManager",
+) {
+    if (!device.isPaired) {
+        try {
+            device.pair()
+        } catch (e: DBusExecutionException) {
+            logger.e(tag, "RequestPairToDevice exception: $e", e)
+            if (!device.isPaired) {
+                runCatching { device.disconnect() }
+            }
+            return
+        }
+    }
+
+    // Just Works speakers (e.g. JBL Charge) never invoke Agent1.RequestConfirmation,
+    // so trust must be set here after pairing succeeds; otherwise BlueZ treats the
+    // device as untrusted/temporary on subsequent errors and won't auto-reconnect.
+    if (!device.isTrusted) {
+        runCatching { device.isTrusted = true }
+            .onFailure { logger.w(tag, "Failed to mark device trusted: ${it.message}") }
+    }
+
+    if (!device.isConnected) {
+        try {
+            device.connect()
+        } catch (e: DBusExecutionException) {
+            logger.e(tag, "Connect after pairing failed", e)
+        }
+    }
+}
+
+internal fun connectBluetoothDevice(
+    device: BluetoothDeviceOps,
+    logger: Logger,
+    tag: String = "PairingManager",
+) {
+    if (device.isPaired && !device.isTrusted) {
+        runCatching { device.isTrusted = true }
+            .onFailure { logger.w(tag, "Failed to mark device trusted: ${it.message}") }
+    }
+    if (!device.isConnected) {
+        try {
+            device.connect()
+        } catch (e: DBusExecutionException) {
+            logger.e(tag, "Connect Device Exception", e)
+        }
     }
 }

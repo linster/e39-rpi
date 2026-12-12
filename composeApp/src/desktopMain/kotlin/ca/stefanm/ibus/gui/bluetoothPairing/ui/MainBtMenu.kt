@@ -9,6 +9,7 @@ import ca.stefanm.ibus.car.platform.ConfigurablePlatform
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration
 import ca.stefanm.ibus.gui.bluetoothPairing.stateMachine.PairingManager
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
+import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
@@ -32,6 +33,7 @@ import javax.inject.Inject
 @BluetoothScreenDocPartition
 @AutoDiscover
 class MainBtMenu @Inject constructor(
+    private val navigationNodeTraverser: NavigationNodeTraverser,
     private val pairingManager: PairingManager,
     private val configurablePlatform: ConfigurablePlatform,
     private val logger: Logger
@@ -42,12 +44,13 @@ class MainBtMenu @Inject constructor(
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { incomingResult ->
 
-        //Only handle each result once, not on every recomposition.
+        // Only handle each result once; clear it from the back stack record so navigating
+        // forward to another Bluetooth screen and backing out does not replay it.
         LaunchedEffect(incomingResult) {
-            if (incomingResult != null && incomingResult.result is UiResult) {
-                logger.i("MainBtMenu", "incomingResult is ${incomingResult}")
-                pairingManager.onUiResult(incomingResult.result)
-            }
+            val result = incomingResult?.result as? UiResult ?: return@LaunchedEffect
+            navigationNodeTraverser.consumeIncomingResult()
+            logger.i("MainBtMenu", "incomingResult is $incomingResult")
+            pairingManager.onUiResult(result)
         }
 
         val currentConfig = remember { mutableStateOf(configurablePlatform.currentConfiguration) }

@@ -21,7 +21,6 @@ import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambdas
-import ca.stefanm.ibus.gui.menu.widgets.screenMenu.ScrollMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem.Companion.toCheckBox
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
@@ -113,26 +112,6 @@ class CurrentDeviceChooser @Inject constructor(
                     }
                 }.toDynamicLambdas()
 
-            )
-            ScrollMenu.OneColumnScroll(
-                items = currentDevices.value.map { device ->
-                    TextMenuItem(
-                        title =
-                            "${device.alias} ; isConnected ${device.isConnected.toCheckBox()} ; isPaired ${device.isPaired.toCheckBox()}",
-                        onClicked = {
-                            pairingManager.onUiResult(CurrentDeviceChooserResult.RequestViewDevice(device))
-                        }
-                    )
-                },
-                onScrollListExitSelected = {
-                    pairingManager.onUiResult(CurrentDeviceChooserResult.Cancelled)
-                },
-                displayOptions = ScrollMenu.ScrollListOptions(
-                    itemsPerPage = 3,
-                    isExitItemOnEveryPage = true,
-                    isPageCountItemVisible = true,
-                    showSpacerRow = false
-                )
             )
         }
     }
