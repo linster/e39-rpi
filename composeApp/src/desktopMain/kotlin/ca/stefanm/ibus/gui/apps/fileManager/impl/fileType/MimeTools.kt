@@ -3,7 +3,6 @@ package ca.stefanm.ibus.gui.apps.fileManager.impl.fileType
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.lib.logging.Logger
 import com.drew.imaging.ImageMetadataReader
-import com.drew.metadata.Metadata
 import com.drew.metadata.exif.ExifSubIFDDescriptor
 import com.drew.metadata.exif.ExifSubIFDDirectory
 import com.drew.metadata.exif.makernotes.CanonMakernoteDescriptor
@@ -11,13 +10,10 @@ import com.drew.metadata.exif.makernotes.CanonMakernoteDirectory
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
-import kotlinx.datetime.format.DateTimeFormat
 import kotlinx.datetime.toLocalDateTime
-import org.apache.commons.io.FileUtils
 import org.overviewproject.mime_types.MimeTypeDetector
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.io.FileInputStream
 import java.io.IOException
 import javax.inject.Inject
 import kotlin.time.Instant
@@ -38,10 +34,16 @@ class MimeTools @Inject constructor(
     //Get FileType from File()
 
     fun getFileTypeForFile(file : File) : FileType {
+        if (!file.isFile) {
+            return FileType.Unknown
+        }
         return matchMimeStringToFileType(file, getMimeString(file)).first
     }
 
     fun getFileTypeAndMetaDataForFile(file: File, allData : Boolean) : Pair<FileType, Map<String, String>> {
+        if (!file.isFile) {
+            return FileType.Unknown to emptyMap()
+        }
         val (fileType, hasMetaData) = matchMimeStringToFileType(file, getMimeString(file))
         return if (!hasMetaData) {
             fileType to emptyMap()
@@ -52,7 +54,7 @@ class MimeTools @Inject constructor(
     }
 
     private fun getMimeString(file: File) : String? {
-        if (!file.canRead()) {
+        if (!file.isFile || !file.canRead()) {
             logger.d(TAG, "Cannot read file $file")
             return null
         }
@@ -71,7 +73,7 @@ class MimeTools @Inject constructor(
      * What file type is it, and can we get more metadata out of it?
      */
     private fun matchMimeStringToFileType(file : File, mimeString: String?) : Pair<FileType, Boolean> {
-        if (mimeString == null || !file.canRead()) {
+        if (mimeString == null || !file.isFile || !file.canRead()) {
             return FileType.Unknown to false
         }
 
@@ -80,11 +82,20 @@ class MimeTools @Inject constructor(
         // short list of supported types.
         // Read the contents of the file into a buffer, but only if it's small-ish
         // so that Drew's lib can get an input stream on it that supports mark/reset
-        val fileSize = FileUtils.sizeOf(file)
+        val fileSize = file.length()
         val inputStream = if (fileSize > 0 && fileSize < (25 * 1024 * 1024)) {
-            ByteArrayInputStream(file.readBytes())
+            val bytes = try {
+                file.readBytes()
+            } catch (e: IOException) {
+                logger.e(TAG, "Could not read bytes from file $file", e)
+                return guessMimeString(mimeString)
+            } catch (e: SecurityException) {
+                logger.e(TAG, "Permission denied reading file $file", e)
+                return guessMimeString(mimeString)
+            }
+            ByteArrayInputStream(bytes)
         } else {
-            // The file is too big, just guess.
+            // The file is empty or too big, just guess.
             return guessMimeString(mimeString)
         }
         val drewGuess : Pair<FileType, Boolean>? = inputStream.use {
@@ -215,6 +226,9 @@ class MimeTools @Inject constructor(
     // If all is false, only print common tags (EXIF for images)
     private fun getMetadataMapForFile(file : File, fileType: FileType, all : Boolean = false) : Map<String, String> {
         //https://github.com/drewnoakes/metadata-extractor/wiki/Getting-Started-(Java)
+        if (!file.isFile || !file.canRead()) {
+            return emptyMap()
+        }
 
         if (fileType is FileType.Picture) {
             val metaDataResult = runCatching {
@@ -223,7 +237,7 @@ class MimeTools @Inject constructor(
             if (metaDataResult.isFailure) {
                 logger.e(TAG, "Could not read metadata for $file", metaDataResult.exceptionOrNull())
             }
-            val metadata = metaDataResult.getOrNull()!!
+            val metadata = metaDataResult.getOrNull() ?: return emptyMap()
 
             if (all) {
                 //Dump out everything
@@ -272,7 +286,7 @@ class MimeTools @Inject constructor(
             //https://github.com/drewnoakes/metadata-extractor/blob/main/Source/com/drew/metadata/exif/makernotes/CanonMakernoteDescriptor.java
 
             val canonDirectory = metadata.getFirstDirectoryOfType(CanonMakernoteDirectory::class.java)
-            if (directory != null) {
+            if (canonDirectory != null) {
                 val canonMakernoteDescriptor = CanonMakernoteDescriptor(canonDirectory)
                 with(canonMakernoteDescriptor) {
                     returnedMap["(Canon) imageSize"] = imageSizeDescription ?: "null"
@@ -299,7 +313,7 @@ class MimeTools @Inject constructor(
                     // because JVM interop?
                     it != null
                 }
-                .filterValues { it.isNotEmpty() && it.isNotEmpty() && it != "null" }
+                .filterValues { it.isNotEmpty() && it != "null" }
         }
 
         if (fileType is FileType.Movie) {
@@ -311,6 +325,9 @@ class MimeTools @Inject constructor(
 
     fun getDateForSortation(file : File) : Instant {
         //Fallback to modified time if no exif data.
+        if (!file.isFile) {
+            return Instant.fromEpochMilliseconds(file.lastModified())
+        }
 
         val type = getFileTypeForFile(file)
 

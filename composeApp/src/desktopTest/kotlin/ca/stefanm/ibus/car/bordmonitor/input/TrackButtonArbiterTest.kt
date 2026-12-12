@@ -1,6 +1,6 @@
 package ca.stefanm.ibus.car.bordmonitor.input
 
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -14,14 +14,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 class TrackButtonArbiterTest {
 
-    private val silentLogger = object : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
+    private val silentLogger = SilentLogger
 
     @Test
     fun `foreground app beats background media, and yields when inactive or unregistered`() = runBlocking {

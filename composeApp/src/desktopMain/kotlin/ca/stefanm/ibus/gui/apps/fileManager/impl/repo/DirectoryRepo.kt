@@ -127,17 +127,17 @@ class DirectoryRepo @Inject constructor(
                         FilerPickerParameters.Filter.AllFilesOnly -> file.isFile
                         FilerPickerParameters.Filter.FoldersOnly -> file.isDirectory
                         is FilerPickerParameters.Filter.MatchingFileTypes -> {
-                            (mimeTools.getFileTypeForFile(file) in filter.types) || file.isDirectory
+                            file.isDirectory || (file.isFile && mimeTools.getFileTypeForFile(file) in filter.types)
                         }
-                        FilerPickerParameters.Filter.Pdf -> (mimeTools.getFileTypeForFile(file) == FileType.PDF) || file.isDirectory
-                        FilerPickerParameters.Filter.Pictures -> (mimeTools.getFileTypeForFile(file) == FileType.Picture) || file.isDirectory
-                        FilerPickerParameters.Filter.Videos -> (mimeTools.getFileTypeForFile(file) == FileType.Movie) || file.isDirectory
+                        FilerPickerParameters.Filter.Pdf -> file.isDirectory || (file.isFile && mimeTools.getFileTypeForFile(file) == FileType.PDF)
+                        FilerPickerParameters.Filter.Pictures -> file.isDirectory || (file.isFile && mimeTools.getFileTypeForFile(file) == FileType.Picture)
+                        FilerPickerParameters.Filter.Videos -> file.isDirectory || (file.isFile && mimeTools.getFileTypeForFile(file) == FileType.Movie)
                         FilerPickerParameters.Filter.PicturesAndVideos -> {
-                            file.isDirectory || (mimeTools.getFileTypeForFile(file) == FileType.Picture) || (mimeTools.getFileTypeForFile(file) == FileType.Movie)
+                            file.isDirectory || (file.isFile && mimeTools.getFileTypeForFile(file).let { it == FileType.Picture || it == FileType.Movie })
                         }
                     }
 
-                }
+                } ?: emptyArray()
                 send(fileList)
                 awaitClose {}
             }.map { upstream ->

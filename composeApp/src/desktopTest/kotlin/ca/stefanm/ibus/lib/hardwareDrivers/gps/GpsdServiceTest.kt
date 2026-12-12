@@ -3,7 +3,7 @@ package ca.stefanm.ibus.lib.hardwareDrivers.gps
 import ca.stefanm.ibus.car.platform.ConfigurablePlatform
 import ca.stefanm.ibus.gui.map.location.GpsdSettings
 import ca.stefanm.ibus.gui.map.location.LocationRepository
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,14 +27,7 @@ import kotlin.time.Duration.Companion.milliseconds
  */
 class GpsdServiceTest {
 
-    private val logger = object : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
+    private val logger = SilentLogger
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val repository = LocationRepository(logger, ConfigurablePlatform({ error("not used") }, { error("not used") }))

@@ -6,7 +6,7 @@ import ca.stefanm.ibus.gui.crash.HmiCrashHandler.CrashedWindow
 import ca.stefanm.ibus.gui.crash.HmiCrashHandler.Then
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -16,27 +16,18 @@ import java.awt.Rectangle
 
 class HmiCrashHandlerTest {
 
-    private object Silent : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
-
     private class Screen : NavigationNode<Unit> {
         override val thisClass: Class<out NavigationNode<Unit>> get() = javaClass
         override fun provideMainContent(): @Composable (Navigator.IncomingResult?) -> Unit = {}
     }
 
     private val root = Screen()
-    private val navigator = Navigator(root, Silent)
+    private val navigator = Navigator(root, SilentLogger)
     private var now = 1_000_000L
     private val exits = mutableListOf<Int>()
 
     private fun handler(enabled: Boolean = true) = HmiCrashHandler(
-        { navigator }, Silent, enabled = { enabled }, countdown = { 10 }, clock = { now }, exit = { exits += it },
+        { navigator }, SilentLogger, enabled = { enabled }, countdown = { 10 }, clock = { now }, exit = { exits += it },
     )
 
     private val bounds = Rectangle(10, 20, 800, 468)
