@@ -27,11 +27,11 @@ class PimBackendChannel @Inject constructor(
         const val TAG = "PimBackendChannel"
 
         /**
-         * Deadline for each call. The first query of a calendar loads it
-         * from Akonadi (SQLite on the SD card), so allow more than the maps
-         * backend's 5 s.
+         * Deadline for each call. Queries on the CardputerZero CM0 (SQLite on
+         * the SD card, zram swap, initial multi-calendar Google sync) can take
+         * well over 15 s under load, so allow 45 s.
          */
-        const val CALL_TIMEOUT_SECONDS = 15L
+        const val CALL_TIMEOUT_SECONDS = 45L
     }
 
     private var current: Pair<PimBackendSettings, ManagedChannel>? = null
