@@ -2,7 +2,7 @@ package ca.stefanm.ibus.lib.hardwareDrivers.gps
 
 import ca.stefanm.ibus.car.platform.ConfigurablePlatform
 import ca.stefanm.ibus.gui.map.location.LocationRepository
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import com.javadocmd.simplelatlng.LatLng
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -10,14 +10,7 @@ import org.junit.Test
 
 class FakeLocationServiceTest {
 
-    private val logger = object : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
+    private val logger = SilentLogger
 
     private val repository = LocationRepository(logger, ConfigurablePlatform({ error("not used") }, { error("not used") }))
     private val service = FakeLocationService(repository, logger)

@@ -8,7 +8,7 @@ import ca.stefanm.e39.proto.copy
 import ca.stefanm.e39.proto.picoToPi
 import ca.stefanm.ibus.car.bordmonitor.input.IBusDevice
 import ca.stefanm.ibus.car.pico.messageFactory.PiToPicoMessageFactory
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import ca.stefanm.ibus.lib.messages.IBusMessage
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -29,14 +29,7 @@ import org.junit.Test
  */
 class ConfigProtoInstanceManagerTest {
 
-    private val logger = object : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
+    private val logger = SilentLogger
 
     private val picoDefault = configProto {
         rpiFwGitCommitHash = "fakepico0"

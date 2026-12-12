@@ -16,7 +16,7 @@ import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerServiceIdentifi
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.gui.menu.widgets.themes.Themes
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
@@ -28,14 +28,7 @@ import javax.inject.Provider
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class MusicLibraryAndSettingsTest {
 
-    private val silentLogger = object : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
+    private val silentLogger = SilentLogger
 
     private fun testKnobState(): KnobObserverBuilderState {
         val events = MutableSharedFlow<InputEvent>()

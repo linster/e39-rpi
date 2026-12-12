@@ -1,7 +1,7 @@
 package ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda
 
 import androidx.compose.ui.graphics.Color
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.Month.*
@@ -52,14 +52,7 @@ class EventSplitterTest {
         "${it.start.toLocalDateTime(zone)} .. ${it.end.toLocalDateTime(zone)}"
     }
 
-    private val logger = object : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
+    private val logger = SilentLogger
 
     // --- #14: splitting at the end of a month ---
 

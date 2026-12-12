@@ -1,6 +1,6 @@
 package ca.stefanm.ibus.gui.apps.fileManager.impl.fileType
 
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -19,15 +19,6 @@ import kotlin.time.Instant
 
 @OptIn(ExperimentalTime::class)
 class MimeToolsTest {
-
-    private object SilentLogger : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
 
     private lateinit var tempDir: File
     private lateinit var mimeTools: MimeTools

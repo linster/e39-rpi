@@ -15,7 +15,7 @@ import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerServiceIdentifi
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.gui.menu.widgets.themes.Themes
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import ca.stefanm.mpd.MpdPlayState
 import ca.stefanm.mpd.MpdSingleMode
 import ca.stefanm.mpd.MpdSong
@@ -28,14 +28,7 @@ import javax.inject.Provider
 @OptIn(ExperimentalTestApi::class, ExperimentalCoroutinesApi::class)
 class MusicPlayerScreensTest {
 
-    private val silentLogger = object : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
+    private val silentLogger = SilentLogger
 
     private fun testKnobState(): KnobObserverBuilderState {
         val events = MutableSharedFlow<InputEvent>()

@@ -2,7 +2,7 @@ package ca.stefanm.ibus.gui.map.mapScreen
 
 import ca.stefanm.ibus.gui.map.mapScreen.GpsMapCenterProvider.Companion.EDGE_MARGIN_DP
 import ca.stefanm.ibus.gui.map.widget.MapScale
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import com.javadocmd.simplelatlng.LatLng
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
@@ -35,14 +35,7 @@ class GpsMapCenterProviderTest {
     private val nearX = halfW - EDGE_MARGIN_DP + 5
     private val nearY = halfH - EDGE_MARGIN_DP + 5
 
-    private val logger = object : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
+    private val logger = SilentLogger
 
     private fun TestScope.provider(follow: Boolean = false, width: Double = mapW, height: Double = mapH) =
         GpsMapCenterProvider(gps, backgroundScope, start, zoom, follow, logger).also {

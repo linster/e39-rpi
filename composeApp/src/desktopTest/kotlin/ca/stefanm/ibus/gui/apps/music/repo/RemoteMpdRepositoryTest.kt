@@ -1,6 +1,6 @@
 package ca.stefanm.ibus.gui.apps.music.repo
 
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import ca.stefanm.mpd.MpdClient
 import ca.stefanm.mpd.MpdCommandException
 import ca.stefanm.mpd.MpdPlayState
@@ -36,14 +36,7 @@ import kotlin.time.Duration.Companion.seconds
 
 class RemoteMpdRepositoryTest {
 
-    private val silentLogger = object : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
+    private val silentLogger = SilentLogger
 
     private class MockMpdDaemon(
         private val version: String = "0.23.5",

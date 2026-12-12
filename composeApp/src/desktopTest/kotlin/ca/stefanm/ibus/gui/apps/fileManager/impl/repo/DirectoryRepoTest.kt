@@ -3,7 +3,7 @@ package ca.stefanm.ibus.gui.apps.fileManager.impl.repo
 import ca.stefanm.ibus.gui.apps.fileManager.FilerPickerParameters.Filter
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.logging.SilentLogger
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -20,15 +20,6 @@ import javax.imageio.ImageIO
 import kotlin.time.Duration.Companion.seconds
 
 class DirectoryRepoTest {
-
-    private object SilentLogger : Logger {
-        override fun v(tag: String, msg: String) {}
-        override fun d(tag: String, msg: String) {}
-        override fun i(tag: String, msg: String) {}
-        override fun w(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String) {}
-        override fun e(tag: String, msg: String, e: Throwable?) {}
-    }
 
     private lateinit var tempDir: File
     private lateinit var directoryRepo: DirectoryRepo
