@@ -43,16 +43,23 @@ class MailChangeStream @Inject constructor(
     val notices: SharedFlow<MailNotice> = settingsRepository.settings
         .flatMapLatest {
             flow {
+                var consecutiveFailures = 0
                 while (true) {
                     try {
-                        client.watchMail().collect { emit(it) }
+                        client.watchMail().collect {
+                            consecutiveFailures = 0
+                            emit(it)
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        consecutiveFailures++
                         logger.d(TAG, "Mail stream ended: ${e.message}")
                     }
-                    delay(RETRY_INTERVAL)
-                    backendChannel.resetConnectBackoff()
+                    backendChannel.awaitRetry(
+                        RETRY_INTERVAL,
+                        fastWarmup = consecutiveFailures <= PimBackendChannel.WARMUP_FAST_ATTEMPTS,
+                    )
                 }
             }
         }

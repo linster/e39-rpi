@@ -15,36 +15,47 @@ import ca.stefanm.e39pim.v1.AkonadiState
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.BridgeSummary
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.ConnectionState
+import ca.stefanm.ibus.lib.system.backends.BackendRunState
 
 /**
- * One-line explanation for why a calendar screen has no events (#19), or null
+ * One-line explanation for why a calendar screen has no events (#19, #193), or null
  * when the bridge and Akonadi are running with at least one calendar.
  */
 internal fun calendarStatusMessage(
     state: ConnectionState,
     summary: BridgeSummary?,
-): String? = when (state) {
-    is ConnectionState.Connecting -> null
-    is ConnectionState.Unavailable -> {
-        val reason = state.reason.trim()
-        if (reason.isEmpty()) "Calendar not reachable" else "Calendar not reachable: $reason"
+    pimBackendState: BackendRunState = BackendRunState.UNAVAILABLE,
+): String? {
+    if (state !is ConnectionState.Connected) {
+        when (pimBackendState) {
+            BackendRunState.STARTING -> return "Starting PIM backend..."
+            BackendRunState.STOPPING -> return "Stopping PIM backend..."
+            else -> Unit
+        }
     }
-    is ConnectionState.Connected -> {
-        if (summary == null) {
-            null
-        } else {
-            when (summary.akonadiState) {
-                AkonadiState.AKONADI_STATE_RUNNING.name ->
-                    if (summary.calendars.isEmpty()) "No calendars yet: add one in Calendar → Setup" else null
-                AkonadiState.AKONADI_STATE_STARTING.name -> "Calendar starting..."
-                AkonadiState.AKONADI_STATE_UPGRADING.name -> "Calendar upgrading..."
-                AkonadiState.AKONADI_STATE_STOPPING.name -> "Calendar stopping..."
-                AkonadiState.AKONADI_STATE_NOT_RUNNING.name -> "Calendar service isn't running"
-                AkonadiState.AKONADI_STATE_BROKEN.name -> {
-                    val reason = summary.brokenReason.trim()
-                    if (reason.isEmpty()) "Calendar error" else "Calendar error: $reason"
+    return when (state) {
+        is ConnectionState.Connecting -> null
+        is ConnectionState.Unavailable -> {
+            val reason = state.reason.trim()
+            if (reason.isEmpty()) "Calendar not reachable" else "Calendar not reachable: $reason"
+        }
+        is ConnectionState.Connected -> {
+            if (summary == null) {
+                null
+            } else {
+                when (summary.akonadiState) {
+                    AkonadiState.AKONADI_STATE_RUNNING.name ->
+                        if (summary.calendars.isEmpty()) "No calendars yet: add one in Calendar → Setup" else null
+                    AkonadiState.AKONADI_STATE_STARTING.name -> "Calendar starting..."
+                    AkonadiState.AKONADI_STATE_UPGRADING.name -> "Calendar upgrading..."
+                    AkonadiState.AKONADI_STATE_STOPPING.name -> "Calendar stopping..."
+                    AkonadiState.AKONADI_STATE_NOT_RUNNING.name -> "Calendar service isn't running"
+                    AkonadiState.AKONADI_STATE_BROKEN.name -> {
+                        val reason = summary.brokenReason.trim()
+                        if (reason.isEmpty()) "Calendar error" else "Calendar error: $reason"
+                    }
+                    else -> "Calendar isn't ready"
                 }
-                else -> "Calendar isn't ready"
             }
         }
     }

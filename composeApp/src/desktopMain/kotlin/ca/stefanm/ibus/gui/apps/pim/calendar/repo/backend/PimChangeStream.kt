@@ -41,16 +41,23 @@ class PimChangeStream @Inject constructor(
     val changes: SharedFlow<ChangeNotice> = settingsRepository.settings
         .flatMapLatest {
             flow {
+                var consecutiveFailures = 0
                 while (true) {
                     try {
-                        client.watchChanges().collect { emit(it) }
+                        client.watchChanges().collect {
+                            consecutiveFailures = 0
+                            emit(it)
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        consecutiveFailures++
                         logger.d(TAG, "Change stream ended: ${e.message}")
                     }
-                    delay(RETRY_INTERVAL)
-                    backendChannel.resetConnectBackoff()
+                    backendChannel.awaitRetry(
+                        RETRY_INTERVAL,
+                        fastWarmup = consecutiveFailures <= PimBackendChannel.WARMUP_FAST_ATTEMPTS,
+                    )
                 }
             }
         }

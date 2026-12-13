@@ -6,6 +6,7 @@ import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarInfo
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.PimBackendSettings
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.BridgeSummary
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.ConnectionState
+import ca.stefanm.ibus.lib.system.backends.BackendRunState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -31,6 +32,18 @@ internal class CalendarSetupLabelsTest {
         assertEquals("Akonadi: running, KDE 26.04.0, bridge 5e00b54", lines[2])
         assertFalse(lines.any { it.contains("Calendar 1") })
         assertEquals("Calendars (26)...", CalendarSetupLabels.calendarsButtonLabel(ConnectionState.Connected("localhost:50052"), summary))
+    }
+
+    @Test
+    fun statusLinesShowStartingPimBackendWhenOnDemandStarting() {
+        val settings = PimBackendSettings(host = "localhost", port = 50052)
+        val lines = CalendarSetupLabels.statusLines(
+            settings = settings,
+            state = ConnectionState.Unavailable("localhost:50052", "Connection refused"),
+            summary = null,
+            pimBackendState = BackendRunState.STARTING,
+        )
+        assertEquals(listOf("PIM bridge: localhost:50052", "Status: starting PIM backend..."), lines)
     }
 
     @Test

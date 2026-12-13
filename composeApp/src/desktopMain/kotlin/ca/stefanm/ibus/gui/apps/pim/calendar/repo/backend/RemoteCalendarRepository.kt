@@ -9,10 +9,10 @@ import ca.stefanm.ibus.gui.pim.calendar.repo.api.EventScope
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.EventTimes
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaCalendarEventData
 import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.system.backends.BackendRunState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,10 +67,11 @@ class RemoteCalendarRepository @Inject constructor(
         val akonadiRunning: Boolean get() = akonadiState == AkonadiState.AKONADI_STATE_RUNNING.name
     }
 
-    /** Connection and Akonadi status for the calendar screens' banner (#19). */
+    /** Connection and Akonadi status for the calendar screens' banner (#19, #193). */
     data class CalendarStatus(
         val connectionState: ConnectionState,
         val summary: BridgeSummary? = null,
+        val pimBackendState: BackendRunState = BackendRunState.UNAVAILABLE,
     )
 
     private val _connectionState = MutableStateFlow<ConnectionState>(ConnectionState.Connecting)
@@ -78,20 +79,32 @@ class RemoteCalendarRepository @Inject constructor(
 
     /** Called by sibling repos (e.g. to-dos) when a bridge call sees it unavailable. */
     internal fun reportUnavailable(reason: String) {
+        if (backendChannel.currentPimBackendState == BackendRunState.STARTING) {
+            _connectionState.value = ConnectionState.Connecting
+            return
+        }
         val target = settingsRepository.settings.value.target
         _connectionState.value = ConnectionState.Unavailable(target, reason)
     }
 
     /**
      * Watches whether the bridge and Akonadi are available (and whether any
-     * calendars exist). Re-checks when settings or calendars change, when
-     * another call sees the bridge go away, and every [RETRY_INTERVAL] while
-     * unavailable or while Akonadi isn't running yet.
+     * calendars exist). Re-checks when settings, calendars, or on-demand PIM
+     * backend state change, when another call sees the bridge go away, and
+     * retries rapidly while PIM is warming up (every [RETRY_INTERVAL] after).
      */
     fun status(): Flow<CalendarStatus> = channelFlow {
         val reloads = Channel<Unit>(Channel.CONFLATED)
         launch { changeStream.changes.collect { if (it.hasReady() || it.hasCalendarsChanged()) reloads.send(Unit) } }
         launch { settingsRepository.settings.drop(1).collect { reloads.send(Unit) } }
+        launch {
+            backendChannel.pimBackendState.drop(1).collect { next ->
+                if (next == BackendRunState.RUNNING) {
+                    backendChannel.resetConnectBackoff()
+                }
+                reloads.send(Unit)
+            }
+        }
         launch {
             var wasUnavailable = connectionState.value is ConnectionState.Unavailable
             connectionState.drop(1).collect { state ->
@@ -100,20 +113,39 @@ class RemoteCalendarRepository @Inject constructor(
                 wasUnavailable = nowUnavailable
             }
         }
+        if (backendChannel.currentPimBackendState == BackendRunState.STARTING) {
+            send(CalendarStatus(ConnectionState.Connecting, null, BackendRunState.STARTING))
+        }
         reloads.send(Unit)
 
         var retry: Job? = null
+        var consecutiveFailures = 0
         for (reload in reloads) {
             retry?.cancel()
+            val pimState = backendChannel.currentPimBackendState
+            if (pimState == BackendRunState.STARTING) {
+                _connectionState.value = ConnectionState.Connecting
+                send(CalendarStatus(ConnectionState.Connecting, null, pimState))
+                retry = launch {
+                    backendChannel.awaitRetry(RETRY_INTERVAL, fastWarmup = true)
+                    reloads.send(Unit)
+                }
+                continue
+            }
             val result = checkConnection()
             val state = connectionState.value
             val summary = result.getOrNull()
-            send(CalendarStatus(state, summary))
+            val afterPimState = backendChannel.currentPimBackendState
+            send(CalendarStatus(state, summary, afterPimState))
             if (summary == null || !summary.akonadiRunning) {
+                consecutiveFailures++
+                val fast = consecutiveFailures <= PimBackendChannel.WARMUP_FAST_ATTEMPTS
                 retry = launch {
-                    delay(RETRY_INTERVAL)
+                    backendChannel.awaitRetry(RETRY_INTERVAL, fastWarmup = fast)
                     reloads.send(Unit)
                 }
+            } else {
+                consecutiveFailures = 0
             }
         }
     }.flowOn(Dispatchers.IO)
@@ -121,28 +153,50 @@ class RemoteCalendarRepository @Inject constructor(
     /**
      * Occurrences overlapping [[start], [end]), in the bridge's order (by
      * start). Emits whenever they may have changed; errors don't end the
-     * flow (the last list stays, see [connectionState]).
+     * flow (the last list stays, see [connectionState]). Automatically wakes
+     * and reloads as soon as the on-demand PIM backend becomes [BackendRunState.RUNNING].
      */
     fun events(start: Instant, end: Instant, zone: TimeZone = TimeZone.currentSystemDefault()): Flow<List<AgendaCalendarEventData>> =
         channelFlow {
             val reloads = Channel<Unit>(Channel.CONFLATED)
             launch { changeStream.changes.collect { if (it.affects(start, end)) reloads.send(Unit) } }
             launch { settingsRepository.settings.drop(1).collect { reloads.send(Unit) } }
+            launch {
+                backendChannel.pimBecameRunning.collect {
+                    backendChannel.resetConnectBackoff()
+                    reloads.send(Unit)
+                }
+            }
             reloads.send(Unit)
 
             var retry: Job? = null
+            var consecutiveFailures = 0
             for (reload in reloads) {
                 retry?.cancel()
+                if (backendChannel.currentPimBackendState == BackendRunState.STARTING) {
+                    _connectionState.value = ConnectionState.Connecting
+                    retry = launch {
+                        backendChannel.awaitRetry(RETRY_INTERVAL, fastWarmup = true)
+                        reloads.send(Unit)
+                    }
+                    continue
+                }
                 val target = settingsRepository.settings.value.target
                 try {
                     send(client.listEvents(start, end, zone).map { it.toAgendaEvent(zone) })
+                    consecutiveFailures = 0
                     _connectionState.value = ConnectionState.Connected(target)
                 } catch (e: PimBackendException) {
-                    logger.w(TAG, "Events $start..$end from $target: ${e.message}")
-                    _connectionState.value = ConnectionState.Unavailable(target, e.message ?: e.toString())
+                    consecutiveFailures++
+                    if (backendChannel.currentPimBackendState == BackendRunState.STARTING) {
+                        _connectionState.value = ConnectionState.Connecting
+                    } else {
+                        logger.w(TAG, "Events $start..$end from $target: ${e.message}")
+                        _connectionState.value = ConnectionState.Unavailable(target, e.message ?: e.toString())
+                    }
+                    val fast = consecutiveFailures <= PimBackendChannel.WARMUP_FAST_ATTEMPTS
                     retry = launch {
-                        delay(RETRY_INTERVAL)
-                        backendChannel.resetConnectBackoff()
+                        backendChannel.awaitRetry(RETRY_INTERVAL, fastWarmup = fast)
                         reloads.send(Unit)
                     }
                 }

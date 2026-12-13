@@ -2,13 +2,23 @@ package ca.stefanm.ibus.gui.pim.calendar.repo.backend
 
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.lib.system.backends.BackendRunState
+import ca.stefanm.ibus.lib.system.backends.OnDemandBackendsRepository
 import io.grpc.ManagedChannel
 import io.grpc.ManagedChannelBuilder
 import io.grpc.Status
 import io.grpc.StatusException
 import io.grpc.StatusRuntimeException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The gRPC connection to the PIM bridge (e39-rpi-pim), for the clients in
@@ -19,10 +29,21 @@ import javax.inject.Inject
  * listens on localhost, on the Pi or on the laptop during development.
  */
 @ApplicationScope
-class PimBackendChannel @Inject constructor(
-    private val settingsRepository: PimBackendSettingsRepository,
+class PimBackendChannel internal constructor(
+    private val settingsProvider: () -> PimBackendSettings,
+    private val onDemandBackendsRepository: OnDemandBackendsRepository,
     private val logger: Logger,
 ) {
+    @Inject
+    constructor(
+        settingsRepository: PimBackendSettingsRepository,
+        onDemandBackendsRepository: OnDemandBackendsRepository,
+        logger: Logger,
+    ) : this(
+        settingsProvider = { settingsRepository.settings.value },
+        onDemandBackendsRepository = onDemandBackendsRepository,
+        logger = logger,
+    )
     companion object {
         const val TAG = "PimBackendChannel"
 
@@ -32,13 +53,63 @@ class PimBackendChannel @Inject constructor(
          * well over 15 s under load, so allow 45 s.
          */
         const val CALL_TIMEOUT_SECONDS = 45L
+
+        /**
+         * Fast retry cadence while the on-demand PIM backend is warming up
+         * (e.g. e39pim-bridge starting Akonadi before binding 127.0.0.1:50052).
+         */
+        val WARMUP_RETRY_INTERVAL: Duration = 2.seconds
+
+        /** Number of fast warm-up retries (~40 s) before backing off to normalInterval. */
+        const val WARMUP_FAST_ATTEMPTS = 20
+    }
+
+    /** Current OS-level PIM backend state (RUNNING / STARTING / PAUSED / UNAVAILABLE). */
+    val currentPimBackendState: BackendRunState
+        get() = onDemandBackendsRepository.status.value.pim
+
+    /** Stream of distinct OS-level PIM backend states. */
+    val pimBackendState: Flow<BackendRunState> =
+        onDemandBackendsRepository.status.map { it.pim }.distinctUntilChanged()
+
+    /**
+     * Emits whenever the on-demand PIM backend transitions into [BackendRunState.RUNNING]
+     * from another state (e.g. STARTING -> RUNNING), so waiting PIM repositories wake up
+     * immediately without waiting out a full retry interval.
+     */
+    val pimBecameRunning: Flow<Unit> = flow {
+        var previous = currentPimBackendState
+        pimBackendState.collect { next ->
+            if (previous != BackendRunState.RUNNING && next == BackendRunState.RUNNING) {
+                emit(Unit)
+            }
+            previous = next
+        }
+    }
+
+    /**
+     * Suspends before retrying a failed PIM call: wakes immediately if the on-demand
+     * PIM backend transitions to [BackendRunState.RUNNING], uses [WARMUP_RETRY_INTERVAL]
+     * while PIM is starting or during initial warm-up, and resets gRPC's exponential
+     * connect backoff before returning.
+     */
+    suspend fun awaitRetry(normalInterval: Duration, fastWarmup: Boolean = false) {
+        val wait = if (currentPimBackendState == BackendRunState.STARTING || fastWarmup) {
+            WARMUP_RETRY_INTERVAL
+        } else {
+            normalInterval
+        }
+        withTimeoutOrNull(wait) {
+            pimBecameRunning.first()
+        }
+        resetConnectBackoff()
     }
 
     private var current: Pair<PimBackendSettings, ManagedChannel>? = null
 
     @Synchronized
     fun channel(): ManagedChannel {
-        val settings = settingsRepository.settings.value
+        val settings = settingsProvider()
         current?.let { (forSettings, channel) ->
             if (forSettings == settings) return channel
             channel.shutdown()

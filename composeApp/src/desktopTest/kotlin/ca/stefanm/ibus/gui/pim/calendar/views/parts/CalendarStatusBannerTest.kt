@@ -3,6 +3,7 @@ package ca.stefanm.ibus.gui.pim.calendar.views.parts
 import ca.stefanm.e39pim.v1.AkonadiState
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.BridgeSummary
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.ConnectionState
+import ca.stefanm.ibus.lib.system.backends.BackendRunState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -42,6 +43,34 @@ internal class CalendarStatusBannerTest {
         assertEquals(
             "Calendar not reachable",
             calendarStatusMessage(ConnectionState.Unavailable("localhost:50052", "  "), null),
+        )
+    }
+
+    @Test
+    fun startingPimBackendShowsFriendlyBannerInsteadOfConnectionRefused() {
+        assertEquals(
+            "Starting PIM backend...",
+            calendarStatusMessage(ConnectionState.Connecting, null, BackendRunState.STARTING),
+        )
+        assertEquals(
+            "Starting PIM backend...",
+            calendarStatusMessage(
+                ConnectionState.Unavailable("localhost:50052", "Connection refused"),
+                null,
+                BackendRunState.STARTING,
+            ),
+        )
+        assertEquals(
+            "Stopping PIM backend...",
+            calendarStatusMessage(ConnectionState.Connecting, null, BackendRunState.STOPPING),
+        )
+        // Once connected, normal Akonadi status wins even if backend state lags briefly.
+        assertNull(
+            calendarStatusMessage(
+                ConnectionState.Connected("localhost:50052"),
+                summary(AkonadiState.AKONADI_STATE_RUNNING),
+                BackendRunState.STARTING,
+            )
         )
     }
 

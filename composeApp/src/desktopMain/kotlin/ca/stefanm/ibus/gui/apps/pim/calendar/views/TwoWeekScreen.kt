@@ -179,7 +179,7 @@ class TwoWeekScreen @Inject constructor(
             monthViewRepo.eventsByDay(firstDay = gridStart.value, lastDay = gridEnd)
         }.collectAsState(emptyMap()).value
         val status = remember { monthViewRepo.status() }.collectAsState(null).value
-        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary) }
+        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary, it.pimBackendState) }
 
         val knobState = setupListener(knobListenerService, logger, TAG)
         val colors = ThemeWrapper.ThemeHandle.current.colors

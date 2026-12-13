@@ -105,7 +105,7 @@ class WeekScreen @Inject constructor(
             weekViewRepo.getAgendaViewEvents(startDay.value, numberOfDays)
         }.collectAsState(emptyList()).value
         val status = remember { weekViewRepo.status() }.collectAsState(null).value
-        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary) }
+        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary, it.pimBackendState) }
 
         Column(Modifier
             .fillMaxSize()

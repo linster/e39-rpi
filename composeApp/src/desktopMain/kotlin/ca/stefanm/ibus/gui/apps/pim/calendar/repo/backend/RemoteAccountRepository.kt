@@ -129,16 +129,23 @@ class RemoteAccountRepository @Inject constructor(
     private fun <T> reconnecting(what: String, stream: () -> Flow<T>): Flow<T> = settingsRepository.settings
         .flatMapLatest {
             flow {
+                var consecutiveFailures = 0
                 while (true) {
                     try {
-                        stream().collect { emit(it) }
+                        stream().collect {
+                            consecutiveFailures = 0
+                            emit(it)
+                        }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
+                        consecutiveFailures++
                         logger.d(TAG, "$what stream ended: ${e.message}")
                     }
-                    delay(RETRY_INTERVAL)
-                    backendChannel.resetConnectBackoff()
+                    backendChannel.awaitRetry(
+                        RETRY_INTERVAL,
+                        fastWarmup = consecutiveFailures <= PimBackendChannel.WARMUP_FAST_ATTEMPTS,
+                    )
                 }
             }
         }
