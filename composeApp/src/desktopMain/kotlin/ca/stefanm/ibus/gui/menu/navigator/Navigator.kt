@@ -119,6 +119,7 @@ import ca.stefanm.ibus.gui.pim.accounts.views.AddMailAccountScreen
 import ca.stefanm.ibus.gui.pim.accounts.views.PimAccountsScreen
 import ca.stefanm.ibus.gui.pim.accounts.views.PhoneLoginScreen
 import ca.stefanm.ibus.gui.pim.calendar.setup.views.AddCalDavAccountScreen
+import ca.stefanm.ibus.gui.pim.calendar.setup.views.CalendarListScreen
 import ca.stefanm.ibus.gui.pim.calendar.setup.views.CalendarSetupRootScreen
 import ca.stefanm.ibus.gui.pim.calendar.views.MonthScreen
 import ca.stefanm.ibus.gui.pim.calendar.views.WeekScreen
@@ -234,6 +235,7 @@ class NavigationModule {
         todoListScreen: TodoListScreen,
         twoWeekScreen: TwoWeekScreen,
         calendarSetupRootScreen : CalendarSetupRootScreen,
+        calendarListScreen: CalendarListScreen,
         pimAccountsScreen: PimAccountsScreen,
         addMailAccountScreen: AddMailAccountScreen,
         phoneLoginScreen: PhoneLoginScreen,
@@ -380,6 +382,7 @@ class NavigationModule {
         todoListScreen,
         twoWeekScreen,
         calendarSetupRootScreen,
+        calendarListScreen,
         pimAccountsScreen,
         addMailAccountScreen,
         phoneLoginScreen,

@@ -1,19 +1,12 @@
 package ca.stefanm.ibus.gui.pim.calendar.setup.views
 
-import ca.stefanm.ibus.gui.pim.accounts.views.PimAccountsScreen
-
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.docs.CalendarScreenDocPartition
@@ -22,13 +15,14 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
-import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
-import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.Keyboard
-import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreen
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
-import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.gui.pim.accounts.views.PimAccountsScreen
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarInfo
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.PimBackendSettings
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.PimBackendSettingsRepository
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository
@@ -39,14 +33,15 @@ import javax.inject.Inject
 
 /**
  * Calendar setup: where the PIM bridge (e39-rpi-pim) is, whether it and
- * Akonadi behind it are running, and which calendars it has; the accounts
- * the calendars come from are on the shared accounts screen (PimAccountsScreen).
+ * Akonadi behind it are running, and links to [CalendarListScreen] and
+ * [PimAccountsScreen].
  */
 @ScreenDoc(
     screenName = "CalendarSetupRootScreen",
-    description = "Configures the PIM bridge backend host/port, checks Akonadi/calendar status, and links to PIM Accounts",
+    description = "Configures the PIM bridge backend host/port, checks Akonadi status, and links to Calendars and PIM Accounts",
     navigatesTo = [
-        ScreenDoc.NavigateTo(PimAccountsScreen::class, linkDescription = "Accounts")
+        ScreenDoc.NavigateTo(PimAccountsScreen::class, linkDescription = "Accounts"),
+        ScreenDoc.NavigateTo(CalendarListScreen::class, linkDescription = "Calendars"),
     ]
 )
 @ScreenDoc.AllowsGoBack
@@ -58,14 +53,9 @@ class CalendarSetupRootScreen @Inject constructor(
     private val notificationHub: NotificationHub,
     private val settingsRepository: PimBackendSettingsRepository,
     private val remoteCalendarRepository: RemoteCalendarRepository,
-) : NavigationNode<Nothing>{
+) : NavigationNode<Nothing> {
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = CalendarSetupRootScreen::class.java
-
-    companion object {
-        /** Calendars listed on the screen; the rest are counted. */
-        const val MAX_CALENDARS_SHOWN = 4
-    }
 
     private fun apply(change: () -> Unit) {
         try {
@@ -82,7 +72,7 @@ class CalendarSetupRootScreen @Inject constructor(
     }
 
     override fun provideMainContent(): @Composable
-        (incomingResult: Navigator.IncomingResult?) -> Unit = @Composable { params ->
+        (incomingResult: Navigator.IncomingResult?) -> Unit = @Composable { _ ->
 
         val settings = settingsRepository.settings.collectAsState().value
         val state = remoteCalendarRepository.connectionState.collectAsState().value
@@ -96,67 +86,77 @@ class CalendarSetupRootScreen @Inject constructor(
         }
         LaunchedEffect(settings) { check() }
 
-        Column {
-            BmwSingleLineHeader("Calendar Setup")
+        val statusItems = CalendarSetupLabels.statusLines(settings, state, summary.value)
+        val calendarsLabel = CalendarSetupLabels.calendarsButtonLabel(state, summary.value)
 
-            Column(Modifier.background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)) {
-                statusLines(settings, state, summary.value).forEach { line ->
-                    TextMenuItem(
-                        title = line,
-                        isSelectable = false,
-                        onClicked = {}
-                    ).toView(Modifier.fillMaxWidth(), ItemChipOrientation.NONE)()
-                }
-
-                Column(Modifier.fillMaxWidth().fillMaxHeight(), verticalArrangement = Arrangement.Bottom) {
-                    HalfScreenMenu.TwoColumn(
-                        leftItems = listOf(
-                            TextMenuItem(
-                                title = "Go Back",
-                                onClicked = { navigationNodeTraverser.goBack() }
-                            ),
-                            TextMenuItem(
-                                title = "Set Host...",
-                                onClicked = {
-                                    modalMenuService.showKeyboard(Keyboard.KeyboardType.FULL, settings.host) {
-                                        apply { settingsRepository.setHost(it) }
-                                    }
-                                }
-                            ),
-                            TextMenuItem(
-                                title = "Set Port...",
-                                onClicked = {
-                                    modalMenuService.showKeyboard(Keyboard.KeyboardType.NUMERIC, settings.port.toString()) {
-                                        apply {
-                                            settingsRepository.setPort(
-                                                requireNotNull(it.trim().toIntOrNull()) { "Invalid port '$it'" }
-                                            )
-                                        }
-                                    }
-                                }
-                            ),
-                        ),
-                        rightItems = listOf(
-                            TextMenuItem(
-                                title = "Accounts...",
-                                onClicked = { navigationNodeTraverser.navigateToNode(PimAccountsScreen::class.java) }
-                            ),
-                            TextMenuItem(
-                                title = "Test Connection",
-                                onClicked = { check() }
-                            ),
-                            TextMenuItem(
-                                title = "Reset to ${PimBackendSettings.DEFAULT.target}",
-                                onClicked = { apply { settingsRepository.resetToDefaults() } }
-                            ),
-                        )
-                    )
-                }
+        val items: List<MenuItem> = buildList {
+            statusItems.forEach { line ->
+                add(TextMenuItem(title = line, isSelectable = false, onClicked = {}))
             }
+            add(
+                TextMenuItem(
+                    title = "Accounts...",
+                    onClicked = { navigationNodeTraverser.navigateToNode(PimAccountsScreen::class.java) }
+                )
+            )
+            add(
+                TextMenuItem(
+                    title = calendarsLabel,
+                    onClicked = { navigationNodeTraverser.navigateToNode(CalendarListScreen::class.java) }
+                )
+            )
+            add(
+                TextMenuItem(
+                    title = "Test Connection",
+                    onClicked = { check() }
+                )
+            )
+            add(
+                TextMenuItem(
+                    title = "Set Host...",
+                    onClicked = {
+                        modalMenuService.showKeyboard(Keyboard.KeyboardType.FULL, settings.host) {
+                            apply { settingsRepository.setHost(it) }
+                        }
+                    }
+                )
+            )
+            add(
+                TextMenuItem(
+                    title = "Set Port...",
+                    onClicked = {
+                        modalMenuService.showKeyboard(Keyboard.KeyboardType.NUMERIC, settings.port.toString()) {
+                            apply {
+                                settingsRepository.setPort(
+                                    requireNotNull(it.trim().toIntOrNull()) { "Invalid port '$it'" }
+                                )
+                            }
+                        }
+                    }
+                )
+            )
+            add(
+                TextMenuItem(
+                    title = "Reset to ${PimBackendSettings.DEFAULT.target}",
+                    onClicked = { apply { settingsRepository.resetToDefaults() } }
+                )
+            )
+        }
+
+        key(settings, state, summary.value) {
+            SmoothScroll.MenuWindowSmoothScrollContext("CalendarSetupRootScreen").OneColumnSmoothScreen(
+                header = "Calendar Setup",
+                prependGoBackEntry = true,
+                items = items,
+            )
         }
     }
+}
 
-    private fun statusLines(
+/** Pure formatting helpers for [CalendarSetupRootScreen] and [CalendarListScreen] (unit-tested). */
+object CalendarSetupLabels {
+
+    fun statusLines(
         settings: PimBackendSettings,
         state: ConnectionState,
         summary: BridgeSummary?,
@@ -175,16 +175,34 @@ class CalendarSetupRootScreen @Inject constructor(
                     (if (summary.brokenReason.isNotEmpty()) " (${summary.brokenReason})" else "") +
                     ", KDE ${summary.akonadiVersion}, bridge ${summary.bridgeVersion}"
             )
-            if (summary.akonadiRunning) {
-                if (summary.calendars.isEmpty()) {
-                    add("No calendars yet")
-                } else {
-                    add("Calendars: " + summary.calendars.take(MAX_CALENDARS_SHOWN).joinToString(", ") +
-                        if (summary.calendars.size > MAX_CALENDARS_SHOWN) {
-                            " and ${summary.calendars.size - MAX_CALENDARS_SHOWN} more"
-                        } else "")
-                }
-            }
         }
+    }
+
+    fun calendarsButtonLabel(state: ConnectionState, summary: BridgeSummary?): String =
+        if (summary != null && state is ConnectionState.Connected && summary.akonadiRunning) {
+            "Calendars (${summary.calendars.size})..."
+        } else {
+            "Calendars..."
+        }
+
+    fun calendarLine(calendar: CalendarInfo): String = buildString {
+        append(calendar.name)
+        val tags = buildList {
+            if (!calendar.hasEvents && calendar.hasTodos) add("Tasks")
+            if (calendar.readOnly) add("read-only")
+        }
+        if (tags.isNotEmpty()) {
+            append(" (").append(tags.joinToString(", ")).append(")")
+        }
+    }
+
+    fun calendarDetails(calendar: CalendarInfo): List<String> = buildList {
+        if (calendar.accountName.isNotBlank()) add("Account: ${calendar.accountName}")
+        val kinds = buildList {
+            if (calendar.hasEvents) add("Events")
+            if (calendar.hasTodos) add("Tasks")
+        }
+        if (kinds.isNotEmpty()) add("Contains: ${kinds.joinToString(", ")}")
+        add(if (calendar.readOnly) "Access: Read-only" else "Access: Writable")
     }
 }
