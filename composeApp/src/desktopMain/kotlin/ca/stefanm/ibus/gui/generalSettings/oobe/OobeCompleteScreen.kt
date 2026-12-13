@@ -5,6 +5,7 @@ import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
+import ca.stefanm.ibus.gui.docs.OobeScreenDocPartition
 import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.generalSettings.SettingsRootMenu
 import ca.stefanm.ibus.gui.menu.BMWMainMenu
@@ -26,6 +27,7 @@ import javax.inject.Inject
     ]
 )
 @SettingsScreenDocPartition
+@OobeScreenDocPartition
 @AutoDiscover
 class OobeCompleteScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

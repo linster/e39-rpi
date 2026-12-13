@@ -14,6 +14,7 @@ import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
+import ca.stefanm.ibus.gui.docs.OobeScreenDocPartition
 import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -43,6 +44,7 @@ import javax.inject.Inject
 )
 @ScreenDoc.AllowsGoBack
 @SettingsScreenDocPartition
+@OobeScreenDocPartition
 @AutoDiscover
 class OobePimSetupScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

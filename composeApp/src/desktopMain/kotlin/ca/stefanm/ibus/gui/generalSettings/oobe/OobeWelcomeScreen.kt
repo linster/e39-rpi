@@ -1,10 +1,13 @@
 package ca.stefanm.ibus.gui.generalSettings.oobe
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
+import ca.stefanm.ibus.gui.docs.OobeScreenDocPartition
 import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.generalSettings.SettingsRootMenu
 import ca.stefanm.ibus.gui.menu.BMWMainMenu
@@ -15,6 +18,7 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoot
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyboardSettingsRepository
 import javax.inject.Inject
 
 @ScreenDoc(
@@ -29,10 +33,12 @@ import javax.inject.Inject
     ]
 )
 @SettingsScreenDocPartition
+@OobeScreenDocPartition
 @AutoDiscover
 class OobeWelcomeScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val configurationStorage: ConfigurationStorage,
+    private val cardputerKeyboardSettingsRepository: CardputerKeyboardSettingsRepository,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -53,12 +59,9 @@ class OobeWelcomeScreen @Inject constructor(
         val session = (incoming?.requestParameters as? OobeSession)
             ?: OobeSession(OobeLaunchMode.FIRST_BOOT)
         val machineType = configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType]
+        val bindings by cardputerKeyboardSettingsRepository.bindings.collectAsState()
 
-        val controlHint = if (machineType.hasPhysicalKeyboard) {
-            "Use arrows + Enter to navigate, Esc to go back."
-        } else {
-            "Turn the knob to highlight, press to select."
-        }
+        val controlHint = OobeFlow.formatControlHint(machineType, bindings)
 
         val items: List<MenuItem> = listOf(
             TextMenuItem(title = "Welcome to e39-rpi!", isSelectable = false, onClicked = {}),

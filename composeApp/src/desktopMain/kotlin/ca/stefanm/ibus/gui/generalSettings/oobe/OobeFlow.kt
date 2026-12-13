@@ -5,6 +5,8 @@ import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.CalendarStatus
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.ConnectionState
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyAction
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyBindings
 import ca.stefanm.ibus.lib.system.FirstBootTask
 import ca.stefanm.ibus.lib.system.backends.BackendRunState
 
@@ -52,6 +54,24 @@ object OobeFlow {
 
     fun nextAfterBackends(machineType: MachineType): Class<out NavigationNode<Nothing>> =
         if (machineType.hasPim) OobePimSetupScreen::class.java else OobeCompleteScreen::class.java
+
+    /**
+     * Formats the navigation hint line for [OobeWelcomeScreen], reading the active
+     * CardputerZero Left / Right / Knob Click keybindings when on a physical-keyboard device.
+     */
+    fun formatControlHint(
+        machineType: MachineType,
+        bindings: CardputerKeyBindings,
+    ): String {
+        if (!machineType.hasPhysicalKeyboard) {
+            return "Turn the knob to highlight, press to select."
+        }
+        val left = CardputerKeyBindings.displayName(bindings.keyFor(CardputerKeyAction.KNOB_LEFT))
+        val right = CardputerKeyBindings.displayName(bindings.keyFor(CardputerKeyAction.KNOB_RIGHT))
+        val click = CardputerKeyBindings.displayName(bindings.keyFor(CardputerKeyAction.KNOB_PRESS))
+        val suffix = if (bindings.arrowNavigationEnabled) " (or Arrows/Enter)" else ""
+        return "Left [$left], Right [$right], Click [$click]$suffix"
+    }
 
     fun formatElapsed(seconds: Long): String {
         val clamped = seconds.coerceAtLeast(0L)

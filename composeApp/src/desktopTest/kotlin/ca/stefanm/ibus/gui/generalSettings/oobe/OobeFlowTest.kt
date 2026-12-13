@@ -2,9 +2,12 @@ package ca.stefanm.ibus.gui.generalSettings.oobe
 
 import ca.stefanm.e39pim.v1.AkonadiState
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
+import ca.stefanm.ibus.gui.docs.OobeScreenDocPartition
+import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.BridgeSummary
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.CalendarStatus
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.ConnectionState
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyBindings
 import ca.stefanm.ibus.lib.system.FirstBootTask
 import ca.stefanm.ibus.lib.system.backends.BackendRunState
 import org.junit.Assert.assertEquals
@@ -31,6 +34,44 @@ internal class OobeFlowTest {
 
         assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.E39))
         assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.VOLVO_P2))
+    }
+
+    @Test
+    fun controlHintReadsCardputerKeyBindings() {
+        assertEquals(
+            "Left [1], Right [0], Click [9] (or Arrows/Enter)",
+            OobeFlow.formatControlHint(MachineType.CARDPUTER_ZERO, CardputerKeyBindings()),
+        )
+        assertEquals(
+            "Left [Q], Right [P], Click [Space]",
+            OobeFlow.formatControlHint(
+                MachineType.CARDPUTER_ZERO,
+                CardputerKeyBindings(
+                    knobLeftKey = "Q",
+                    knobRightKey = "P",
+                    knobPressKey = "SPACE",
+                    arrowNavigationEnabled = false,
+                ),
+            ),
+        )
+        assertEquals(
+            "Turn the knob to highlight, press to select.",
+            OobeFlow.formatControlHint(MachineType.E39, CardputerKeyBindings()),
+        )
+    }
+
+    @Test
+    fun oobeScreensCarryBothSettingsAndOobePartitions() {
+        val screens = listOf(
+            OobeWelcomeScreen::class.java,
+            OobeBackendsScreen::class.java,
+            OobePimSetupScreen::class.java,
+            OobeCompleteScreen::class.java,
+        )
+        screens.forEach { cls ->
+            assertTrue("${cls.simpleName} should have @SettingsScreenDocPartition", cls.isAnnotationPresent(SettingsScreenDocPartition::class.java))
+            assertTrue("${cls.simpleName} should have @OobeScreenDocPartition", cls.isAnnotationPresent(OobeScreenDocPartition::class.java))
+        }
     }
 
     @Test
