@@ -78,6 +78,13 @@ annotation class PicoSettingsScreenDocPartition
 annotation class SettingsScreenDocPartition
 
 @ScreenDoc.GraphPartition(
+    partitionName = "OOBE",
+    description = "Out-of-Box Experience (OOBE) first-boot setup wizard screens"
+)
+@BaseScreenDocPartition
+annotation class OobeScreenDocPartition
+
+@ScreenDoc.GraphPartition(
     partitionName = "Network",
     description = "Network info and NetworkManager Wi-Fi / connection configuration screens"
 )

@@ -11,6 +11,9 @@ import ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.generalSettings.BrightnessCompensationScreen
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeLaunchMode
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeSession
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeWelcomeScreen
 import ca.stefanm.ibus.gui.map.settings.MapSettingsMainScreen
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeSelectorScreen
 import ca.stefanm.ibus.gui.networkInfo.NetworkInfoScreen
@@ -58,6 +61,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(WeatherAppSettingsScreen::class, linkDescription = "Weather App Settings"),
         ScreenDoc.NavigateTo(DateTimeScreen::class, linkDescription = "Date & Time"),
         ScreenDoc.NavigateTo(TimeZoneScreen::class, linkDescription = "Time Zone"),
+        ScreenDoc.NavigateTo(OobeWelcomeScreen::class, linkDescription = "Setup Wizard (OOBE)"),
         ScreenDoc.NavigateTo(AboutScreen::class, linkDescription = "About"),
     ]
 )
@@ -120,6 +124,7 @@ class SettingsRootMenu @Inject constructor(
             add("Weather App Settings" to { navigateToNode(WeatherAppSettingsScreen::class.java) })
             add("Date & Time" to { navigateToNode(DateTimeScreen::class.java) })
             add("Time Zone" to { navigateToNode(TimeZoneScreen::class.java) })
+            add("Setup Wizard (OOBE)" to { OobeWelcomeScreen.open(this, OobeSession(OobeLaunchMode.RE_RUN)) })
             add("About" to { navigateToNode(AboutScreen::class.java) })
         }
 

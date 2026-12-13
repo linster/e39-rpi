@@ -27,6 +27,10 @@ import ca.stefanm.ibus.gui.generalSettings.CardputerKeyboardSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.ExpansionPortsSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.ExternalDisplaySettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.OnDemandBackendsSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeBackendsScreen
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeCompleteScreen
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobePimSetupScreen
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeWelcomeScreen
 import ca.stefanm.ibus.gui.generalSettings.PowerMenuScreen
 import ca.stefanm.ibus.gui.generalSettings.UsbModeSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.DateTimeScreen
@@ -251,6 +255,10 @@ class NavigationModule {
         powerMenuScreen: PowerMenuScreen,
         cardputerKeyboardSettingsScreen: CardputerKeyboardSettingsScreen,
         onDemandBackendsSettingsScreen: OnDemandBackendsSettingsScreen,
+        oobeWelcomeScreen: OobeWelcomeScreen,
+        oobeBackendsScreen: OobeBackendsScreen,
+        oobePimSetupScreen: OobePimSetupScreen,
+        oobeCompleteScreen: OobeCompleteScreen,
         networkSetupMenu: NetworkSetupMenu,
         radioPowerScreen: RadioPowerScreen,
         setHostnameScreen: SetHostnameScreen,
@@ -398,6 +406,10 @@ class NavigationModule {
         powerMenuScreen,
         cardputerKeyboardSettingsScreen,
         onDemandBackendsSettingsScreen,
+        oobeWelcomeScreen,
+        oobeBackendsScreen,
+        oobePimSetupScreen,
+        oobeCompleteScreen,
         networkSetupMenu,
         radioPowerScreen,
         setHostnameScreen,

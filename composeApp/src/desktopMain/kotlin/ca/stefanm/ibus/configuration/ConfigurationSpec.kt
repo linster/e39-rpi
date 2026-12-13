@@ -606,4 +606,15 @@ object E39Config : ConfigSpec() {
             "Show the Maps backend status chip (running/paused) in the bottom bar."
         )
     }
+
+    /**
+     * Out-of-Box Experience (OOBE) first-boot setup wizard state (linster/e39-rpi#192).
+     */
+    object OobeConfig : ConfigSpec() {
+        val completed by optional(
+            false,
+            "completed",
+            "Whether the Out-of-Box Experience (OOBE) setup wizard has been completed."
+        )
+    }
 }
