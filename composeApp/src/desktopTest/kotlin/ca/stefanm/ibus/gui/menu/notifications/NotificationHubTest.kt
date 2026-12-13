@@ -44,4 +44,20 @@ class NotificationHubTest {
         delay(2_000)
         assertFalse(hub.currentNotificationIsVisible.value)
     }
+
+    @Test
+    fun `posting an identical notification a second time still auto-hides`() = runBlocking {
+        val hub = NotificationHub()
+        // First notification shows and auto-hides, leaving _currentNotification holding the data class instance.
+        hub.postNotification(short("Event deleted"))
+        assertFalse(hub.currentNotificationIsVisible.value)
+
+        // A second Notification with equal fields (different object reference): MutableStateFlow
+        // ignores the structurally equal value, so reference identity (===) would leave it stuck visible forever.
+        hub.postNotificationBackground(short("Event deleted"))
+        assertTrue(hub.currentNotificationIsVisible.value)
+
+        delay(3_300)
+        assertFalse("identical second notification stayed stuck visible", hub.currentNotificationIsVisible.value)
+    }
 }
