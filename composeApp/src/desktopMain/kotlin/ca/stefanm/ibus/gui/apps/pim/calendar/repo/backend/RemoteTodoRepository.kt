@@ -48,21 +48,30 @@ class RemoteTodoRepository @Inject constructor(
         val reloads = Channel<Unit>(Channel.CONFLATED)
         launch { changeStream.changes.collect { if (it.affectsTodos()) reloads.send(Unit) } }
         launch { settingsRepository.settings.drop(1).collect { reloads.send(Unit) } }
+        launch {
+            backendChannel.pimBecameRunning.collect {
+                backendChannel.resetConnectBackoff()
+                reloads.send(Unit)
+            }
+        }
         reloads.send(Unit)
 
         var retry: Job? = null
+        var consecutiveFailures = 0
         for (reload in reloads) {
             retry?.cancel()
             try {
                 send(client.listTodos(includeCompleted).map { it.toTodoItem() })
+                consecutiveFailures = 0
             } catch (e: PimBackendException) {
+                consecutiveFailures++
                 logger.w(TAG, "To-dos: ${e.message}")
                 if (e is PimBackendException.Unavailable) {
                     calendarRepository.reportUnavailable(e.message ?: e.toString())
                 }
+                val fast = consecutiveFailures <= PimBackendChannel.WARMUP_FAST_ATTEMPTS
                 retry = launch {
-                    delay(RETRY_INTERVAL)
-                    backendChannel.resetConnectBackoff()
+                    backendChannel.awaitRetry(RETRY_INTERVAL, fastWarmup = fast)
                     reloads.send(Unit)
                 }
             }

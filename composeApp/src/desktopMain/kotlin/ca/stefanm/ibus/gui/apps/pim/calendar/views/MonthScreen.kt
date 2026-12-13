@@ -107,7 +107,7 @@ class MonthScreen @Inject constructor(
             )
         }.collectAsState(emptyMap()).value
         val status = remember { monthViewRepo.status() }.collectAsState(null).value
-        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary) }
+        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary, it.pimBackendState) }
 
         val state = rememberCalendarState(
             startMonth = startMonth,

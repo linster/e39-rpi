@@ -85,7 +85,7 @@ class TodoListScreen @Inject constructor(
         val todos = remember(showCompleted.value) { todoRepository.todos(showCompleted.value) }
             .collectAsState(null).value
         val status = remember { todoRepository.status() }.collectAsState(null).value
-        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary) }
+        val statusBanner = status?.let { calendarStatusMessage(it.connectionState, it.summary, it.pimBackendState) }
         val scope = rememberCoroutineScope()
 
         val items: List<MenuItem> = buildList {

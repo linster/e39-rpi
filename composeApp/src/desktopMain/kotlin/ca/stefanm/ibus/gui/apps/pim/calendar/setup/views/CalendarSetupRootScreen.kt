@@ -28,6 +28,7 @@ import ca.stefanm.ibus.gui.pim.calendar.repo.backend.PimBackendSettingsRepositor
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.BridgeSummary
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.ConnectionState
+import ca.stefanm.ibus.lib.system.backends.BackendRunState
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -75,19 +76,21 @@ class CalendarSetupRootScreen @Inject constructor(
         (incomingResult: Navigator.IncomingResult?) -> Unit = @Composable { _ ->
 
         val settings = settingsRepository.settings.collectAsState().value
-        val state = remoteCalendarRepository.connectionState.collectAsState().value
-        val summary = remember { mutableStateOf<BridgeSummary?>(null) }
+        val liveStatus = remember { remoteCalendarRepository.status() }.collectAsState(null).value
+        val manualSummary = remember { mutableStateOf<BridgeSummary?>(null) }
+        val state = liveStatus?.connectionState ?: remoteCalendarRepository.connectionState.collectAsState().value
+        val summary = liveStatus?.summary ?: manualSummary.value
+        val pimBackendState = liveStatus?.pimBackendState ?: BackendRunState.UNAVAILABLE
         val scope = rememberCoroutineScope()
 
         fun check() {
             scope.launch {
-                summary.value = remoteCalendarRepository.checkConnection().getOrNull()
+                manualSummary.value = remoteCalendarRepository.checkConnection().getOrNull()
             }
         }
-        LaunchedEffect(settings) { check() }
 
-        val statusItems = CalendarSetupLabels.statusLines(settings, state, summary.value)
-        val calendarsLabel = CalendarSetupLabels.calendarsButtonLabel(state, summary.value)
+        val statusItems = CalendarSetupLabels.statusLines(settings, state, summary, pimBackendState)
+        val calendarsLabel = CalendarSetupLabels.calendarsButtonLabel(state, summary)
 
         val items: List<MenuItem> = buildList {
             statusItems.forEach { line ->
@@ -143,7 +146,7 @@ class CalendarSetupRootScreen @Inject constructor(
             )
         }
 
-        key(settings, state, summary.value) {
+        key(settings, state, summary, pimBackendState) {
             SmoothScroll.MenuWindowSmoothScrollContext("CalendarSetupRootScreen").OneColumnSmoothScreen(
                 header = "Calendar Setup",
                 prependGoBackEntry = true,
@@ -160,13 +163,18 @@ object CalendarSetupLabels {
         settings: PimBackendSettings,
         state: ConnectionState,
         summary: BridgeSummary?,
+        pimBackendState: BackendRunState = BackendRunState.UNAVAILABLE,
     ): List<String> = buildList {
         add("PIM bridge: ${settings.target}")
         add(
-            when (state) {
-                is ConnectionState.Connecting -> "Status: connecting..."
-                is ConnectionState.Connected -> "Status: connected"
-                is ConnectionState.Unavailable -> "Status: ${state.reason}"
+            if (state !is ConnectionState.Connected && pimBackendState == BackendRunState.STARTING) {
+                "Status: starting PIM backend..."
+            } else {
+                when (state) {
+                    is ConnectionState.Connecting -> "Status: connecting..."
+                    is ConnectionState.Connected -> "Status: connected"
+                    is ConnectionState.Unavailable -> "Status: ${state.reason}"
+                }
             }
         )
         if (summary != null && state is ConnectionState.Connected) {

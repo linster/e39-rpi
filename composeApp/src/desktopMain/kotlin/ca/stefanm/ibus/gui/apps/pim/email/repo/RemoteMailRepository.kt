@@ -163,24 +163,34 @@ class RemoteMailRepository @Inject constructor(
         val reloads = Channel<Unit>(Channel.CONFLATED)
         launch { changeStream.notices.collect { if (affects(it)) reloads.send(Unit) } }
         launch { settingsRepository.settings.drop(1).collect { reloads.send(Unit) } }
+        launch {
+            backendChannel.pimBecameRunning.collect {
+                backendChannel.resetConnectBackoff()
+                reloads.send(Unit)
+            }
+        }
         reloads.send(Unit)
 
         var retry: Job? = null
+        var consecutiveFailures = 0
         for (reload in reloads) {
             retry?.cancel()
             try {
                 send(load())
+                consecutiveFailures = 0
             } catch (e: PimBackendException.NotFound) {
+                consecutiveFailures = 0
                 if (onNotFound != null) {
                     send(onNotFound())
                 } else {
                     logger.w(TAG, "$what: ${e.message}")
                 }
             } catch (e: PimBackendException) {
+                consecutiveFailures++
                 logger.w(TAG, "$what: ${e.message}")
+                val fast = consecutiveFailures <= PimBackendChannel.WARMUP_FAST_ATTEMPTS
                 retry = launch {
-                    delay(RETRY_INTERVAL)
-                    backendChannel.resetConnectBackoff()
+                    backendChannel.awaitRetry(RETRY_INTERVAL, fastWarmup = fast)
                     reloads.send(Unit)
                 }
             }
