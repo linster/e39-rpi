@@ -1,5 +1,92 @@
 package ca.stefanm.ibus.gui.generalSettings.oobe
 
+import androidx.compose.runtime.Composable
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.configuration.ConfigurationStorage
+import ca.stefanm.ibus.configuration.E39Config
+import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
+import ca.stefanm.ibus.gui.generalSettings.SettingsRootMenu
+import ca.stefanm.ibus.gui.menu.BMWMainMenu
+import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
+import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
+import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreen
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import javax.inject.Inject
 
-class OobeWelcomeScreen {
+@ScreenDoc(
+    screenName = "OobeWelcomeScreen",
+    description = "Out-of-Box Experience (OOBE) Screen 1: Welcome & controls overview (#192)",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(OobeBackendsScreen::class, linkDescription = "Continue (CardputerZero)"),
+        ScreenDoc.NavigateTo(OobePimSetupScreen::class, linkDescription = "Continue (Pi 4 with PIM)"),
+        ScreenDoc.NavigateTo(OobeCompleteScreen::class, linkDescription = "Continue (no PIM)"),
+        ScreenDoc.NavigateTo(BMWMainMenu::class, linkDescription = "Skip setup (first boot)"),
+        ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Skip setup (re-run)"),
+    ]
+)
+@SettingsScreenDocPartition
+@AutoDiscover
+class OobeWelcomeScreen @Inject constructor(
+    private val navigationNodeTraverser: NavigationNodeTraverser,
+    private val configurationStorage: ConfigurationStorage,
+) : NavigationNode<Nothing> {
+
+    companion object {
+        const val TAG = "OobeWelcomeScreen"
+
+        fun open(
+            traverser: NavigationNodeTraverser,
+            session: OobeSession = OobeSession(OobeLaunchMode.FIRST_BOOT),
+        ) {
+            traverser.navigateToNodeWithParameters(OobeWelcomeScreen::class.java, session)
+        }
+    }
+
+    override val thisClass: Class<out NavigationNode<Nothing>>
+        get() = OobeWelcomeScreen::class.java
+
+    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { incoming ->
+        val session = (incoming?.requestParameters as? OobeSession)
+            ?: OobeSession(OobeLaunchMode.FIRST_BOOT)
+        val machineType = configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType]
+
+        val controlHint = if (machineType.hasPhysicalKeyboard) {
+            "Use arrows + Enter to navigate, Esc to go back."
+        } else {
+            "Turn the knob to highlight, press to select."
+        }
+
+        val items: List<MenuItem> = listOf(
+            TextMenuItem(title = "Welcome to e39-rpi!", isSelectable = false, onClicked = {}),
+            TextMenuItem(title = controlHint, isSelectable = false, onClicked = {}),
+            TextMenuItem(
+                title = "Continue",
+                onClicked = {
+                    val next = OobeFlow.nextAfterWelcome(machineType)
+                    navigationNodeTraverser.navigateToNodeWithParameters(next, session)
+                }
+            ),
+            TextMenuItem(
+                title = "Skip setup",
+                onClicked = {
+                    configurationStorage.config[E39Config.OobeConfig.completed] = true
+                    if (session.launchMode == OobeLaunchMode.RE_RUN) {
+                        navigationNodeTraverser.goBack()
+                    } else {
+                        navigationNodeTraverser.navigateToRoot()
+                    }
+                }
+            ),
+        )
+
+        SmoothScroll.MenuWindowSmoothScrollContext(TAG).OneColumnSmoothScreen(
+            header = "Welcome",
+            prependGoBackEntry = false,
+            items = items,
+        )
+    }
 }

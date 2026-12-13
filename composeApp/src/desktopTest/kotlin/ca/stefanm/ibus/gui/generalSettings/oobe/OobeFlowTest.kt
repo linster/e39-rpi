@@ -1,0 +1,153 @@
+package ca.stefanm.ibus.gui.generalSettings.oobe
+
+import ca.stefanm.e39pim.v1.AkonadiState
+import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
+import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.BridgeSummary
+import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.CalendarStatus
+import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.ConnectionState
+import ca.stefanm.ibus.lib.system.FirstBootTask
+import ca.stefanm.ibus.lib.system.backends.BackendRunState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+internal class OobeFlowTest {
+
+    private fun runningCalendarStatus() = CalendarStatus(
+        connectionState = ConnectionState.Connected("localhost:50052"),
+        summary = BridgeSummary(
+            akonadiState = AkonadiState.AKONADI_STATE_RUNNING.name,
+            brokenReason = "",
+            bridgeVersion = "6233ae4",
+            akonadiVersion = "26.04.2",
+            calendars = listOf("Personal"),
+        ),
+    )
+
+    @Test
+    fun routingMatchesPlatformCapabilities() {
+        assertEquals(OobeBackendsScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.CARDPUTER_ZERO))
+        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterBackends(MachineType.CARDPUTER_ZERO))
+
+        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.E39))
+        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.VOLVO_P2))
+    }
+
+    @Test
+    fun cardputerPimProgressLifecycle() {
+        // 1. Before clicking Start PIM Setup
+        val ready = OobeFlow.computePimProgress(
+            firstBootTask = null,
+            backendState = BackendRunState.PAUSED,
+            calendarStatus = null,
+            userStarted = false,
+            hasOnDemandBackends = true,
+            elapsedSeconds = 0,
+            nowEpochSeconds = 1_000L,
+        )
+        assertEquals(OobePimPhase.READY_TO_START, ready.phase)
+        assertEquals("Status: Ready to start", ready.line)
+
+        // 2. Requesting backend right after Start clicked
+        val requesting = OobeFlow.computePimProgress(
+            firstBootTask = null,
+            backendState = BackendRunState.STARTING,
+            calendarStatus = null,
+            userStarted = true,
+            hasOnDemandBackends = true,
+            elapsedSeconds = 5,
+            nowEpochSeconds = 1_005L,
+        )
+        assertEquals(OobePimPhase.STARTING, requesting.phase)
+        assertEquals("Status: Requesting PIM backend... (5s)", requesting.line)
+
+        // 3. Unpacking OCI image via FirstBootTask
+        val unpacking = OobeFlow.computePimProgress(
+            firstBootTask = FirstBootTask(
+                name = "e39pim",
+                state = FirstBootTask.State.RUNNING,
+                title = "First-boot setup",
+                text = "Calendars & mail",
+                minutes = 10,
+                startedEpochSeconds = 1_000L,
+            ),
+            backendState = BackendRunState.STARTING,
+            calendarStatus = null,
+            userStarted = true,
+            hasOnDemandBackends = true,
+            elapsedSeconds = 125,
+            nowEpochSeconds = 1_125L,
+        )
+        assertEquals(OobePimPhase.STARTING, unpacking.phase)
+        assertEquals("Status: Unpacking PIM image... ~8 min left (2m 05s)", unpacking.line)
+
+        // 4. Image unpacked, Akonadi starting
+        val bootingAkonadi = OobeFlow.computePimProgress(
+            firstBootTask = FirstBootTask("e39pim", FirstBootTask.State.DONE, "Ready", "", 10, 1_000L),
+            backendState = BackendRunState.RUNNING,
+            calendarStatus = CalendarStatus(ConnectionState.Connecting, null, BackendRunState.RUNNING),
+            userStarted = true,
+            hasOnDemandBackends = true,
+            elapsedSeconds = 455,
+            nowEpochSeconds = 1_455L,
+        )
+        assertEquals(OobePimPhase.STARTING, bootingAkonadi.phase)
+        assertEquals("Status: Starting PIM bridge & Akonadi... (7m 35s)", bootingAkonadi.line)
+
+        // 5. Done (no auto-advance — screen offers Continue)
+        val done = OobeFlow.computePimProgress(
+            firstBootTask = FirstBootTask("e39pim", FirstBootTask.State.DONE, "Ready", "", 10, 1_000L),
+            backendState = BackendRunState.RUNNING,
+            calendarStatus = runningCalendarStatus(),
+            userStarted = true,
+            hasOnDemandBackends = true,
+            elapsedSeconds = 468,
+            nowEpochSeconds = 1_468L,
+        )
+        assertEquals(OobePimPhase.DONE, done.phase)
+        assertEquals("Status: PIM ready! (7m 48s)", done.line)
+    }
+
+    @Test
+    fun pi4PassiveMonitoringAndRerunAlreadyDoneAndFailure() {
+        // Pi 4 waits passively for e39pim.timer
+        val pi4Waiting = OobeFlow.computePimProgress(
+            firstBootTask = null,
+            backendState = BackendRunState.UNAVAILABLE,
+            calendarStatus = null,
+            userStarted = false,
+            hasOnDemandBackends = false,
+            elapsedSeconds = 12,
+            nowEpochSeconds = 2_012L,
+        )
+        assertEquals(OobePimPhase.STARTING, pi4Waiting.phase)
+        assertTrue(pi4Waiting.line.contains("Waiting for PIM setup to start"))
+
+        // Re-running OOBE after PIM is already set up
+        val alreadyDone = OobeFlow.computePimProgress(
+            firstBootTask = FirstBootTask("e39pim", FirstBootTask.State.DONE, "Ready", "", 10, 1_000L),
+            backendState = BackendRunState.PAUSED,
+            calendarStatus = null,
+            userStarted = false,
+            hasOnDemandBackends = true,
+            elapsedSeconds = 0,
+            nowEpochSeconds = 3_000L,
+        )
+        assertEquals(OobePimPhase.ALREADY_DONE, alreadyDone.phase)
+        assertEquals("Status: PIM image loaded (backend: Paused)", alreadyDone.line)
+
+        // Failure surfaces error cleanly
+        val failed = OobeFlow.computePimProgress(
+            firstBootTask = null,
+            backendState = BackendRunState.FAILED,
+            calendarStatus = null,
+            userStarted = true,
+            hasOnDemandBackends = true,
+            elapsedSeconds = 30,
+            nowEpochSeconds = 3_030L,
+            errorMessage = "timed out",
+        )
+        assertEquals(OobePimPhase.FAILED, failed.phase)
+        assertEquals("Status: Failed: timed out", failed.line)
+    }
+}
