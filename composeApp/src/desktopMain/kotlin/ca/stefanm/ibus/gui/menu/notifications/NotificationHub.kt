@@ -30,6 +30,9 @@ class NotificationHub @Inject constructor() {
      */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var hideTimer: Job? = null
+    // Monotonic token so hideIfCurrent() does not depend on MutableStateFlow replacing an
+    // equal Notification data-class reference (StateFlow skips updates when old == new).
+    private var currentGeneration: Long = 0L
 
     fun postNotificationBackground(notification: Notification) {
         show(notification)
@@ -44,17 +47,18 @@ class NotificationHub @Inject constructor() {
     private fun show(notification: Notification): Job {
         // A newer notification gets its own full time: the older one's timer doesn't hide it.
         hideTimer?.cancel()
+        val generation = ++currentGeneration
         _currentNotification.value = notification
         _currentNotificationIsVisible.value = true
         return scope.launch {
             delay(notification.duration.duration)
-            hideIfCurrent(notification)
+            hideIfCurrent(generation)
         }.also { hideTimer = it }
     }
 
     @Synchronized
-    private fun hideIfCurrent(notification: Notification) {
-        if (_currentNotification.value === notification) {
+    private fun hideIfCurrent(generation: Long) {
+        if (currentGeneration == generation) {
             _currentNotificationIsVisible.value = false
         }
     }
@@ -63,6 +67,7 @@ class NotificationHub @Inject constructor() {
     fun clearNotification() {
         hideTimer?.cancel()
         hideTimer = null
+        currentGeneration++
         _currentNotificationIsVisible.value = false
         _currentNotification.value = null
     }
