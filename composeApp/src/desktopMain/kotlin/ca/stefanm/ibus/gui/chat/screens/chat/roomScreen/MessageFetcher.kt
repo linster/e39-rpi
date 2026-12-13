@@ -1,97 +1,161 @@
 package ca.stefanm.ibus.gui.chat.screens.chat.roomScreen
 
-import androidx.compose.runtime.snapshots.SnapshotStateList
-import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.ChatMessage
-import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageAuthor
-import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageMetadata
 import ca.stefanm.ibus.lib.logging.Logger
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.flow.*
-import kotlinx.datetime.Instant
 import de.connect2x.trixnity.client.MatrixClient
+import de.connect2x.trixnity.client.flatten
 import de.connect2x.trixnity.client.room
 import de.connect2x.trixnity.client.room.toFlowList
-import de.connect2x.trixnity.client.store.isEncrypted
+import de.connect2x.trixnity.client.store.TimelineEvent
 import de.connect2x.trixnity.client.user
 import de.connect2x.trixnity.core.model.RoomId
-import de.connect2x.trixnity.core.model.events.*
+import de.connect2x.trixnity.core.model.UserId
+import de.connect2x.trixnity.core.model.events.EmptyEventContent
+import de.connect2x.trixnity.core.model.events.MessageEventContent
+import de.connect2x.trixnity.core.model.events.RedactedRoomEventContent
+import de.connect2x.trixnity.core.model.events.StateEventContent
+import de.connect2x.trixnity.core.model.events.UnknownEventContent
 import de.connect2x.trixnity.core.model.events.m.room.ImageInfo
 import de.connect2x.trixnity.core.model.events.m.room.RoomMessageEventContent
-import de.connect2x.trixnity.client.flattenValues
-import de.connect2x.trixnity.client.flatten
+import de.connect2x.trixnity.crypto.olm.MegolmEncryptionService
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.time.Instant
 
-suspend fun MessageFetcher(room: RoomId, matrixClient: MatrixClient, logger: Logger, onNewMessages : (List<ChatMessage>) -> Unit) {
+private const val TIMELINE_DEBOUNCE_MS = 150L
+private const val TIMELINE_MAX_EVENTS = 50
 
+internal fun formatDecryptionFailure(error: Throwable?): String = when (error) {
+    is TimelineEvent.TimelineEventContentError.DecryptionTimeout ->
+        "Unable to decrypt (timed out waiting for room key - verify device)"
+    is TimelineEvent.TimelineEventContentError.DecryptionAlgorithmNotSupported ->
+        "Unable to decrypt (unsupported algorithm)"
+    is TimelineEvent.TimelineEventContentError.DecryptionError -> when (val inner = error.error) {
+        is MegolmEncryptionService.DecryptMegolmError.MegolmKeyNotFound ->
+            "Unable to decrypt (missing room key - verify device)"
+        is MegolmEncryptionService.DecryptMegolmError.MegolmKeyUnknownMessageIndex ->
+            "Unable to decrypt (message key index unavailable)"
+        is MegolmEncryptionService.DecryptMegolmError.MegolmKeyWithheld ->
+            "Unable to decrypt (room key withheld)"
+        else -> {
+            val detail = inner.message?.takeIf { it.isNotBlank() } ?: inner::class.simpleName ?: "decryption error"
+            "Unable to decrypt ($detail)"
+        }
+    }
+    null -> "Unable to decrypt (missing room key - verify device)"
+    else -> {
+        val detail = error.message?.takeIf { it.isNotBlank() } ?: error::class.simpleName ?: "decryption error"
+        "Unable to decrypt ($detail)"
+    }
+}
+
+internal fun timelineEventToChatMessage(
+    timelineEvent: TimelineEvent,
+    senderDisplayName: String,
+): ChatMessage {
+    val event = timelineEvent.event
+    val author = MessageAuthor(
+        name = senderDisplayName,
+        userId = event.sender,
+    )
+    val metadata = MessageMetadata(
+        time = Instant.fromEpochMilliseconds(event.originTimestamp),
+        eventId = event.id,
+    )
+
+    val contentResult = timelineEvent.content
+    if (contentResult == null) {
+        return ChatMessage.TextChat(
+            contents = "Decrypting...",
+            author = author,
+            metadata = metadata.copy(isEncrypted = true),
+        )
+    }
+
+    if (contentResult.isFailure) {
+        val error = contentResult.exceptionOrNull()
+        if (error is TimelineEvent.TimelineEventContentError.NoContent) {
+            return ChatMessage.EmptyMessage(author, metadata)
+        }
+        return ChatMessage.TextChat(
+            contents = formatDecryptionFailure(error),
+            author = author,
+            metadata = metadata.copy(isEncrypted = true),
+        )
+    }
+
+    return when (val content = contentResult.getOrNull()) {
+        null -> ChatMessage.TextChat(
+            contents = "Decrypting...",
+            author = author,
+            metadata = metadata.copy(isEncrypted = true),
+        )
+
+        is RoomMessageEventContent -> {
+            if (content is RoomMessageEventContent.FileBased && content.info is ImageInfo) {
+                ChatMessage.ImageMessage(
+                    text = content.body,
+                    image = content.file,
+                    imageFileSize = content.info?.size ?: 0L,
+                    author = author,
+                    metadata = metadata.copy(isEncrypted = false),
+                )
+            } else {
+                ChatMessage.TextChat(
+                    contents = content.body,
+                    author = author,
+                    metadata = metadata,
+                )
+            }
+        }
+
+        is MessageEventContent,
+        is RedactedRoomEventContent,
+        is StateEventContent,
+        is UnknownEventContent,
+        EmptyEventContent -> ChatMessage.EmptyMessage(author, metadata)
+    }
+}
+
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+suspend fun MessageFetcher(
+    room: RoomId,
+    matrixClient: MatrixClient,
+    logger: Logger,
+    onNewMessages: (List<ChatMessage>) -> Unit,
+) {
+    val authorNameCache = ConcurrentHashMap<UserId, String>()
+
+    suspend fun resolveAuthorName(userId: UserId): String {
+        authorNameCache[userId]?.let { return it }
+        val resolved = matrixClient.user.getById(room, userId).first()?.name ?: userId.full
+        authorNameCache[userId] = resolved
+        return resolved
+    }
+
+    // toFlowList emits incremental lists (1, 2, ..., 50) while walking the timeline backwards;
+    // debouncing avoids O(N^2) re-subscriptions and H2 user lookups on room open while still
+    // keeping each event's Flow<TimelineEvent> live via flatten() so later decryptions update.
     matrixClient.room.getLastTimelineEvents(room)
-        .toFlowList(MutableStateFlow(50))
+        .toFlowList(MutableStateFlow(TIMELINE_MAX_EVENTS))
+        .debounce(TIMELINE_DEBOUNCE_MS)
         .mapLatest { timelineEvents ->
-            timelineEvents.map { timelineEvent ->
-                timelineEvent.map {
-
-                    val event = it.event
-                    val messageAuthor = event.sender.let { userId ->
-                        MessageAuthor(
-                            matrixClient.user.getById(room, userId).first()?.name,
-                            userId
-                        )
-                    }
-
-
-                    val metadata = MessageMetadata(
-                        Instant.fromEpochMilliseconds(event.originTimestamp),
-                        event.id
-                    )
-
-
-                    when (it.content?.getOrNull()) {
-                        null -> {
-                            ChatMessage.TextChat(
-                                contents = "${messageAuthor.name} not yet decrypted",
-                                author = messageAuthor,
-                                metadata = metadata.copy(isEncrypted = true)
-                            )
-                        }
-
-                        is RoomMessageEventContent -> {
-
-                            if (
-                                ((it.content?.getOrNull() as? RoomMessageEventContent) is RoomMessageEventContent.FileBased) &&
-                                ((it.content?.getOrNull() as RoomMessageEventContent.FileBased).info is ImageInfo)
-                                ) {
-                                ChatMessage.ImageMessage(
-                                    text = (it.content?.getOrNull() as? RoomMessageEventContent)?.body ?: "",
-                                    image = (it.content?.getOrNull() as? RoomMessageEventContent.FileBased)?.file,
-                                    imageFileSize = (it.content?.getOrNull() as? RoomMessageEventContent.FileBased)?.info?.size ?: 0L,
-                                    author = messageAuthor,
-                                    metadata = metadata.copy(isEncrypted = false)
-                                )
-                            } else {
-                                ChatMessage.TextChat(
-                                    contents = (it.content?.getOrNull() as? RoomMessageEventContent)?.body ?: "",
-                                    author = messageAuthor,
-                                    metadata = metadata
-                                )
-                            }
-                        }
-
-                        is MessageEventContent,
-                        is RedactedEventContent,
-                        is StateEventContent,
-                        is UnknownEventContent,
-                        EmptyEventContent -> {
-                            logger.w("MessageFetcher", it.toString())
-                            ChatMessage.EmptyMessage(messageAuthor, metadata)
-                        }
-                    }
+            timelineEvents.map { timelineEventFlow ->
+                timelineEventFlow.map { timelineEvent ->
+                    val displayName = resolveAuthorName(timelineEvent.event.sender)
+                    timelineEventToChatMessage(timelineEvent, displayName)
                 }
-                    //.first { !it.metadata.isEncrypted }
-//                    .dropWhile { it.metadata.isEncrypted }
-              //      .first()
             }
         }
         .flatten()
-        .collect { wat ->
-            onNewMessages(wat.reversed())
+        .conflate()
+        .collect { messages ->
+            onNewMessages(messages.asReversed())
         }
-
 }

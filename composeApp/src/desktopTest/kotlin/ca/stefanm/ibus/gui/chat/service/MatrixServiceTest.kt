@@ -26,6 +26,7 @@ class MatrixServiceTest {
         val baseUrl: String get() = "http://127.0.0.1:${server.address.port}"
 
         private val tokens = mutableMapOf<String, Pair<String, String>>()
+        private var loginCounter = 0
 
         init {
             server.createContext("/") { ex ->
@@ -46,8 +47,9 @@ class MatrixServiceTest {
                         val pass = Regex(""""password"\s*:\s*"([^"]+)"""").find(reqBody)?.groupValues?.get(1)
                         val match = validUsers[user]
                         if (match != null && match.first == pass) {
-                            val token = "tok_${user}_${tokens.size + 1}"
-                            val deviceId = "DEV_${user!!.uppercase()}"
+                            val seq = ++loginCounter
+                            val token = "tok_${user}_$seq"
+                            val deviceId = "DEV_${user!!.uppercase()}_$seq"
                             tokens[token] = match.second to deviceId
                             200 to """{"user_id":"${match.second}","access_token":"$token","device_id":"$deviceId"}"""
                         } else {
@@ -184,6 +186,87 @@ class MatrixServiceTest {
 
                 assertEquals(MatrixLoginResult.Success, service.loginSuspending(mock.baseUrl, "bob", "hunter2"))
                 assertEquals("@bob:localhost", service.getMatrixClient()?.userId?.full)
+                assertEquals(MatrixClient.LoginState.LOGGED_IN, service.getMatrixClient()?.loginState?.value)
+            } finally {
+                service.stopSuspending()
+            }
+        }
+    }
+
+    @Test
+    fun reloginAfterStopWithNewDeviceIdReplacesStoredDatabase(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("matrix-relogin-after-stop-test").toFile()
+        MockMatrixServer().use { mock ->
+            val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+            try {
+                assertEquals(MatrixLoginResult.Success, service.loginSuspending(mock.baseUrl, "alice", "secret"))
+                val firstDeviceId = service.getMatrixClient()?.deviceId
+                assertNotNull(firstDeviceId)
+
+                // Stop without logging out (leaves ACCOUNT row in H2).
+                service.stopSuspending()
+                assertNull(service.getMatrixClient())
+
+                // Re-authenticating gets a fresh deviceId from the homeserver; H2 must have
+                // shut down and dropped the old DB instead of reusing it via DB_CLOSE_DELAY=-1.
+                val relogin = service.loginSuspending(mock.baseUrl, "alice", "secret")
+                assertEquals(MatrixLoginResult.Success, relogin)
+                val secondDeviceId = service.getMatrixClient()?.deviceId
+                assertNotNull(secondDeviceId)
+                assertTrue("Expected fresh deviceId, both were $firstDeviceId", secondDeviceId != firstDeviceId)
+            } finally {
+                service.stopSuspending()
+            }
+        }
+    }
+
+    @Test
+    fun logoutThenReloginWithNewDeviceIdSucceeds(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("matrix-logout-relogin-test").toFile()
+        MockMatrixServer().use { mock ->
+            val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+            try {
+                assertEquals(MatrixLoginResult.Success, service.loginSuspending(mock.baseUrl, "alice", "secret"))
+                val firstDeviceId = service.getMatrixClient()?.deviceId
+
+                service.logout()
+                assertNull(service.getMatrixClient())
+                assertNull(service.ensureStarted())
+
+                val relogin = service.loginSuspending(mock.baseUrl, "alice", "secret")
+                assertEquals(MatrixLoginResult.Success, relogin)
+                val secondDeviceId = service.getMatrixClient()?.deviceId
+                assertNotNull(secondDeviceId)
+                assertTrue("Expected fresh deviceId, both were $firstDeviceId", secondDeviceId != firstDeviceId)
+            } finally {
+                service.stopSuspending()
+            }
+        }
+    }
+
+    @Test
+    fun reloginAfterCancelledEnsureStartedSucceedsWithNewDeviceId(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("matrix-cancelled-restore-test").toFile()
+        MockMatrixServer().use { mock ->
+            // Seed a persisted session on disk.
+            val seeder = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+            try {
+                assertEquals(MatrixLoginResult.Success, seeder.loginSuspending(mock.baseUrl, "alice", "secret"))
+            } finally {
+                seeder.stopSuspending()
+            }
+
+            // Open the stored DB via ensureStarted(), then simulate an abrupt timeout/cancellation
+            // mid-restore (e.g. after H2 has opened the database) followed by a fresh login that
+            // gets a new deviceId from the homeserver.
+            val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+            try {
+                kotlinx.coroutines.withTimeoutOrNull(150L) {
+                    service.ensureStarted()
+                }
+                val relogin = service.loginSuspending(mock.baseUrl, "alice", "secret")
+                assertEquals(MatrixLoginResult.Success, relogin)
+                assertEquals("@alice:localhost", service.getMatrixClient()?.userId?.full)
                 assertEquals(MatrixClient.LoginState.LOGGED_IN, service.getMatrixClient()?.loginState?.value)
             } finally {
                 service.stopSuspending()
