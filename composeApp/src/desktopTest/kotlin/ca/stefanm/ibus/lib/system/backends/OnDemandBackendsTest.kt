@@ -17,7 +17,10 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -80,6 +83,7 @@ class OnDemandBackendsTest {
             activeScreenClassFlow = screenFlow,
             guidanceActiveFlow = guidanceFlow,
             logger = StdOutLogger(),
+            pimStopGracePeriodMs = 0L,
         )
 
         val job = launch { coordinator.run() }
@@ -194,6 +198,101 @@ class OnDemandBackendsTest {
             assertTrue(res.isSuccess)
             assertEquals(BackendRunState.RUNNING, repo.status.value.pim)
             assertEquals(BackendRunState.PAUSED, repo.status.value.maps)
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun coordinatorKeepsPimWarmDuringGracePeriodAndStopsImmediatelyForMaps() = runTest(StandardTestDispatcher()) {
+        val repo = FakeOnDemandBackendsRepository()
+        var stored = OnDemandBackendsSettings(enabled = true)
+        val settings = OnDemandBackendsSettingsRepository({ stored }, { stored = it }, StdOutLogger())
+        val screenFlow = MutableStateFlow<Class<*>>(BMWMainMenu::class.java)
+        val guidanceFlow = MutableStateFlow(false)
+
+        val coordinator = OnDemandBackendsCoordinator(
+            repository = repo,
+            settingsRepository = settings,
+            machineTypeProvider = { MachineType.CARDPUTER_ZERO },
+            activeScreenClassFlow = screenFlow,
+            guidanceActiveFlow = guidanceFlow,
+            logger = StdOutLogger(),
+            pimStopGracePeriodMs = 90_000L,
+        )
+
+        val job = launch { coordinator.run() }
+        runCurrent()
+
+        // Enter Calendar -> PIM starts.
+        screenFlow.value = CalendarScreen::class.java
+        runCurrent()
+        assertEquals(BackendRunState.RUNNING, repo.status.value.pim)
+
+        // Step out to Settings briefly (30s) and return to Calendar -> PIM stays running, never stopped!
+        screenFlow.value = SettingsRootMenu::class.java
+        runCurrent()
+        advanceTimeBy(30_000L)
+        runCurrent()
+        assertEquals(BackendRunState.RUNNING, repo.status.value.pim)
+
+        screenFlow.value = CalendarScreen::class.java
+        runCurrent()
+        advanceTimeBy(120_000L)
+        runCurrent()
+        assertEquals(BackendRunState.RUNNING, repo.status.value.pim)
+        assertFalse("pim stop" in repo.recordedCommands)
+
+        // Exit to MainMenu and stay away past the 90s grace period -> PIM stops.
+        screenFlow.value = BMWMainMenu::class.java
+        runCurrent()
+        advanceTimeBy(90_001L)
+        runCurrent()
+        assertEquals(BackendRunState.PAUSED, repo.status.value.pim)
+        assertTrue("pim stop" in repo.recordedCommands)
+
+        // Start PIM again, exit to MainMenu, then enter Maps before grace expires -> Maps switches immediately.
+        screenFlow.value = CalendarScreen::class.java
+        runCurrent()
+        assertEquals(BackendRunState.RUNNING, repo.status.value.pim)
+        screenFlow.value = BMWMainMenu::class.java
+        runCurrent()
+        advanceTimeBy(5_000L)
+        screenFlow.value = MapScreen::class.java
+        runCurrent()
+        assertEquals(BackendRunState.PAUSED, repo.status.value.pim)
+        assertEquals(BackendRunState.RUNNING, repo.status.value.maps)
+
+        job.cancel()
+    }
+
+    @Test
+    fun systemRepositoryExtendsWaitWhileBackendIsActivelyStarting() = runTest {
+        val tmpDir = Files.createTempDirectory("e39-backends-slow-start").toFile()
+        try {
+            File(tmpDir, "state").writeText("pim=paused\nmaps=paused\n")
+            val repo = SystemOnDemandBackendsRepository(
+                logger = StdOutLogger(),
+                runDir = tmpDir,
+                pollTimeoutMs = 400L,
+                maxTransitionTimeoutMs = 4_000L,
+            )
+
+            val helper = launch {
+                val req = File(tmpDir, "request")
+                while (!req.exists()) delay(20)
+                req.delete()
+                // Report starting longer than base pollTimeoutMs (400ms), like first-boot image load.
+                File(tmpDir, "state").writeText("pim=starting\nmaps=paused\n")
+                delay(700)
+                File(tmpDir, "state").writeText("pim=running\nmaps=paused\n")
+                File(tmpDir, "result").writeText("ok switch-to-pim 99999\n")
+            }
+
+            val res = repo.switchToPim()
+            helper.join()
+            assertTrue("Expected success when helper reports starting, got: ${res.exceptionOrNull()}", res.isSuccess)
+            assertEquals(BackendRunState.RUNNING, repo.status.value.pim)
         } finally {
             tmpDir.deleteRecursively()
         }

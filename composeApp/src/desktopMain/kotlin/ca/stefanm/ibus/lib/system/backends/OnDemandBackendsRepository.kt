@@ -40,19 +40,24 @@ class SystemOnDemandBackendsRepository internal constructor(
     private val logger: Logger,
     private val runDir: File,
     private val pollTimeoutMs: Long,
+    private val maxTransitionTimeoutMs: Long = MAX_ACTIVE_TRANSITION_TIMEOUT_MS,
 ) : OnDemandBackendsRepository {
 
     constructor(logger: Logger) : this(
         logger = logger,
         runDir = DEFAULT_RUN_DIR,
         pollTimeoutMs = DEFAULT_TIMEOUT_MS,
+        maxTransitionTimeoutMs = MAX_ACTIVE_TRANSITION_TIMEOUT_MS,
     )
 
     companion object {
         const val TAG = "SystemBackendsRepo"
         val DEFAULT_RUN_DIR = File("/run/e39rpi-backends")
-        // e39pim start/stop can take up to ~40s on 1 GHz CM0.
-        const val DEFAULT_TIMEOUT_MS = 60_000L
+        // e39pim start/stop can take 25-60s+ under zram/SD contention on 1 GHz CM0.
+        const val DEFAULT_TIMEOUT_MS = 120_000L
+        // First-ever e39pim start runs podman load (~7 min on CM0); keep waiting while
+        // e39rpi-backends has consumed the request and reports starting/stopping.
+        const val MAX_ACTIVE_TRANSITION_TIMEOUT_MS = 600_000L
         private const val POLL_INTERVAL_MS = 150L
     }
 
@@ -97,9 +102,11 @@ class SystemOnDemandBackendsRepository internal constructor(
                 temp.writeText("$command\n")
                 check(temp.renameTo(requestFile)) { "Could not write ${requestFile.path}" }
 
-                val deadline = System.currentTimeMillis() + pollTimeoutMs
+                val startedAt = System.currentTimeMillis()
+                val baseDeadline = startedAt + pollTimeoutMs
+                val hardDeadline = startedAt + maxOf(pollTimeoutMs, maxTransitionTimeoutMs)
                 var resultLine: String? = null
-                while (System.currentTimeMillis() < deadline) {
+                while (true) {
                     // Refresh live intermediate state (starting/stopping) while waiting.
                     val live = readStateFile()
                     _status.value = live.copy(busy = true, lastError = null)
@@ -109,6 +116,17 @@ class SystemOnDemandBackendsRepository internal constructor(
                     val curResult = if (resultFile.isFile) runCatching { resultFile.readText().trim() }.getOrNull() else null
                     if (consumed && curResult != null && (curModMs != prevModMs || curResult != prevResult)) {
                         resultLine = curResult
+                        break
+                    }
+                    val now = System.currentTimeMillis()
+                    val activelyTransitioning = consumed && (
+                        live.pim == BackendRunState.STARTING ||
+                            live.pim == BackendRunState.STOPPING ||
+                            live.maps == BackendRunState.STARTING ||
+                            live.maps == BackendRunState.STOPPING
+                        )
+                    val effectiveDeadline = if (activelyTransitioning) hardDeadline else baseDeadline
+                    if (now >= effectiveDeadline) {
                         break
                     }
                     delay(POLL_INTERVAL_MS)

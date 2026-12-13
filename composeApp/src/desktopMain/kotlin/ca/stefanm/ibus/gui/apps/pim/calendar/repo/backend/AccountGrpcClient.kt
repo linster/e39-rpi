@@ -36,8 +36,8 @@ class AccountGrpcClient @Inject constructor(
     private val backendChannel: PimBackendChannel,
 ) {
     companion object {
-        /** Adding a CalDAV account first tries the login on the server. */
-        const val ADD_ACCOUNT_TIMEOUT_SECONDS = 45L
+        /** Adding a CalDAV or Google account spawns an Akonadi resource and talks to the server. */
+        const val ADD_ACCOUNT_TIMEOUT_SECONDS = 75L
         /** Several lookups at once, then maybe connection attempts. */
         const val DISCOVER_MAIL_TIMEOUT_SECONDS = 40L
         /** Maybe discovery, then the IMAP and the SMTP login (up to 20 s each). */
