@@ -18,6 +18,9 @@ import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.ImageMessageView
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageFetcher
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.TextMessageView
+import ca.stefanm.ibus.gui.chat.service.AccountRoomRef
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountFormatting
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
@@ -90,40 +93,65 @@ class ChatRoomScreen @Inject constructor(
     companion object {
         const val TAG = "ChatRoomScreen"
 
-        fun openForRoomId(
+        fun openForRoom(
             navigationNodeTraverser: NavigationNodeTraverser,
-            roomId : RoomId
+            ref: AccountRoomRef,
         ) {
             navigationNodeTraverser.navigateToNodeWithParameters(
                 ChatRoomScreen::class.java,
                 ChatRoomScreenInputParameters(
-                    roomId = roomId
+                    roomId = ref.roomId,
+                    accountId = ref.accountId,
+                )
+            )
+        }
+
+        fun openForRoomId(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            roomId : RoomId,
+            accountId: MatrixAccountId? = null,
+        ) {
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                ChatRoomScreen::class.java,
+                ChatRoomScreenInputParameters(
+                    roomId = roomId,
+                    accountId = accountId,
                 )
             )
         }
     }
 
     data class ChatRoomScreenInputParameters(
-        val roomId : RoomId
+        val roomId : RoomId,
+        val accountId: MatrixAccountId? = null,
     )
 
     var roomId : RoomId? = null
+    var accountId : MatrixAccountId? = null
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = content@ { param ->
 
-        roomId = (param?.requestParameters as? ChatRoomScreenInputParameters)?.roomId
+        val input = param?.requestParameters as? ChatRoomScreenInputParameters
+        roomId = input?.roomId
+        val resolvedAccountId = input?.accountId ?: matrixService.primaryAccountId()
+        accountId = resolvedAccountId
 
         if (roomId == null) {
             logger.w(TAG, "RoomId not provided")
             return@content
         }
 
-        val matrixClient = matrixService.getMatrixClient()
+        val matrixClient = resolvedAccountId?.let { matrixService.getMatrixClient(it) }
+            ?: matrixService.getMatrixClient()
         if (matrixClient == null) {
-            logger.w(TAG, "Could not get matrix client, going back")
+            logger.w(TAG, "Could not get matrix client for account=$resolvedAccountId, going back")
             navigationNodeTraverser.goBack()
             return@content
         }
+
+        val accounts by matrixService.accounts.collectAsState()
+        val serverBadge = resolvedAccountId?.let { matrixService.getAccountSummary(it)?.serverBadge }
+        val multiAccount = accounts.count { it.isLoggedIn } > 1
 
         val currentRoomId = roomId!!
         val roomFlow = remember(matrixClient, currentRoomId) {
@@ -133,7 +161,7 @@ class ChatRoomScreen @Inject constructor(
 
         val roomName = room.value?.name?.explicitName ?: "No Room name"
 
-        DisposableEffect(currentRoomId) {
+        DisposableEffect(currentRoomId, resolvedAccountId) {
             roomScrollMode.value = RoomScrollMode.None
             onDispose {
                 roomScrollMode.value = RoomScrollMode.None
@@ -142,8 +170,14 @@ class ChatRoomScreen @Inject constructor(
 
         Column(modifier = Modifier.fillMaxSize()) {
 
-            BmwSingleLineHeader("Room: $roomName")
-            ChatClientScreenHolder(currentRoomId)
+            BmwSingleLineHeader(
+                MatrixAccountFormatting.formatRoomHeader(
+                    roomName = roomName,
+                    serverBadge = serverBadge,
+                    multiAccount = multiAccount,
+                )
+            )
+            ChatClientScreenHolder(currentRoomId, matrixClient)
         }
     }
 
@@ -194,24 +228,25 @@ class ChatRoomScreen @Inject constructor(
     }
 
     @Composable
-    fun ChatClientScreenHolder(roomId : RoomId?) {
+    fun ChatClientScreenHolder(
+        roomId : RoomId?,
+        matrixClient: de.connect2x.trixnity.client.MatrixClient,
+    ) {
 
-        var messages by remember(roomId) { mutableStateOf<List<ChatMessage>>(emptyList()) }
-        var hasLoaded by remember(roomId) { mutableStateOf(false) }
+        var messages by remember(roomId, matrixClient) { mutableStateOf<List<ChatMessage>>(emptyList()) }
+        var hasLoaded by remember(roomId, matrixClient) { mutableStateOf(false) }
 
-        LaunchedEffect(roomId) {
+        LaunchedEffect(roomId, matrixClient) {
             roomId?.let { room ->
-                matrixService.getMatrixClient()?.let { matrixClient ->
-                    MessageFetcher(room, matrixClient, logger) { incoming ->
-                        messages = incoming.filterNot { it is ChatMessage.EmptyMessage }
-                        hasLoaded = true
-                    }
+                MessageFetcher(room, matrixClient, logger) { incoming ->
+                    messages = incoming.filterNot { it is ChatMessage.EmptyMessage }
+                    hasLoaded = true
                 }
             }
         }
 
         if (messages.isNotEmpty()) {
-            ChatClientScreen(messages)
+            ChatClientScreen(messages, matrixClient)
         } else {
             FullScreenMenu.OneColumn(
                 listOf(
@@ -232,7 +267,8 @@ class ChatRoomScreen @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     @Composable
     fun ChatClientScreen(
-        messages : List<ChatMessage>
+        messages : List<ChatMessage>,
+        matrixClient: de.connect2x.trixnity.client.MatrixClient,
     ) {
         val selectedIndex = remember { mutableStateOf(messages.lastIndex.coerceAtLeast(0)) }
         val listState = rememberLazyListState(initialFirstVisibleItemIndex = messages.lastIndex.coerceAtLeast(0))
@@ -341,9 +377,7 @@ class ChatRoomScreen @Inject constructor(
                         }
 
                         is ChatMessage.ImageMessage -> {
-                            matrixService.getMatrixClient()?.let { matrixClient ->
-                                ImageMessageView(matrixClient, message, isSelected) { openImageMessagePopup(message) }
-                            }
+                            ImageMessageView(matrixClient, message, isSelected) { openImageMessagePopup(message) }
                         }
                     }
                 }
@@ -353,8 +387,10 @@ class ChatRoomScreen @Inject constructor(
 
 
     private suspend fun sendMessageToRoom(textMessage : String) {
+        val currentClient = accountId?.let { matrixService.getMatrixClient(it) }
+            ?: matrixService.getMatrixClient()
         roomId?.let {
-            matrixService.getMatrixClient()?.room?.sendMessage(it) {
+            currentClient?.room?.sendMessage(it) {
                 text(textMessage)
             }
         }
@@ -560,14 +596,14 @@ class ChatRoomScreen @Inject constructor(
                         roomScrollMode.value = RoomScrollMode.None
                         modalMenuService.closeSidePaneOverlay(true)
                         roomId?.let {
-                            RoomMembersListScreen.openForRoomId(navigationNodeTraverser, it)
+                            RoomMembersListScreen.openForRoomId(navigationNodeTraverser, it, accountId)
                         }
                     }),
                     TextMenuItem("Room Uploads List", onClicked = {
                         roomScrollMode.value = RoomScrollMode.None
                         modalMenuService.closeSidePaneOverlay(true)
                         roomId?.let {
-                            RoomUploadsList.openForRoomId(navigationNodeTraverser, it)
+                            RoomUploadsList.openForRoomId(navigationNodeTraverser, it, accountId)
                         }
                     }),
                     TextMenuItem("Go Back", onClicked = {

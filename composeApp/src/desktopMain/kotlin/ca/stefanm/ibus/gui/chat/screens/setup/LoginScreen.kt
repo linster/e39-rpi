@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.chat.service.MatrixLoginResult
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
@@ -60,19 +61,31 @@ class LoginScreen @Inject constructor(
 ) : NavigationNode<LoginScreen.LoginScreenResult> {
 
     sealed class LoginScreenResult {
-        object Success : LoginScreenResult()
+        data class Success(val accountId: MatrixAccountId? = null) : LoginScreenResult()
     }
+
+    data class LoginScreenParameters(
+        val addAccountMode: Boolean = false,
+    )
 
     override val thisClass: Class<out NavigationNode<LoginScreenResult>>
         get() = LoginScreen::class.java
 
-    private companion object {
+    companion object {
         /**
          * How long a stored login may take to restore on startup.
          * Cold H2 + Exposed schema introspection across ~27 tables plus TLS
          * `/account/whoami` routinely takes 15–20 s on Raspberry Pi CM0.
          */
-        const val LOGIN_STATE_TIMEOUT_MS = 60_000L
+        private const val LOGIN_STATE_TIMEOUT_MS = 60_000L
+
+        /** Open [LoginScreen] in add-account mode without disturbing existing sessions (#187). */
+        fun openAddAccount(navigationNodeTraverser: NavigationNodeTraverser) {
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                LoginScreen::class.java,
+                LoginScreenParameters(addAccountMode = true),
+            )
+        }
     }
 
     enum class ScreenState {
@@ -83,17 +96,21 @@ class LoginScreen @Inject constructor(
         FAILED
     }
 
-    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = @Composable {
-        var screenState by remember { mutableStateOf(ScreenState.CHECKING_STORED) }
+    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = @Composable { incoming ->
+        val addAccountMode = (incoming?.requestParameters as? LoginScreenParameters)?.addAccountMode == true
+        var screenState by remember(addAccountMode) {
+            mutableStateOf(if (addAccountMode) ScreenState.PROMPT_CREDENTIALS else ScreenState.CHECKING_STORED)
+        }
         var serverUrl by remember { mutableStateOf("https://matrix.org") }
         var username by remember { mutableStateOf("") }
         var password by remember { mutableStateOf("") }
         var failureReason by remember { mutableStateOf<String?>(null) }
+        var loggedInAccountId by remember { mutableStateOf<MatrixAccountId?>(null) }
 
         when (screenState) {
             ScreenState.CHECKING_STORED -> {
                 LoadingScreen(
-                    header = "Checking Matrix session...",
+                    header = "Checking Matrix sessions...",
                     onCancel = {
                         matrixService.stop()
                         navigationNodeTraverser.navigateToRoot()
@@ -104,7 +121,10 @@ class LoginScreen @Inject constructor(
                         matrixService.ensureStarted()
                     }
                     when (state) {
-                        MatrixClient.LoginState.LOGGED_IN -> screenState = ScreenState.SUCCESS
+                        MatrixClient.LoginState.LOGGED_IN -> {
+                            loggedInAccountId = matrixService.primaryAccountId()
+                            screenState = ScreenState.SUCCESS
+                        }
                         MatrixClient.LoginState.LOCKED -> {
                             failureReason = "Could not login, account is locked."
                             notificationHub.postNotification(
@@ -126,6 +146,7 @@ class LoginScreen @Inject constructor(
 
             ScreenState.PROMPT_CREDENTIALS -> {
                 PromptUserCredentialScreen(
+                    header = if (addAccountMode) "Add Matrix Server" else "Matrix Login",
                     serverUrl = serverUrl,
                     username = username,
                     password = password,
@@ -143,7 +164,9 @@ class LoginScreen @Inject constructor(
                 LoadingScreen(
                     header = "Logging in...",
                     onCancel = {
-                        matrixService.stop()
+                        if (!addAccountMode && !matrixService.hasAnyLoggedInAccount()) {
+                            matrixService.stop()
+                        }
                         screenState = ScreenState.PROMPT_CREDENTIALS
                     },
                 )
@@ -157,7 +180,8 @@ class LoginScreen @Inject constructor(
                         )
                     )
                     when (val result = matrixService.loginSuspending(serverUrl, username, password)) {
-                        MatrixLoginResult.Success -> {
+                        is MatrixLoginResult.Success -> {
+                            loggedInAccountId = result.accountId
                             screenState = ScreenState.SUCCESS
                         }
                         is MatrixLoginResult.Failure -> {
@@ -176,7 +200,7 @@ class LoginScreen @Inject constructor(
             }
 
             ScreenState.SUCCESS -> {
-                LoginSuccess()
+                LoginSuccess(loggedInAccountId)
             }
         }
     }
@@ -234,6 +258,7 @@ class LoginScreen @Inject constructor(
 
     @Composable
     fun PromptUserCredentialScreen(
+        header: String = "Matrix Login",
         serverUrl: String,
         username: String,
         password: String,
@@ -243,7 +268,7 @@ class LoginScreen @Inject constructor(
         onSubmitLogin: () -> Unit,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            BmwSingleLineHeader("Matrix Login")
+            BmwSingleLineHeader(header)
 
             FullScreenMenu.OneColumn(listOf(
                 TextMenuItem("Go Back", onClicked = { navigationNodeTraverser.goBack() }),
@@ -314,9 +339,9 @@ class LoginScreen @Inject constructor(
     }
 
     @Composable
-    fun LoginSuccess() {
+    fun LoginSuccess(accountId: MatrixAccountId?) {
         LaunchedEffect(Unit) {
-            navigationNodeTraverser.setResultAndGoBack(this@LoginScreen, LoginScreenResult.Success)
+            navigationNodeTraverser.setResultAndGoBack(this@LoginScreen, LoginScreenResult.Success(accountId))
         }
     }
 }
