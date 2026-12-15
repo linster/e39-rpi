@@ -474,7 +474,9 @@ object E39Config : ConfigSpec() {
 
     object MatrixMostRecentlyUsedConfig : ConfigSpec() {
         val mostRecentRoomId by optional<String?>(null, "mostRecentRoomId")
+        val mostRecentRoomAccountId by optional<String?>(null, "mostRecentRoomAccountId")
         val mostRecentDmId by optional<String?>(null, "mostRecentDmId")
+        val mostRecentDmAccountId by optional<String?>(null, "mostRecentDmAccountId")
     }
 
     object GriffinPowermateSensitivity : ConfigSpec() {

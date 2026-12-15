@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
@@ -45,45 +46,43 @@ class ContactInfoScreen @Inject constructor(
 
         fun openForRoomAndPerson(
             navigationNodeTraverser: NavigationNodeTraverser,
-            roomId: RoomId, personId: UserId) {
-
-            navigationNodeTraverser.navigateToNodeWithParameters(ContactInfoScreen::class.java,
-                ContactInfoScreenParameters(roomId, personId)
+            roomId: RoomId,
+            personId: UserId,
+            accountId: MatrixAccountId? = null,
+        ) {
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                ContactInfoScreen::class.java,
+                ContactInfoScreenParameters(roomId, personId, accountId),
             )
         }
     }
 
     data class ContactInfoScreenParameters(
         val roomId: RoomId,
-        val personId: UserId
+        val personId: UserId,
+        val accountId: MatrixAccountId? = null,
     )
 
     override val thisClass: Class<out NavigationNode<Nothing>> = ContactInfoScreen::class.java
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { params ->
-        val personId = (params?.requestParameters as? ContactInfoScreenParameters)?.personId
-        if (personId == null) {
-            logger.w(TAG, "PersonId ID was null")
+        val input = params?.requestParameters as? ContactInfoScreenParameters
+        val personId = input?.personId
+        val roomId = input?.roomId
+        val accountId = input?.accountId ?: matrixService.primaryAccountId()
+        if (personId == null || roomId == null) {
+            logger.w(TAG, "PersonId or RoomId was null (personId=$personId, roomId=$roomId)")
             navigationNodeTraverser.goBack()
+        } else {
+            val client = accountId?.let { matrixService.getMatrixClient(it) }
+                ?: matrixService.getMatrixClient()
+            val person = client
+                ?.user
+                ?.getById(roomId, personId)
+                ?.collectAsState(null) ?: flowOf<RoomUser?>(null).collectAsState(null)
+
+            person.value?.let { PersonInfo(it) }
         }
-
-        val roomId = (params?.requestParameters as? ContactInfoScreenParameters)?.roomId
-        if (roomId == null) {
-            logger.w(TAG, "Room ID was null")
-            navigationNodeTraverser.goBack()
-        }
-
-        personId as UserId
-        roomId as RoomId
-
-        val person = matrixService
-            .getMatrixClient()
-            ?.user
-            ?.getById(roomId, personId)
-            ?.collectAsState(null) ?: flowOf<RoomUser?>(null).collectAsState(null)
-
-
-        person.value?.let { PersonInfo(it) }
     }
 
     @Composable fun PersonInfo(person : RoomUser) {

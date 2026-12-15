@@ -6,6 +6,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -38,12 +39,14 @@ class RoomUploadsList @Inject constructor(
 
         fun openForRoomId(
             navigationNodeTraverser: NavigationNodeTraverser,
-            roomId: RoomId
+            roomId: RoomId,
+            accountId: MatrixAccountId? = null,
         ) {
             navigationNodeTraverser.navigateToNodeWithParameters(
                 RoomUploadsList::class.java,
                 RoomUploadsListScreenParameters(
-                    roomId = roomId
+                    roomId = roomId,
+                    accountId = accountId,
                 )
             )
         }
@@ -51,7 +54,8 @@ class RoomUploadsList @Inject constructor(
 
 
     data class RoomUploadsListScreenParameters(
-        val roomId: RoomId
+        val roomId: RoomId,
+        val accountId: MatrixAccountId? = null,
     )
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { param ->

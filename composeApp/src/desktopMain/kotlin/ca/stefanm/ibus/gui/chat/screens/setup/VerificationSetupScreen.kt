@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.gui.menu.Notification
@@ -113,13 +114,29 @@ class VerificationSetupScreen @Inject constructor(
 
     companion object {
         const val TAG = "VerificationSetupScreen"
+
+        fun openForAccount(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            accountId: MatrixAccountId,
+        ) {
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                VerificationSetupScreen::class.java,
+                VerificationSetupParameters(accountId = accountId),
+            )
+        }
     }
+
+    data class VerificationSetupParameters(
+        val accountId: MatrixAccountId,
+    )
 
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = VerificationSetupScreen::class.java
 
-    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = {
-        val matrixClient = matrixService.getMatrixClient()
+    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { incoming ->
+        val requestedAccountId = (incoming?.requestParameters as? VerificationSetupParameters)?.accountId
+        val matrixClient = requestedAccountId?.let { matrixService.getMatrixClient(it) }
+            ?: matrixService.getMatrixClient()
         if (matrixClient == null) {
             StatusPrompt(
                 header = "Matrix Verification",

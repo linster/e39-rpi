@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
@@ -61,12 +62,14 @@ class RoomMembersListScreen @Inject constructor(
 
         fun openForRoomId(
             navigationNodeTraverser: NavigationNodeTraverser,
-            roomId : RoomId
+            roomId : RoomId,
+            accountId: MatrixAccountId? = null,
         ) {
             navigationNodeTraverser.navigateToNodeWithParameters(
                 RoomMembersListScreen::class.java,
                 RoomMembersListScreenParameters(
-                    roomId = roomId
+                    roomId = roomId,
+                    accountId = accountId,
                 )
             )
         }
@@ -74,14 +77,17 @@ class RoomMembersListScreen @Inject constructor(
 
 
     data class RoomMembersListScreenParameters(
-        val roomId : RoomId
+        val roomId : RoomId,
+        val accountId: MatrixAccountId? = null,
     )
 
 
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { param ->
 
-        val roomId = (param?.requestParameters as? RoomMembersListScreenParameters)?.roomId
+        val input = param?.requestParameters as? RoomMembersListScreenParameters
+        val roomId = input?.roomId
+        val resolvedAccountId = input?.accountId ?: matrixService.primaryAccountId()
         if (roomId == null) {
             logger.w(TAG, "Room ID was null")
             navigationNodeTraverser.goBack()
@@ -103,16 +109,17 @@ class RoomMembersListScreen @Inject constructor(
         val membersLoaded = remember { mutableStateOf(false) }
 
         /// Load all the members for the room
-        LaunchedEffect(Unit) {
-            matrixService
-                .getMatrixClient()
+        LaunchedEffect(roomId, resolvedAccountId) {
+            val client = resolvedAccountId?.let { matrixService.getMatrixClient(it) }
+                ?: matrixService.getMatrixClient()
+            client
                 ?.user
                 ?.loadMembers(roomId, true)
             membersLoaded.value = true
         }
 
         if (membersLoaded.value == true) {
-            RoomMembersList(roomId)
+            RoomMembersList(roomId, resolvedAccountId)
         } else {
             FullScreenMenu.OneColumn(listOf(
                 TextMenuItem(
@@ -129,8 +136,9 @@ class RoomMembersListScreen @Inject constructor(
 
     }
 
-    @Composable fun RoomMembersList(roomId : RoomId) {
-        val matrixClient = matrixService.getMatrixClient()
+    @Composable fun RoomMembersList(roomId : RoomId, accountId: MatrixAccountId?) {
+        val matrixClient = accountId?.let { matrixService.getMatrixClient(it) }
+            ?: matrixService.getMatrixClient()
         if (matrixClient == null) {
             navigationNodeTraverser.goBack()
             return
@@ -156,7 +164,7 @@ class RoomMembersListScreen @Inject constructor(
                 items = people.value.map {
                     TextMenuItem(
                         it.name,
-                        onClicked = { showSelectionMenu(it) }
+                        onClicked = { showSelectionMenu(it, accountId) }
                     )
                 }
             )
@@ -169,7 +177,7 @@ class RoomMembersListScreen @Inject constructor(
         screenName = "userInfoMenu",
         paneDescription = "Side pane with selected member summary and link to ContactInfoScreen"
     )
-    fun showSelectionMenu(user : RoomUser) {
+    fun showSelectionMenu(user : RoomUser, accountId: MatrixAccountId? = null) {
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
             SidePanelMenu.SidePanelMenu(
                 title = "User Info",
@@ -180,7 +188,7 @@ class RoomMembersListScreen @Inject constructor(
                 },
                 listOf(
                     TextMenuItem("More info...", onClicked = {
-                        ContactInfoScreen.openForRoomAndPerson(navigationNodeTraverser, user.roomId, user.userId)
+                        ContactInfoScreen.openForRoomAndPerson(navigationNodeTraverser, user.roomId, user.userId, accountId)
                         modalMenuService.closeSidePaneOverlay(true)
                     }),
                     TextMenuItem("Go Back", onClicked = {

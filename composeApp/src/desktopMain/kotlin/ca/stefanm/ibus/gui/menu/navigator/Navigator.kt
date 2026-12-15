@@ -63,6 +63,7 @@ import ca.stefanm.ibus.gui.pim.email.views.settings.QuickRepliesScreen
 import ca.stefanm.ibus.gui.pim.email.views.MessageListScreen
 import ca.stefanm.ibus.gui.pim.email.views.MessageReaderScreen
 import ca.stefanm.ibus.gui.chat.screens.setup.LoginScreen
+import ca.stefanm.ibus.gui.chat.screens.setup.MatrixAccountsScreen
 import ca.stefanm.ibus.gui.chat.screens.setup.NotificationPreferencesScreen
 import ca.stefanm.ibus.gui.chat.screens.setup.VerificationSetupScreen
 import ca.stefanm.ibus.gui.audio.NowPlayingMenu
@@ -228,6 +229,7 @@ class NavigationModule {
         pictureViewerScreen: PictureViewerScreen,
         personPickerScreen: PersonPickerScreen,
         loginScreen: LoginScreen,
+        matrixAccountsScreen: MatrixAccountsScreen,
         roomSelectorScreen: RoomSelectorScreen,
         roomInfoScreen: RoomInfoScreen,
         contactInfoScreen: ContactInfoScreen,
@@ -379,6 +381,7 @@ class NavigationModule {
         pictureViewerScreen,
         personPickerScreen,
         loginScreen,
+        matrixAccountsScreen,
         roomSelectorScreen,
         roomInfoScreen,
         contactInfoScreen,
