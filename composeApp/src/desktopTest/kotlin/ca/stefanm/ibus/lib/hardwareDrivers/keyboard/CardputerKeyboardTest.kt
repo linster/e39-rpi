@@ -178,6 +178,7 @@ class CardputerKeyboardTest {
         val provider = KeyboardModifierStatusChipProvider(repo, backgroundScope)
 
         assertTrue(provider.supportedOn(MachineType.CARDPUTER_ZERO))
+        assertTrue(provider.supportedOn(MachineType.SURFACE_RT))
         assertFalse(provider.supportedOn(MachineType.E39))
         assertFalse(provider.supportedOn(MachineType.VOLVO_P2))
 
