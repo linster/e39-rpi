@@ -58,6 +58,13 @@ internal class DisplayMetricsTest {
         assertEquals(1080, hdmi1080.targetHeightPx)
         assertEquals(3.0f, hdmi1080.uiScale, 0.001f)
         assertEquals(DisplayLayoutClass.WIDE, hdmi1080.layoutClass)
+
+        val surfaceRt = DisplayMetrics.resolve(DisplayProfile.SURFACE_RT, 400 to 234, devZoom = 0.75f, isKiosk = false)
+        assertEquals(1366, surfaceRt.targetWidthPx)
+        assertEquals(768, surfaceRt.targetHeightPx)
+        assertEquals(2.5f, surfaceRt.uiScale, 0.001f)
+        assertEquals(0.75f, surfaceRt.devZoom, 0.001f)
+        assertEquals(DisplayLayoutClass.WIDE, surfaceRt.layoutClass)
     }
 
     @Test

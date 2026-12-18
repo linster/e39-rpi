@@ -74,6 +74,20 @@ interface CarPlatformConfiguration {
             hasUsbModeSwitch = true,
             hasExpansionPortPower = true,
             hasOnDemandBackends = true,
+        ),
+        /** Microsoft Surface RT thin client: 1366×768 RDP display, Type Cover, PowerMate, bridged battery & PIM. */
+        SURFACE_RT(
+            hasBmwIBus = false,
+            hasPim = true,
+            hasExternalHdmiOutput = false,
+            hasPowerMenu = false,
+            hasBattery = true,
+            hasPhysicalKeyboard = true,
+            hasHardwareBacklight = false,
+            hasRadioPowerControls = false,
+            hasUsbModeSwitch = false,
+            hasExpansionPortPower = false,
+            hasOnDemandBackends = false,
         );
 
         /**

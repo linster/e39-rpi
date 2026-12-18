@@ -35,6 +35,10 @@ internal class MachineTypeConfigTest {
             MachineType.CARDPUTER_ZERO,
             platform("e39Config.carPlatformConfig.MachineType = \"CARDPUTER_ZERO\"").machineType
         )
+        assertEquals(
+            MachineType.SURFACE_RT,
+            platform("e39Config.carPlatformConfig.MachineType = SURFACE_RT").machineType
+        )
     }
 
     @Test
@@ -53,10 +57,19 @@ internal class MachineTypeConfigTest {
         assertTrue("Battery" in MachineType.VOLVO_P2.unavailableServiceGroups)
         assertTrue("Backlight" in MachineType.VOLVO_P2.unavailableServiceGroups)
         assertFalse("Pim" in MachineType.VOLVO_P2.unavailableServiceGroups)
-        assertTrue("Pim" in MachineType.CARDPUTER_ZERO.unavailableServiceGroups)
+        assertFalse("Pim" in MachineType.CARDPUTER_ZERO.unavailableServiceGroups)
         assertFalse("Battery" in MachineType.CARDPUTER_ZERO.unavailableServiceGroups)
         assertFalse("Backlight" in MachineType.CARDPUTER_ZERO.unavailableServiceGroups)
         assertFalse("Bluetooth" in MachineType.CARDPUTER_ZERO.unavailableServiceGroups)
+
+        assertTrue("SerialInterface" in MachineType.SURFACE_RT.unavailableServiceGroups)
+        assertTrue("PicoToPiParsers" in MachineType.SURFACE_RT.unavailableServiceGroups)
+        assertTrue("Backlight" in MachineType.SURFACE_RT.unavailableServiceGroups)
+        assertFalse("Pim" in MachineType.SURFACE_RT.unavailableServiceGroups)
+        assertFalse("Battery" in MachineType.SURFACE_RT.unavailableServiceGroups)
+        assertTrue(MachineType.SURFACE_RT.hasPhysicalKeyboard)
+        assertFalse(MachineType.SURFACE_RT.hasOnDemandBackends)
+        assertFalse(MachineType.SURFACE_RT.hasPowerMenu)
     }
 
     @Test
