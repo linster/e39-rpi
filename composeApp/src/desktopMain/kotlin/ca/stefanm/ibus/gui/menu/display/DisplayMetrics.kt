@@ -27,6 +27,7 @@ enum class DisplayProfile(
     CARDPUTER_ZERO("Cardputer Zero 1.9\" (320×170)", 320, 170, defaultUiScale = 0.75f, defaultDevZoom = 2.0f),
     HDMI_720P("HDMI 720p (1280×720)", 1280, 720, defaultUiScale = 2.5f, defaultDevZoom = 1.0f),
     HDMI_1080P("HDMI 1080p (1920×1080)", 1920, 1080, defaultUiScale = 3.0f, defaultDevZoom = 0.75f),
+    SURFACE_RT("Surface RT (1366×768)", 1366, 768, defaultUiScale = 2.5f, defaultDevZoom = 0.75f),
     CUSTOM("Custom (HmiWindowSize)", null, null, defaultUiScale = 1.0f, defaultDevZoom = 1.0f);
 
     companion object {
