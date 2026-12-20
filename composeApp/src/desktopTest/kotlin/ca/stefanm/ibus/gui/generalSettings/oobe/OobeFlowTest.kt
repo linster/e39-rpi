@@ -79,6 +79,18 @@ internal class OobeFlowTest {
             ),
         )
         assertEquals(
+            "Wi-Fi: Not connected",
+            OobeFlow.formatWifiStatus(
+                listOf(
+                    ConnectionListItem.ConnectionListConnection.OtherConnection(
+                        name = "lo",
+                        isConnected = true,
+                        nmtConnectConnection = Nmt.NmtConnectConnection(),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
             "Network: Connected (Wired connection 1)",
             OobeFlow.formatWifiStatus(
                 listOf(

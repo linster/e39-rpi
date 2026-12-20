@@ -81,11 +81,16 @@ object OobeFlow {
         }
         val activeOther = items
             .filterIsInstance<ConnectionListItem.ConnectionListConnection.OtherConnection>()
-            .firstOrNull { it.isConnected }
+            .firstOrNull { it.isConnected && !isLoopbackConnectionName(it.name) }
         if (activeOther != null) {
             return "Network: Connected (${activeOther.name})"
         }
         return "Wi-Fi: Not connected"
+    }
+
+    private fun isLoopbackConnectionName(name: String): Boolean {
+        val lower = name.trim().lowercase()
+        return lower == "lo" || lower == "loopback" || lower.startsWith("lo ")
     }
 
     fun formatTimezoneStatusLines(

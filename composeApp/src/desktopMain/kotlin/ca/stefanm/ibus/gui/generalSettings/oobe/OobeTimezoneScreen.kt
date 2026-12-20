@@ -1,7 +1,6 @@
 package ca.stefanm.ibus.gui.generalSettings.oobe
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.docs.OobeScreenDocPartition
@@ -49,7 +48,6 @@ class OobeTimezoneScreen @Inject constructor(
         // from TimeZoneScreen via Go Back).
         val currentZone = timeZoneSettings.current()
         val currentMode = timeZoneSettings.mode()
-        val canChange = remember { timeZoneSettings.canChange() }
         val statusLines = OobeFlow.formatTimezoneStatusLines(currentZone, currentMode)
 
         fun goNext() {
@@ -60,16 +58,14 @@ class OobeTimezoneScreen @Inject constructor(
             statusLines.forEach { line ->
                 add(TextMenuItem(title = line, isSelectable = false, onClicked = {}))
             }
-            if (canChange) {
-                add(
-                    TextMenuItem(
-                        title = "Change Timezone...",
-                        onClicked = {
-                            navigationNodeTraverser.navigateToNode(TimeZoneScreen::class.java)
-                        }
-                    )
+            add(
+                TextMenuItem(
+                    title = "Change Timezone...",
+                    onClicked = {
+                        navigationNodeTraverser.navigateToNode(TimeZoneScreen::class.java)
+                    }
                 )
-            }
+            )
             add(TextMenuItem(title = "Continue", onClicked = { goNext() }))
             add(TextMenuItem(title = "Skip", onClicked = { goNext() }))
             add(TextMenuItem(title = "Back", onClicked = { navigationNodeTraverser.goBack() }))
