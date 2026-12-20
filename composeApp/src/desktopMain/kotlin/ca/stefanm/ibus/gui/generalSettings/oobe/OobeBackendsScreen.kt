@@ -20,8 +20,7 @@ import javax.inject.Inject
     screenName = "OobeBackendsScreen",
     description = "Out-of-Box Experience (OOBE) Screen 2: CardputerZero selectable PIM & Maps backends (#192)",
     navigatesTo = [
-        ScreenDoc.NavigateTo(OobePimSetupScreen::class, linkDescription = "Next (PIM setup)"),
-        ScreenDoc.NavigateTo(OobeCompleteScreen::class, linkDescription = "Next (no PIM)"),
+        ScreenDoc.NavigateTo(OobeWifiScreen::class, linkDescription = "Next (Wi-Fi setup)"),
     ]
 )
 @ScreenDoc.AllowsGoBack
@@ -43,7 +42,6 @@ class OobeBackendsScreen @Inject constructor(
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { incoming ->
         val session = (incoming?.requestParameters as? OobeSession)
             ?: OobeSession(OobeLaunchMode.FIRST_BOOT)
-        val machineType = configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType]
 
         val items: List<MenuItem> = listOf(
             TextMenuItem(
@@ -64,7 +62,7 @@ class OobeBackendsScreen @Inject constructor(
             TextMenuItem(
                 title = "Next",
                 onClicked = {
-                    val next = OobeFlow.nextAfterBackends(machineType)
+                    val next = OobeFlow.nextAfterBackends()
                     navigationNodeTraverser.navigateToNodeWithParameters(next, session)
                 }
             ),

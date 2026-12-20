@@ -26,8 +26,7 @@ import javax.inject.Inject
     description = "Out-of-Box Experience (OOBE) Screen 1: Welcome & controls overview (#192)",
     navigatesTo = [
         ScreenDoc.NavigateTo(OobeBackendsScreen::class, linkDescription = "Continue (CardputerZero)"),
-        ScreenDoc.NavigateTo(OobePimSetupScreen::class, linkDescription = "Continue (Pi 4 with PIM)"),
-        ScreenDoc.NavigateTo(OobeCompleteScreen::class, linkDescription = "Continue (no PIM)"),
+        ScreenDoc.NavigateTo(OobeWifiScreen::class, linkDescription = "Continue (Wi-Fi setup)"),
         ScreenDoc.NavigateTo(BMWMainMenu::class, linkDescription = "Skip setup (first boot)"),
         ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Skip setup (re-run)"),
     ]
