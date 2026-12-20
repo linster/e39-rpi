@@ -2,49 +2,85 @@ package ca.stefanm.ibus.gui.chat
 
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
+import ca.stefanm.ibus.gui.chat.service.AccountRoomRef
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.lib.logging.Logger
+import com.uchuhimo.konf.Config
 import de.connect2x.trixnity.core.model.RoomId
 import javax.inject.Inject
 
-
-// A utility class to save/load the most recently used room
-// and DM.
-class MostRecentStorage @Inject constructor(
+/**
+ * Persists the most recently used Matrix room and DM along with their owning [MatrixAccountId] (#187).
+ * Falls back cleanly to [fallbackAccountId] when loading legacy bare `RoomId` entries from older configs.
+ */
+class MostRecentStorage internal constructor(
     private val logger: Logger,
-    private val configurationStorage: ConfigurationStorage
+    private val configProvider: () -> Config,
 ) {
+    @Inject
+    constructor(
+        logger: Logger,
+        configurationStorage: ConfigurationStorage,
+    ) : this(
+        logger = logger,
+        configProvider = { configurationStorage.config },
+    )
 
     companion object {
         const val TAG = "MostRecentStorage"
     }
 
+    fun saveMostRecentRoom(ref: AccountRoomRef) {
+        logger.d(TAG, "saveMostRecentRoom: ${ref.accountId} / ${ref.roomId}")
+        val cfg = configProvider()
+        cfg[E39Config.MatrixMostRecentlyUsedConfig.mostRecentRoomAccountId] = ref.accountId.value
+        cfg[E39Config.MatrixMostRecentlyUsedConfig.mostRecentRoomId] = ref.roomId.full
+    }
+
+    fun saveMostRecentDm(ref: AccountRoomRef) {
+        logger.d(TAG, "saveMostRecentDm: ${ref.accountId} / ${ref.roomId}")
+        val cfg = configProvider()
+        cfg[E39Config.MatrixMostRecentlyUsedConfig.mostRecentDmAccountId] = ref.accountId.value
+        cfg[E39Config.MatrixMostRecentlyUsedConfig.mostRecentDmId] = ref.roomId.full
+    }
+
+    fun loadMostRecentRoom(fallbackAccountId: MatrixAccountId? = null): AccountRoomRef? {
+        val cfg = configProvider()
+        val roomStr = cfg[E39Config.MatrixMostRecentlyUsedConfig.mostRecentRoomId]
+            ?.takeIf { it.isNotBlank() } ?: return null
+        val acctStr = cfg[E39Config.MatrixMostRecentlyUsedConfig.mostRecentRoomAccountId]
+            ?.takeIf { it.isNotBlank() }
+        val accountId = acctStr?.let { MatrixAccountId(it) } ?: fallbackAccountId ?: return null
+        return AccountRoomRef(accountId = accountId, roomId = RoomId(roomStr))
+    }
+
+    fun loadMostRecentDm(fallbackAccountId: MatrixAccountId? = null): AccountRoomRef? {
+        val cfg = configProvider()
+        val dmStr = cfg[E39Config.MatrixMostRecentlyUsedConfig.mostRecentDmId]
+            ?.takeIf { it.isNotBlank() } ?: return null
+        val acctStr = cfg[E39Config.MatrixMostRecentlyUsedConfig.mostRecentDmAccountId]
+            ?.takeIf { it.isNotBlank() }
+        val accountId = acctStr?.let { MatrixAccountId(it) } ?: fallbackAccountId ?: return null
+        return AccountRoomRef(accountId = accountId, roomId = RoomId(dmStr))
+    }
+
     fun saveMostRecentRoomId(mostRecentRoomId: RoomId) {
-        logger.d(TAG, "saveMostRecentRoomId: $mostRecentRoomId" )
-        configurationStorage.config[E39Config.MatrixMostRecentlyUsedConfig.mostRecentRoomId] = mostRecentRoomId.toString()
+        logger.d(TAG, "saveMostRecentRoomId: $mostRecentRoomId")
+        configProvider()[E39Config.MatrixMostRecentlyUsedConfig.mostRecentRoomId] = mostRecentRoomId.full
     }
 
     fun saveMostRecentDmId(dmId: RoomId) {
-        logger.d(TAG, "saveMostRecentDmId: $dmId" )
-        configurationStorage.config[E39Config.MatrixMostRecentlyUsedConfig.mostRecentDmId] = dmId.toString()
+        logger.d(TAG, "saveMostRecentDmId: $dmId")
+        configProvider()[E39Config.MatrixMostRecentlyUsedConfig.mostRecentDmId] = dmId.full
     }
 
-    fun loadMostRecentRoomId(): RoomId? {
-        //Not ideal that this re-implements the roomId serializer
-        val full = configurationStorage.config[E39Config.MatrixMostRecentlyUsedConfig.mostRecentRoomId]
-        return if (full != null) {
-            RoomId(full)
-        } else {
-            null
-        }
-    }
+    fun loadMostRecentRoomId(): RoomId? =
+        configProvider()[E39Config.MatrixMostRecentlyUsedConfig.mostRecentRoomId]
+            ?.takeIf { it.isNotBlank() }
+            ?.let { RoomId(it) }
 
-    fun loadMostRecentDmId(): RoomId? {
-        //Not ideal that this re-implements the roomId serializer
-        val full = configurationStorage.config[E39Config.MatrixMostRecentlyUsedConfig.mostRecentDmId]
-        return if (full != null) {
-            RoomId(full)
-        } else {
-            null
-        }
-    }
+    fun loadMostRecentDmId(): RoomId? =
+        configProvider()[E39Config.MatrixMostRecentlyUsedConfig.mostRecentDmId]
+            ?.takeIf { it.isNotBlank() }
+            ?.let { RoomId(it) }
 }

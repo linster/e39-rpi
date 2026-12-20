@@ -7,10 +7,12 @@ import de.connect2x.trixnity.client.MatrixClient
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 import java.net.InetSocketAddress
 import java.nio.file.Files
 
@@ -112,6 +114,7 @@ class MatrixServiceTest {
 
         assertNull(service.ensureStarted())
         assertNull(service.getMatrixClient())
+        assertTrue(service.accounts.value.isEmpty())
         assertFalse(service.serviceRunning.value)
     }
 
@@ -133,9 +136,10 @@ class MatrixServiceTest {
             val service1 = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
             try {
                 val res = service1.loginSuspending(mock.baseUrl, "alice", "secret")
-                assertEquals(MatrixLoginResult.Success, res)
+                assertTrue("Expected Success, got $res", res is MatrixLoginResult.Success)
+                val acctId = (res as MatrixLoginResult.Success).accountId
 
-                val client = service1.getMatrixClient()
+                val client = service1.getMatrixClient(acctId)
                 assertNotNull(client)
                 assertEquals(MatrixClient.LoginState.LOGGED_IN, client!!.loginState.value)
                 assertEquals("@alice:localhost", client.userId.full)
@@ -166,7 +170,10 @@ class MatrixServiceTest {
                 val res = service.loginSuspending(mock.baseUrl, "alice", "wrong-password")
                 assertTrue("Expected Failure, got $res", res is MatrixLoginResult.Failure)
                 val failure = res as MatrixLoginResult.Failure
-                assertTrue("Expected forbidden detail in '${failure.message}'", failure.message.contains("Invalid", ignoreCase = true) || failure.message.contains("403"))
+                assertTrue(
+                    "Expected forbidden detail in '${failure.message}'",
+                    failure.message.contains("Invalid", ignoreCase = true) || failure.message.contains("403"),
+                )
                 assertNull(service.getMatrixClient())
                 assertFalse(service.serviceRunning.value)
             } finally {
@@ -176,19 +183,111 @@ class MatrixServiceTest {
     }
 
     @Test
-    fun loginSwitchingAccountsReplacesStoredDatabaseCleanly(): Unit = runBlocking {
-        val dir = Files.createTempDirectory("matrix-switch-acct-test").toFile()
-        MockMatrixServer().use { mock ->
-            val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
-            try {
-                assertEquals(MatrixLoginResult.Success, service.loginSuspending(mock.baseUrl, "alice", "secret"))
-                assertEquals("@alice:localhost", service.getMatrixClient()?.userId?.full)
+    fun simultaneousMultiServerLoginPersistsRestoresAndIsolatesAccounts(): Unit = runBlocking {
+        val dir = Files.createTempDirectory("matrix-multi-server-test").toFile()
+        val serverA = MockMatrixServer(mapOf("alice" to ("secret" to "@alice:matrix.example")))
+        val serverB = MockMatrixServer(mapOf("stefan" to ("rss123" to "@stefan:dripfeed.local")))
 
-                assertEquals(MatrixLoginResult.Success, service.loginSuspending(mock.baseUrl, "bob", "hunter2"))
-                assertEquals("@bob:localhost", service.getMatrixClient()?.userId?.full)
-                assertEquals(MatrixClient.LoginState.LOGGED_IN, service.getMatrixClient()?.loginState?.value)
+        serverA.use { a ->
+            serverB.use { b ->
+                val service1 = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+                val idA: MatrixAccountId
+                val idB: MatrixAccountId
+                try {
+                    val resA = service1.loginSuspending(a.baseUrl, "alice", "secret")
+                    assertTrue(resA is MatrixLoginResult.Success)
+                    idA = (resA as MatrixLoginResult.Success).accountId
+
+                    // Logging into server B MUST NOT log out or stop server A.
+                    val resB = service1.loginSuspending(b.baseUrl, "stefan", "rss123")
+                    assertTrue(resB is MatrixLoginResult.Success)
+                    idB = (resB as MatrixLoginResult.Success).accountId
+
+                    assertNotEquals(idA, idB)
+                    assertEquals(2, service1.accounts.value.size)
+                    assertEquals(2, service1.getLoggedInClients().size)
+                    assertEquals("@alice:matrix.example", service1.getMatrixClient(idA)?.userId?.full)
+                    assertEquals("@stefan:dripfeed.local", service1.getMatrixClient(idB)?.userId?.full)
+
+                    // Per-account isolated DB & media directories exist under accounts/<id>/.
+                    assertTrue(service1.accountDirectoryFor(idA).isDirectory)
+                    assertTrue(service1.accountDirectoryFor(idB).isDirectory)
+                    assertTrue(File(service1.accountDirectoryFor(idA), "media").isDirectory)
+                    assertTrue(File(service1.accountDirectoryFor(idB), "media").isDirectory)
+                    assertTrue(File(dir, "accounts.json").isFile)
+                } finally {
+                    service1.stopAllSuspending()
+                }
+
+                // Restart: BOTH accounts restore concurrently.
+                val service2 = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+                try {
+                    assertEquals(MatrixClient.LoginState.LOGGED_IN, service2.ensureStarted())
+                    assertEquals(2, service2.getLoggedInClients().size)
+                    assertEquals("@alice:matrix.example", service2.getMatrixClient(idA)?.userId?.full)
+                    assertEquals("@stefan:dripfeed.local", service2.getMatrixClient(idB)?.userId?.full)
+
+                    // Logging out account A leaves account B active and untouched.
+                    service2.logout(idA)
+                    assertNull(service2.getMatrixClient(idA))
+                    assertFalse(service2.accountDirectoryFor(idA).exists())
+                    assertEquals(1, service2.accounts.value.size)
+                    assertEquals("@stefan:dripfeed.local", service2.getMatrixClient(idB)?.userId?.full)
+                    assertEquals(MatrixClient.LoginState.LOGGED_IN, service2.getMatrixClient(idB)?.loginState?.value)
+                    assertTrue(service2.accountDirectoryFor(idB).isDirectory)
+                    assertTrue(service2.serviceRunning.value)
+                } finally {
+                    service2.stopAllSuspending()
+                }
+
+                // Restart again: only account B restores.
+                val service3 = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
+                try {
+                    assertEquals(MatrixClient.LoginState.LOGGED_IN, service3.ensureStarted())
+                    assertEquals(1, service3.accounts.value.size)
+                    assertEquals("@stefan:dripfeed.local", service3.getMatrixClient(idB)?.userId?.full)
+                } finally {
+                    service3.stopAllSuspending()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun legacySingleDatabaseMigratesToMultiAccountLayoutAndRestores(): Unit = runBlocking {
+        val seedDir = Files.createTempDirectory("matrix-legacy-seed").toFile()
+        val legacyDir = Files.createTempDirectory("matrix-legacy-root").toFile()
+        MockMatrixServer(mapOf("alice" to ("secret" to "@alice:legacy.example"))).use { mock ->
+            // Seed a valid H2 DB, then copy its files into legacy root layout (no accounts/, no accounts.json).
+            val seeder = MatrixService(SilentLogger, NotificationHub(), baseFolder = seedDir)
+            val seededId: MatrixAccountId
+            try {
+                val res = seeder.loginSuspending(mock.baseUrl, "alice", "secret")
+                assertTrue(res is MatrixLoginResult.Success)
+                seededId = (res as MatrixLoginResult.Success).accountId
             } finally {
-                service.stopSuspending()
+                seeder.stopAllSuspending()
+            }
+
+            seeder.accountDirectoryFor(seededId).listFiles().orEmpty()
+                .filter { it.isFile && it.name.startsWith("trixnity-h2.") }
+                .forEach { file -> file.copyTo(File(legacyDir, file.name), overwrite = true) }
+
+            assertFalse(File(legacyDir, "accounts.json").exists())
+            assertFalse(File(legacyDir, "accounts").exists())
+
+            val migrated = MatrixService(SilentLogger, NotificationHub(), baseFolder = legacyDir)
+            try {
+                assertTrue(File(legacyDir, "accounts.json").isFile)
+                assertTrue(File(legacyDir, "accounts/default").isDirectory)
+
+                val state = migrated.ensureStarted()
+                assertEquals(MatrixClient.LoginState.LOGGED_IN, state)
+                assertEquals("@alice:legacy.example", migrated.getMatrixClient()?.userId?.full)
+                assertEquals(1, migrated.accounts.value.size)
+                assertEquals("@alice:legacy.example", migrated.accounts.value.first().userId)
+            } finally {
+                migrated.stopAllSuspending()
             }
         }
     }
@@ -199,19 +298,18 @@ class MatrixServiceTest {
         MockMatrixServer().use { mock ->
             val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
             try {
-                assertEquals(MatrixLoginResult.Success, service.loginSuspending(mock.baseUrl, "alice", "secret"))
-                val firstDeviceId = service.getMatrixClient()?.deviceId
+                val first = service.loginSuspending(mock.baseUrl, "alice", "secret")
+                assertTrue(first is MatrixLoginResult.Success)
+                val acctId = (first as MatrixLoginResult.Success).accountId
+                val firstDeviceId = service.getMatrixClient(acctId)?.deviceId
                 assertNotNull(firstDeviceId)
 
-                // Stop without logging out (leaves ACCOUNT row in H2).
                 service.stopSuspending()
-                assertNull(service.getMatrixClient())
+                assertNull(service.getMatrixClient(acctId))
 
-                // Re-authenticating gets a fresh deviceId from the homeserver; H2 must have
-                // shut down and dropped the old DB instead of reusing it via DB_CLOSE_DELAY=-1.
                 val relogin = service.loginSuspending(mock.baseUrl, "alice", "secret")
-                assertEquals(MatrixLoginResult.Success, relogin)
-                val secondDeviceId = service.getMatrixClient()?.deviceId
+                assertTrue(relogin is MatrixLoginResult.Success)
+                val secondDeviceId = service.getMatrixClient(acctId)?.deviceId
                 assertNotNull(secondDeviceId)
                 assertTrue("Expected fresh deviceId, both were $firstDeviceId", secondDeviceId != firstDeviceId)
             } finally {
@@ -226,7 +324,8 @@ class MatrixServiceTest {
         MockMatrixServer().use { mock ->
             val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
             try {
-                assertEquals(MatrixLoginResult.Success, service.loginSuspending(mock.baseUrl, "alice", "secret"))
+                val first = service.loginSuspending(mock.baseUrl, "alice", "secret")
+                assertTrue(first is MatrixLoginResult.Success)
                 val firstDeviceId = service.getMatrixClient()?.deviceId
 
                 service.logout()
@@ -234,7 +333,7 @@ class MatrixServiceTest {
                 assertNull(service.ensureStarted())
 
                 val relogin = service.loginSuspending(mock.baseUrl, "alice", "secret")
-                assertEquals(MatrixLoginResult.Success, relogin)
+                assertTrue(relogin is MatrixLoginResult.Success)
                 val secondDeviceId = service.getMatrixClient()?.deviceId
                 assertNotNull(secondDeviceId)
                 assertTrue("Expected fresh deviceId, both were $firstDeviceId", secondDeviceId != firstDeviceId)
@@ -248,24 +347,20 @@ class MatrixServiceTest {
     fun reloginAfterCancelledEnsureStartedSucceedsWithNewDeviceId(): Unit = runBlocking {
         val dir = Files.createTempDirectory("matrix-cancelled-restore-test").toFile()
         MockMatrixServer().use { mock ->
-            // Seed a persisted session on disk.
             val seeder = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
             try {
-                assertEquals(MatrixLoginResult.Success, seeder.loginSuspending(mock.baseUrl, "alice", "secret"))
+                assertTrue(seeder.loginSuspending(mock.baseUrl, "alice", "secret") is MatrixLoginResult.Success)
             } finally {
                 seeder.stopSuspending()
             }
 
-            // Open the stored DB via ensureStarted(), then simulate an abrupt timeout/cancellation
-            // mid-restore (e.g. after H2 has opened the database) followed by a fresh login that
-            // gets a new deviceId from the homeserver.
             val service = MatrixService(SilentLogger, NotificationHub(), baseFolder = dir)
             try {
                 kotlinx.coroutines.withTimeoutOrNull(150L) {
                     service.ensureStarted()
                 }
                 val relogin = service.loginSuspending(mock.baseUrl, "alice", "secret")
-                assertEquals(MatrixLoginResult.Success, relogin)
+                assertTrue(relogin is MatrixLoginResult.Success)
                 assertEquals("@alice:localhost", service.getMatrixClient()?.userId?.full)
                 assertEquals(MatrixClient.LoginState.LOGGED_IN, service.getMatrixClient()?.loginState?.value)
             } finally {
