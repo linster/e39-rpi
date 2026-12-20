@@ -90,6 +90,7 @@ import ca.stefanm.ibus.gui.menu.display.DisplayProfile
 import ca.stefanm.ibus.gui.menu.osd.OsdHub
 import ca.stefanm.ibus.gui.menu.osd.OsdMessage
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.PersistedKnobStateRegistry
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarStatusChipRegistry
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChip
 import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.StatusChipIcon
@@ -1009,6 +1010,7 @@ class TestProbe @Inject constructor(
 
         override suspend fun resetMusicApp(request: ResetMusicAppRequest): ResetMusicAppResponse {
             withContext(Dispatchers.Main) {
+                PersistedKnobStateRegistry.resetAll()
                 val repo = mpdRepository.get() as? FakeMpdRepository
                 if (repo != null) {
                     mpdSettingsRepository.get().resetToDefaults()
