@@ -54,6 +54,9 @@ kotlin {
                 // runTest, TestScope, virtual time. Tests only: in the app's
                 // runtime it would replace Dispatchers.Main (see composemediaplayer below).
                 implementation(libs.kotlinx.coroutines.test)
+                // AndroidX RemoteCompose pure-JVM creation DSL for generating real binary .rc cards in tests (#203).
+                implementation("androidx.compose.remote:remote-creation-core:1.0.0-alpha26")
+                implementation("androidx.compose.remote:remote-creation-jvm:1.0.0-alpha26")
             }
         }
 
@@ -191,6 +194,9 @@ kotlin {
 
             //PDF
             implementation("dev.nucleusframework:pdfium:149.0.7802.0b")
+
+            // AndroidX RemoteCompose binary `.rc` CoreDocument decoder (pure JVM, no Android SDK; #203).
+            implementation("androidx.compose.remote:remote-core:1.0.0-alpha26")
 
             //FileKit for filemanager, picker
             val fileKitversion = "0.14.1"
