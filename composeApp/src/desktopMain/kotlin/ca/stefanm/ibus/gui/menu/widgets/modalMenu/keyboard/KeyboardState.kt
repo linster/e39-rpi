@@ -48,17 +48,19 @@ internal fun StateManagedKeyboard(
 
 
     fun String.appendToState() {
-        if (cursorPosition.value == enteredText.value.length) {
-            enteredText.value = enteredText.value + this
-            cursorPosition.value = cursorPosition.value + this.length
+        val text = enteredText.value
+        val pos = cursorPosition.value.coerceIn(0, text.length)
+        if (pos == text.length) {
+            enteredText.value = text + this
+            cursorPosition.value = pos + this.length
         } else {
             //We're appending in the middle of the string.
             enteredText.value =
-                enteredText.value.slice(0 until cursorPosition.value) +
+                text.substring(0, pos) +
                         this +
-                        enteredText.value.slice(cursorPosition.value .. enteredText.value.lastIndex)
+                        text.substring(pos)
 
-            cursorPosition.value = cursorPosition.value + 1
+            cursorPosition.value = pos + this.length
         }
     }
 
@@ -84,18 +86,11 @@ internal fun StateManagedKeyboard(
                 SpecialTags.Spacebar -> { " ".appendToState() }
                 SpecialTags.LeftArrow -> {
                     if (cursorPosition.value > 0) {
-                        cursorPosition.let { pos ->
-                            pos.value = (pos.value - 1).rem(enteredText.value.length)
-                        }
+                        cursorPosition.value = (cursorPosition.value - 1).coerceIn(0, enteredText.value.length)
                     }
                 }
                 SpecialTags.RightArrow -> {
-                    cursorPosition.let { pos ->
-                        if (pos.value != enteredText.value.length) {
-                            pos.value =
-                                (pos.value + 1).rem(enteredText.value.length + 1)
-                        }
-                    }
+                    cursorPosition.value = (cursorPosition.value + 1).coerceIn(0, enteredText.value.length)
                 }
                 SpecialTags.Cancel -> { closeWithoutEntry() }
                 SpecialTags.Return -> { onTextEntered(enteredText.value) }
@@ -144,8 +139,11 @@ internal fun StateManagedKeyboard(
                     }
                 }
                 VK_DELETE -> {
-                    if (cursorPosition.value < enteredText.value.length) {
-                        enteredText.value = enteredText.value.removeRange(cursorPosition.value, cursorPosition.value + 1)
+                    val text = enteredText.value
+                    val pos = cursorPosition.value.coerceIn(0, text.length)
+                    if (pos < text.length) {
+                        enteredText.value = text.removeRange(pos, pos + 1)
+                        cursorPosition.value = pos
                     }
                 }
                 VK_END -> { cursorPosition.value = enteredText.value.length }
