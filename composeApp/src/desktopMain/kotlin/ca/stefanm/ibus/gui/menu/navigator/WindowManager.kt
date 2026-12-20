@@ -21,7 +21,11 @@ import java.awt.Window as AwtWindow
 import java.awt.event.ComponentAdapter
 import java.awt.event.ComponentEvent
 import java.awt.event.KeyEvent
+import java.awt.event.WindowAdapter
+import java.awt.event.WindowEvent
 import javax.swing.SwingUtilities
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 import ca.stefanm.ibus.car.desktop.input.griffinPowermate.NavigatorMapScreenListener
 import ca.stefanm.ibus.car.platform.ConfigurablePlatform
 import ca.stefanm.ibus.configuration.ConfigurationStorage
@@ -241,32 +245,71 @@ class WindowManager @Inject constructor(
                     // Compensate for WM titlebar & border insets on floating desktop windows so the
                     // inner HMI content area matches displayMetrics.windowSize exactly (e.g. KWin's
                     // 52 px titlebar on a scaled X11 desktop would otherwise steal 60 px of height).
-                    var frameInsets by remember { mutableStateOf(window.insets) }
+                    // On X11/KWin, `_NET_FRAME_EXTENTS` often arrives asynchronously after
+                    // `componentShown`, shrinking `contentPane` without firing `componentResized`
+                    // on the top-level `window`, so observe both `window` and `window.contentPane`
+                    // plus `windowOpened` and a brief post-map settle check.
+                    var frameInsets by remember {
+                        mutableStateOf(window.insets.let { Insets(it.top, it.left, it.bottom, it.right) })
+                    }
+                    var insetSyncGeneration by remember { mutableStateOf(0) }
+
+                    fun syncFrameInsets() {
+                        val current = window.insets
+                        if (current != frameInsets) {
+                            frameInsets = Insets(current.top, current.left, current.bottom, current.right)
+                        }
+                    }
+
                     DisposableEffect(window) {
-                        val listener = object : ComponentAdapter() {
+                        val componentListener = object : ComponentAdapter() {
                             override fun componentResized(e: ComponentEvent?) {
-                                val current = window.insets
-                                if (current != frameInsets) {
-                                    frameInsets = Insets(current.top, current.left, current.bottom, current.right)
-                                }
+                                syncFrameInsets()
                             }
                             override fun componentShown(e: ComponentEvent?) {
-                                val current = window.insets
-                                if (current != frameInsets) {
-                                    frameInsets = Insets(current.top, current.left, current.bottom, current.right)
-                                }
+                                syncFrameInsets()
                                 if (kiosk) {
                                     window.toFront()
                                     window.requestFocus()
                                 }
                             }
                         }
-                        window.addComponentListener(listener)
+                        val windowListener = object : WindowAdapter() {
+                            override fun windowOpened(e: WindowEvent?) {
+                                syncFrameInsets()
+                                insetSyncGeneration += 1
+                            }
+                        }
+                        val contentPane = window.contentPane
+                        window.addComponentListener(componentListener)
+                        contentPane?.addComponentListener(componentListener)
+                        window.addWindowListener(windowListener)
                         if (kiosk) {
                             window.toFront()
                             window.requestFocus()
                         }
-                        onDispose { window.removeComponentListener(listener) }
+                        onDispose {
+                            window.removeComponentListener(componentListener)
+                            contentPane?.removeComponentListener(componentListener)
+                            window.removeWindowListener(windowListener)
+                        }
+                    }
+                    // Catch delayed X11 `_NET_FRAME_EXTENTS` delivery right after window mapping.
+                    LaunchedEffect(window, kiosk) {
+                        if (!kiosk) {
+                            for (waitMs in listOf(30L, 80L, 160L, 300L)) {
+                                delay(waitMs)
+                                syncFrameInsets()
+                                val pane = window.contentPane
+                                val targetW = displayMetricsRepository.metrics.value.windowSize.width.value.roundToInt()
+                                val targetH = displayMetricsRepository.metrics.value.windowSize.height.value.roundToInt()
+                                if (pane != null && (pane.width != targetW || pane.height != targetH)) {
+                                    insetSyncGeneration += 1
+                                } else if (frameInsets.top > 0 || frameInsets.left > 0 || frameInsets.bottom > 0 || frameInsets.right > 0) {
+                                    break
+                                }
+                            }
+                        }
                     }
                     // Route physical keyboard events aimed at the HMI window (whether focus is on
                     // SkiaLayer during normal navigation or on the ComposeWindow frame while
@@ -292,12 +335,21 @@ class WindowManager @Inject constructor(
                         focusManager.addKeyEventDispatcher(dispatcher)
                         onDispose { focusManager.removeKeyEventDispatcher(dispatcher) }
                     }
-                    LaunchedEffect(displayMetrics.windowSize, frameInsets, kiosk) {
+                    LaunchedEffect(displayMetrics.windowSize, frameInsets, kiosk, insetSyncGeneration) {
                         if (!kiosk) {
-                            hmiComposeWindowState.size = DpSize(
-                                width = displayMetrics.windowSize.width + (frameInsets.left + frameInsets.right).dp,
-                                height = displayMetrics.windowSize.height + (frameInsets.top + frameInsets.bottom).dp,
-                            )
+                            val outerW = displayMetrics.windowSize.width + (frameInsets.left + frameInsets.right).dp
+                            val outerH = displayMetrics.windowSize.height + (frameInsets.top + frameInsets.bottom).dp
+                            hmiComposeWindowState.size = DpSize(width = outerW, height = outerH)
+                            // If KWin discarded a pre-map setSize while hmiComposeWindowState.size
+                            // already held the target value, re-apply on the AWT frame directly.
+                            val desiredOuterW = outerW.value.roundToInt()
+                            val desiredOuterH = outerH.value.roundToInt()
+                            if (window.isShowing && (window.width != desiredOuterW || window.height != desiredOuterH)) {
+                                SwingUtilities.invokeLater {
+                                    window.setSize(desiredOuterW, desiredOuterH)
+                                    window.revalidate()
+                                }
+                            }
                         }
                     }
 
