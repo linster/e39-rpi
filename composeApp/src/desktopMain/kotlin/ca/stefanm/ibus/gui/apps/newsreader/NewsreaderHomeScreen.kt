@@ -272,13 +272,22 @@ fun NewsreaderSplitFeedContent(
     val (leftWeight, rightWeight) = when (layoutClass) {
         DisplayLayoutClass.COMPACT -> 0.38f to 0.62f
         DisplayLayoutClass.STANDARD -> 0.36f to 0.64f
-        DisplayLayoutClass.WIDE -> 0.26f to 0.74f
+        DisplayLayoutClass.WIDE -> 0.33f to 0.67f
+    }
+
+    // Pick the card profile that fits the split feed's actual logical right-pane width cleanly
+    // so the action row ([DONE] [VIEW MORE] [SAVE]) never clips on any display density.
+    val rightPaneLogicalWidthDp = LocalDisplayMetrics.current.logicalSize.width.value * rightWeight - 22f
+    val splitCardProfile = when {
+        rightPaneLogicalWidthDp < 300f -> DripfeedCardDisplayProfile.CARDPUTER_320X170
+        rightPaneLogicalWidthDp < 420f -> DripfeedCardDisplayProfile.E39_400X234
+        else -> activeProfile
     }
 
     val cardHeightDp = when (layoutClass) {
         DisplayLayoutClass.COMPACT -> 142.dp
         DisplayLayoutClass.STANDARD -> 178.dp
-        DisplayLayoutClass.WIDE -> 250.dp
+        DisplayLayoutClass.WIDE -> 190.dp
     }
 
     val headerTitle = when (connectionState) {
@@ -396,7 +405,7 @@ fun NewsreaderSplitFeedContent(
                                             rowTops[index] = coords.positionInParent().y.toInt()
                                         },
                                 ) {
-                                    val rcPayload = article.selectCardFor(activeProfile)
+                                    val rcPayload = article.selectCardFor(splitCardProfile)
                                     if (rcPayload != null) {
                                         RemoteComposeBinaryCard(
                                             rcBytes = rcPayload.bytes,
