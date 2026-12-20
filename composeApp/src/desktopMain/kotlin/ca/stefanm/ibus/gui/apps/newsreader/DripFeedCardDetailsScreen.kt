@@ -273,8 +273,14 @@ class DripFeedCardDetailsScreen @Inject constructor(
         val readerContent = remember(rpcResults) {
             rpcResults.firstOrNull { it.ok && it.op == "reader" && it.reader != null }?.reader
         }
+        val readerError = remember(rpcResults) {
+            rpcResults.firstOrNull { !it.ok && it.op == "reader" }?.error
+        }
         val commentThread = remember(rpcResults) {
             rpcResults.firstOrNull { it.ok && it.op == "comments" && it.comments != null }?.comments
+        }
+        val commentsError = remember(rpcResults) {
+            rpcResults.firstOrNull { !it.ok && it.op == "comments" }?.error
         }
         val isOnline = connectionState is NewsreaderConnectionState.Connected
 
@@ -481,7 +487,9 @@ class DripFeedCardDetailsScreen @Inject constructor(
             scrollState = scrollState,
             article = currentArticle,
             readerContent = readerContent,
+            readerError = readerError,
             commentThread = commentThread,
+            commentsError = commentsError,
             viewMode = viewMode,
             isOnline = isOnline,
             hasPrevious = prevArticle != null,
@@ -531,6 +539,8 @@ fun DripFeedCardDetailsContent(
     onNextArticle: () -> Unit,
     onMenuClicked: () -> Unit,
     modifier: Modifier = Modifier,
+    readerError: String? = null,
+    commentsError: String? = null,
 ) {
     val theme = ThemeWrapper.ThemeHandle.current
     val layoutClass = LocalDisplayMetrics.current.layoutClass
@@ -659,10 +669,10 @@ fun DripFeedCardDetailsContent(
                                     )
                                 }
                                 Text(
-                                    text = if (isOnline) {
-                                        "Fetching full ad-free reader text via Matrix..."
-                                    } else {
-                                        "Offline — showing synced card summary."
+                                    text = when {
+                                        !readerError.isNullOrBlank() -> "Reader unavailable: $readerError"
+                                        isOnline -> "Fetching full ad-free reader text via Matrix..."
+                                        else -> "Offline — showing synced card summary."
                                     },
                                     color = theme.colors.textMenuColorAccent,
                                     fontSize = metaFontSp,
@@ -672,40 +682,63 @@ fun DripFeedCardDetailsContent(
                         }
 
                         DetailsViewMode.HN_COMMENTS -> {
-                            if (commentThread != null && commentThread.found && commentThread.comments.isNotEmpty()) {
-                                val headerInfo = buildList {
-                                    commentThread.points?.let { add("$it pts") }
-                                    add("${commentThread.totalComments} comments")
-                                }.joinToString(" · ")
-                                Text(
-                                    text = "${commentThread.source}: $headerInfo",
-                                    color = theme.colors.selectedColor,
-                                    fontSize = metaFontSp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(bottom = 6.dp),
-                                )
-                                RenderCommentNodes(
-                                    nodes = commentThread.comments,
-                                    bodyFontSp = bodyFontSp,
-                                    metaFontSp = metaFontSp,
-                                )
-                            } else if (commentThread != null && !commentThread.found) {
-                                Text(
-                                    text = "No Hacker News thread found for this article.",
-                                    color = theme.colors.textMenuColorAccent,
-                                    fontSize = bodyFontSp,
-                                )
-                            } else {
-                                Text(
-                                    text = if (isOnline) {
-                                        "Fetching Hacker News comments via Matrix..."
-                                    } else {
-                                        "Offline — HN comments not cached locally."
-                                    },
-                                    color = theme.colors.textMenuColorAccent,
-                                    fontSize = metaFontSp,
-                                    fontStyle = FontStyle.Italic,
-                                )
+                            when {
+                                commentThread != null && commentThread.found && commentThread.comments.isNotEmpty() -> {
+                                    val headerInfo = buildList {
+                                        commentThread.points?.let { add("$it pts") }
+                                        add("${commentThread.totalComments} comments")
+                                    }.joinToString(" · ")
+                                    Text(
+                                        text = "${commentThread.source}: $headerInfo",
+                                        color = theme.colors.selectedColor,
+                                        fontSize = metaFontSp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    )
+                                    RenderCommentNodes(
+                                        nodes = commentThread.comments,
+                                        bodyFontSp = bodyFontSp,
+                                        metaFontSp = metaFontSp,
+                                    )
+                                }
+
+                                commentThread != null && commentThread.found && commentThread.comments.isEmpty() -> {
+                                    val pts = commentThread.points?.let { "$it pts · " }.orEmpty()
+                                    Text(
+                                        text = "${commentThread.source}: ${pts}0 comments yet.",
+                                        color = theme.colors.textMenuColorAccent,
+                                        fontSize = bodyFontSp,
+                                    )
+                                }
+
+                                commentThread != null && !commentThread.found -> {
+                                    Text(
+                                        text = "No Hacker News thread found for this article.",
+                                        color = theme.colors.textMenuColorAccent,
+                                        fontSize = bodyFontSp,
+                                    )
+                                }
+
+                                !commentsError.isNullOrBlank() -> {
+                                    Text(
+                                        text = "Could not load HN comments: $commentsError",
+                                        color = theme.colors.textMenuColorAccent,
+                                        fontSize = bodyFontSp,
+                                    )
+                                }
+
+                                else -> {
+                                    Text(
+                                        text = if (isOnline) {
+                                            "Fetching Hacker News comments via Matrix..."
+                                        } else {
+                                            "Offline — HN comments not cached locally."
+                                        },
+                                        color = theme.colors.textMenuColorAccent,
+                                        fontSize = metaFontSp,
+                                        fontStyle = FontStyle.Italic,
+                                    )
+                                }
                             }
                         }
                     }
