@@ -2,6 +2,7 @@ package ca.stefanm.ibus.gui.menu.navigator
 
 import androidx.compose.runtime.*
 import ca.stefanm.ibus.gui.apps.weather.impl.views.MultiCityListEditorScreen
+import ca.stefanm.ibus.gui.apps.weather.impl.views.MultiCityWeatherListScreen
 import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherAppSettingsScreen
 import ca.stefanm.ibus.gui.debug.hmiScreens.SmoothScrollToolbarTest
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
@@ -301,6 +302,7 @@ class NavigationModule {
         weatherAppHomeScreen: WeatherAppHomeScreen,
         weatherAppSettingsScreen: WeatherAppSettingsScreen,
         multiCityListEditorScreen: MultiCityListEditorScreen,
+        multiCityWeatherListScreen: MultiCityWeatherListScreen,
         mailScreen: MailScreen,
         messageListScreen: MessageListScreen,
         messageReaderScreen: MessageReaderScreen,
@@ -457,6 +459,7 @@ class NavigationModule {
         weatherAppHomeScreen,
         weatherAppSettingsScreen,
         multiCityListEditorScreen,
+        multiCityWeatherListScreen,
         mailScreen,
         messageListScreen,
         messageReaderScreen,

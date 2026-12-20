@@ -1,32 +1,51 @@
 package ca.stefanm.ibus.gui.apps.weather.impl.views
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.apps.weather.impl.repo.MultiCityListRepo
+import ca.stefanm.ibus.gui.apps.weather.impl.repo.SavedWeatherCity
+import ca.stefanm.ibus.gui.apps.weather.impl.repo.WeatherRepository
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
-import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.gui.map.location.LocationRepository
+import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
-import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
-import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
+import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreen
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
-import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import javax.inject.Inject
-import javax.inject.Named
 
 @ScreenDoc(
     screenName = "WeatherAppSettingsScreen",
-    description = "Settings for the weather app",
+    description = "Settings for the weather app: default forecast, add/delete/re-order cities, and manual weather refresh (#173)",
     navigatesTo = [
-        ScreenDoc.NavigateTo(MultiCityListEditorScreen::class, linkDescription = "Re-order Multi-City List")
+        ScreenDoc.NavigateTo(MultiCityListEditorScreen::class, linkDescription = "Re-order Multi-City List"),
     ]
 )
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover
-class WeatherAppSettingsScreen @Inject constructor() : NavigationNode<Nothing> {
+class WeatherAppSettingsScreen @Inject constructor(
+    private val navigationNodeTraverser: NavigationNodeTraverser,
+    private val multiCityListRepo: MultiCityListRepo,
+    private val weatherRepository: WeatherRepository,
+    private val locationRepository: LocationRepository,
+    private val modalMenuService: ModalMenuService,
+    private val notificationHub: NotificationHub,
+) : NavigationNode<Nothing> {
 
     companion object {
         const val TAG = "WeatherAppSettingsScreen"
@@ -36,27 +55,269 @@ class WeatherAppSettingsScreen @Inject constructor() : NavigationNode<Nothing> {
         get() = WeatherAppSettingsScreen::class.java
 
     override fun provideMainContent(): @Composable ((incomingResult: Navigator.IncomingResult?) -> Unit) = {
-        val context = SmoothScroll.MenuWindowSmoothScrollContext()
+        val cities by multiCityListRepo.cities.collectAsState()
+        val defaultSiteId by multiCityListRepo.defaultCitySiteId.collectAsState()
+        val followGps by multiCityListRepo.followGpsDefault.collectAsState()
+        val scope = rememberCoroutineScope()
+
+        val defaultCityLabel = when {
+            followGps -> "Follow GPS"
+            else -> cities.firstOrNull { it.normalizedSiteId == defaultSiteId }?.displayName ?: "None"
+        }
+
+        val context = SmoothScroll.MenuWindowSmoothScrollContext(TAG)
         context.OneColumnSmoothScreen(
             header = "Weather App Settings",
             items = listOf(
-                //The default forecast the weather app opens to.
-                "Select Default Forecast" to {
-                    //The map screen needs to be able to let the user to pick an item from
-                    // a list of POIs on the map.
+                "Select Default Forecast ($defaultCityLabel)" to {
+                    openSelectDefaultForecastPane(cities, defaultSiteId, followGps)
                 },
-
                 "Add to Multi-City List" to {
-                    // Add goes to a screen that also opens a map selector.
+                    openAddCityOptionsPane(scope)
                 },
                 "Delete from Multi-City List" to {
-                    // Open the editor in delete mode
+                    openDeleteCityListPane(cities)
                 },
-                "Re-order Multi-City List" to { navigateToNode(MultiCityListEditorScreen::class.java) },
-
-                // Tell the repo to sync fresh weather
-                "Fetch fresh weather" to {},
-            )
+                "Re-order Multi-City List" to {
+                    navigationNodeTraverser.navigateToNode(MultiCityListEditorScreen::class.java)
+                },
+                "Fetch fresh weather" to {
+                    scope.launch {
+                        val ids = cities.map { it.normalizedSiteId }
+                        if (ids.isEmpty()) {
+                            notificationHub.postNotificationBackground(
+                                Notification(
+                                    Notification.NotificationImage.ALERT_CIRCLE,
+                                    "No saved weather cities",
+                                )
+                            )
+                            return@launch
+                        }
+                        weatherRepository.refreshAll(ids, forceNetwork = true).fold(
+                            onSuccess = {
+                                notificationHub.postNotificationBackground(
+                                    Notification(
+                                        Notification.NotificationImage.NONE,
+                                        "Weather refreshed",
+                                        "Updated ${ids.size} ${if (ids.size == 1) "city" else "cities"}",
+                                    )
+                                )
+                            },
+                            onFailure = { err ->
+                                notificationHub.postNotificationBackground(
+                                    Notification(
+                                        Notification.NotificationImage.ALERT_TRIANGLE,
+                                        "Weather refresh failed",
+                                        err.message ?: "Network error",
+                                    )
+                                )
+                            },
+                        )
+                    }
+                },
+            ),
         )
+    }
+
+    private fun openSelectDefaultForecastPane(
+        cities: List<SavedWeatherCity>,
+        defaultSiteId: String?,
+        followGps: Boolean,
+    ) {
+        val buttons: List<MenuItem> = buildList {
+            add(
+                TextMenuItem(
+                    title = if (followGps) "★ Follow GPS location" else "Follow GPS location",
+                    onClicked = {
+                        multiCityListRepo.setFollowGpsDefault(true)
+                        modalMenuService.closeSidePaneOverlay(true)
+                        notificationHub.postNotificationBackground(
+                            Notification(
+                                Notification.NotificationImage.NONE,
+                                "Default forecast: Follow GPS",
+                            )
+                        )
+                    },
+                )
+            )
+            cities.forEach { city ->
+                val selected = !followGps && city.normalizedSiteId == defaultSiteId
+                add(
+                    TextMenuItem(
+                        title = if (selected) "★ ${city.displayName} (${city.normalizedSiteId.uppercase()})"
+                        else "${city.displayName} (${city.normalizedSiteId.uppercase()})",
+                        onClicked = {
+                            multiCityListRepo.setDefaultCity(city.normalizedSiteId)
+                            modalMenuService.closeSidePaneOverlay(true)
+                            notificationHub.postNotificationBackground(
+                                Notification(
+                                    Notification.NotificationImage.NONE,
+                                    "Default forecast: ${city.displayName}",
+                                )
+                            )
+                        },
+                    )
+                )
+            }
+        }
+
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = "Default Forecast",
+                tag = "$TAG:DefaultForecast",
+                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                text = { InfoLabel("Choose favourite city for Home screen", FontWeight.Bold) },
+                buttons = buttons,
+            )
+        }
+    }
+
+    private fun openAddCityOptionsPane(scope: CoroutineScope) {
+        val gpsPos = locationRepository.getPositionStateFlow().value
+        val buttons: List<MenuItem> = listOf(
+            TextMenuItem(
+                title = "Search by city name...",
+                onClicked = {
+                    modalMenuService.closeSidePaneOverlay(true)
+                    openSearchAndAddCityKeyboard(
+                        modalMenuService = modalMenuService,
+                        weatherRepository = weatherRepository,
+                        multiCityListRepo = multiCityListRepo,
+                        notificationHub = notificationHub,
+                        scope = scope,
+                        tag = TAG,
+                    )
+                },
+            ),
+            TextMenuItem(
+                title = if (gpsPos != null) "Add nearest to GPS" else "Add nearest to GPS (no fix)",
+                onClicked = {
+                    modalMenuService.closeSidePaneOverlay(true)
+                    val pos = locationRepository.getPositionStateFlow().value
+                    if (pos == null) {
+                        notificationHub.postNotificationBackground(
+                            Notification(
+                                Notification.NotificationImage.ALERT_CIRCLE,
+                                "No GPS fix available",
+                            )
+                        )
+                        return@TextMenuItem
+                    }
+                    scope.launch {
+                        weatherRepository.findNearestCity(pos.latitude, pos.longitude).fold(
+                            onSuccess = { nearest ->
+                                if (nearest == null) {
+                                    notificationHub.postNotificationBackground(
+                                        Notification(
+                                            Notification.NotificationImage.ALERT_CIRCLE,
+                                            "No nearby weather station found",
+                                        )
+                                    )
+                                    return@fold
+                                }
+                                val saved = SavedWeatherCity.fromWeatherCity(nearest)
+                                val added = multiCityListRepo.addCity(saved)
+                                if (added) {
+                                    weatherRepository.refreshCity(saved.normalizedSiteId)
+                                    notificationHub.postNotificationBackground(
+                                        Notification(
+                                            Notification.NotificationImage.NONE,
+                                            "Added ${saved.displayName}",
+                                            saved.cityDetail(),
+                                        )
+                                    )
+                                } else {
+                                    notificationHub.postNotificationBackground(
+                                        Notification(
+                                            Notification.NotificationImage.ALERT_CIRCLE,
+                                            "${saved.displayName} is already saved",
+                                        )
+                                    )
+                                }
+                            },
+                            onFailure = { err ->
+                                notificationHub.postNotificationBackground(
+                                    Notification(
+                                        Notification.NotificationImage.ALERT_TRIANGLE,
+                                        "Nearest city lookup failed",
+                                        err.message ?: "Error",
+                                    )
+                                )
+                            },
+                        )
+                    }
+                },
+            ),
+        )
+
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = "Add Weather City",
+                tag = "$TAG:AddCity",
+                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                text = { InfoLabel("Add an Environment Canada station", FontWeight.Bold) },
+                buttons = buttons,
+            )
+        }
+    }
+
+    private fun openDeleteCityListPane(cities: List<SavedWeatherCity>) {
+        val buttons: List<MenuItem> = if (cities.isEmpty()) {
+            listOf(TextMenuItem(title = "No saved cities to remove", isSelectable = false, onClicked = {}))
+        } else {
+            cities.map { city ->
+                TextMenuItem(
+                    title = "${city.displayName} (${city.normalizedSiteId.uppercase()})",
+                    onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        openConfirmDeletePane(city)
+                    },
+                )
+            }
+        }
+
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = "Delete Weather City",
+                tag = "$TAG:DeleteCity",
+                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                text = { InfoLabel("Select a city to remove", FontWeight.Bold) },
+                buttons = buttons,
+            )
+        }
+    }
+
+    private fun openConfirmDeletePane(city: SavedWeatherCity) {
+        // Cancel-default confirmation side pane: "Go Back" / "Cancel" is focused first.
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = "Confirm Delete",
+                tag = "$TAG:ConfirmDelete",
+                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                text = {
+                    InfoLabel("Remove ${city.displayName}?", FontWeight.Bold)
+                    InfoLabel(city.cityDetail())
+                },
+                buttons = listOf(
+                    TextMenuItem(
+                        title = "Cancel",
+                        onClicked = { modalMenuService.closeSidePaneOverlay(true) },
+                    ),
+                    TextMenuItem(
+                        title = "Remove ${city.displayName}",
+                        onClicked = {
+                            multiCityListRepo.removeCity(city.normalizedSiteId)
+                            modalMenuService.closeSidePaneOverlay(true)
+                            notificationHub.postNotificationBackground(
+                                Notification(
+                                    Notification.NotificationImage.NONE,
+                                    "Removed ${city.displayName}",
+                                )
+                            )
+                        },
+                    ),
+                ),
+            )
+        }
     }
 }

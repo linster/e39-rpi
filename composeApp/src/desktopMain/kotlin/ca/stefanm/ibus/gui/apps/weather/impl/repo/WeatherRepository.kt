@@ -255,6 +255,9 @@ class FakeWeatherRepository @Inject constructor(
                     ForecastPeriod("Today", 25, true, "Sunny", "Sunny. High 25.", 0, 0),
                     ForecastPeriod("Tonight", 14, false, "Clear", "Clear. Low 14.", 0, 30),
                     ForecastPeriod("Tomorrow", 26, true, "Mainly sunny", "Mainly sunny. High 26.", 10, 1),
+                    ForecastPeriod("Tomorrow night", 15, false, "Clear", "Clear. Low 15.", 0, 30),
+                    ForecastPeriod("Monday", 23, true, "Partly cloudy", "Mix of sun and cloud. High 23.", 20, 2),
+                    ForecastPeriod("Monday night", 12, false, "Cloudy periods", "Cloudy periods. Low 12.", 10, 32),
                 ),
                 hourlyForecasts = (1..6).map { h ->
                     HourlyForecast(now.plus(h.toLong(), ChronoUnit.HOURS), 24 - h / 2, "Sunny", 0, 0, 12, "SW")
@@ -282,6 +285,9 @@ class FakeWeatherRepository @Inject constructor(
                     ForecastPeriod("Today", 13, true, "Rain", "Rain. Amount 15 mm. High 13.", 80, 12),
                     ForecastPeriod("Tonight", 8, false, "Showers", "Showers ending near midnight. Low 8.", 60, 36),
                     ForecastPeriod("Tomorrow", 16, true, "Partly cloudy", "A mix of sun and cloud. High 16.", 20, 2),
+                    ForecastPeriod("Tomorrow night", 7, false, "Partly cloudy", "Partly cloudy. Low 7.", 10, 32),
+                    ForecastPeriod("Monday", 19, true, "Sunny", "Sunny. High 19.", 0, 0),
+                    ForecastPeriod("Monday night", 9, false, "Clear", "Clear. Low 9.", 0, 30),
                 ),
                 fetchedAt = now,
             )
@@ -305,6 +311,9 @@ class FakeWeatherRepository @Inject constructor(
                     ForecastPeriod("Today", -12, true, "Heavy snow", "Snow heavy at times. Amount 20 cm. High minus 12.", 100, 18),
                     ForecastPeriod("Tonight", -21, false, "Blowing snow", "Periods of snow and blowing snow. Low minus 21.", 90, 40),
                     ForecastPeriod("Tomorrow", -15, true, "Flurries", "Chance of flurries. High minus 15.", 40, 8),
+                    ForecastPeriod("Tomorrow night", -22, false, "Cloudy periods", "Cloudy periods. Low minus 22.", 20, 32),
+                    ForecastPeriod("Monday", -9, true, "Mainly sunny", "Mainly sunny. High minus 9.", 10, 1),
+                    ForecastPeriod("Monday night", -17, false, "Clear", "Clear. Low minus 17.", 0, 30),
                 ),
                 alerts = listOf(
                     WeatherAlert(
