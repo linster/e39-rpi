@@ -19,12 +19,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Divider
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +59,9 @@ import ca.stefanm.ibus.gui.pim.calendar.views.parts.NorthButtonRowWithScroll
 import ca.stefanm.ibus.lib.logging.Logger
 import de.connect2x.trixnity.core.model.EventId
 import de.connect2x.trixnity.core.model.RoomId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Named
@@ -64,6 +69,43 @@ import javax.inject.Named
 enum class DetailsViewMode {
     READER,
     HN_COMMENTS,
+}
+
+/**
+ * Tracks articles viewed during a [DripFeedCardDetailsScreen] session so that when
+ * `autoMarkDoneOnDetailsView` is enabled, each skimmed article is marked done (`✅`) once
+ * when stepping away (`⏴`/`⏵`) or leaving the screen — without overwriting an explicit
+ * `Save / Bookmark` or sending duplicate reactions.
+ */
+internal class DetailsAutoMarkDoneTracker {
+    private val viewedById = linkedMapOf<EventId, DripfeedMatrixArticle>()
+    private val explicitlyHandled = mutableSetOf<EventId>()
+    private val autoDismissed = mutableSetOf<EventId>()
+
+    fun recordViewed(article: DripfeedMatrixArticle) {
+        viewedById.putIfAbsent(article.eventId, article)
+    }
+
+    fun markExplicitlyHandled(eventId: EventId) {
+        explicitlyHandled += eventId
+    }
+
+    fun consumePendingAutoDone(
+        enabled: Boolean,
+        onlyEventId: EventId? = null,
+    ): List<DripfeedMatrixArticle> {
+        if (!enabled) return emptyList()
+        val candidates = if (onlyEventId != null) {
+            listOfNotNull(viewedById[onlyEventId])
+        } else {
+            viewedById.values.toList()
+        }
+        val toDismiss = candidates.filter { it.eventId !in explicitlyHandled && it.eventId !in autoDismissed }
+        toDismiss.forEach { autoDismissed += it.eventId }
+        return toDismiss
+    }
+
+    fun allHandledEventIds(): Set<EventId> = explicitlyHandled + autoDismissed
 }
 
 /**
@@ -126,9 +168,11 @@ class DripFeedCardDetailsScreen @Inject constructor(
     )
 
     sealed class DetailsResult {
-        data class DismissedOrSaved(val eventId: EventId) : DetailsResult()
+        data class DismissedOrSaved(val eventIds: Set<EventId>) : DetailsResult()
         object Closed : DetailsResult()
     }
+
+    private val backgroundDismissScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override val thisClass: Class<out NavigationNode<DetailsResult>>
         get() = DripFeedCardDetailsScreen::class.java
@@ -141,31 +185,78 @@ class DripFeedCardDetailsScreen @Inject constructor(
         val settings by settingsRepository.settings.collectAsState()
         val scope = rememberCoroutineScope()
 
+        // Snapshot the unread list for this details session so stepping ⏴ / ⏵ stays predictable
+        // even as auto-marked-done articles are redacted by Matrix in the background.
+        var sessionArticles by remember(params?.eventId) {
+            mutableStateOf(listOfNotNull(params?.initialArticle))
+        }
+        LaunchedEffect(unreadArticles) {
+            if (unreadArticles.isNotEmpty() && sessionArticles.size <= 1) {
+                sessionArticles = unreadArticles
+            }
+        }
+
+        val autoMarkTracker = remember(params?.eventId) { DetailsAutoMarkDoneTracker() }
+        val latestAutoMarkEnabled by rememberUpdatedState(settings.autoMarkDoneOnDetailsView)
+
         var currentEventId by remember(params?.eventId) { mutableStateOf(params?.eventId) }
         var viewMode by remember(currentEventId) { mutableStateOf(DetailsViewMode.READER) }
         var requestedReaderFor by remember { mutableStateOf<EventId?>(null) }
         var requestedCommentsFor by remember { mutableStateOf<EventId?>(null) }
 
-        val currentArticle: DripfeedMatrixArticle? = remember(unreadArticles, currentEventId, params) {
+        val navList = if (sessionArticles.isNotEmpty()) sessionArticles else unreadArticles
+
+        val currentArticle: DripfeedMatrixArticle? = remember(navList, unreadArticles, currentEventId, params) {
             val targetId = currentEventId
             if (targetId != null) {
-                unreadArticles.firstOrNull { it.eventId == targetId }
+                navList.firstOrNull { it.eventId == targetId }
+                    ?: unreadArticles.firstOrNull { it.eventId == targetId }
                     ?: params?.initialArticle?.takeIf { it.eventId == targetId }
             } else {
-                unreadArticles.firstOrNull() ?: params?.initialArticle
+                navList.firstOrNull() ?: params?.initialArticle
             }
         }
 
-        val currentIndex = remember(unreadArticles, currentArticle) {
-            if (currentArticle == null) -1 else unreadArticles.indexOfFirst { it.eventId == currentArticle.eventId }
+        // Record each article shown on the details screen for optional auto-mark-done on exit/step
+        LaunchedEffect(currentArticle?.eventId) {
+            currentArticle?.let { autoMarkTracker.recordViewed(it) }
         }
-        val prevArticle = if (unreadArticles.size > 1 && currentIndex >= 0) {
-            unreadArticles[(currentIndex - 1 + unreadArticles.size) % unreadArticles.size]
+
+        fun flushAutoMarkDone(onlyEventId: EventId? = null) {
+            val pending = autoMarkTracker.consumePendingAutoDone(
+                enabled = latestAutoMarkEnabled,
+                onlyEventId = onlyEventId,
+            )
+            if (pending.isEmpty()) return
+            backgroundDismissScope.launch {
+                for (art in pending) {
+                    repository.sendReaction(
+                        accountId = art.accountId,
+                        roomId = art.roomId,
+                        eventId = art.eventId,
+                        key = DripfeedMatrixActions.REACT_DISMISS,
+                    )
+                }
+            }
+        }
+
+        // Flush any remaining viewed article(s) if the user exits via hardware Back/Root
+        DisposableEffect(params?.eventId) {
+            onDispose {
+                flushAutoMarkDone(onlyEventId = null)
+            }
+        }
+
+        val currentIndex = remember(navList, currentArticle) {
+            if (currentArticle == null) -1 else navList.indexOfFirst { it.eventId == currentArticle.eventId }
+        }
+        val prevArticle = if (navList.size > 1 && currentIndex >= 0) {
+            navList[(currentIndex - 1 + navList.size) % navList.size]
         } else {
             null
         }
-        val nextArticle = if (unreadArticles.size > 1 && currentIndex >= 0) {
-            unreadArticles[(currentIndex + 1) % unreadArticles.size]
+        val nextArticle = if (navList.size > 1 && currentIndex >= 0) {
+            navList[(currentIndex + 1) % navList.size]
         } else {
             null
         }
@@ -272,9 +363,11 @@ class DripFeedCardDetailsScreen @Inject constructor(
                         title = "Go Back",
                         onClicked = {
                             modalMenuService.closeSidePaneOverlay(true)
+                            flushAutoMarkDone(onlyEventId = null)
+                            val handled = autoMarkTracker.allHandledEventIds()
                             navigationNodeTraverser.setResultAndGoBack(
                                 this@DripFeedCardDetailsScreen,
-                                DetailsResult.Closed,
+                                if (handled.isNotEmpty()) DetailsResult.DismissedOrSaved(handled) else DetailsResult.Closed,
                             )
                         },
                     )
@@ -284,6 +377,8 @@ class DripFeedCardDetailsScreen @Inject constructor(
                         title = "Mark Done / Dismiss",
                         onClicked = {
                             modalMenuService.closeSidePaneOverlay(true)
+                            autoMarkTracker.markExplicitlyHandled(article.eventId)
+                            flushAutoMarkDone(onlyEventId = null)
                             scope.launch {
                                 actionDispatcher.dispatch(
                                     accountId = article.accountId,
@@ -294,7 +389,7 @@ class DripFeedCardDetailsScreen @Inject constructor(
                                 )
                                 navigationNodeTraverser.setResultAndGoBack(
                                     this@DripFeedCardDetailsScreen,
-                                    DetailsResult.DismissedOrSaved(article.eventId),
+                                    DetailsResult.DismissedOrSaved(autoMarkTracker.allHandledEventIds()),
                                 )
                             }
                         },
@@ -305,6 +400,8 @@ class DripFeedCardDetailsScreen @Inject constructor(
                         title = "Save / Bookmark",
                         onClicked = {
                             modalMenuService.closeSidePaneOverlay(true)
+                            autoMarkTracker.markExplicitlyHandled(article.eventId)
+                            flushAutoMarkDone(onlyEventId = null)
                             scope.launch {
                                 actionDispatcher.dispatch(
                                     accountId = article.accountId,
@@ -315,7 +412,7 @@ class DripFeedCardDetailsScreen @Inject constructor(
                                 )
                                 navigationNodeTraverser.setResultAndGoBack(
                                     this@DripFeedCardDetailsScreen,
-                                    DetailsResult.DismissedOrSaved(article.eventId),
+                                    DetailsResult.DismissedOrSaved(autoMarkTracker.allHandledEventIds()),
                                 )
                             }
                         },
@@ -390,14 +487,16 @@ class DripFeedCardDetailsScreen @Inject constructor(
             hasPrevious = prevArticle != null,
             hasNext = nextArticle != null,
             onPreviousArticle = {
-                prevArticle?.let {
-                    currentEventId = it.eventId
+                prevArticle?.let { prev ->
+                    currentArticle?.let { flushAutoMarkDone(onlyEventId = it.eventId) }
+                    currentEventId = prev.eventId
                     viewMode = DetailsViewMode.READER
                 }
             },
             onNextArticle = {
-                nextArticle?.let {
-                    currentEventId = it.eventId
+                nextArticle?.let { next ->
+                    currentArticle?.let { flushAutoMarkDone(onlyEventId = it.eventId) }
+                    currentEventId = next.eventId
                     viewMode = DetailsViewMode.READER
                 }
             },

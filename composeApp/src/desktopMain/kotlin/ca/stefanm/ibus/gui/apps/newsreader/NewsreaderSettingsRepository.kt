@@ -26,6 +26,7 @@ class NewsreaderSettingsRepository @Inject constructor(
             pdfLayout = cfg[E39Config.NewsreaderConfig.pdfLayout],
             includeHnCommentsInPdf = cfg[E39Config.NewsreaderConfig.includeHnCommentsInPdf],
             prefetchPdfsOnWifi = cfg[E39Config.NewsreaderConfig.prefetchPdfsOnWifi],
+            autoMarkDoneOnDetailsView = cfg[E39Config.NewsreaderConfig.autoMarkDoneOnDetailsView],
         )
     }
 
@@ -60,5 +61,10 @@ class NewsreaderSettingsRepository @Inject constructor(
     fun setPrefetchPdfsOnWifi(enabled: Boolean) {
         configurationStorage.config[E39Config.NewsreaderConfig.prefetchPdfsOnWifi] = enabled
         _settings.value = _settings.value.copy(prefetchPdfsOnWifi = enabled)
+    }
+
+    fun setAutoMarkDoneOnDetailsView(enabled: Boolean) {
+        configurationStorage.config[E39Config.NewsreaderConfig.autoMarkDoneOnDetailsView] = enabled
+        _settings.value = _settings.value.copy(autoMarkDoneOnDetailsView = enabled)
     }
 }

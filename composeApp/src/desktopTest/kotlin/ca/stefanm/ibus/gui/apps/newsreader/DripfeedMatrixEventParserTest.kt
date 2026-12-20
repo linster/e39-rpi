@@ -260,12 +260,14 @@ class DripfeedMatrixEventParserTest {
             assertEquals(E39Config.NewsreaderConfig.PdfLayout.COMPACT, cfg[E39Config.NewsreaderConfig.pdfLayout])
             assertFalse(cfg[E39Config.NewsreaderConfig.includeHnCommentsInPdf])
             assertTrue(cfg[E39Config.NewsreaderConfig.prefetchPdfsOnWifi])
+            assertFalse(cfg[E39Config.NewsreaderConfig.autoMarkDoneOnDetailsView])
 
             cfg[E39Config.NewsreaderConfig.matrixAccountId] = "stefan_home"
             cfg[E39Config.NewsreaderConfig.roomIds] = listOf("!news1:home", "!news2:home")
             cfg[E39Config.NewsreaderConfig.pdfLayout] = E39Config.NewsreaderConfig.PdfLayout.STANDARD
             cfg[E39Config.NewsreaderConfig.includeHnCommentsInPdf] = true
             cfg[E39Config.NewsreaderConfig.prefetchPdfsOnWifi] = false
+            cfg[E39Config.NewsreaderConfig.autoMarkDoneOnDetailsView] = true
             cfg.toHocon.toFile(file)
 
             val reloaded = Config { addSpec(E39Config) }.from.hocon.file(file)
@@ -274,6 +276,7 @@ class DripfeedMatrixEventParserTest {
             assertEquals(E39Config.NewsreaderConfig.PdfLayout.STANDARD, reloaded[E39Config.NewsreaderConfig.pdfLayout])
             assertTrue(reloaded[E39Config.NewsreaderConfig.includeHnCommentsInPdf])
             assertFalse(reloaded[E39Config.NewsreaderConfig.prefetchPdfsOnWifi])
+            assertTrue(reloaded[E39Config.NewsreaderConfig.autoMarkDoneOnDetailsView])
         } finally {
             file.delete()
         }

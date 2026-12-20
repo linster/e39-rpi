@@ -430,6 +430,34 @@ class NewsreaderFeedAndDetailsTest {
     }
 
     @Test
+    fun autoMarkDoneTrackerDismissesSkimmedArticlesOnceWithoutOverwritingBookmarks() {
+        val art1 = sampleArticle(1L, title = "Skimmed 1")
+        val art2 = sampleArticle(2L, title = "Saved 2")
+        val art3 = sampleArticle(3L, title = "Skimmed 3")
+
+        val tracker = DetailsAutoMarkDoneTracker()
+
+        // Disabled -> never produces pending auto-done articles
+        tracker.recordViewed(art1)
+        assertTrue(tracker.consumePendingAutoDone(enabled = false, onlyEventId = art1.eventId).isEmpty())
+
+        // Enabled -> stepping away from art1 marks it done once
+        assertEquals(listOf(art1), tracker.consumePendingAutoDone(enabled = true, onlyEventId = art1.eventId))
+        assertTrue(tracker.consumePendingAutoDone(enabled = true, onlyEventId = art1.eventId).isEmpty())
+
+        // Viewing art2 and explicitly saving it excludes art2 from auto-done
+        tracker.recordViewed(art2)
+        tracker.markExplicitlyHandled(art2.eventId)
+        assertTrue(tracker.consumePendingAutoDone(enabled = true, onlyEventId = art2.eventId).isEmpty())
+
+        // Viewing art3 and exiting flushes art3 only, while allHandledEventIds contains all 3
+        tracker.recordViewed(art3)
+        assertEquals(listOf(art3), tracker.consumePendingAutoDone(enabled = true, onlyEventId = null))
+        assertTrue(tracker.consumePendingAutoDone(enabled = true, onlyEventId = null).isEmpty())
+        assertEquals(setOf(art1.eventId, art2.eventId, art3.eventId), tracker.allHandledEventIds())
+    }
+
+    @Test
     fun rendersSplitFeedAndDetailsScreenAt400x234_320x170_And1366x768() {
         val articles = listOf(
             sampleArticle(1L, source = "LWN", title = "Kernel 7.1 CAN/IBus ring", pdfMxcUri = "mxc://home/p1"),

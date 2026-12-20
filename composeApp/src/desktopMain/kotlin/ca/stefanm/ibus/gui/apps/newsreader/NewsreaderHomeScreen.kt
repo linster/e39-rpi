@@ -59,7 +59,11 @@ import ca.stefanm.ibus.gui.menu.widgets.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.remoteCompose.RemoteComposeBinaryCard
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem as ScreenMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.logging.Logger
@@ -88,6 +92,7 @@ import javax.inject.Named
 )
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
+@ScreenDoc.OpensSubScreen("roomFilterMenu")
 @AppsScreenDocPartition
 @AutoDiscover
 class NewsreaderHomeScreen @Inject constructor(
@@ -97,6 +102,7 @@ class NewsreaderHomeScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val repository: MatrixNewsreaderRepository,
     private val actionDispatcher: MatrixRemoteCardActionDispatcher,
+    private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
     private val configurationStorage: ConfigurationStorage,
 ) : NavigationNode<Nothing> {
@@ -120,11 +126,11 @@ class NewsreaderHomeScreen @Inject constructor(
         var selectedRoomFilter by remember { mutableStateOf<RoomId?>(null) }
         var locallyHiddenEventIds by remember { mutableStateOf(emptySet<EventId>()) }
 
-        // Hide articles that were dismissed/bookmarked from DripFeedCardDetailsScreen immediately
+        // Hide articles that were dismissed/bookmarked/auto-marked-done from DripFeedCardDetailsScreen immediately
         LaunchedEffect(incoming) {
             val detailsResult = incoming?.result as? DripFeedCardDetailsScreen.DetailsResult.DismissedOrSaved
             if (detailsResult != null) {
-                locallyHiddenEventIds = locallyHiddenEventIds + detailsResult.eventId
+                locallyHiddenEventIds = locallyHiddenEventIds + detailsResult.eventIds
                 navigationNodeTraverser.consumeIncomingResult()
             }
         }
@@ -209,9 +215,47 @@ class NewsreaderHomeScreen @Inject constructor(
                     }
                 },
                 onCycleRoomFilter = {
-                    val options: List<RoomId?> = listOf(null) + availableRooms.map { it.roomId }
-                    val idx = options.indexOf(selectedRoomFilter).coerceAtLeast(0)
-                    selectedRoomFilter = options[(idx + 1) % options.size]
+                    val activeUnread = unreadArticles.filter { it.eventId !in locallyHiddenEventIds }
+                    val buttons = buildList<ScreenMenuItem> {
+                        val allPrefix = if (selectedRoomFilter == null) "● " else ""
+                        add(
+                            TextMenuItem(
+                                title = "${allPrefix}All Rooms (${activeUnread.size})",
+                                onClicked = {
+                                    selectedRoomFilter = null
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                },
+                            )
+                        )
+                        availableRooms.forEach { room ->
+                            val count = activeUnread.count { it.roomId == room.roomId }
+                            val prefix = if (selectedRoomFilter == room.roomId) "● " else ""
+                            add(
+                                TextMenuItem(
+                                    title = "$prefix${room.displayName} ($count)",
+                                    onClicked = {
+                                        selectedRoomFilter = room.roomId
+                                        modalMenuService.closeSidePaneOverlay(true)
+                                    },
+                                )
+                            )
+                        }
+                        add(
+                            TextMenuItem(
+                                title = "Close",
+                                onClicked = { modalMenuService.closeSidePaneOverlay(true) },
+                            )
+                        )
+                    }
+                    modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+                        SidePanelMenu.SidePanelMenu(
+                            title = "Filter Room",
+                            text = {
+                                InfoLabel("Select a Matrix news room:")
+                            },
+                            buttons = buttons,
+                        )
+                    }
                 },
                 onOpenSettings = { navigationNodeTraverser.navigateToNode(NewsreaderSettingsScreen::class.java) },
                 onCardHostAction = { article, actionName, payload ->
