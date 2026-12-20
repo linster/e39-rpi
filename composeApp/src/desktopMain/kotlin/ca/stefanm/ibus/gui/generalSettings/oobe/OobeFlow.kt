@@ -2,13 +2,19 @@ package ca.stefanm.ibus.gui.generalSettings.oobe
 
 import ca.stefanm.e39pim.v1.AkonadiState
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
+import ca.stefanm.ibus.gui.generalSettings.TimeZoneLabels
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
+import ca.stefanm.ibus.gui.menu.widgets.themes.Theme
+import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.GetConnectionListUseCase.ConnectionListItem
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.CalendarStatus
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.ConnectionState
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyAction
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyBindings
 import ca.stefanm.ibus.lib.system.FirstBootTask
+import ca.stefanm.ibus.lib.system.TimeZoneSettings
 import ca.stefanm.ibus.lib.system.backends.BackendRunState
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 enum class OobeLaunchMode {
     FIRST_BOOT,
@@ -42,18 +48,62 @@ data class OobePimProgress(
 )
 
 /**
- * Pure routing and status-line helpers for the Out-of-Box Experience wizard (#192).
+ * Pure routing and status-line helpers for the Out-of-Box Experience wizard (#192, #194).
+ *
+ * Wizard order:
+ *  Welcome -> [Backends (CardputerZero)] -> Wi-Fi -> Timezone -> Theme -> [PIM Setup] -> Complete
  */
 object OobeFlow {
 
-    fun nextAfterWelcome(machineType: MachineType): Class<out NavigationNode<Nothing>> = when {
-        machineType.hasOnDemandBackends -> OobeBackendsScreen::class.java
-        machineType.hasPim -> OobePimSetupScreen::class.java
-        else -> OobeCompleteScreen::class.java
+    fun nextAfterWelcome(machineType: MachineType): Class<out NavigationNode<Nothing>> =
+        if (machineType.hasOnDemandBackends) OobeBackendsScreen::class.java else OobeWifiScreen::class.java
+
+    fun nextAfterBackends(): Class<out NavigationNode<Nothing>> = OobeWifiScreen::class.java
+
+    fun nextAfterWifi(): Class<out NavigationNode<Nothing>> = OobeTimezoneScreen::class.java
+
+    fun nextAfterTimezone(): Class<out NavigationNode<Nothing>> = OobeThemeScreen::class.java
+
+    fun nextAfterTheme(machineType: MachineType): Class<out NavigationNode<Nothing>> =
+        if (machineType.hasPim) OobePimSetupScreen::class.java else OobeCompleteScreen::class.java
+
+    fun formatWifiStatus(
+        items: List<ConnectionListItem>,
+        nmAvailable: Boolean = true,
+    ): String {
+        if (!nmAvailable) return "Wi-Fi: NetworkManager unavailable"
+        val activeWifi = items
+            .filterIsInstance<ConnectionListItem.ConnectionListConnection.WifiAccessPoint>()
+            .firstOrNull { it.isConnected }
+        if (activeWifi != null) {
+            val strengthSuffix = if (activeWifi.strength > 0) " (${activeWifi.strength}%)" else ""
+            return "Wi-Fi: Connected to ${activeWifi.ssid}$strengthSuffix"
+        }
+        val activeOther = items
+            .filterIsInstance<ConnectionListItem.ConnectionListConnection.OtherConnection>()
+            .firstOrNull { it.isConnected }
+        if (activeOther != null) {
+            return "Network: Connected (${activeOther.name})"
+        }
+        return "Wi-Fi: Not connected"
     }
 
-    fun nextAfterBackends(machineType: MachineType): Class<out NavigationNode<Nothing>> =
-        if (machineType.hasPim) OobePimSetupScreen::class.java else OobeCompleteScreen::class.java
+    fun formatTimezoneStatusLines(
+        zone: ZoneId,
+        mode: TimeZoneSettings.Mode,
+        now: ZonedDateTime = ZonedDateTime.now(zone),
+    ): List<String> {
+        val modeLabel = when (mode) {
+            TimeZoneSettings.Mode.AUTOMATIC -> "Automatic (from the map)"
+            TimeZoneSettings.Mode.MANUAL -> "Manual"
+        }
+        return listOf(
+            "Now: ${TimeZoneLabels.describe(zone, now)}",
+            "Mode: $modeLabel",
+        )
+    }
+
+    fun formatThemeStatus(theme: Theme): String = "Current theme: ${theme.friendlyName}"
 
     /**
      * Formats the navigation hint line for [OobeWelcomeScreen], reading the active

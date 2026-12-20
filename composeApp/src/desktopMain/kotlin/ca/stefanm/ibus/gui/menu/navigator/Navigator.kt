@@ -30,7 +30,10 @@ import ca.stefanm.ibus.gui.generalSettings.OnDemandBackendsSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobeBackendsScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobeCompleteScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobePimSetupScreen
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeThemeScreen
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeTimezoneScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobeWelcomeScreen
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeWifiScreen
 import ca.stefanm.ibus.gui.generalSettings.PowerMenuScreen
 import ca.stefanm.ibus.gui.generalSettings.UsbModeSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.DateTimeScreen
@@ -259,6 +262,9 @@ class NavigationModule {
         onDemandBackendsSettingsScreen: OnDemandBackendsSettingsScreen,
         oobeWelcomeScreen: OobeWelcomeScreen,
         oobeBackendsScreen: OobeBackendsScreen,
+        oobeWifiScreen: OobeWifiScreen,
+        oobeTimezoneScreen: OobeTimezoneScreen,
+        oobeThemeScreen: OobeThemeScreen,
         oobePimSetupScreen: OobePimSetupScreen,
         oobeCompleteScreen: OobeCompleteScreen,
         networkSetupMenu: NetworkSetupMenu,
@@ -411,6 +417,9 @@ class NavigationModule {
         onDemandBackendsSettingsScreen,
         oobeWelcomeScreen,
         oobeBackendsScreen,
+        oobeWifiScreen,
+        oobeTimezoneScreen,
+        oobeThemeScreen,
         oobePimSetupScreen,
         oobeCompleteScreen,
         networkSetupMenu,

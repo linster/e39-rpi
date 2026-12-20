@@ -4,15 +4,21 @@ import ca.stefanm.e39pim.v1.AkonadiState
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
 import ca.stefanm.ibus.gui.docs.OobeScreenDocPartition
 import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
+import ca.stefanm.ibus.gui.menu.widgets.themes.Themes
+import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.GetConnectionListUseCase.ConnectionListItem
+import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.types.Nmt
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.BridgeSummary
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.CalendarStatus
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.RemoteCalendarRepository.ConnectionState
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyBindings
 import ca.stefanm.ibus.lib.system.FirstBootTask
+import ca.stefanm.ibus.lib.system.TimeZoneSettings
 import ca.stefanm.ibus.lib.system.backends.BackendRunState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 internal class OobeFlowTest {
 
@@ -29,11 +35,75 @@ internal class OobeFlowTest {
 
     @Test
     fun routingMatchesPlatformCapabilities() {
+        // CardputerZero: Welcome -> Backends -> Wi-Fi -> Timezone -> Theme -> PIM
         assertEquals(OobeBackendsScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.CARDPUTER_ZERO))
-        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterBackends(MachineType.CARDPUTER_ZERO))
+        assertEquals(OobeWifiScreen::class.java, OobeFlow.nextAfterBackends())
+        assertEquals(OobeTimezoneScreen::class.java, OobeFlow.nextAfterWifi())
+        assertEquals(OobeThemeScreen::class.java, OobeFlow.nextAfterTimezone())
+        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterTheme(MachineType.CARDPUTER_ZERO))
 
-        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.E39))
-        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.VOLVO_P2))
+        // E39 / Volvo P2: Welcome -> Wi-Fi -> Timezone -> Theme -> PIM
+        assertEquals(OobeWifiScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.E39))
+        assertEquals(OobeWifiScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.VOLVO_P2))
+        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterTheme(MachineType.E39))
+        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterTheme(MachineType.VOLVO_P2))
+    }
+
+    @Test
+    fun wifiStatusFormatsConnectedDisconnectedAndUnavailable() {
+        assertEquals(
+            "Wi-Fi: NetworkManager unavailable",
+            OobeFlow.formatWifiStatus(emptyList(), nmAvailable = false),
+        )
+        assertEquals(
+            "Wi-Fi: Not connected",
+            OobeFlow.formatWifiStatus(emptyList(), nmAvailable = true),
+        )
+        assertEquals(
+            "Wi-Fi: Connected to smartynk-house (87%)",
+            OobeFlow.formatWifiStatus(
+                listOf(
+                    ConnectionListItem.ConnectionListConnection.WifiAccessPoint(
+                        ssid = "OtherNet",
+                        isConnected = false,
+                        strength = 40,
+                        nmtConnectConnection = Nmt.NmtConnectConnection(),
+                    ),
+                    ConnectionListItem.ConnectionListConnection.WifiAccessPoint(
+                        ssid = "smartynk-house",
+                        isConnected = true,
+                        strength = 87,
+                        nmtConnectConnection = Nmt.NmtConnectConnection(),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(
+            "Network: Connected (Wired connection 1)",
+            OobeFlow.formatWifiStatus(
+                listOf(
+                    ConnectionListItem.ConnectionListConnection.OtherConnection(
+                        name = "Wired connection 1",
+                        isConnected = true,
+                        nmtConnectConnection = Nmt.NmtConnectConnection(),
+                    ),
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun timezoneAndThemeStatusFormatCleanly() {
+        val toronto = ZoneId.of("America/Toronto")
+        val fixedNow = ZonedDateTime.of(2026, 12, 20, 14, 30, 0, 0, toronto)
+        val autoLines = OobeFlow.formatTimezoneStatusLines(toronto, TimeZoneSettings.Mode.AUTOMATIC, fixedNow)
+        assertEquals(listOf("Now: America/Toronto, 2:30 PM, UTC-5", "Mode: Automatic (from the map)"), autoLines)
+
+        val manualLines = OobeFlow.formatTimezoneStatusLines(toronto, TimeZoneSettings.Mode.MANUAL, fixedNow)
+        assertEquals("Mode: Manual", manualLines[1])
+
+        assertEquals("Current theme: BMW Blue", OobeFlow.formatThemeStatus(Themes.BmwBlue.theme))
+        assertEquals("Current theme: Revolution Orange", OobeFlow.formatThemeStatus(Themes.RevolutionOrange.theme))
     }
 
     @Test
@@ -65,6 +135,9 @@ internal class OobeFlowTest {
         val screens = listOf(
             OobeWelcomeScreen::class.java,
             OobeBackendsScreen::class.java,
+            OobeWifiScreen::class.java,
+            OobeTimezoneScreen::class.java,
+            OobeThemeScreen::class.java,
             OobePimSetupScreen::class.java,
             OobeCompleteScreen::class.java,
         )
