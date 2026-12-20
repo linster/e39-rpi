@@ -648,4 +648,38 @@ object E39Config : ConfigSpec() {
             "Minimum minutes between automatic live API fetches per city."
         )
     }
+
+    /** Matrix-backed Dripfeed Newsreader standalone HMI app settings (#202). */
+    object NewsreaderConfig : ConfigSpec() {
+        enum class PdfLayout(val wireValue: String, val displayLabel: String) {
+            COMPACT("compact", "Compact (A5)"),
+            STANDARD("standard", "Standard (Letter)"),
+        }
+
+        val matrixAccountId by optional(
+            "",
+            "matrixAccountId",
+            "MatrixAccountId hosting Dripfeed news rooms (blank = auto-pick primary logged-in Matrix account)."
+        )
+        val roomIds by optional(
+            emptyList<String>(),
+            "roomIds",
+            "Explicit Matrix room IDs to include in Newsreader (empty = auto-detect rooms containing Dripfeed cards)."
+        )
+        val pdfLayout by optional(
+            PdfLayout.COMPACT,
+            "pdfLayout",
+            "Default page layout requested when opening or prefetching Dripfeed PDFs (COMPACT A5 or STANDARD)."
+        )
+        val includeHnCommentsInPdf by optional(
+            false,
+            "includeHnCommentsInPdf",
+            "Include Hacker News comment threads when generating or prefetching article PDFs."
+        )
+        val prefetchPdfsOnWifi by optional(
+            true,
+            "prefetchPdfsOnWifi",
+            "Automatically warm Trixnity's OkioMediaStore with pre-uploaded mxc:// article PDFs on Wi-Fi (#208)."
+        )
+    }
 }

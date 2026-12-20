@@ -10,6 +10,7 @@ import de.connect2x.trixnity.client.MatrixClient
 import de.connect2x.trixnity.client.MediaStoreModule
 import de.connect2x.trixnity.client.RepositoriesModule
 import de.connect2x.trixnity.client.create
+import de.connect2x.trixnity.client.createTrixnityDefaultModuleFactories
 import de.connect2x.trixnity.client.media.okio.okio
 import de.connect2x.trixnity.client.serverDiscovery
 import de.connect2x.trixnity.client.store.repository.exposed.exposed
@@ -224,6 +225,7 @@ class MatrixService internal constructor(
                 cryptoDriverModule = provideCryptoDriverModule(),
                 authProviderData = null,
                 configuration = {
+                    modulesFactories = createTrixnityDefaultModuleFactories() + { createDripfeedEventSerializerModule() }
                     if (httpClientEngine != null) {
                         this.httpClientEngine = httpClientEngine
                     }
@@ -416,6 +418,7 @@ class MatrixService internal constructor(
                 cryptoDriverModule = provideCryptoDriverModule(),
                 authProviderData = authProviderData,
                 configuration = {
+                    modulesFactories = createTrixnityDefaultModuleFactories() + { createDripfeedEventSerializerModule() }
                     if (httpClientEngine != null) {
                         this.httpClientEngine = httpClientEngine
                     }
