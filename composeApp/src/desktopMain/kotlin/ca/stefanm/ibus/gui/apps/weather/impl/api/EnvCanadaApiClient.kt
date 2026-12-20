@@ -43,8 +43,11 @@ class HttpEnvCanadaApiClient @Inject constructor(
     }
 
     override suspend fun fetchCityDirectoryJson(lang: String, bbox: String?): Result<String> {
+        val safeLang = if (lang.equals("fr", ignoreCase = true)) "fr" else "en"
         val bboxParam = bbox?.let { "&bbox=$it" }.orEmpty()
-        val url = "$BASE_URL?f=json&lang=$lang&limit=1000&properties=identifier,name,region$bboxParam"
+        // ECCC's OGC API requires localized dot-notation for `properties` (bare `identifier,name,region`
+        // returns HTTP 400); feature `id` (e.g. "on-118") and `geometry` are always returned.
+        val url = "$BASE_URL?f=json&lang=$safeLang&limit=1000&properties=name.$safeLang,region.$safeLang$bboxParam"
         return get(url)
     }
 

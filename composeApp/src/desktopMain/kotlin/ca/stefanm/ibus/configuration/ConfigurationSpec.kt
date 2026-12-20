@@ -620,7 +620,7 @@ object E39Config : ConfigSpec() {
         )
     }
 
-    /** Environment Canada Weather app settings (#171, #174). */
+    /** Environment Canada Weather app settings (#171, #173, #174). */
     object WeatherConfig : ConfigSpec() {
         val useFakeData by optional(
             false,
@@ -631,6 +631,16 @@ object E39Config : ConfigSpec() {
             "on-118",
             "defaultSiteId",
             "Default Environment Canada citypage site identifier (e.g. on-118 for Ottawa)."
+        )
+        val followGpsDefault by optional(
+            false,
+            "followGpsDefault",
+            "Automatically select the Environment Canada weather station nearest to the current GPS fix (#173)."
+        )
+        val savedCitiesJson by optional(
+            "",
+            "savedCitiesJson",
+            "JSON-serialized ordered list of saved Environment Canada cities for the Weather app (#173)."
         )
         val refreshIntervalMinutes by optional(
             15,
