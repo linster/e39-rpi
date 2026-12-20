@@ -147,96 +147,100 @@ class NewsreaderHomeScreen @Inject constructor(
         }
         val activeProfile = DripfeedCardDisplayProfile.resolveFor(displayMetrics, machineType)
 
-        val knobState = KnobObserverBuilderState.setupListener(
-            knobListenerService = knobListenerServiceMain,
-            logger = logger,
-            tag = TAG,
-        )
+        val knobState = key(connectionState::class, availableRooms.size > 1) {
+            KnobObserverBuilderState.setupListener(
+                knobListenerService = knobListenerServiceMain,
+                logger = logger,
+                tag = TAG,
+            )
+        }
         val scrollState = rememberScrollState()
 
         val selectedRoomLabel = selectedRoomFilter?.let { roomId ->
             availableRooms.firstOrNull { it.roomId == roomId }?.displayName ?: roomId.full
         } ?: "All Rooms"
 
-        NewsreaderSplitFeedContent(
-            knobState = knobState,
-            scrollState = scrollState,
-            logger = logger,
-            connectionState = connectionState,
-            articles = visibleArticles,
-            activeProfile = activeProfile,
-            selectedRoomLabel = selectedRoomLabel,
-            canFilterRooms = availableRooms.size > 1,
-            onGoBack = { navigationNodeTraverser.goBack() },
-            onOpenMatrixAccounts = { navigationNodeTraverser.navigateToNode(MatrixAccountsScreen::class.java) },
-            onRetrySync = {
-                scope.launch {
-                    val ok = repository.retryConnection()
-                    notificationHub.postNotificationBackground(
-                        Notification(
-                            if (ok) Notification.NotificationImage.MESSAGE_CIRCLE else Notification.NotificationImage.ALERT_TRIANGLE,
-                            "Newsreader",
-                            if (ok) "Matrix sync restored" else "Still offline — showing cached articles",
-                        )
-                    )
-                }
-            },
-            onPollFeeds = {
-                val targetRoom = selectedRoomFilter?.let { id -> availableRooms.firstOrNull { it.roomId == id } }
-                    ?: availableRooms.firstOrNull()
-                if (targetRoom == null) {
-                    notificationHub.postNotificationBackground(
-                        Notification(Notification.NotificationImage.ALERT_TRIANGLE, "Newsreader", "No Matrix news room synced yet")
-                    )
-                } else {
+        key(connectionState::class, availableRooms.size > 1) {
+            NewsreaderSplitFeedContent(
+                knobState = knobState,
+                scrollState = scrollState,
+                logger = logger,
+                connectionState = connectionState,
+                articles = visibleArticles,
+                activeProfile = activeProfile,
+                selectedRoomLabel = selectedRoomLabel,
+                canFilterRooms = availableRooms.size > 1,
+                onGoBack = { navigationNodeTraverser.goBack() },
+                onOpenMatrixAccounts = { navigationNodeTraverser.navigateToNode(MatrixAccountsScreen::class.java) },
+                onRetrySync = {
                     scope.launch {
-                        val res = repository.sendCardRpc(
-                            accountId = targetRoom.accountId,
-                            roomId = targetRoom.roomId,
-                            op = "poll",
-                        )
+                        val ok = repository.retryConnection()
                         notificationHub.postNotificationBackground(
                             Notification(
-                                if (res.isSuccess) Notification.NotificationImage.MESSAGE_CIRCLE else Notification.NotificationImage.ALERT_TRIANGLE,
+                                if (ok) Notification.NotificationImage.MESSAGE_CIRCLE else Notification.NotificationImage.ALERT_TRIANGLE,
                                 "Newsreader",
-                                if (res.isSuccess) "Requested feed poll via Matrix" else "Poll failed: ${res.exceptionOrNull()?.message}",
+                                if (ok) "Matrix sync restored" else "Still offline — showing cached articles",
                             )
                         )
                     }
-                }
-            },
-            onCycleRoomFilter = {
-                val options: List<RoomId?> = listOf(null) + availableRooms.map { it.roomId }
-                val idx = options.indexOf(selectedRoomFilter).coerceAtLeast(0)
-                selectedRoomFilter = options[(idx + 1) % options.size]
-            },
-            onOpenSettings = { navigationNodeTraverser.navigateToNode(NewsreaderSettingsScreen::class.java) },
-            onCardHostAction = { article, actionName, payload ->
-                val isDismissOrBookmark = actionName == DripfeedMatrixActions.DRIPFEED_DISMISS ||
-                    actionName == DripfeedMatrixActions.DRIPFEED_BOOKMARK ||
-                    actionName == DripfeedMatrixActions.MATRIX_REDACT ||
-                    (actionName == DripfeedMatrixActions.MATRIX_REACT &&
-                        payload?.trim() in setOf(DripfeedMatrixActions.REACT_DISMISS, DripfeedMatrixActions.REACT_BOOKMARK, "🗑️", "🗑", "❌", "⭐", "📌"))
+                },
+                onPollFeeds = {
+                    val targetRoom = selectedRoomFilter?.let { id -> availableRooms.firstOrNull { it.roomId == id } }
+                        ?: availableRooms.firstOrNull()
+                    if (targetRoom == null) {
+                        notificationHub.postNotificationBackground(
+                            Notification(Notification.NotificationImage.ALERT_TRIANGLE, "Newsreader", "No Matrix news room synced yet")
+                        )
+                    } else {
+                        scope.launch {
+                            val res = repository.sendCardRpc(
+                                accountId = targetRoom.accountId,
+                                roomId = targetRoom.roomId,
+                                op = "poll",
+                            )
+                            notificationHub.postNotificationBackground(
+                                Notification(
+                                    if (res.isSuccess) Notification.NotificationImage.MESSAGE_CIRCLE else Notification.NotificationImage.ALERT_TRIANGLE,
+                                    "Newsreader",
+                                    if (res.isSuccess) "Requested feed poll via Matrix" else "Poll failed: ${res.exceptionOrNull()?.message}",
+                                )
+                            )
+                        }
+                    }
+                },
+                onCycleRoomFilter = {
+                    val options: List<RoomId?> = listOf(null) + availableRooms.map { it.roomId }
+                    val idx = options.indexOf(selectedRoomFilter).coerceAtLeast(0)
+                    selectedRoomFilter = options[(idx + 1) % options.size]
+                },
+                onOpenSettings = { navigationNodeTraverser.navigateToNode(NewsreaderSettingsScreen::class.java) },
+                onCardHostAction = { article, actionName, payload ->
+                    val isDismissOrBookmark = actionName == DripfeedMatrixActions.DRIPFEED_DISMISS ||
+                        actionName == DripfeedMatrixActions.DRIPFEED_BOOKMARK ||
+                        actionName == DripfeedMatrixActions.MATRIX_REDACT ||
+                        (actionName == DripfeedMatrixActions.MATRIX_REACT &&
+                            payload?.trim() in setOf(DripfeedMatrixActions.REACT_DISMISS, DripfeedMatrixActions.REACT_BOOKMARK, "🗑️", "🗑", "❌", "⭐", "📌"))
 
-                if (isDismissOrBookmark) {
-                    // Optimistically remove the card immediately so knob focus shifts cleanly even offline
-                    locallyHiddenEventIds = locallyHiddenEventIds + article.eventId
-                }
+                    if (isDismissOrBookmark) {
+                        // Optimistically remove the card immediately so knob focus shifts cleanly even offline
+                        locallyHiddenEventIds = locallyHiddenEventIds + article.eventId
+                    }
 
-                scope.launch {
-                    actionDispatcher.dispatch(
-                        accountId = article.accountId,
-                        roomId = article.roomId,
-                        eventId = article.eventId,
-                        actionName = actionName,
-                        payload = payload,
-                        onViewMore = {
-                            DripFeedCardDetailsScreen.openForArticle(navigationNodeTraverser, article)
-                        },
-                    )
-                }
-            },
-        )
+                    scope.launch {
+                        actionDispatcher.dispatch(
+                            accountId = article.accountId,
+                            roomId = article.roomId,
+                            eventId = article.eventId,
+                            actionName = actionName,
+                            payload = payload,
+                            onViewMore = {
+                                DripFeedCardDetailsScreen.openForArticle(navigationNodeTraverser, article)
+                            },
+                        )
+                    }
+                },
+            )
+        }
     }
 }
 
@@ -268,6 +272,11 @@ fun NewsreaderSplitFeedContent(
 
     // Exact InGuidanceSubScreen pattern: track each card row's top Y for ↑ / ↓ article stepping
     val rowTops = remember { mutableStateMapOf<Int, Int>() }
+    var activeCardIndex by remember { mutableStateOf(0) }
+    val clampedActiveIndex = if (articles.isEmpty()) 0 else activeCardIndex.coerceIn(0, articles.lastIndex)
+    if (activeCardIndex != clampedActiveIndex) {
+        activeCardIndex = clampedActiveIndex
+    }
 
     val (leftWeight, rightWeight) = when (layoutClass) {
         DisplayLayoutClass.COMPACT -> 0.38f to 0.62f
@@ -290,9 +299,10 @@ fun NewsreaderSplitFeedContent(
         DisplayLayoutClass.WIDE -> 190.dp
     }
 
+    val countLabel = if (articles.isEmpty()) "0" else "${clampedActiveIndex + 1}/${articles.size}"
     val headerTitle = when (connectionState) {
-        is NewsreaderConnectionState.Connected -> "Newsreader (${articles.size})"
-        is NewsreaderConnectionState.OfflineWithCache -> "Newsreader · Offline (${articles.size})"
+        is NewsreaderConnectionState.Connected -> "Newsreader ($countLabel)"
+        is NewsreaderConnectionState.OfflineWithCache -> "Newsreader · Offline ($countLabel)"
         is NewsreaderConnectionState.LoggedOut -> "Newsreader · Logged Out"
         NewsreaderConnectionState.NoAccount -> "Newsreader · Setup"
     }
@@ -315,9 +325,12 @@ fun NewsreaderSplitFeedContent(
                     TextMenuItem(
                         title = "↓ Next Article",
                         onClicked = {
-                            scope.launch {
-                                rowTops.values.filter { it > scrollState.value + 4 }.minOrNull()
-                                    ?.let { scrollState.animateScrollTo(it) }
+                            if (articles.isNotEmpty() && clampedActiveIndex < articles.lastIndex) {
+                                val next = clampedActiveIndex + 1
+                                activeCardIndex = next
+                                scope.launch {
+                                    rowTops[next]?.let { scrollState.animateScrollTo(it) }
+                                }
                             }
                         },
                     )
@@ -326,9 +339,12 @@ fun NewsreaderSplitFeedContent(
                     TextMenuItem(
                         title = "↑ Prev Article",
                         onClicked = {
-                            scope.launch {
-                                val prev = rowTops.values.filter { it < scrollState.value - 4 }.maxOrNull() ?: 0
-                                scrollState.animateScrollTo(prev)
+                            if (articles.isNotEmpty() && clampedActiveIndex > 0) {
+                                val prev = clampedActiveIndex - 1
+                                activeCardIndex = prev
+                                scope.launch {
+                                    scrollState.animateScrollTo(rowTops[prev] ?: 0)
+                                }
                             }
                         },
                     )
@@ -354,17 +370,17 @@ fun NewsreaderSplitFeedContent(
         BmwSingleLineHeader(headerTitle)
 
         Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            // Left column: InGuidanceSubScreen-style control menu sharing knobState
-            // (registered eagerly during composition so knob order is deterministically
-            // left controls 0..N-1 followed by right-column RemoteCompose card buttons).
+            // Left column: InGuidanceSubScreen-style control menu sharing knobState.
+            // Keyed by slot index (not label text) so renaming "Room: ..." never re-allocates
+            // an item at the end of AllocatedIdManager and breaks top-to-bottom knob order.
             Column(
                 modifier = Modifier
                     .weight(leftWeight)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState()),
             ) {
-                menuItems.forEach { item ->
-                    key(item.title) {
+                menuItems.forEachIndexed { slotIdx, item ->
+                    key(slotIdx) {
                         KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                             MenuItem(
                                 label = item.title,
@@ -379,7 +395,11 @@ fun NewsreaderSplitFeedContent(
                 }
             }
 
-            // Right column: scrollable RemoteCompose card feed with VerticalScrollbar
+            // Right column: scrollable RemoteCompose card feed with VerticalScrollbar.
+            // Only the active card's 3 buttons ([DONE], [VIEW MORE], [SAVE]) register in
+            // knobState so knob order is always strictly:
+            //   Left controls (top -> bottom) -> Active Card ([DONE] -> [VIEW MORE] -> [SAVE])
+            // and never drifts into offscreen cards even with dozens of unread articles.
             Box(
                 modifier = Modifier
                     .weight(rightWeight)
@@ -397,6 +417,7 @@ fun NewsreaderSplitFeedContent(
                         EmptyFeedPlaceholder(connectionState = connectionState, activeProfile = activeProfile)
                     } else {
                         articles.forEachIndexed { index, article ->
+                            val isActiveCard = index == clampedActiveIndex
                             key(article.eventId.full) {
                                 Box(
                                     modifier = Modifier
@@ -406,22 +427,25 @@ fun NewsreaderSplitFeedContent(
                                         },
                                 ) {
                                     val rcPayload = article.selectCardFor(splitCardProfile)
+                                    val cardKnobState = if (isActiveCard) knobState else null
                                     if (rcPayload != null) {
                                         RemoteComposeBinaryCard(
                                             rcBytes = rcPayload.bytes,
-                                            knobState = knobState,
+                                            knobState = cardKnobState,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(cardHeightDp),
                                             onHostAction = { actionName, payload ->
+                                                activeCardIndex = index
                                                 onCardHostAction(article, actionName, payload)
                                             },
                                         )
                                     } else {
                                         FallbackArticleCard(
                                             article = article,
-                                            knobState = knobState,
+                                            knobState = cardKnobState,
                                             onAction = { actionName, payload ->
+                                                activeCardIndex = index
                                                 onCardHostAction(article, actionName, payload)
                                             },
                                         )
@@ -487,7 +511,7 @@ private fun EmptyFeedPlaceholder(
 @Composable
 private fun FallbackArticleCard(
     article: DripfeedMatrixArticle,
-    knobState: KnobObserverBuilderState,
+    knobState: KnobObserverBuilderState?,
     onAction: (String, String?) -> Unit,
 ) {
     val theme = ThemeWrapper.ThemeHandle.current
@@ -543,22 +567,38 @@ private fun FallbackArticleCard(
 @Composable
 private fun FallbackCardButton(
     label: String,
-    knobState: KnobObserverBuilderState,
+    knobState: KnobObserverBuilderState?,
     onClick: () -> Unit,
 ) {
     val theme = ThemeWrapper.ThemeHandle.current
-    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-        val isSelected = allocatedIndex == currentIndex
-        val invoke = CallWhen(currentIndexIs = allocatedIndex) { onClick() }
+    if (knobState != null) {
+        KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+            val isSelected = allocatedIndex == currentIndex
+            val invoke = CallWhen(currentIndexIs = allocatedIndex) { onClick() }
+            Box(
+                modifier = Modifier
+                    .border(if (isSelected) 2.dp else 1.dp, if (isSelected) theme.colors.selectedColor else theme.colors.sideMenuBorder)
+                    .clickable { invoke() }
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
+            ) {
+                Text(
+                    text = label,
+                    color = if (isSelected) theme.colors.selectedColor else theme.colors.TEXT_WHITE,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    } else {
         Box(
             modifier = Modifier
-                .border(if (isSelected) 2.dp else 1.dp, if (isSelected) theme.colors.selectedColor else theme.colors.sideMenuBorder)
-                .clickable { invoke() }
+                .border(1.dp, theme.colors.sideMenuBorder)
+                .clickable { onClick() }
                 .padding(horizontal = 6.dp, vertical = 3.dp),
         ) {
             Text(
                 text = label,
-                color = if (isSelected) theme.colors.selectedColor else theme.colors.TEXT_WHITE,
+                color = theme.colors.TEXT_WHITE,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
             )

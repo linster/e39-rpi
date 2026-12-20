@@ -309,7 +309,8 @@ class NewsreaderFeedAndDetailsTest {
         knobService = KnobListenerService(inputFlow, identifier, SilentLogger)
 
         val art1 = sampleArticle(1L, title = "First Story")
-        val articlesState = mutableStateOf(listOf(art1))
+        val art2 = sampleArticle(2L, title = "Second Story")
+        val articlesState = mutableStateOf(listOf(art1, art2))
         val capturedActions = mutableListOf<Pair<String, String?>>()
 
         setContent {
@@ -346,16 +347,22 @@ class NewsreaderFeedAndDetailsTest {
         }
 
         waitForIdle()
-        // Left menu has 5 items: Go Back (0), Next (1), Prev (2), Poll (3), Settings (4).
-        // Card 1's buttons are indices 5 (DONE), 6 (VIEW MORE), 7 (SAVE).
-        repeat(6) {
+        // Left menu has 5 items: Go Back (0), ↓ Next (1), ↑ Prev (2), Poll (3), Settings (4).
+        // Step to ↓ Next Article (1) and press to make Card 2 active!
+        inputFlow.tryEmit(InputEvent.NavKnobTurned(1, InputEvent.NavKnobTurned.Direction.RIGHT))
+        waitForIdle()
+        inputFlow.tryEmit(InputEvent.NavKnobPressed)
+        waitForIdle()
+
+        // Rotate 5 more clicks right: ↑ Prev (2) -> Poll (3) -> Settings (4) -> Card 2 DONE (5) -> Card 2 VIEW MORE (6)!
+        repeat(5) {
             inputFlow.tryEmit(InputEvent.NavKnobTurned(1, InputEvent.NavKnobTurned.Direction.RIGHT))
         }
         waitForIdle()
         inputFlow.tryEmit(InputEvent.NavKnobPressed)
         waitForIdle()
 
-        assertEquals(listOf(DripfeedMatrixActions.DRIPFEED_VIEW_MORE to "\$ev_1"), capturedActions)
+        assertEquals(listOf(DripfeedMatrixActions.DRIPFEED_VIEW_MORE to "\$ev_2"), capturedActions)
     }
 
     @Test

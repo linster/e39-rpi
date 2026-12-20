@@ -159,8 +159,16 @@ class DripFeedCardDetailsScreen @Inject constructor(
         val currentIndex = remember(unreadArticles, currentArticle) {
             if (currentArticle == null) -1 else unreadArticles.indexOfFirst { it.eventId == currentArticle.eventId }
         }
-        val prevArticle = unreadArticles.getOrNull(currentIndex - 1)
-        val nextArticle = unreadArticles.getOrNull(currentIndex + 1)
+        val prevArticle = if (unreadArticles.size > 1 && currentIndex >= 0) {
+            unreadArticles[(currentIndex - 1 + unreadArticles.size) % unreadArticles.size]
+        } else {
+            null
+        }
+        val nextArticle = if (unreadArticles.size > 1 && currentIndex >= 0) {
+            unreadArticles[(currentIndex + 1) % unreadArticles.size]
+        } else {
+            null
+        }
 
         val rpcResults by remember(currentArticle?.accountId, currentArticle?.roomId, currentArticle?.eventId) {
             val art = currentArticle
@@ -467,8 +475,8 @@ fun DripFeedCardDetailsContent(
     ) {
         NorthButtonRowWithScroll(
             knobState = knobState,
-            previousButtonLabel = if (hasPrevious) "⏴" else "·",
-            nextButtonLabel = if (hasNext) "⏵" else "·",
+            previousButtonLabel = "⏴",
+            nextButtonLabel = "⏵",
             timePeriodLabel = headerLabel,
             onPreviousClicked = { if (hasPrevious) onPreviousArticle() },
             onNextClicked = { if (hasNext) onNextArticle() },
