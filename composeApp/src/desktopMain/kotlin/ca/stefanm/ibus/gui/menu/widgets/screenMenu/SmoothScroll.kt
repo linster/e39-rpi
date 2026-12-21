@@ -257,7 +257,10 @@ object SmoothScroll {
                                                 scrollState.scrollTo(pageStart)
                                             }
                                             previousPage[0] = targetPage
-                                        } else if (targetPage != previousPage[0]) {
+                                        } else if (
+                                            targetPage != previousPage[0] ||
+                                            (vpHeight > 0 && (itemTop < scrollState.value || (itemTop + itemHeight) > (scrollState.value + vpHeight)))
+                                        ) {
                                             //Scroll to the page the item is on (its first item).
                                             scrollState.scrollTo(
                                                 childIndexToPixelsFromTop[
