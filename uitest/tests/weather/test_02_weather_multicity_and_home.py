@@ -1,9 +1,10 @@
-"""Weather App multi-city list, home screen favourite card, and settings (#173):
+"""Weather App multi-city list, home screen favourite card, forecast sidebar, 7-day forecast & settings (#173, #212):
 - Exercises WeatherAppHomeScreen (favourite card + 3-day strip + clickable forecast side pane),
-  MultiCityWeatherListScreen (dense scrollable weather cards), MultiCityListEditorScreen
-  (ReorderableListScreen), and WeatherAppSettingsScreen (Select Default, Add, Delete w/ Cancel-default
-  confirmation, Fetch fresh weather).
-- Captures verified screenshots at E39 (400x234) and CardputerZero (320x170).
+  cleaned-up city forecast side pane (chip-free section headers, alert card, current telemetry
+  with sunrise/sunset, hourly & 7-day outlook preview), WeatherSevenDayForecastScreen (full 7-day
+  paired day/night list with WeatherIconGraphic icons, Hi/Lo, POP% & inline period detail expand),
+  MultiCityWeatherListScreen, MultiCityListEditorScreen, and WeatherAppSettingsScreen.
+- Captures verified screenshots at E39 (400x234), CardputerZero (320x170), and Volvo P2 / Wide (800x480).
 """
 
 import pytest
@@ -35,15 +36,50 @@ def _exercise_weather_app(hmi, suffix: str):
         assert any("All Cities" in t for t in home_texts), home_texts
         hmi.shot(f"weather-home-{suffix}")
 
-        # 2. Click the favourite city card -> opens Forecast SidePanelMenu
+        # 2. Click the favourite city card -> opens cleaned-up Forecast SidePanelMenu
         hmi.select(r"Ottawa")
         hmi.wait_idle(from_now=True)
         pane_texts = [n.text for n in hmi.texts()]
+        assert any("7-Day Forecast" in t for t in pane_texts), pane_texts
         assert any("Refresh City" in t for t in pane_texts), pane_texts
         assert any("Windchill" in t for t in pane_texts), pane_texts
-        hmi.shot(f"weather-forecast-pane-{suffix}")
+        assert any("ALERTS" in t for t in pane_texts), pane_texts
+        assert any("CURRENT" in t for t in pane_texts), pane_texts
+        assert not any("---" in t for t in pane_texts), f"Raw ASCII --- dividers must be gone: {pane_texts}"
+        hmi.shot(f"weather-forecast-pane-top-{suffix}")
+
+        # Scroll down inside the forecast sidebar to inspect Current telemetry, Next Hours & 7-Day Outlook
+        hmi.select(r"CURRENT", press=False)
+        hmi.wait_idle(from_now=True)
+        hmi.shot(f"weather-forecast-pane-telemetry-{suffix}")
+
+        hmi.select(r"7-DAY OUTLOOK", press=False)
+        hmi.wait_idle(from_now=True)
+        hmi.shot(f"weather-forecast-pane-outlook-{suffix}")
+
+        # 2b. Open full-screen 7-Day Forecast via "7-Day Forecast..." action button
+        hmi.select(r"^7-Day Forecast")
+        hmi.wait_idle(from_now=True)
+        assert hmi.state().screen == "WeatherSevenDayForecastScreen"
+        seven_day_texts = [n.text for n in hmi.texts()]
+        assert any("7-DAY FORECAST: OTTAWA" in t.upper() for t in seven_day_texts), seven_day_texts
+        for day_name in ("Today", "Tomorrow", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"):
+            assert any(day_name in t for t in seven_day_texts), f"Missing {day_name} in {seven_day_texts}"
+        assert any("POP 100%" in t for t in seven_day_texts), seven_day_texts
+        hmi.shot(f"weather-7day-forecast-{suffix}")
+
+        # Click "Today" to expand detailed Day & Night forecast narrative
+        hmi.select(r"Today")
+        hmi.wait_idle(from_now=True)
+        expanded_texts = [n.text for n in hmi.texts()]
+        assert any("Snow heavy at times" in t for t in expanded_texts), expanded_texts
+        assert any("Periods of snow and blowing snow" in t for t in expanded_texts), expanded_texts
+        hmi.shot(f"weather-7day-expanded-{suffix}")
+
+        # Return from 7-Day Forecast to WeatherAppHomeScreen
         hmi.select(r"^Go Back$")
         hmi.wait_idle(from_now=True)
+        assert hmi.state().screen == "WeatherAppHomeScreen"
 
         # 3. Open MultiCityWeatherListScreen via "All Cities"
         hmi.select(r"^All Cities")
@@ -144,3 +180,9 @@ def test_weather_multicity_and_home_cardputer(hmi):
     if hmi.state().machine_type != "CARDPUTER_ZERO":
         pytest.skip("run with --machine-type cardputer-zero --display cardputer-zero --dev-zoom 1.0")
     _exercise_weather_app(hmi, suffix="cardputer-320x170")
+
+
+def test_weather_multicity_and_home_wide(hmi):
+    if hmi.state().machine_type != "VOLVO_P2":
+        pytest.skip("run with --machine-type volvo-p2 --display volvo-p2 --dev-zoom 1.0")
+    _exercise_weather_app(hmi, suffix="wide-800x480")

@@ -43,6 +43,7 @@ import javax.inject.Inject
     screenName = "MultiCityWeatherListScreen",
     description = "Scrollable list of weather cards for all saved Environment Canada cities (#173)",
     navigatesTo = [
+        ScreenDoc.NavigateTo(WeatherSevenDayForecastScreen::class, linkDescription = "7-Day Forecast"),
         ScreenDoc.NavigateTo(MultiCityListEditorScreen::class, linkDescription = "Edit Cities"),
     ]
 )
@@ -113,6 +114,7 @@ class MultiCityWeatherListScreen @Inject constructor(
                                             report = report,
                                             isFavourite = isFav,
                                             tag = TAG,
+                                            navigationNodeTraverser = navigationNodeTraverser,
                                         )
                                     },
                                 )

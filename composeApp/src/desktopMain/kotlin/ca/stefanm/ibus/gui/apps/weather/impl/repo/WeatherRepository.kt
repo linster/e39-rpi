@@ -252,12 +252,20 @@ class FakeWeatherRepository @Inject constructor(
                     observedAt = now,
                 ),
                 dailyForecasts = listOf(
-                    ForecastPeriod("Today", 25, true, "Sunny", "Sunny. High 25.", 0, 0),
-                    ForecastPeriod("Tonight", 14, false, "Clear", "Clear. Low 14.", 0, 30),
-                    ForecastPeriod("Tomorrow", 26, true, "Mainly sunny", "Mainly sunny. High 26.", 10, 1),
+                    ForecastPeriod("Today", 25, true, "Sunny", "Sunny. Wind southwest 15 km/h. High 25. Humidex 27.", 0, 0),
+                    ForecastPeriod("Tonight", 14, false, "Clear", "Clear. Wind light. Low 14.", 0, 30),
+                    ForecastPeriod("Tomorrow", 26, true, "Mainly sunny", "Mainly sunny. High 26. Humidex 28.", 10, 1),
                     ForecastPeriod("Tomorrow night", 15, false, "Clear", "Clear. Low 15.", 0, 30),
-                    ForecastPeriod("Monday", 23, true, "Partly cloudy", "Mix of sun and cloud. High 23.", 20, 2),
+                    ForecastPeriod("Monday", 23, true, "Partly cloudy", "A mix of sun and cloud. High 23.", 20, 2),
                     ForecastPeriod("Monday night", 12, false, "Cloudy periods", "Cloudy periods. Low 12.", 10, 32),
+                    ForecastPeriod("Tuesday", 21, true, "Chance of showers", "Cloudy with 40 percent chance of afternoon showers. High 21.", 40, 6),
+                    ForecastPeriod("Tuesday night", 11, false, "Clearing", "Clearing near midnight. Low 11.", 20, 35),
+                    ForecastPeriod("Wednesday", 24, true, "Sunny", "Sunny. High 24.", 0, 0),
+                    ForecastPeriod("Wednesday night", 13, false, "Clear", "Clear. Low 13.", 0, 30),
+                    ForecastPeriod("Thursday", 27, true, "Mainly sunny", "Mainly sunny and warm. High 27.", 10, 1),
+                    ForecastPeriod("Thursday night", 16, false, "A few clouds", "A few clouds. Low 16.", 10, 31),
+                    ForecastPeriod("Friday", 22, true, "Mix of sun and cloud", "A mix of sun and cloud with 30 percent chance of showers. High 22.", 30, 22),
+                    ForecastPeriod("Friday night", 12, false, "Partly cloudy", "Partly cloudy. Low 12.", 10, 32),
                 ),
                 hourlyForecasts = (1..6).map { h ->
                     HourlyForecast(now.plus(h.toLong(), ChronoUnit.HOURS), 24 - h / 2, "Sunny", 0, 0, 12, "SW")
@@ -282,13 +290,30 @@ class FakeWeatherRepository @Inject constructor(
                     observedAt = now,
                 ),
                 dailyForecasts = listOf(
-                    ForecastPeriod("Today", 13, true, "Rain", "Rain. Amount 15 mm. High 13.", 80, 12),
-                    ForecastPeriod("Tonight", 8, false, "Showers", "Showers ending near midnight. Low 8.", 60, 36),
+                    ForecastPeriod("Today", 13, true, "Rain", "Rain. Amount 15 mm. Wind east 20 km/h gusting to 35. High 13.", 80, 12),
+                    ForecastPeriod("Tonight", 8, false, "Showers", "Showers ending near midnight then cloudy. Low 8.", 60, 36),
                     ForecastPeriod("Tomorrow", 16, true, "Partly cloudy", "A mix of sun and cloud. High 16.", 20, 2),
                     ForecastPeriod("Tomorrow night", 7, false, "Partly cloudy", "Partly cloudy. Low 7.", 10, 32),
                     ForecastPeriod("Monday", 19, true, "Sunny", "Sunny. High 19.", 0, 0),
                     ForecastPeriod("Monday night", 9, false, "Clear", "Clear. Low 9.", 0, 30),
+                    ForecastPeriod("Tuesday", 17, true, "Mainly cloudy", "Mainly cloudy with 30 percent chance of showers. High 17.", 30, 3),
+                    ForecastPeriod("Tuesday night", 10, false, "Periods of rain", "Periods of rain beginning overnight. Low 10.", 70, 12),
+                    ForecastPeriod("Wednesday", 14, true, "Showers", "Showers. Amount 10 mm. High 14.", 70, 6),
+                    ForecastPeriod("Wednesday night", 6, false, "Clearing", "Clearing late in the evening. Low 6.", 20, 35),
+                    ForecastPeriod("Thursday", 18, true, "Mainly sunny", "Mainly sunny. High 18.", 10, 1),
+                    ForecastPeriod("Thursday night", 8, false, "Clear", "Clear. Low 8.", 0, 30),
+                    ForecastPeriod("Friday", 20, true, "Sunny", "Sunny. High 20.", 0, 0),
+                    ForecastPeriod("Friday night", 10, false, "A few clouds", "A few clouds. Low 10.", 10, 31),
                 ),
+                hourlyForecasts = listOf(
+                    HourlyForecast(now.plus(1, ChronoUnit.HOURS), 12, "Rain", 80, 12, 22, "E"),
+                    HourlyForecast(now.plus(2, ChronoUnit.HOURS), 12, "Rain", 80, 12, 20, "E"),
+                    HourlyForecast(now.plus(3, ChronoUnit.HOURS), 11, "Showers", 60, 6, 18, "NE"),
+                    HourlyForecast(now.plus(4, ChronoUnit.HOURS), 10, "Showers", 60, 36, 15, "NE"),
+                    HourlyForecast(now.plus(5, ChronoUnit.HOURS), 9, "Cloudy", 30, 10, 12, "N"),
+                    HourlyForecast(now.plus(6, ChronoUnit.HOURS), 8, "Mainly cloudy", 20, 33, 10, "N"),
+                ),
+                sunTimes = SunTimes(now.minus(5, ChronoUnit.HOURS), now.plus(5, ChronoUnit.HOURS)),
                 fetchedAt = now,
             )
             WeatherScenarioPreset.SNOWSTORM -> CityWeatherReport(
@@ -308,12 +333,28 @@ class FakeWeatherRepository @Inject constructor(
                     observedAt = now,
                 ),
                 dailyForecasts = listOf(
-                    ForecastPeriod("Today", -12, true, "Heavy snow", "Snow heavy at times. Amount 20 cm. High minus 12.", 100, 18),
-                    ForecastPeriod("Tonight", -21, false, "Blowing snow", "Periods of snow and blowing snow. Low minus 21.", 90, 40),
-                    ForecastPeriod("Tomorrow", -15, true, "Flurries", "Chance of flurries. High minus 15.", 40, 8),
+                    ForecastPeriod("Today", -12, true, "Heavy snow", "Snow heavy at times. Amount 20 cm. Wind northwest 35 km/h gusting to 55. High minus 12. Wind chill near minus 24.", 100, 18),
+                    ForecastPeriod("Tonight", -21, false, "Blowing snow", "Periods of snow and blowing snow ending before morning. Amount 5 cm. Low minus 21.", 90, 40),
+                    ForecastPeriod("Tomorrow", -15, true, "Flurries", "Cloudy with 40 percent chance of flurries. Wind northwest 20 km/h. High minus 15.", 40, 8),
                     ForecastPeriod("Tomorrow night", -22, false, "Cloudy periods", "Cloudy periods. Low minus 22.", 20, 32),
                     ForecastPeriod("Monday", -9, true, "Mainly sunny", "Mainly sunny. High minus 9.", 10, 1),
                     ForecastPeriod("Monday night", -17, false, "Clear", "Clear. Low minus 17.", 0, 30),
+                    ForecastPeriod("Tuesday", -6, true, "Partly cloudy", "A mix of sun and cloud. High minus 6.", 20, 2),
+                    ForecastPeriod("Tuesday night", -13, false, "Light snow", "Periods of light snow beginning after midnight. Low minus 13.", 60, 16),
+                    ForecastPeriod("Wednesday", -4, true, "Snow", "Periods of snow. Amount 5 to 10 cm. High minus 4.", 70, 17),
+                    ForecastPeriod("Wednesday night", -11, false, "Flurries", "Cloudy with 40 percent chance of flurries. Low minus 11.", 40, 38),
+                    ForecastPeriod("Thursday", -7, true, "Clearing", "Clearing in the morning. High minus 7.", 10, 5),
+                    ForecastPeriod("Thursday night", -16, false, "Clear", "Clear. Low minus 16.", 0, 30),
+                    ForecastPeriod("Friday", -3, true, "Sunny", "Sunny. High minus 3.", 0, 0),
+                    ForecastPeriod("Friday night", -12, false, "A few clouds", "A few clouds. Low minus 12.", 10, 31),
+                ),
+                hourlyForecasts = listOf(
+                    HourlyForecast(now.plus(1, ChronoUnit.HOURS), -14, "Heavy snow", 100, 18, 35, "NW"),
+                    HourlyForecast(now.plus(2, ChronoUnit.HOURS), -15, "Heavy snow", 90, 18, 32, "NW"),
+                    HourlyForecast(now.plus(3, ChronoUnit.HOURS), -16, "Snow", 90, 17, 30, "NW"),
+                    HourlyForecast(now.plus(4, ChronoUnit.HOURS), -18, "Blowing snow", 80, 40, 28, "NW"),
+                    HourlyForecast(now.plus(5, ChronoUnit.HOURS), -19, "Flurries", 60, 38, 22, "NW"),
+                    HourlyForecast(now.plus(6, ChronoUnit.HOURS), -20, "Cloudy", 30, 10, 18, "W"),
                 ),
                 alerts = listOf(
                     WeatherAlert(
@@ -324,6 +365,7 @@ class FakeWeatherRepository @Inject constructor(
                         issuedAt = now,
                     )
                 ),
+                sunTimes = SunTimes(now.minus(4, ChronoUnit.HOURS), now.plus(4, ChronoUnit.HOURS)),
                 fetchedAt = now,
             )
             WeatherScenarioPreset.THUNDERSTORM_HAIL -> CityWeatherReport(
@@ -343,8 +385,26 @@ class FakeWeatherRepository @Inject constructor(
                     observedAt = now,
                 ),
                 dailyForecasts = listOf(
-                    ForecastPeriod("Today", 29, true, "Thunderstorm with hail", "Severe thunderstorms with hail. High 29.", 90, 46),
+                    ForecastPeriod("Today", 29, true, "Thunderstorm with hail", "Severe thunderstorms with hail. High 29. Humidex 36.", 90, 46),
                     ForecastPeriod("Tonight", 17, false, "Clearing", "Clearing near midnight. Low 17.", 30, 35),
+                    ForecastPeriod("Tomorrow", 25, true, "Mainly sunny", "Mainly sunny. High 25.", 10, 1),
+                    ForecastPeriod("Tomorrow night", 15, false, "Clear", "Clear. Low 15.", 0, 30),
+                    ForecastPeriod("Monday", 27, true, "Sunny", "Sunny. High 27.", 0, 0),
+                    ForecastPeriod("Monday night", 16, false, "A few clouds", "A few clouds. Low 16.", 10, 31),
+                    ForecastPeriod("Tuesday", 26, true, "Chance of thunderstorms", "A mix of sun and cloud with 40 percent chance of late afternoon thunderstorms. High 26.", 40, 9),
+                    ForecastPeriod("Tuesday night", 15, false, "Showers", "Showers ending overnight. Low 15.", 40, 36),
+                    ForecastPeriod("Wednesday", 23, true, "Partly cloudy", "A mix of sun and cloud. High 23.", 20, 2),
+                    ForecastPeriod("Wednesday night", 13, false, "Clear", "Clear. Low 13.", 0, 30),
+                    ForecastPeriod("Thursday", 24, true, "Sunny", "Sunny. High 24.", 0, 0),
+                    ForecastPeriod("Thursday night", 14, false, "Clear", "Clear. Low 14.", 0, 30),
+                    ForecastPeriod("Friday", 25, true, "Mainly sunny", "Mainly sunny. High 25.", 10, 1),
+                    ForecastPeriod("Friday night", 15, false, "Partly cloudy", "Partly cloudy. Low 15.", 10, 32),
+                ),
+                hourlyForecasts = listOf(
+                    HourlyForecast(now.plus(1, ChronoUnit.HOURS), 28, "Thunderstorm", 90, 46, 45, "W"),
+                    HourlyForecast(now.plus(2, ChronoUnit.HOURS), 25, "Heavy rain", 80, 13, 35, "W"),
+                    HourlyForecast(now.plus(3, ChronoUnit.HOURS), 22, "Showers", 60, 6, 25, "NW"),
+                    HourlyForecast(now.plus(4, ChronoUnit.HOURS), 20, "Cloudy", 30, 10, 18, "NW"),
                 ),
                 alerts = listOf(
                     WeatherAlert(
@@ -355,6 +415,7 @@ class FakeWeatherRepository @Inject constructor(
                         issuedAt = now,
                     )
                 ),
+                sunTimes = SunTimes(now.minus(7, ChronoUnit.HOURS), now.plus(7, ChronoUnit.HOURS)),
                 fetchedAt = now,
             )
             WeatherScenarioPreset.CLEAR_NIGHT -> CityWeatherReport(
@@ -373,9 +434,27 @@ class FakeWeatherRepository @Inject constructor(
                     observedAt = now,
                 ),
                 dailyForecasts = listOf(
-                    ForecastPeriod("Tonight", -6, false, "Clear", "Clear. Low minus 6.", 0, 30),
+                    ForecastPeriod("Tonight", -6, false, "Clear", "Clear. Wind north 10 km/h. Low minus 6.", 0, 30),
                     ForecastPeriod("Tomorrow", 4, true, "Sunny", "Sunny. High 4.", 0, 0),
+                    ForecastPeriod("Tomorrow night", -5, false, "Clear", "Clear. Low minus 5.", 0, 30),
+                    ForecastPeriod("Monday", 6, true, "Mainly sunny", "Mainly sunny. High 6.", 10, 1),
+                    ForecastPeriod("Monday night", -2, false, "Partly cloudy", "Partly cloudy. Low minus 2.", 10, 32),
+                    ForecastPeriod("Tuesday", 5, true, "Chance of showers", "Cloudy with 40 percent chance of showers. High 5.", 40, 6),
+                    ForecastPeriod("Tuesday night", -3, false, "Chance of flurries", "Cloudy with 30 percent chance of flurries. Low minus 3.", 30, 38),
+                    ForecastPeriod("Wednesday", 3, true, "Partly cloudy", "A mix of sun and cloud. High 3.", 20, 2),
+                    ForecastPeriod("Wednesday night", -6, false, "Clear", "Clear. Low minus 6.", 0, 30),
+                    ForecastPeriod("Thursday", 5, true, "Sunny", "Sunny. High 5.", 0, 0),
+                    ForecastPeriod("Thursday night", -4, false, "A few clouds", "A few clouds. Low minus 4.", 10, 31),
+                    ForecastPeriod("Friday", 7, true, "Mainly sunny", "Mainly sunny. High 7.", 10, 1),
+                    ForecastPeriod("Friday night", -1, false, "Partly cloudy", "Partly cloudy. Low minus 1.", 10, 32),
                 ),
+                hourlyForecasts = listOf(
+                    HourlyForecast(now.plus(1, ChronoUnit.HOURS), -4, "Clear", 0, 30, 9, "N"),
+                    HourlyForecast(now.plus(2, ChronoUnit.HOURS), -5, "Clear", 0, 30, 8, "N"),
+                    HourlyForecast(now.plus(3, ChronoUnit.HOURS), -5, "Clear", 0, 30, 7, "NW"),
+                    HourlyForecast(now.plus(4, ChronoUnit.HOURS), -6, "A few clouds", 0, 31, 6, "NW"),
+                ),
+                sunTimes = SunTimes(now.plus(7, ChronoUnit.HOURS), now.minus(4, ChronoUnit.HOURS)),
                 fetchedAt = now,
             )
             WeatherScenarioPreset.OFFLINE_ERROR -> buildReportForPreset(city, WeatherScenarioPreset.SUNNY, now)

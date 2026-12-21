@@ -170,7 +170,8 @@ object EnvCanadaGeoJsonParser {
         val detailed = fc.localizedString("textSummary", lang).orEmpty()
         val cloudPrecip = fc.localizedString("cloudPrecip", lang).orEmpty()
         val pop = abbr?.obj("pop")?.localizedInt("value", lang)
-            ?: POP_REGEX.find(cloudPrecip.ifEmpty { detailed })?.groupValues?.getOrNull(1)?.toIntOrNull()
+            ?: POP_REGEX.find(cloudPrecip)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            ?: POP_REGEX.find(detailed)?.groupValues?.getOrNull(1)?.toIntOrNull()
         val windSummary = fc.obj("winds")?.localizedString("textSummary", lang)
 
         val tempObj = fc.obj("temperatures")
@@ -178,7 +179,12 @@ object EnvCanadaGeoJsonParser {
             ?.firstOrNull()?.asObjOrNull()
         val tempC = tempObj?.localizedDouble("value", lang)?.roundToInt()
         val tempClass = tempObj?.localizedString("class", lang)?.lowercase()
-        val isHigh = tempClass != "low"
+        val lowerName = name.lowercase()
+        val isHigh = when (tempClass) {
+            "low" -> false
+            "high" -> true
+            else -> !lowerName.contains("night") && !lowerName.contains("tonight") && !lowerName.contains("nuit")
+        }
 
         return ForecastPeriod(
             name = name,

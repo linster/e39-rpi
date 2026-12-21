@@ -8,6 +8,7 @@ import ca.stefanm.ibus.gui.apps.weather.impl.models.WeatherTemperatureUnit
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.EnvironmentCanadaWeatherRepository
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.FakeWeatherRepository
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.WeatherScenarioPreset
+import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherCardFormatting
 import ca.stefanm.ibus.lib.logging.StdOutLogger
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -88,10 +89,26 @@ class EnvCanadaWeatherTest {
         assertEquals(Instant.parse("2026-12-10T12:31:00Z"), report.sunTimes!!.sunrise)
         assertEquals(Instant.parse("2026-12-10T21:20:00Z"), report.sunTimes!!.sunset)
 
+        // Full 7-day pairing on real Environment Canada Ottawa GeoJSON
+        val sevenDayEn = WeatherCardFormatting.extractDailyForecastDays(report, maxDays = 7)
+        assertEquals(7, sevenDayEn.size)
+        assertEquals(
+            listOf("Tonight", "Friday", "Saturday", "Sunday", "Monday", "Tuesday", "Wednesday"),
+            sevenDayEn.map { it.dayLabel },
+        )
+        assertEquals(3, sevenDayEn[1].highC)
+        assertEquals(-4, sevenDayEn[1].lowC)
+        assertEquals(30, sevenDayEn[1].maxPopPercent)
+
         // Bilingual French support
         val frReport = EnvCanadaGeoJsonParser.parseCityReport(json, lang = "fr")!!
         assertEquals("Généralement nuageux", frReport.current?.conditionText)
         assertEquals("Ce soir et cette nuit", frReport.dailyForecasts.first().name)
+        val sevenDayFr = WeatherCardFormatting.extractDailyForecastDays(frReport, maxDays = 7)
+        assertEquals(7, sevenDayFr.size)
+        assertEquals("Vendredi", sevenDayFr[1].dayLabel)
+        assertEquals(3, sevenDayFr[1].highC)
+        assertEquals(-4, sevenDayFr[1].lowC)
     }
 
     @Test
