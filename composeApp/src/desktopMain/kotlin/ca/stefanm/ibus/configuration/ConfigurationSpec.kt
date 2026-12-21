@@ -686,5 +686,10 @@ object E39Config : ConfigSpec() {
             "autoMarkDoneOnDetailsView",
             "Automatically mark an article as done (✅) after viewing it on DripFeedCardDetailsScreen."
         )
+        val useFakeData by optional(
+            false,
+            "useFakeData",
+            "Use FakeMatrixNewsreaderRepository instead of live Matrix rooms (for desktop dev and headless uitest; #206)."
+        )
     }
 }

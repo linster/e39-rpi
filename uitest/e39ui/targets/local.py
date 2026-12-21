@@ -86,6 +86,9 @@ CONFIG = """e39Config {{
     weatherConfig {{
         useFakeData=true
     }}
+    newsreaderConfig {{
+        useFakeData=true
+    }}
 }}
 """
 
