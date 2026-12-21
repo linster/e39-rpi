@@ -14,6 +14,7 @@ import ca.stefanm.ibus.gui.docs.MainMenusScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.gallery.SlideShowAppHomeScreen
+import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderHomeScreen
 import ca.stefanm.ibus.gui.apps.weather.WeatherAppHomeScreen
 import ca.stefanm.ibus.gui.audio.NowPlayingMenu
 import ca.stefanm.ibus.gui.chat.screens.ChatAppHomeScreen
@@ -47,6 +48,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(VideoPlayerAppHomeScreen::class, linkDescription = "Video Player"),
         ScreenDoc.NavigateTo(SlideShowAppHomeScreen::class, linkDescription = "Slideshow"),
         ScreenDoc.NavigateTo(WeatherAppHomeScreen::class, linkDescription = "Weather"),
+        ScreenDoc.NavigateTo(NewsreaderHomeScreen::class, linkDescription = "Newsreader"),
         ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Settings"),
     ]
 )
@@ -83,6 +85,7 @@ class SnootPhoneMainMenu @Inject constructor(
             add("Video Player" to { navigateToNode(VideoPlayerAppHomeScreen::class.java) })
             add("Slideshow" to { navigateToNode(SlideShowAppHomeScreen::class.java) })
             add("Weather" to { navigateToNode(WeatherAppHomeScreen::class.java) })
+            add("Newsreader" to { navigateToNode(NewsreaderHomeScreen::class.java) })
             add("Settings" to { navigateToNode(SettingsRootMenu::class.java) })
         }
 
