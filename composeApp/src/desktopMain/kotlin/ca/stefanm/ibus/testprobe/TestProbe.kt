@@ -50,6 +50,11 @@ import ca.stefanm.ibus.gui.apps.weather.impl.models.WeatherAlert
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.FakeWeatherRepository
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.WeatherRepository
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.WeatherScenarioPreset
+import ca.stefanm.ibus.gui.networkSetup.editConnection.repo.FakeNetworkConnectionsRepository
+import ca.stefanm.ibus.gui.networkSetup.editConnection.repo.NetworkConnectionsRepository
+import ca.stefanm.e39hmi.test.v1.ResetFakeNetworkConnectionsRequest
+import ca.stefanm.e39hmi.test.v1.networkConnectionSummary
+import ca.stefanm.e39hmi.test.v1.networkConnectionsProbeState
 import ca.stefanm.ibus.lib.audio.AudioOutput
 import ca.stefanm.ibus.lib.audio.AudioOutputKind
 import ca.stefanm.ibus.lib.audio.AudioOutputsRepository
@@ -303,6 +308,7 @@ class TestProbe @Inject constructor(
     private val usbModeRepository: UsbModeRepository,
     private val expansionPortsRepository: ExpansionPortsRepository,
     private val weatherRepository: WeatherRepository,
+    private val networkConnectionsRepository: NetworkConnectionsRepository,
     private val logger: Logger,
 ) {
     companion object {
@@ -568,6 +574,30 @@ class TestProbe @Inject constructor(
                             alertCount = rep.alerts.size
                             fromCache = rep.fromCache
                             dailyCount = rep.dailyForecasts.size
+                        }
+                    }
+                )
+            }
+            val fakeNm = networkConnectionsRepository as? FakeNetworkConnectionsRepository
+            fakeNetworkConnections = fakeNm != null
+            networkConnections = networkConnectionsProbeState {
+                val list = networkConnectionsRepository.profiles.value
+                profileCount = list.size
+                reapplyCount = fakeNm?.reapplyCount ?: 0
+                lastReappliedPath = fakeNm?.lastReappliedPath ?: ""
+                profiles.addAll(
+                    list.map { p ->
+                        networkConnectionSummary {
+                            path = p.path ?: ""
+                            id = p.general.id
+                            type = p.general.rawType
+                            interfaceName = p.general.interfaceName ?: ""
+                            autoconnect = p.general.autoconnect
+                            ipv4Method = p.ipv4.method.nmValue
+                            ipv6Method = p.ipv6.method.nmValue
+                            ipv4AddressCount = p.ipv4.addresses.size
+                            ipv4RouteCount = p.ipv4.routes.size
+                            ipv6RouteCount = p.ipv6.routes.size
                         }
                     }
                 )
@@ -1593,6 +1623,14 @@ class TestProbe @Inject constructor(
             val fake = weatherRepository as? FakeWeatherRepository
                 ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
                     "weather is not simulated (weatherConfig.useFakeData is off)"))
+            fake.reset()
+            return state()
+        }
+
+        override suspend fun resetFakeNetworkConnections(request: ResetFakeNetworkConnectionsRequest): HmiState {
+            val fake = networkConnectionsRepository as? FakeNetworkConnectionsRepository
+                ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
+                    "network connections are not simulated (networkConfig.useFakeData is off)"))
             fake.reset()
             return state()
         }

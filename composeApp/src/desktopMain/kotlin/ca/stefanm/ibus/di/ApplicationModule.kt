@@ -50,6 +50,7 @@ import ca.stefanm.ibus.gui.apps.music.repo.MpdModule
 import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderModule
 import ca.stefanm.ibus.gui.apps.weather.impl.di.WeatherModule
+import ca.stefanm.ibus.gui.networkSetup.editConnection.di.NetworkEditModule
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.AccountModule
 import ca.stefanm.ibus.gui.pim.contacts.repo.ContactsModule
 import ca.stefanm.ibus.gui.pim.email.repo.MailModule
@@ -96,6 +97,7 @@ annotation class ApplicationScope
     MpdModule::class,
     WeatherModule::class,
     NewsreaderModule::class,
+    NetworkEditModule::class,
 ])
 @ApplicationScope
 interface ApplicationComponent {
