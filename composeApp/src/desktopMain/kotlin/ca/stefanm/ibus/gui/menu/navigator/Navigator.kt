@@ -113,6 +113,8 @@ import ca.stefanm.ibus.gui.map.settings.MapSettingsMainScreen
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeSelectorScreen
 import ca.stefanm.ibus.gui.networkInfo.NetworkInfoScreen
 import ca.stefanm.ibus.di.*
+import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
+import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowSettingsScreen
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.gallery.SlideShowAppHomeScreen
 import ca.stefanm.ibus.gui.apps.newsreader.DripFeedCardDetailsScreen
@@ -305,6 +307,8 @@ class NavigationModule {
         snootPhoneMainMenu: SnootPhoneMainMenu,
         imageViewerScreen: ImageViewerScreen,
         slideShowAppHomeScreen: SlideShowAppHomeScreen,
+        autoSlideshowScreen: AutoSlideshowScreen,
+        autoSlideshowSettingsScreen: AutoSlideshowSettingsScreen,
         smoothScrollToolbarTest: SmoothScrollToolbarTest,
         weatherAppHomeScreen: WeatherAppHomeScreen,
         weatherAppSettingsScreen: WeatherAppSettingsScreen,
@@ -469,6 +473,8 @@ class NavigationModule {
         snootPhoneMainMenu,
         imageViewerScreen,
         slideShowAppHomeScreen,
+        autoSlideshowScreen,
+        autoSlideshowSettingsScreen,
         smoothScrollToolbarTest,
         weatherAppHomeScreen,
         weatherAppSettingsScreen,

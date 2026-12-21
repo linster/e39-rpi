@@ -38,6 +38,7 @@ import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarClock
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.*
+import ca.stefanm.ibus.gui.apps.gallery.impl.AutoSlideshowController
 import ca.stefanm.ibus.lib.hardwareDrivers.backlight.BacklightRepository
 import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
 import ca.stefanm.ibus.lib.logging.Logger
@@ -80,6 +81,7 @@ class MenuWindow @Inject constructor(
     private val backlightRepository: BacklightRepository,
     private val screenTimeoutController: ScreenTimeoutController,
     private val onDemandBackendsCoordinator: OnDemandBackendsCoordinator,
+    private val autoSlideshowController: AutoSlideshowController,
 ) : WindowManager.E39Window {
 
     companion object {
@@ -99,6 +101,9 @@ class MenuWindow @Inject constructor(
     override fun content(): @Composable WindowScope.() -> Unit = {
         LaunchedEffect(Unit) {
             onDemandBackendsCoordinator.run()
+        }
+        LaunchedEffect(Unit) {
+            autoSlideshowController.run(navigator, navigationNodeTraverser, modalMenuService)
         }
         val displayMetrics by displayMetricsRepository.metrics.collectAsState()
         val osDensity = LocalDensity.current
