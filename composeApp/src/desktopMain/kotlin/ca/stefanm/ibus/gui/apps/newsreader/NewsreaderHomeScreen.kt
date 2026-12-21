@@ -101,7 +101,9 @@ class NewsreaderHomeScreen @Inject constructor(
     private val logger: Logger,
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val repository: MatrixNewsreaderRepository,
+    private val settingsRepository: NewsreaderSettingsRepository,
     private val actionDispatcher: MatrixRemoteCardActionDispatcher,
+    private val pdfPrefetcher: NewsreaderPdfPrefetcher,
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
     private val configurationStorage: ConfigurationStorage,
@@ -121,7 +123,21 @@ class NewsreaderHomeScreen @Inject constructor(
             .collectAsState(emptyList())
         val availableRooms by remember { repository.observeAvailableRooms() }
             .collectAsState(emptyList())
+        val settings by settingsRepository.settings.collectAsState()
         val scope = rememberCoroutineScope()
+
+        // Automatic Wi-Fi prefetch (#208): warm OkioMediaStore & local PDF cache for PRE_UPLOAD articles
+        // while connected; cancels cleanly if the user leaves the screen or connectivity drops.
+        LaunchedEffect(unreadArticles, connectionState, settings.prefetchPdfsOnWifi, settings.pdfLayout, settings.includeHnCommentsInPdf) {
+            if (settings.prefetchPdfsOnWifi && connectionState is NewsreaderConnectionState.Connected && unreadArticles.isNotEmpty()) {
+                pdfPrefetcher.prefetchPreUploaded(
+                    articles = unreadArticles,
+                    layout = settings.pdfLayout,
+                    includeComments = settings.includeHnCommentsInPdf,
+                    postNotifications = false,
+                )
+            }
+        }
 
         var selectedRoomFilter by remember { mutableStateOf<RoomId?>(null) }
         var locallyHiddenEventIds by remember { mutableStateOf(emptySet<EventId>()) }

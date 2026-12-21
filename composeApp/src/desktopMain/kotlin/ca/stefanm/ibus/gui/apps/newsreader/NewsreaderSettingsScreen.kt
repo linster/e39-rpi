@@ -4,16 +4,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.chat.screens.setup.MatrixAccountsScreen
 import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
+import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
@@ -41,8 +45,10 @@ class NewsreaderSettingsScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val settingsRepository: NewsreaderSettingsRepository,
     private val newsreaderRepository: MatrixNewsreaderRepository,
+    private val pdfPrefetcher: NewsreaderPdfPrefetcher,
     private val matrixService: MatrixService,
     private val modalMenuService: ModalMenuService,
+    private val notificationHub: NotificationHub,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -56,6 +62,13 @@ class NewsreaderSettingsScreen @Inject constructor(
         val settings by settingsRepository.settings.collectAsState()
         val accounts by matrixService.accounts.collectAsState()
         val rooms by remember { newsreaderRepository.observeAvailableRooms() }.collectAsState(emptyList())
+        val unreadArticles by remember { newsreaderRepository.observeUnreadArticles() }.collectAsState(emptyList())
+        val connectionState by remember { newsreaderRepository.observeConnectionState() }
+            .collectAsState(NewsreaderConnectionState.NoAccount)
+        val prefetchProgress by pdfPrefetcher.progress.collectAsState()
+        var cachedPdfCount by remember(prefetchProgress.completed) {
+            mutableStateOf(pdfPrefetcher.countCachedPdfFiles())
+        }
 
         val selectedAccountLabel = settings.configuredAccountId?.let { configuredId ->
             accounts.firstOrNull { it.id == configuredId }?.identityLabel ?: configuredId.value
@@ -65,6 +78,12 @@ class NewsreaderSettingsScreen @Inject constructor(
             "Auto (All Dripfeed rooms)"
         } else {
             "${settings.roomIds.size} pinned room(s)"
+        }
+
+        val downloadLabel = if (prefetchProgress.running) {
+            "Cancel PDF Download (${prefetchProgress.completed}/${prefetchProgress.total})"
+        } else {
+            "Download All Unread PDFs (${unreadArticles.size})"
         }
 
         val items: List<MenuItem> = listOf(
@@ -103,6 +122,34 @@ class NewsreaderSettingsScreen @Inject constructor(
                 title = "Auto-Mark Done When Viewed",
                 isChecked = settings.autoMarkDoneOnDetailsView,
                 onCheckChanged = { settingsRepository.setAutoMarkDoneOnDetailsView(it) },
+            ),
+            TextMenuItem(
+                title = downloadLabel,
+                onClicked = {
+                    if (prefetchProgress.running) {
+                        pdfPrefetcher.cancelActiveDownload()
+                    } else {
+                        showPrefetchModal(
+                            articles = unreadArticles,
+                            settings = settings,
+                            isOnline = connectionState is NewsreaderConnectionState.Connected,
+                        )
+                    }
+                },
+            ),
+            TextMenuItem(
+                title = "Clear Local PDF Cache ($cachedPdfCount)",
+                onClicked = {
+                    val removed = pdfPrefetcher.clearLocalPdfCache()
+                    cachedPdfCount = pdfPrefetcher.countCachedPdfFiles()
+                    notificationHub.postNotificationBackground(
+                        Notification(
+                            Notification.NotificationImage.MESSAGE_CIRCLE,
+                            "Newsreader",
+                            "Cleared $removed cached PDF file(s)",
+                        )
+                    )
+                },
             ),
             TextMenuItem(
                 title = "Manage Matrix Accounts...",
@@ -158,6 +205,58 @@ class NewsreaderSettingsScreen @Inject constructor(
                         if (rooms.isEmpty()) "No synced Matrix rooms available yet."
                         else "Toggle specific rooms or use Auto."
                     )
+                },
+                buttons = buttons,
+            )
+        }
+    }
+
+    private fun showPrefetchModal(
+        articles: List<DripfeedMatrixArticle>,
+        settings: NewsreaderSettings,
+        isOnline: Boolean,
+    ) {
+        val preUploadedCount = articles.count { !it.pdfMxcUri.isNullOrBlank() }
+        val onDemandEligibleCount = articles.count { !it.pdfMxcUri.isNullOrBlank() || it.pdfMode != DripfeedPdfMode.NONE }
+
+        val buttons = listOf<MenuItem>(
+            TextMenuItem(
+                title = "Pre-Uploaded Only ($preUploadedCount)",
+                onClicked = {
+                    modalMenuService.closeSidePaneOverlay(true)
+                    pdfPrefetcher.startManualDownloadAll(
+                        articles = articles,
+                        includeOnDemandRpc = false,
+                        layout = settings.pdfLayout,
+                        includeComments = settings.includeHnCommentsInPdf,
+                        isOnline = isOnline,
+                    )
+                },
+            ),
+            TextMenuItem(
+                title = "All Unread incl. On-Demand ($onDemandEligibleCount)",
+                onClicked = {
+                    modalMenuService.closeSidePaneOverlay(true)
+                    pdfPrefetcher.startManualDownloadAll(
+                        articles = articles,
+                        includeOnDemandRpc = true,
+                        layout = settings.pdfLayout,
+                        includeComments = settings.includeHnCommentsInPdf,
+                        isOnline = isOnline,
+                    )
+                },
+            ),
+            TextMenuItem(
+                title = "Cancel",
+                onClicked = { modalMenuService.closeSidePaneOverlay(true) },
+            ),
+        )
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SidePanelMenu(
+                title = "Download Unread PDFs",
+                text = {
+                    InfoLabel("Warms Trixnity OkioMediaStore & local cache for offline reading.")
+                    InfoLabel(if (isOnline) "Matrix Connected" else "Offline — cached media only")
                 },
                 buttons = buttons,
             )
