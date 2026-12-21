@@ -38,6 +38,7 @@ import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.*
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambda
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.Keyboard
@@ -144,6 +145,44 @@ object SidePanelMenu {
                 prependGoBackEntry = false,
                 items = listOf(TextMenuItem("Go Back", onClicked = onGoBack).toDynamicLambda()) +
                         buttons.map { it.toDynamicLambda() }
+            )
+        }
+    }
+
+    /**
+     * Like [SmoothScrollSidePanelMenu], but accepts custom [SmoothScroll] views so action rows
+     * (`ItemChipOrientation.W`) can be mixed cleanly with chip-free read-only sections and dividers.
+     */
+    @Composable
+    fun SmoothScrollSidePanelMenuCustomViews(
+        title: String? = null,
+        tag: String? = null,
+        onGoBack: () -> Unit,
+        useSmallGoBack: Boolean = true,
+        text: @Composable () -> Unit,
+        items: List<@Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit>,
+    ) {
+        SidePanelMenu(title) {
+            Column(Modifier.padding(horizontal = 5.dp, vertical = 4.dp)) {
+                text()
+            }
+            SmoothScroll.SmoothScroll(
+                modifier = Modifier.fillMaxWidth(),
+                knobListenerService = MenuWindow.MenuWindowKnobListener.current,
+                tag = tag,
+                logger = MenuWindow.MenuWindowLogger.current,
+                prependGoBackEntry = false,
+                items = listOf<@Composable KnobObserverBuilderScope.(Int, Int) -> Unit>(
+                    { allocatedIndex, currentIndex ->
+                        MenuItem(
+                            label = "Go Back",
+                            chipOrientation = ItemChipOrientation.W,
+                            isSelected = allocatedIndex == currentIndex,
+                            isSmallSize = useSmallGoBack,
+                            onClicked = CallWhen(currentIndexIs = allocatedIndex) { onGoBack() },
+                        )
+                    }
+                ) + items,
             )
         }
     }

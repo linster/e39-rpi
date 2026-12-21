@@ -37,6 +37,7 @@ import ca.stefanm.ibus.gui.apps.weather.impl.views.MultiCityWeatherListScreen
 import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherAppSettingsScreen
 import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherCardFormatting
 import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherCityCard
+import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherSevenDayForecastScreen
 import ca.stefanm.ibus.gui.apps.weather.impl.views.openCityForecastSidePane
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.gui.map.location.LocationRepository
@@ -64,6 +65,7 @@ import javax.inject.Inject
     screenName = "WeatherAppHomeScreen",
     description = "Home screen for the weather app showing the favourite city card, 3-day outlook, and links to city list, editor, and settings (#173)",
     navigatesTo = [
+        ScreenDoc.NavigateTo(WeatherSevenDayForecastScreen::class, linkDescription = "7-Day Forecast"),
         ScreenDoc.NavigateTo(MultiCityWeatherListScreen::class, linkDescription = "All Cities"),
         ScreenDoc.NavigateTo(MultiCityListEditorScreen::class, linkDescription = "Edit Cities"),
         ScreenDoc.NavigateTo(WeatherAppSettingsScreen::class, linkDescription = "Settings"),
@@ -213,6 +215,7 @@ class WeatherAppHomeScreen @Inject constructor(
                                     report = favouriteReport,
                                     isFavourite = favouriteCity.normalizedSiteId == defaultSiteId && !isGpsResolved,
                                     tag = TAG,
+                                    navigationNodeTraverser = navigationNodeTraverser,
                                 )
                             },
                         )
