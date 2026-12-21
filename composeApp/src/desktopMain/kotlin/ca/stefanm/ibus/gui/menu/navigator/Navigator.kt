@@ -44,6 +44,9 @@ import ca.stefanm.ibus.gui.generalSettings.AudioSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.AudioOutputsScreen
 import ca.stefanm.ibus.gui.networkSetup.NetworkSetupMenu
 import ca.stefanm.ibus.gui.networkSetup.radio.RadioPowerScreen
+import ca.stefanm.ibus.gui.networkSetup.editConnection.screens.ConnectionEditorScreen
+import ca.stefanm.ibus.gui.networkSetup.editConnection.screens.ConnectionIpConfigScreen
+import ca.stefanm.ibus.gui.networkSetup.editConnection.screens.ConnectionStaticRoutesScreen
 import ca.stefanm.ibus.gui.networkSetup.editConnection.screens.EditConnectionScreen
 import ca.stefanm.ibus.gui.networkSetup.debug.ui.DummyConnectionListScreen
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.ActivateConnectionScreen
@@ -320,6 +323,9 @@ class NavigationModule {
         mailMuteScreen: MailMuteScreen,
         quickRepliesScreen: QuickRepliesScreen,
         editConnectionScreen: EditConnectionScreen,
+        connectionEditorScreen: ConnectionEditorScreen,
+        connectionIpConfigScreen: ConnectionIpConfigScreen,
+        connectionStaticRoutesScreen: ConnectionStaticRoutesScreen,
         contactsScreen: ContactsScreen,
         contactDetailsScreen: ContactDetailsScreen,
         contactEditScreen: ContactEditScreen,
@@ -481,6 +487,9 @@ class NavigationModule {
         mailMuteScreen,
         quickRepliesScreen,
         editConnectionScreen,
+        connectionEditorScreen,
+        connectionIpConfigScreen,
+        connectionStaticRoutesScreen,
         contactsScreen,
         contactDetailsScreen,
         contactEditScreen,

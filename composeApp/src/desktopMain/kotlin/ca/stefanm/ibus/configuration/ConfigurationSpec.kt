@@ -692,4 +692,13 @@ object E39Config : ConfigSpec() {
             "Use FakeMatrixNewsreaderRepository instead of live Matrix rooms (for desktop dev and headless uitest; #206)."
         )
     }
+
+    /** NetworkManager Edit Connection settings (#166). */
+    object NetworkConfig : ConfigSpec() {
+        val useFakeData by optional(
+            false,
+            "useFakeData",
+            "Use FakeNetworkConnectionsRepository instead of live NetworkManager D-Bus (for desktop dev and headless uitest; #166)."
+        )
+    }
 }

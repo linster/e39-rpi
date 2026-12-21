@@ -4,20 +4,26 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
-import ca.stefanm.ibus.gui.docs.NetworkScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.gui.docs.NetworkScreenDocPartition
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
+import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
+import ca.stefanm.ibus.gui.menu.widgets.MenuItem as HmiChipMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambdas
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
@@ -26,20 +32,24 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.Keyboard
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
-import ca.stefanm.ibus.gui.networkSetup.activateConnection.dbus.types.WifiSecurity
-import ca.stefanm.ibus.gui.networkSetup.editConnection.dbus.SavedConnectionsUseCase
-import ca.stefanm.ibus.gui.networkSetup.editConnection.dbus.SavedConnectionsUseCase.SavedConnection
+import ca.stefanm.ibus.gui.networkSetup.editConnection.model.ConnectionProfile
+import ca.stefanm.ibus.gui.networkSetup.editConnection.model.ConnectionType
+import ca.stefanm.ibus.gui.networkSetup.editConnection.model.IpValidators
+import ca.stefanm.ibus.gui.networkSetup.editConnection.model.WifiSecurityType
+import ca.stefanm.ibus.gui.networkSetup.editConnection.repo.ConnectionEditorSession
+import ca.stefanm.ibus.gui.networkSetup.editConnection.repo.NetworkConnectionsRepository
 import ca.stefanm.ibus.lib.logging.Logger
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Named
 
 @ScreenDoc(
     screenName = "EditConnectionScreen",
-    description = "Lists the connection profiles NetworkManager has saved, and lets them be renamed, " +
-            "set to connect automatically, have their wifi password changed, or be deleted."
+    description = "Lists saved NetworkManager connection profiles with full nmtui-edit parity: add new connections, edit general/link/IPv4/IPv6/route settings, rename, toggle autoconnect, change Wi-Fi password, or delete (#166).",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(ConnectionEditorScreen::class, linkDescription = "Edit / Add Connection"),
+    ],
 )
 @ScreenDoc.AllowsGoBack
 @NetworkScreenDocPartition
@@ -50,8 +60,9 @@ class EditConnectionScreen @Inject constructor(
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
     private val navigationNodeTraverser: NavigationNodeTraverser,
-    private val savedConnectionsUseCase: SavedConnectionsUseCase,
-    private val logger: Logger
+    private val repository: NetworkConnectionsRepository,
+    private val editorSession: ConnectionEditorSession,
+    private val logger: Logger,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -62,151 +73,241 @@ class EditConnectionScreen @Inject constructor(
         get() = EditConnectionScreen::class.java
 
     override fun provideMainContent(): @Composable ((Navigator.IncomingResult?) -> Unit) = {
+        val profiles by repository.profiles.collectAsState()
+        val scope = rememberCoroutineScope()
 
-        Column(Modifier
-            .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
-            .fillMaxSize()
+        LaunchedEffect(Unit) {
+            repository.refresh().onFailure { err ->
+                logger.w(TAG, "Failed to refresh NetworkManager connections: ${err.message}")
+            }
+        }
+
+        Column(
+            Modifier
+                .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
+                .fillMaxSize()
         ) {
             BmwSingleLineHeader("Edit a Connection")
 
-            val savedConnections = remember { savedConnectionsUseCase.getSavedConnections() }
-                .collectAsState(emptyList())
-
-            SmoothScroll.SmoothScroll(
-                modifier = Modifier,
-                knobListenerService = knobListenerService,
-                tag = TAG,
-                logger = logger,
-                prependGoBackEntry = true,
-                navigationNodeTraverser = navigationNodeTraverser,
-                items = savedConnections.value.map { saved ->
-                    TextMenuItem(
-                        title = "${saved.id} (${SavedConnectionsUseCase.prettyType(saved.type)})" +
-                                if (saved.autoconnect) "" else " - manual",
-                        onClicked = { openSidebarForConnection(saved) }
+            val listItems = buildList {
+                profiles.forEach { profile ->
+                    val manualSuffix = if (profile.general.autoconnect) "" else " - manual"
+                    add(
+                        TextMenuItem(
+                            title = "${profile.general.id} (${profile.prettyType})$manualSuffix",
+                            onClicked = { openSidebarForConnection(profile, scope) },
+                        )
                     )
-                }.toDynamicLambdas()
+                }
+                add(
+                    TextMenuItem(
+                        title = "Add a connection...",
+                        onClicked = { openAddConnectionTypePane(profiles) },
+                    )
+                )
+            }
+
+            key(profiles.map { "${it.path}:${it.general.id}:${it.general.autoconnect}" }) {
+                SmoothScroll.SmoothScroll(
+                    modifier = Modifier,
+                    knobListenerService = knobListenerService,
+                    tag = TAG,
+                    logger = logger,
+                    prependGoBackEntry = true,
+                    navigationNodeTraverser = navigationNodeTraverser,
+                    items = listItems.toDynamicLambdas(),
+                )
+            }
+        }
+    }
+
+    private fun openAddConnectionTypePane(existing: List<ConnectionProfile>) {
+        val existingNames = existing.map { it.general.id }.toSet()
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = "New Connection",
+                tag = "$TAG:Add",
+                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                text = {
+                    InfoLabel("Choose the type of connection to create.")
+                },
+                buttons = ConnectionType.CREATABLE.map { type ->
+                    TextMenuItem(
+                        title = type.label,
+                        onClicked = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            val draft = ConnectionProfile.createDefault(type, existingNames)
+                            editorSession.begin(draft)
+                            navigationNodeTraverser.navigateToNode(ConnectionEditorScreen::class.java)
+                        },
+                    )
+                },
             )
         }
     }
 
-    private fun openSidebarForConnection(saved : SavedConnection) {
+    private fun openSidebarForConnection(profile: ConnectionProfile, scope: CoroutineScope) {
+        val path = profile.path ?: return
+        val actionItems: List<@Composable KnobObserverBuilderScope.(Int, Int) -> Unit> = buildList {
+            fun addAction(label: String, onClick: () -> Unit) {
+                add { allocatedIndex, currentIndex ->
+                    HmiChipMenuItem(
+                        label = label,
+                        chipOrientation = ItemChipOrientation.W,
+                        isSelected = allocatedIndex == currentIndex,
+                        isSmallSize = true,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onClick() },
+                    )
+                }
+            }
+
+            addAction("Edit Settings...") {
+                modalMenuService.closeSidePaneOverlay(true)
+                scope.launch {
+                    val loaded = repository.getProfile(path).getOrElse { err ->
+                        logger.w(TAG, "Falling back to cached profile for ${profile.general.id}: ${err.message}")
+                        profile
+                    }
+                    editorSession.begin(loaded)
+                    navigationNodeTraverser.navigateToNode(ConnectionEditorScreen::class.java)
+                }
+            }
+            addAction("Rename") { rename(profile, scope) }
+            addAction(
+                if (profile.general.autoconnect) "Don't Connect Automatically" else "Connect Automatically"
+            ) {
+                setAutoconnect(profile, !profile.general.autoconnect, scope)
+            }
+            if (profile.hasWifiPassword) {
+                addAction("Change Password") { changePassword(profile, scope) }
+            }
+            addAction("Delete") { confirmDelete(profile, scope) }
+        }
+
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-            // Scrolls, with Go Back first: opening it just to look at a
-            // connection's details is fine.
-            SidePanelMenu.SmoothScrollSidePanelMenu(
+            SidePanelMenu.SmoothScrollSidePanelMenuCustomViews(
                 title = "Connection",
                 tag = TAG,
                 onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                useSmallGoBack = true,
                 text = @Composable {
-                    InfoLabel("Name: ${saved.id}")
-                    InfoLabel("Type: ${SavedConnectionsUseCase.prettyType(saved.type)}")
-                    if (saved.ssid != null) {
-                        InfoLabel("SSID: ${saved.ssid}")
+                    InfoLabel("Name: ${profile.general.id}")
+                    InfoLabel("Type: ${profile.prettyType}")
+                    profile.wifi?.ssid?.takeIf { it.isNotBlank() }?.let { ssid ->
+                        InfoLabel("SSID: $ssid")
                     }
-                    InfoLabel("Interface: ${saved.interfaceName ?: "Any"}")
-                    InfoLabel("Connect automatically: ${if (saved.autoconnect) "Yes" else "No"}")
-                    InfoLabel("UUID: ${saved.uuid ?: "Unknown"}")
+                    InfoLabel("Interface: ${profile.general.interfaceName ?: "Any"}")
+                    InfoLabel("IP: v4 ${profile.ipv4.method.nmValue} / v6 ${profile.ipv6.method.nmValue}")
+                    InfoLabel("Connect automatically: ${if (profile.general.autoconnect) "Yes" else "No"}")
+                    InfoLabel("UUID: ${profile.general.uuid}")
                 },
-                buttons = listOfNotNull(
-                    TextMenuItem("Rename", onClicked = { rename(saved) }),
-                    TextMenuItem(
-                        if (saved.autoconnect) "Don't Connect Automatically" else "Connect Automatically",
-                        onClicked = { setAutoconnect(saved, !saved.autoconnect) }
-                    ),
-                    if (saved.hasWifiPassword) {
-                        TextMenuItem("Change Password", onClicked = { changePassword(saved) })
-                    } else null,
-                    TextMenuItem("Delete", onClicked = { confirmDelete(saved) })
-                )
+                items = actionItems,
             )
         }
     }
 
-    private fun confirmDelete(saved : SavedConnection) {
+    private fun confirmDelete(profile: ConnectionProfile, scope: CoroutineScope) {
+        val path = profile.path ?: return
+        // Cancel is placed FIRST so pressing the knob without turning defaults safely to Cancel (#166).
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
             SidePanelMenu.SidePanelMenu(
                 title = "Delete Connection?",
-                @Composable {
-                    InfoLabel("Delete ${saved.id}?")
+                text = @Composable {
+                    InfoLabel("Delete ${profile.general.id}?")
                     InfoLabel("This can't be undone.")
                 },
-                listOf(
+                buttons = listOf(
+                    TextMenuItem("Cancel", onClicked = { openSidebarForConnection(profile, scope) }),
                     TextMenuItem("Delete", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
-                        runEdit(saved, "Deleted connection") {
-                            savedConnectionsUseCase.delete(saved.path)
+                        runEdit(scope, profile.general.id, "Deleted connection") {
+                            repository.deleteProfile(path).getOrThrow()
                         }
                     }),
-                    TextMenuItem("Cancel", onClicked = { openSidebarForConnection(saved) })
-                )
+                ),
             )
         }
     }
 
-    private fun rename(saved : SavedConnection) {
+    private fun rename(profile: ConnectionProfile, scope: CoroutineScope) {
+        val path = profile.path ?: return
         modalMenuService.closeSidePaneOverlay(true)
         modalMenuService.showKeyboard(
             type = Keyboard.KeyboardType.FULL,
-            prefilled = saved.id,
+            prefilled = profile.general.id,
+            prompt = "Connection name",
             onTextEntered = { newName ->
-                if (newName.isBlank() || newName == saved.id) {
-                    return@showKeyboard
+                val trimmed = newName.trim()
+                if (trimmed.isEmpty() || trimmed == profile.general.id) return@showKeyboard
+                runEdit(scope, profile.general.id, "Renamed to $trimmed") {
+                    repository.renameProfile(path, trimmed).getOrThrow()
                 }
-                runEdit(saved, "Renamed to $newName") {
-                    savedConnectionsUseCase.rename(saved.path, newName)
-                }
-            }
+            },
         )
     }
 
-    private fun setAutoconnect(saved : SavedConnection, autoconnect : Boolean) {
+    private fun setAutoconnect(profile: ConnectionProfile, autoconnect: Boolean, scope: CoroutineScope) {
+        val path = profile.path ?: return
         modalMenuService.closeSidePaneOverlay(true)
-        runEdit(saved, if (autoconnect) "Will connect automatically" else "Won't connect automatically") {
-            savedConnectionsUseCase.setAutoconnect(saved.path, autoconnect)
+        runEdit(
+            scope,
+            profile.general.id,
+            if (autoconnect) "Will connect automatically" else "Won't connect automatically",
+        ) {
+            repository.setAutoconnect(path, autoconnect).getOrThrow()
         }
     }
 
-    private fun changePassword(saved : SavedConnection) {
-        val security = if (saved.keyMgmt == "sae") WifiSecurity.SAE else WifiSecurity.WPA_PSK
+    private fun changePassword(profile: ConnectionProfile, scope: CoroutineScope) {
+        val path = profile.path ?: return
+        val security = profile.wifi?.security ?: WifiSecurityType.WPA_PSK
         modalMenuService.closeSidePaneOverlay(true)
         modalMenuService.showKeyboard(
             type = Keyboard.KeyboardType.FULL,
+            prompt = "Wi-Fi password (${security.label})",
             onTextEntered = { password ->
-                if (!security.isPasswordValid(password)) {
-                    notificationHub.postNotificationBackground(Notification(
-                        image = Notification.NotificationImage.ALERT_TRIANGLE,
-                        topText = "Password not changed",
-                        contentText = if (security == WifiSecurity.WPA_PSK) {
-                            "WPA passwords are 8 to 63 characters long."
-                        } else {
-                            "The password can't be empty."
-                        }
-                    ))
+                val err = IpValidators.validateWifiPassword(security, password).errorOrNull
+                if (err != null) {
+                    notificationHub.postNotificationBackground(
+                        Notification(
+                            image = Notification.NotificationImage.ALERT_TRIANGLE,
+                            topText = "Password not changed",
+                            contentText = err,
+                        )
+                    )
                     return@showKeyboard
                 }
-                runEdit(saved, "Password changed") {
-                    savedConnectionsUseCase.setWifiPassword(saved.path, password)
+                runEdit(scope, profile.general.id, "Password changed") {
+                    repository.setWifiPassword(path, password).getOrThrow()
                 }
-            }
+            },
         )
     }
 
-    private fun runEdit(saved : SavedConnection, successText : String, edit : () -> Unit) {
-        GlobalScope.launch(Dispatchers.IO) {
+    private fun runEdit(
+        scope: CoroutineScope,
+        profileName: String,
+        successText: String,
+        edit: suspend () -> Unit,
+    ) {
+        scope.launch {
             try {
                 edit()
-                notificationHub.postNotificationBackground(Notification(
-                    topText = saved.id,
-                    contentText = successText
-                ))
-            } catch (e : Throwable) {
-                logger.e(TAG, "Editing ${saved.id} failed", e)
-                notificationHub.postNotificationBackground(Notification(
-                    image = Notification.NotificationImage.ALERT_TRIANGLE,
-                    topText = "Could not edit ${saved.id}",
-                    contentText = e.message ?: ""
-                ))
+                notificationHub.postNotificationBackground(
+                    Notification(
+                        topText = profileName,
+                        contentText = successText,
+                    )
+                )
+            } catch (e: Throwable) {
+                logger.e(TAG, "Editing $profileName failed", e)
+                notificationHub.postNotificationBackground(
+                    Notification(
+                        image = Notification.NotificationImage.ALERT_TRIANGLE,
+                        topText = "Could not edit $profileName",
+                        contentText = e.message ?: "",
+                    )
+                )
             }
         }
     }

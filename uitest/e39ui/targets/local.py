@@ -89,6 +89,9 @@ CONFIG = """e39Config {{
     newsreaderConfig {{
         useFakeData=true
     }}
+    networkConfig {{
+        useFakeData=true
+    }}
 }}
 """
 

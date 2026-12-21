@@ -523,6 +523,9 @@ class Hmi:
     def reset_fake_weather(self):
         return self.stub.ResetFakeWeather(pb2.ResetFakeWeatherRequest(), timeout=self.timeout_s)
 
+    def reset_fake_network_connections(self):
+        return self.stub.ResetFakeNetworkConnections(pb2.ResetFakeNetworkConnectionsRequest(), timeout=self.timeout_s)
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):

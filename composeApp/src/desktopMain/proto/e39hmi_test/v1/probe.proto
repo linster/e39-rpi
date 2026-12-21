@@ -154,6 +154,10 @@ service HmiTestProbe {
   // or reset FakeWeatherRepository during headless UI tests.
   rpc SetFakeWeather(SetFakeWeatherRequest) returns (HmiState);
   rpc ResetFakeWeather(ResetFakeWeatherRequest) returns (HmiState);
+
+  // NetworkManager Edit Connection simulator (#166): reset FakeNetworkConnectionsRepository
+  // during headless UI tests.
+  rpc ResetFakeNetworkConnections(ResetFakeNetworkConnectionsRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -268,6 +272,9 @@ message HmiState {
   // Environment Canada Weather repository state (#171, #174).
   bool fake_weather = 55;
   WeatherProbeState weather = 56;
+  // NetworkManager Edit Connection repository state (#166).
+  bool fake_network_connections = 57;
+  NetworkConnectionsProbeState network_connections = 58;
 }
 
 message KeyboardModifierProbeState {
@@ -364,6 +371,26 @@ message WeatherCitySummary {
   int32 alert_count = 6;
   bool from_cache = 7;
   int32 daily_count = 8;
+}
+
+message NetworkConnectionsProbeState {
+  int32 profile_count = 1;
+  int32 reapply_count = 2;
+  string last_reapplied_path = 3;
+  repeated NetworkConnectionSummary profiles = 4;
+}
+
+message NetworkConnectionSummary {
+  string path = 1;
+  string id = 2;
+  string type = 3;
+  string interface_name = 4;
+  bool autoconnect = 5;
+  string ipv4_method = 6;
+  string ipv6_method = 7;
+  int32 ipv4_address_count = 8;
+  int32 ipv4_route_count = 9;
+  int32 ipv6_route_count = 10;
 }
 
 message PowerProbeState {
@@ -830,3 +857,5 @@ message SetFakeWeatherRequest {
 }
 
 message ResetFakeWeatherRequest {}
+
+message ResetFakeNetworkConnectionsRequest {}
