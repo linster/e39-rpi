@@ -681,5 +681,10 @@ object E39Config : ConfigSpec() {
             "prefetchPdfsOnWifi",
             "Automatically warm Trixnity's OkioMediaStore with pre-uploaded mxc:// article PDFs on Wi-Fi (#208)."
         )
+        val autoMarkDoneOnDetailsView by optional(
+            false,
+            "autoMarkDoneOnDetailsView",
+            "Automatically mark an article as done (✅) after viewing it on DripFeedCardDetailsScreen."
+        )
     }
 }

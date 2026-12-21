@@ -99,6 +99,11 @@ class NewsreaderSettingsScreen @Inject constructor(
                 isChecked = settings.prefetchPdfsOnWifi,
                 onCheckChanged = { settingsRepository.setPrefetchPdfsOnWifi(it) },
             ),
+            CheckBoxMenuItem(
+                title = "Auto-Mark Done When Viewed",
+                isChecked = settings.autoMarkDoneOnDetailsView,
+                onCheckChanged = { settingsRepository.setAutoMarkDoneOnDetailsView(it) },
+            ),
             TextMenuItem(
                 title = "Manage Matrix Accounts...",
                 onClicked = {

@@ -196,6 +196,7 @@ data class NewsreaderSettings(
     val pdfLayout: E39Config.NewsreaderConfig.PdfLayout = E39Config.NewsreaderConfig.PdfLayout.COMPACT,
     val includeHnCommentsInPdf: Boolean = false,
     val prefetchPdfsOnWifi: Boolean = true,
+    val autoMarkDoneOnDetailsView: Boolean = false,
 ) {
     val configuredAccountId: MatrixAccountId?
         get() = matrixAccountId.trim().takeIf { it.isNotEmpty() }?.let(::MatrixAccountId)

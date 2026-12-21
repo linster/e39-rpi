@@ -111,6 +111,7 @@ import ca.stefanm.ibus.gui.networkInfo.NetworkInfoScreen
 import ca.stefanm.ibus.di.*
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.gallery.SlideShowAppHomeScreen
+import ca.stefanm.ibus.gui.apps.newsreader.DripFeedCardDetailsScreen
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderHomeScreen
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderSettingsScreen
 import ca.stefanm.ibus.gui.apps.weather.WeatherAppHomeScreen
@@ -307,6 +308,7 @@ class NavigationModule {
         multiCityWeatherListScreen: MultiCityWeatherListScreen,
         newsreaderHomeScreen: NewsreaderHomeScreen,
         newsreaderSettingsScreen: NewsreaderSettingsScreen,
+        dripFeedCardDetailsScreen: DripFeedCardDetailsScreen,
         mailScreen: MailScreen,
         messageListScreen: MessageListScreen,
         messageReaderScreen: MessageReaderScreen,
@@ -466,6 +468,7 @@ class NavigationModule {
         multiCityWeatherListScreen,
         newsreaderHomeScreen,
         newsreaderSettingsScreen,
+        dripFeedCardDetailsScreen,
         mailScreen,
         messageListScreen,
         messageReaderScreen,
