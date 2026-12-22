@@ -1,5 +1,6 @@
 package ca.stefanm.ibus.gui.menu.widgets.remoteCompose
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,13 +22,20 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -39,6 +47,7 @@ import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.themes.Theme
 import ca.stefanm.ibus.gui.menu.widgets.themes.Themes
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import org.jetbrains.skia.Image as SkiaImage
 
 /**
  * Remaps the canonical BMW Blue card colors emitted by `nix-dripfeed` (`NewsCardRemoteBuilder`)
@@ -89,8 +98,9 @@ object RemoteComposeThemeMapper {
 }
 
 /**
- * Convenience overload that decodes raw binary `.rc` bytes (remembered by byte-array identity/hash)
- * and renders them natively with [RemoteComposeCard].
+ * Convenience overload that opens a stateful [RemoteComposeCardSession] from raw binary `.rc`
+ * bytes, supporting both generic HostActions and in-document interactive state mutations
+ * (such as `StateLayout` Prev/Next photo carousels, #229).
  */
 @Composable
 fun RemoteComposeBinaryCard(
@@ -102,14 +112,23 @@ fun RemoteComposeBinaryCard(
     useIntrinsicCardSize: Boolean = false,
     registerContainerClicksWithClickableChildren: Boolean = false,
 ) {
-    val scene = remember(rcBytes) {
-        runCatching { RemoteComposeCardDecoder.decode(rcBytes) }.getOrNull()
+    val session = remember(rcBytes) {
+        runCatching { RemoteComposeCardDecoder.open(rcBytes) }.getOrNull()
     }
-    if (scene != null) {
+    var scene by remember(session) {
+        mutableStateOf(session?.let { runCatching { it.extractScene() }.getOrNull() })
+    }
+    val currentScene = scene
+    if (session != null && currentScene != null) {
         RemoteComposeCard(
-            scene = scene,
+            scene = currentScene,
             knobState = knobState,
             onHostAction = onHostAction,
+            onLocalAction = { actionIndex ->
+                runCatching { session.invokeLocalAction(actionIndex) }.getOrNull()?.let { updated ->
+                    scene = updated
+                }
+            },
             modifier = modifier,
             applyHmiTheme = applyHmiTheme,
             useIntrinsicCardSize = useIntrinsicCardSize,
@@ -119,19 +138,21 @@ fun RemoteComposeBinaryCard(
 }
 
 /**
- * Native Compose Desktop renderer for a decoded RemoteCompose [RcSceneDocument] (#203).
+ * Native Compose Desktop renderer for a decoded RemoteCompose [RcSceneDocument] (#203, #229).
  *
- * - Renders `Box` / `Column` / `Row` / `Text` / `Spacer` and modifiers natively (no PNG rasterization).
+ * - Renders `Box` / `Column` / `Row` / `Text` / `Image` / `Spacer` and modifiers natively.
  * - Optionally maps Dripfeed card chrome onto [ThemeWrapper.ThemeHandle.current].
- * - Wires every clickable `ClickHostAction` element through [KnobObserverBuilder] when [knobState]
- *   is provided so the BMW I-Bus rotary knob / Griffin PowerMate can focus and click card buttons
- *   with crisp `selectedColor` highlights and automatic index cleanup via `DisposableEffect`.
+ * - Wires every clickable `ClickHostAction` / `ClickLocalAction` element through
+ *   [KnobObserverBuilder] when [knobState] is provided so the BMW I-Bus rotary knob /
+ *   Griffin PowerMate can focus and click card buttons (including in-document Prev/Next
+ *   carousel controls) with crisp `selectedColor` highlights.
  */
 @Composable
 fun RemoteComposeCard(
     scene: RcSceneDocument,
     knobState: KnobObserverBuilderState?,
     onHostAction: (actionName: String, payload: String?) -> Unit,
+    onLocalAction: (actionIndex: Int) -> Unit = {},
     modifier: Modifier = Modifier,
     applyHmiTheme: Boolean = true,
     useIntrinsicCardSize: Boolean = false,
@@ -155,6 +176,7 @@ fun RemoteComposeCard(
             applyHmiTheme = applyHmiTheme,
             registerContainerClicksWithClickableChildren = registerContainerClicksWithClickableChildren,
             onHostAction = onHostAction,
+            onLocalAction = onLocalAction,
         )
     }
 }
@@ -163,11 +185,12 @@ internal fun RcSceneNode.hasClickableDescendant(): Boolean = when (this) {
     is RcSceneNode.Box -> children.any { it.isClickableOrHasClickableDescendant() }
     is RcSceneNode.Column -> children.any { it.isClickableOrHasClickableDescendant() }
     is RcSceneNode.Row -> children.any { it.isClickableOrHasClickableDescendant() }
-    is RcSceneNode.Text, is RcSceneNode.Spacer -> false
+    is RcSceneNode.Text, is RcSceneNode.Image, is RcSceneNode.Spacer -> false
 }
 
 private fun RcSceneNode.isClickableOrHasClickableDescendant(): Boolean =
-    modifiers.any { it is RcSceneModifier.ClickHostAction } || hasClickableDescendant()
+    modifiers.any { it is RcSceneModifier.ClickHostAction || it is RcSceneModifier.ClickLocalAction } ||
+        hasClickableDescendant()
 
 @Composable
 private fun RenderRcNode(
@@ -178,19 +201,29 @@ private fun RenderRcNode(
     applyHmiTheme: Boolean,
     registerContainerClicksWithClickableChildren: Boolean,
     onHostAction: (String, String?) -> Unit,
+    onLocalAction: (Int) -> Unit,
 ) {
-    val clickAction = node.modifiers.filterIsInstance<RcSceneModifier.ClickHostAction>().firstOrNull()
+    val hostActions = node.modifiers.filterIsInstance<RcSceneModifier.ClickHostAction>()
+    val localActions = node.modifiers.filterIsInstance<RcSceneModifier.ClickLocalAction>()
+    val hasClick = hostActions.isNotEmpty() || localActions.isNotEmpty()
+    val dispatchClick: (() -> Unit)? = if (hasClick) {
+        {
+            localActions.forEach { onLocalAction(it.actionIndex) }
+            hostActions.forEach { onHostAction(it.actionName, it.payload) }
+        }
+    } else null
+
     val shouldRegisterWithKnob = knobState != null &&
-        clickAction != null &&
+        dispatchClick != null &&
         (registerContainerClicksWithClickableChildren || !node.hasClickableDescendant())
 
     if (shouldRegisterWithKnob) {
         val activeKnobState = knobState!!
-        val activeClick = clickAction!!
+        val activeDispatch = dispatchClick!!
         KnobObserverBuilder(activeKnobState) { allocatedIndex, currentIndex ->
             val isSelected = allocatedIndex == currentIndex
             val invokeClick = CallWhen(currentIndexIs = allocatedIndex) {
-                onHostAction(activeClick.actionName, activeClick.payload)
+                activeDispatch()
             }
             val resolvedModifier = applyRcModifiers(
                 base = baseModifier,
@@ -209,6 +242,7 @@ private fun RenderRcNode(
                 isKnobSelected = isSelected,
                 registerContainerClicksWithClickableChildren = registerContainerClicksWithClickableChildren,
                 onHostAction = onHostAction,
+                onLocalAction = onLocalAction,
             )
         }
     } else {
@@ -218,7 +252,7 @@ private fun RenderRcNode(
             theme = theme,
             applyHmiTheme = applyHmiTheme,
             isKnobSelected = false,
-            onClickOverride = clickAction?.let { act -> { onHostAction(act.actionName, act.payload) } },
+            onClickOverride = dispatchClick,
         )
         RenderRcNodeBody(
             node = node,
@@ -229,6 +263,7 @@ private fun RenderRcNode(
             isKnobSelected = false,
             registerContainerClicksWithClickableChildren = registerContainerClicksWithClickableChildren,
             onHostAction = onHostAction,
+            onLocalAction = onLocalAction,
         )
     }
 }
@@ -243,6 +278,7 @@ private fun RenderRcNodeBody(
     isKnobSelected: Boolean,
     registerContainerClicksWithClickableChildren: Boolean,
     onHostAction: (String, String?) -> Unit,
+    onLocalAction: (Int) -> Unit,
 ) {
     when (node) {
         is RcSceneNode.Box -> {
@@ -259,6 +295,7 @@ private fun RenderRcNodeBody(
                         applyHmiTheme = applyHmiTheme,
                         registerContainerClicksWithClickableChildren = registerContainerClicksWithClickableChildren,
                         onHostAction = onHostAction,
+                        onLocalAction = onLocalAction,
                     )
                 }
             }
@@ -280,6 +317,7 @@ private fun RenderRcNodeBody(
                         applyHmiTheme = applyHmiTheme,
                         registerContainerClicksWithClickableChildren = registerContainerClicksWithClickableChildren,
                         onHostAction = onHostAction,
+                        onLocalAction = onLocalAction,
                     )
                 }
             }
@@ -301,6 +339,7 @@ private fun RenderRcNodeBody(
                         applyHmiTheme = applyHmiTheme,
                         registerContainerClicksWithClickableChildren = registerContainerClicksWithClickableChildren,
                         onHostAction = onHostAction,
+                        onLocalAction = onLocalAction,
                     )
                 }
             }
@@ -333,6 +372,31 @@ private fun RenderRcNodeBody(
                 },
                 maxLines = node.maxLines,
             )
+        }
+
+        is RcSceneNode.Image -> {
+            val imageBitmap = remember(node.bitmapId, node.imageBytes) {
+                runCatching { SkiaImage.makeFromEncoded(node.imageBytes).toComposeImageBitmap() }.getOrNull()
+            }
+            if (imageBitmap != null) {
+                Image(
+                    bitmap = imageBitmap,
+                    contentDescription = node.contentDescription,
+                    modifier = resolvedModifier,
+                    contentScale = when (node.contentScale) {
+                        RcContentScaleKind.CROP -> ContentScale.Crop
+                        RcContentScaleKind.FIT -> ContentScale.Fit
+                        RcContentScaleKind.FILL_BOUNDS -> ContentScale.FillBounds
+                        RcContentScaleKind.INSIDE -> ContentScale.Inside
+                        RcContentScaleKind.NONE -> ContentScale.None
+                        RcContentScaleKind.FILL_WIDTH -> ContentScale.FillWidth
+                        RcContentScaleKind.FILL_HEIGHT -> ContentScale.FillHeight
+                    },
+                    alpha = node.alpha,
+                )
+            } else {
+                Spacer(modifier = resolvedModifier)
+            }
         }
 
         is RcSceneNode.Spacer -> {
@@ -424,10 +488,14 @@ private fun applyRcModifiers(
                 )
             }
 
-            is RcSceneModifier.ClickHostAction -> {
+            is RcSceneModifier.ClickHostAction,
+            is RcSceneModifier.ClickLocalAction,
+            -> {
                 if (!clickAttached && onClickOverride != null) {
                     clickAttached = true
-                    m.clickable { onClickOverride() }
+                    m
+                        .clickable { onClickOverride() }
+                        .semantics { selected = isKnobSelected }
                 } else {
                     m
                 }

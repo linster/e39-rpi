@@ -4,9 +4,11 @@ import androidx.compose.remote.core.CoreDocument
 import androidx.compose.remote.core.RemoteComposeBuffer
 import androidx.compose.remote.core.RemoteContext
 import androidx.compose.remote.core.VariableSupport
+import androidx.compose.remote.core.operations.BitmapData
 import androidx.compose.remote.core.operations.FloatExpression
 import androidx.compose.remote.core.operations.Header
 import androidx.compose.remote.core.operations.ShaderData
+import androidx.compose.remote.core.operations.layout.ActionOperation
 import androidx.compose.remote.core.operations.layout.ClickModifierOperation
 import androidx.compose.remote.core.operations.layout.Component
 import androidx.compose.remote.core.operations.layout.LayoutComponent
@@ -14,11 +16,14 @@ import androidx.compose.remote.core.operations.layout.RootLayoutComponent
 import androidx.compose.remote.core.operations.layout.managers.BoxLayout
 import androidx.compose.remote.core.operations.layout.managers.ColumnLayout
 import androidx.compose.remote.core.operations.layout.managers.CoreText
+import androidx.compose.remote.core.operations.layout.managers.ImageLayout
 import androidx.compose.remote.core.operations.layout.managers.RowLayout
+import androidx.compose.remote.core.operations.layout.managers.StateLayout
 import androidx.compose.remote.core.operations.layout.managers.TextLayout
 import androidx.compose.remote.core.operations.layout.modifiers.BackgroundModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.BorderModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.ClipRectModifierOperation
+import androidx.compose.remote.core.operations.layout.modifiers.ComponentVisibilityOperation
 import androidx.compose.remote.core.operations.layout.modifiers.DimensionModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HeightModifierOperation
 import androidx.compose.remote.core.operations.layout.modifiers.HostNamedActionOperation
@@ -27,18 +32,73 @@ import androidx.compose.remote.core.operations.layout.modifiers.RoundedClipRectM
 import androidx.compose.remote.core.operations.layout.modifiers.WidthModifierOperation
 import androidx.compose.remote.core.operations.utilities.ArrayAccess
 import androidx.compose.remote.core.operations.utilities.DataMap
+import androidx.compose.remote.core.operations.utilities.ImageScaling
+import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
 import kotlin.math.roundToInt
 
 /**
+ * Live stateful RemoteCompose card session wrapping a decoded `CoreDocument` and its
+ * [RemoteContext] (#203, #229).
+ *
+ * Supports:
+ * - Embedded `BitmapData` + `ImageLayout`
+ * - In-document `StateLayout` + `ComponentVisibilityOperation`
+ * - Generic in-document click actions (`ValueIntegerChangeActionOperation`,
+ *   `ValueIntegerExpressionChangeActionOperation`, `ValueStringChangeActionOperation`, etc.)
+ *   that mutate state and re-extract the [RcSceneDocument] with zero domain-specific host code.
+ */
+class RemoteComposeCardSession internal constructor(
+    private val doc: CoreDocument,
+    private val ctx: HmiStateOnlyRemoteContext,
+    val widthPx: Int,
+    val heightPx: Int,
+    val contentDescription: String?,
+) {
+    private var localActionGroups: List<List<ActionOperation>> = emptyList()
+
+    fun extractScene(): RcSceneDocument {
+        val collectedActions = mutableListOf<List<ActionOperation>>()
+        val rootComponent = doc.rootLayoutComponent
+        val rootNode = if (rootComponent != null) {
+            RemoteComposeCardDecoder.convertComponent(rootComponent, ctx, doc, collectedActions)
+        } else {
+            RcSceneNode.Box()
+        }
+        localActionGroups = collectedActions
+        return RcSceneDocument(
+            widthPx = widthPx,
+            heightPx = heightPx,
+            contentDescription = contentDescription,
+            root = rootNode,
+        )
+    }
+
+    /** Executes all local RemoteCompose [ActionOperation]s registered at [actionIndex], refreshes dependent expressions, and re-extracts the scene. */
+    fun invokeLocalAction(actionIndex: Int): RcSceneDocument {
+        val ops = localActionGroups.getOrNull(actionIndex) ?: return extractScene()
+        for (op in ops) {
+            runCatching { op.runAction(ctx, doc) }
+        }
+        runCatching { doc.applyDataOperations(ctx) }
+        return extractScene()
+    }
+
+    /** Current integer value for a named RemoteCompose variable (useful for unit tests/debugging). */
+    fun getNamedInteger(name: String): Int? = ctx.getNamedInteger(name)
+}
+
+/**
  * Decodes a binary AndroidX RemoteCompose (`.rc`) wire document via `CoreDocument`
- * (`androidx.compose.remote:remote-core`) and extracts its component tree, modifiers,
- * resolved named variables, and `HostAction` click targets into an [RcSceneDocument]
- * for native Compose Desktop HMI rendering (#203).
+ * (`androidx.compose.remote:remote-core`) and extracts its component tree, embedded bitmaps,
+ * modifiers, local state actions, and `HostAction` click targets into an [RcSceneDocument]
+ * for native Compose Desktop HMI rendering (#203, #229).
  */
 object RemoteComposeCardDecoder {
 
-    fun decode(rcBytes: ByteArray): RcSceneDocument {
+    fun open(rcBytes: ByteArray): RemoteComposeCardSession {
         val header = Header.readDirect(ByteArrayInputStream(rcBytes))
         val buffer = RemoteComposeBuffer.fromInputStream(ByteArrayInputStream(rcBytes))
         val doc = CoreDocument()
@@ -57,35 +117,73 @@ object RemoteComposeCardDecoder {
         val stateCtx = HmiStateOnlyRemoteContext(width.toFloat(), height.toFloat())
         doc.initializeContext(stateCtx)
 
-        val rootComponent = doc.rootLayoutComponent
-        val rootNode = if (rootComponent != null) {
-            convertComponent(rootComponent, stateCtx, doc)
-        } else {
-            RcSceneNode.Box()
-        }
-
-        return RcSceneDocument(
+        return RemoteComposeCardSession(
+            doc = doc,
+            ctx = stateCtx,
             widthPx = width,
             heightPx = height,
             contentDescription = contentDesc,
-            root = rootNode,
         )
     }
 
-    private fun convertComponent(
+    fun decode(rcBytes: ByteArray): RcSceneDocument = open(rcBytes).extractScene()
+
+    internal fun convertComponent(
         component: Component,
         ctx: HmiStateOnlyRemoteContext,
         doc: CoreDocument,
+        localActions: MutableList<List<ActionOperation>>,
     ): RcSceneNode {
-        val modifiers = (component as? LayoutComponent)?.let { extractModifiers(it, ctx, doc) }.orEmpty()
+        if (component is LayoutComponent && isHiddenByVisibilityModifier(component, ctx)) {
+            return RcSceneNode.Spacer()
+        }
+
+        val modifiers = (component as? LayoutComponent)
+            ?.let { extractModifiers(it, ctx, doc, localActions) }
+            .orEmpty()
 
         return when (component) {
             is RootLayoutComponent -> {
-                val kids = component.list.filterIsInstance<Component>().map { convertComponent(it, ctx, doc) }
+                val kids = component.list.filterIsInstance<Component>()
+                    .map { convertComponent(it, ctx, doc, localActions) }
                 if (kids.size == 1 && modifiers.isEmpty()) {
                     kids.first()
                 } else {
                     RcSceneNode.Box(modifiers = modifiers, children = kids)
+                }
+            }
+
+            is StateLayout -> {
+                val kids = component.childrenComponents
+                if (kids.isEmpty()) {
+                    RcSceneNode.Box(modifiers = modifiers)
+                } else {
+                    val rawIdx = ctx.getInteger(component.indexId)
+                    val activeIdx = ((rawIdx % kids.size) + kids.size) % kids.size
+                    val activeChild = convertComponent(kids[activeIdx], ctx, doc, localActions)
+                    RcSceneNode.Box(
+                        modifiers = modifiers,
+                        horizontalAlign = RcHorizontalAlign.START,
+                        verticalAlign = RcVerticalAlign.TOP,
+                        children = listOf(activeChild),
+                    )
+                }
+            }
+
+            is ImageLayout -> {
+                val decoded = ctx.getBitmap(component.bitmapId)
+                if (decoded != null && decoded.encodedBytes.isNotEmpty()) {
+                    RcSceneNode.Image(
+                        modifiers = modifiers,
+                        bitmapId = component.bitmapId,
+                        imageBytes = decoded.encodedBytes,
+                        widthPx = decoded.widthPx,
+                        heightPx = decoded.heightPx,
+                        contentScale = mapContentScale(component.scaleType),
+                        alpha = component.alpha.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 1f,
+                    )
+                } else {
+                    RcSceneNode.Spacer(modifiers = modifiers)
                 }
             }
 
@@ -94,7 +192,7 @@ object RemoteComposeCardDecoder {
                 horizontalAlign = mapHorizontalAlign(component.horizontalPositioning),
                 verticalArrangement = mapVerticalArrangement(component.verticalPositioning),
                 spacedByDp = component.spacedByValue.takeIf { it.isFinite() && it > 0f } ?: 0f,
-                children = component.childrenComponents.map { convertComponent(it, ctx, doc) },
+                children = component.childrenComponents.map { convertComponent(it, ctx, doc, localActions) },
             )
 
             is RowLayout -> RcSceneNode.Row(
@@ -102,14 +200,14 @@ object RemoteComposeCardDecoder {
                 horizontalArrangement = mapHorizontalArrangement(component.horizontalPositioning),
                 verticalAlign = mapVerticalAlign(component.verticalPositioning),
                 spacedByDp = component.spacedByValue.takeIf { it.isFinite() && it > 0f } ?: 0f,
-                children = component.childrenComponents.map { convertComponent(it, ctx, doc) },
+                children = component.childrenComponents.map { convertComponent(it, ctx, doc, localActions) },
             )
 
             is BoxLayout -> RcSceneNode.Box(
                 modifiers = modifiers,
                 horizontalAlign = mapHorizontalAlign(component.horizontalPositioning),
                 verticalAlign = mapVerticalAlign(component.verticalPositioning),
-                children = component.childrenComponents.map { convertComponent(it, ctx, doc) },
+                children = component.childrenComponents.map { convertComponent(it, ctx, doc, localActions) },
             )
 
             is CoreText -> {
@@ -169,7 +267,7 @@ object RemoteComposeCardDecoder {
                 } else {
                     RcSceneNode.Box(
                         modifiers = modifiers,
-                        children = kids.map { convertComponent(it, ctx, doc) },
+                        children = kids.map { convertComponent(it, ctx, doc, localActions) },
                     )
                 }
             }
@@ -178,12 +276,27 @@ object RemoteComposeCardDecoder {
         }
     }
 
+    private fun isHiddenByVisibilityModifier(
+        component: LayoutComponent,
+        ctx: HmiStateOnlyRemoteContext,
+    ): Boolean {
+        val ops = component.componentModifiers.modifiersList.orEmpty()
+        for (op in ops) {
+            if (op is ComponentVisibilityOperation) {
+                val vis = ctx.getInteger(op.visibilityId)
+                if (vis != 0) return true
+            }
+        }
+        return false
+    }
+
     private fun Float.finiteOrZero(): Float = if (isFinite()) this else 0f
 
     private fun extractModifiers(
         component: LayoutComponent,
         ctx: HmiStateOnlyRemoteContext,
         doc: CoreDocument,
+        localActions: MutableList<List<ActionOperation>>,
     ): List<RcSceneModifier> {
         val result = mutableListOf<RcSceneModifier>()
         val ops = component.componentModifiers.modifiersList.orEmpty()
@@ -249,6 +362,7 @@ object RemoteComposeCardDecoder {
                 }
 
                 is ClickModifierOperation -> {
+                    val nonHostOps = mutableListOf<ActionOperation>()
                     for (action in op.mList.orEmpty()) {
                         if (action is HostNamedActionOperation) {
                             val name = resolveText(action.textId, ctx, doc)
@@ -261,7 +375,14 @@ object RemoteComposeCardDecoder {
                             if (name.isNotBlank()) {
                                 result += RcSceneModifier.ClickHostAction(actionName = name, payload = payload)
                             }
+                        } else if (action is ActionOperation) {
+                            nonHostOps += action
                         }
+                    }
+                    if (nonHostOps.isNotEmpty()) {
+                        val actionIdx = localActions.size
+                        localActions += nonHostOps
+                        result += RcSceneModifier.ClickLocalAction(actionIndex = actionIdx)
                     }
                 }
             }
@@ -290,6 +411,17 @@ object RemoteComposeCardDecoder {
         -> RcDimensionKind.EXACT
         DimensionModifierOperation.Type.WEIGHT -> RcDimensionKind.WEIGHT
         else -> RcDimensionKind.WRAP
+    }
+
+    private fun mapContentScale(scaleType: Int): RcContentScaleKind = when (scaleType) {
+        ImageScaling.SCALE_NONE -> RcContentScaleKind.NONE
+        ImageScaling.SCALE_INSIDE -> RcContentScaleKind.INSIDE
+        ImageScaling.SCALE_FILL_WIDTH -> RcContentScaleKind.FILL_WIDTH
+        ImageScaling.SCALE_FILL_HEIGHT -> RcContentScaleKind.FILL_HEIGHT
+        ImageScaling.SCALE_FIT -> RcContentScaleKind.FIT
+        ImageScaling.SCALE_FILL_BOUNDS -> RcContentScaleKind.FILL_BOUNDS
+        ImageScaling.SCALE_CROP -> RcContentScaleKind.CROP
+        else -> RcContentScaleKind.FIT
     }
 
     private fun mapHorizontalAlign(pos: Int): RcHorizontalAlign = when (pos) {
@@ -339,10 +471,17 @@ object RemoteComposeCardDecoder {
     }
 }
 
-private class HmiStateOnlyRemoteContext(width: Float, height: Float) : RemoteContext() {
+internal data class DecodedRcBitmap(
+    val widthPx: Int,
+    val heightPx: Int,
+    val encodedBytes: ByteArray,
+)
+
+internal class HmiStateOnlyRemoteContext(width: Float, height: Float) : RemoteContext() {
     private val variableNames = mutableMapOf<String, Int>()
     private val shaders = mutableMapOf<Int, ShaderData>()
     private val longValues = mutableMapOf<Int, Long>()
+    private val bitmaps = mutableMapOf<Int, DecodedRcBitmap>()
 
     init {
         mDensity = 1f
@@ -354,6 +493,9 @@ private class HmiStateOnlyRemoteContext(width: Float, height: Float) : RemoteCon
         mRemoteComposeState.setWindowWidth(width)
         mRemoteComposeState.setWindowHeight(height)
     }
+
+    fun getBitmap(imageId: Int): DecodedRcBitmap? = bitmaps[imageId]
+    fun getNamedInteger(name: String): Int? = variableNames[name]?.let { getInteger(it) }
 
     override fun loadPathData(instanceId: Int, winding: Int, floatPath: FloatArray) {
         mRemoteComposeState.putPathData(instanceId, floatPath)
@@ -382,7 +524,34 @@ private class HmiStateOnlyRemoteContext(width: Float, height: Float) : RemoteCon
     override fun putObject(id: Int, value: Any) { mRemoteComposeState.updateObject(id, value) }
     override fun getObject(id: Int): Any? = mRemoteComposeState.getObject(id)
     override fun hapticEffect(type: Int) {}
-    override fun loadBitmap(imageId: Int, encoding: Short, type: Short, width: Int, height: Int, bitmap: ByteArray) {}
+
+    override fun loadBitmap(
+        imageId: Int,
+        encoding: Short,
+        type: Short,
+        width: Int,
+        height: Int,
+        bitmap: ByteArray,
+    ) {
+        if (bitmaps.containsKey(imageId)) return
+        if (bitmap.isEmpty()) return
+        if (encoding != BitmapData.ENCODING_INLINE) return
+
+        val encoded: ByteArray = when (type) {
+            BitmapData.TYPE_PNG_8888, BitmapData.TYPE_PNG, BitmapData.TYPE_PNG_ALPHA_8 -> bitmap
+            BitmapData.TYPE_RAW8888 -> {
+                if (width <= 0 || height <= 0 || bitmap.size < width * height * 4) return
+                encodeRawRgbaToPng(bitmap, width, height) ?: return
+            }
+            else -> bitmap
+        }
+        bitmaps[imageId] = DecodedRcBitmap(
+            widthPx = width.coerceAtLeast(0),
+            heightPx = height.coerceAtLeast(0),
+            encodedBytes = encoded,
+        )
+    }
+
     override fun loadText(id: Int, text: String) { mRemoteComposeState.updateData(id, text) }
     override fun getText(id: Int): String? = mRemoteComposeState.getFromId(id) as? String
     override fun loadFloat(id: Int, value: Float) { mRemoteComposeState.updateFloat(id, value) }
@@ -400,4 +569,22 @@ private class HmiStateOnlyRemoteContext(width: Float, height: Float) : RemoteCon
     override fun updateOps(): Int = 0
     override fun getShader(id: Int): ShaderData? = shaders[id]
     override fun addClickArea(id: Int, contentDescriptionId: Int, left: Float, top: Float, right: Float, bottom: Float, metadataId: Int) {}
+
+    private fun encodeRawRgbaToPng(rgba: ByteArray, width: Int, height: Int): ByteArray? = runCatching {
+        val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+        var off = 0
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val r = rgba[off].toInt() and 0xFF
+                val g = rgba[off + 1].toInt() and 0xFF
+                val b = rgba[off + 2].toInt() and 0xFF
+                val a = rgba[off + 3].toInt() and 0xFF
+                img.setRGB(x, y, (a shl 24) or (r shl 16) or (g shl 8) or b)
+                off += 4
+            }
+        }
+        val out = ByteArrayOutputStream()
+        ImageIO.write(img, "png", out)
+        out.toByteArray()
+    }.getOrNull()
 }

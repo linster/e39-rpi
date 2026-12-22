@@ -196,7 +196,7 @@ class RemoteComposeCardRendererTest {
                 is RcSceneNode.Box -> node.children.forEach(::walk)
                 is RcSceneNode.Column -> node.children.forEach(::walk)
                 is RcSceneNode.Row -> node.children.forEach(::walk)
-                is RcSceneNode.Spacer -> Unit
+                is RcSceneNode.Image, is RcSceneNode.Spacer -> Unit
             }
         }
         walk(scene.root)

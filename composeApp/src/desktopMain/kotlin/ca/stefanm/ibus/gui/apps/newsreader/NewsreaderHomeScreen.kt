@@ -43,6 +43,7 @@ import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
+import java.io.File
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.chat.screens.setup.MatrixAccountsScreen
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
@@ -299,6 +300,9 @@ class NewsreaderHomeScreen @Inject constructor(
                         )
                     }
                 },
+                onDownloadMxcCard = { article, mxcUri, targetFile ->
+                    repository.downloadMxcToFile(article.accountId, mxcUri, targetFile)
+                },
             )
         }
     }
@@ -325,6 +329,9 @@ fun NewsreaderSplitFeedContent(
     onOpenSettings: () -> Unit,
     onCardHostAction: (article: DripfeedMatrixArticle, actionName: String, payload: String?) -> Unit,
     modifier: Modifier = Modifier,
+    onDownloadMxcCard: suspend (article: DripfeedMatrixArticle, mxcUri: String, targetFile: File) -> Result<File> = { _, _, _ ->
+        Result.failure(UnsupportedOperationException("mxc:// card download not configured"))
+    },
 ) {
     val theme = ThemeWrapper.ThemeHandle.current
     val layoutClass = LocalDisplayMetrics.current.layoutClass
@@ -488,9 +495,30 @@ fun NewsreaderSplitFeedContent(
                                 ) {
                                     val rcPayload = article.selectCardFor(splitCardProfile)
                                     val cardKnobState = if (isActiveCard) knobState else null
-                                    if (rcPayload != null) {
+                                    var resolvedRcBytes by remember(article.eventId.full, rcPayload?.payloadMxcUri, rcPayload?.sizeBytes) {
+                                        mutableStateOf(rcPayload?.bytes?.takeIf { it.isNotEmpty() })
+                                    }
+                                    LaunchedEffect(rcPayload?.payloadMxcUri) {
+                                        val mxc = rcPayload?.payloadMxcUri ?: return@LaunchedEffect
+                                        if (resolvedRcBytes != null) return@LaunchedEffect
+                                        val cacheDir = File(ConfigurationStorage.e39BaseFolder, "matrix/mxc-rc-cache")
+                                        val safeName = mxc.removePrefix("mxc://").replace(Regex("[^a-zA-Z0-9._-]+"), "_") + ".rc"
+                                        val target = File(cacheDir, safeName)
+                                        val loaded = if (target.isFile && target.length() > 0L) {
+                                            runCatching { target.readBytes() }.getOrNull()
+                                        } else {
+                                            onDownloadMxcCard(article, mxc, target)
+                                                .mapCatching { it.readBytes() }
+                                                .getOrNull()
+                                        }
+                                        if (loaded != null && loaded.isNotEmpty()) {
+                                            resolvedRcBytes = loaded
+                                        }
+                                    }
+                                    val activeRcBytes = resolvedRcBytes
+                                    if (activeRcBytes != null) {
                                         RemoteComposeBinaryCard(
-                                            rcBytes = rcPayload.bytes,
+                                            rcBytes = activeRcBytes,
                                             knobState = cardKnobState,
                                             modifier = Modifier
                                                 .fillMaxWidth()

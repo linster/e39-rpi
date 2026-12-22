@@ -61,15 +61,22 @@ enum class DripfeedPdfMode {
     }
 }
 
-/** Single RemoteCompose `.rc` card payload embedded in `dev.esquilax.dripfeed.remote_card`. */
+/**
+ * Single RemoteCompose `.rc` card payload embedded in `dev.esquilax.dripfeed.remote_card`.
+ * Supports either inline base64 ([payloadB64] / [bytes]) or a Matrix media reference
+ * ([payloadMxcUri]) for photo-rich `.rc` documents that exceed Matrix's 65 KB event limit (#229).
+ */
 data class DripfeedRemoteCardPayload(
     val profile: DripfeedCardDisplayProfile,
     val widthPx: Int,
     val heightPx: Int,
     val sizeBytes: Int,
-    val payloadB64: String,
-    val bytes: ByteArray,
+    val payloadB64: String = "",
+    val bytes: ByteArray = ByteArray(0),
+    val payloadMxcUri: String? = null,
 ) {
+    val hasInlineBytes: Boolean get() = bytes.isNotEmpty()
+
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is DripfeedRemoteCardPayload) return false
@@ -78,7 +85,8 @@ data class DripfeedRemoteCardPayload(
             heightPx == other.heightPx &&
             sizeBytes == other.sizeBytes &&
             payloadB64 == other.payloadB64 &&
-            bytes.contentEquals(other.bytes)
+            bytes.contentEquals(other.bytes) &&
+            payloadMxcUri == other.payloadMxcUri
     }
 
     override fun hashCode(): Int {
@@ -88,6 +96,7 @@ data class DripfeedRemoteCardPayload(
         result = 31 * result + sizeBytes
         result = 31 * result + payloadB64.hashCode()
         result = 31 * result + bytes.contentHashCode()
+        result = 31 * result + (payloadMxcUri?.hashCode() ?: 0)
         return result
     }
 }

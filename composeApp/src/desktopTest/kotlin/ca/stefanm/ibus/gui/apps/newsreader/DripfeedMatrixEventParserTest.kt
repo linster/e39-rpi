@@ -281,4 +281,63 @@ class DripfeedMatrixEventParserTest {
             file.delete()
         }
     }
+
+    @Test
+    fun parsesPayloadMxcUriForLargeRemoteCards() {
+        val raw = json.parseToJsonElement(
+            """
+            {
+              "msgtype": "m.notice",
+              "body": "42 Maple Grove Rd — $789,900",
+              "dev.esquilax.dripfeed.article": {
+                "article_id": 77,
+                "feed_id": "kanata_redfin",
+                "source": "Redfin Kanata",
+                "canonical_url": "https://www.redfin.ca/on/ottawa/42-maple-grove-rd",
+                "published_at_ms": 1797683400000
+              },
+              "dev.esquilax.dripfeed.remote_card": {
+                "schema_version": 2,
+                "mime": "application/vnd.androidx.remotecompose+bin",
+                "default_profile": "E39_400X234",
+                "actions": ["matrix:react", "dripfeed:view_more"],
+                "profiles": {
+                  "E39_400X234": {
+                    "width_px": 400,
+                    "height_px": 234,
+                    "size_bytes": 72400,
+                    "payload_mxc_uri": "mxc://matrix.home.esquilax.dev/LargePhotoCardE39"
+                  },
+                  "CARDPUTER_320X170": {
+                    "width_px": 320,
+                    "height_px": 170,
+                    "size_bytes": 48120,
+                    "payload_mxc_uri": "mxc://matrix.home.esquilax.dev/LargePhotoCardCp"
+                  }
+                }
+              }
+            }
+            """.trimIndent()
+        ).jsonObject
+
+        val article = DripfeedMatrixEventParser.parseArticleMessage(
+            raw = raw,
+            accountId = MatrixAccountId("stefan_home"),
+            roomId = RoomId("!kanata:home"),
+            roomName = "Kanata Real Estate",
+            eventId = EventId("\$ev_77"),
+            originTimestampMs = 1797683405000L,
+        )
+
+        assertNotNull(article)
+        val e39 = article!!.selectCardFor(DripfeedCardDisplayProfile.E39_400X234)
+        assertNotNull(e39)
+        assertFalse(e39!!.hasInlineBytes)
+        assertEquals("mxc://matrix.home.esquilax.dev/LargePhotoCardE39", e39.payloadMxcUri)
+        assertEquals(72400, e39.sizeBytes)
+
+        val cp = article.selectCardFor(DripfeedCardDisplayProfile.CARDPUTER_320X170)
+        assertNotNull(cp)
+        assertEquals("mxc://matrix.home.esquilax.dev/LargePhotoCardCp", cp!!.payloadMxcUri)
+    }
 }
