@@ -60,8 +60,10 @@ import kotlin.time.Duration.Companion.seconds
 
 @ScreenDoc(
     screenName = "SlideShowAppHomeScreen",
-    description = "Configures and launches a photo/video slideshow from a selected folder",
+    description = "Configures and launches a photo/video slideshow or automatic photo-frame / screensaver mode (#200)",
     navigatesTo = [
+        ScreenDoc.NavigateTo(AutoSlideshowScreen::class, linkDescription = "Start Photo Frame"),
+        ScreenDoc.NavigateTo(AutoSlideshowSettingsScreen::class, linkDescription = "Auto-Slideshow Settings"),
         ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "Pick slideshow folder"),
         ScreenDoc.NavigateTo(ImageViewerScreen::class, linkDescription = "Show image slide"),
         ScreenDoc.NavigateTo(VideoPlayerScreen::class, linkDescription = "Play video slide"),
@@ -126,9 +128,9 @@ class SlideShowAppHomeScreen @Inject constructor(
     }
 
     fun getSlideShowServiceIsRunning() : Flow<Boolean> {
-        //TODO this will crash if the platform isn't running.
-        //TODO the whole CarComponent thing needs a rework in Metro.
-        return slideShowServicePlatformService()!!.runStatusFlow.map { it == PlatformService.RunStatus.RUNNING }
+        return slideShowServicePlatformService()?.runStatusFlow
+            ?.map { it == PlatformService.RunStatus.RUNNING }
+            ?: flowOf(false)
     }
 
     fun prepareSlideShowOptions(
@@ -224,11 +226,27 @@ class SlideShowAppHomeScreen @Inject constructor(
                         ).toDynamicLambda())
                         add(
                             TextMenuItem(
-                            "Select Folder",
+                                "Start Photo Frame",
+                                onClicked = {
+                                    AutoSlideshowScreen.open(navigationNodeTraverser)
+                                }
+                            ).toDynamicLambda()
+                        )
+                        add(
+                            TextMenuItem(
+                                "Auto-Slideshow Settings...",
+                                onClicked = {
+                                    navigationNodeTraverser.navigateToNode(AutoSlideshowSettingsScreen::class.java)
+                                }
+                            ).toDynamicLambda()
+                        )
+                        add(
+                            TextMenuItem(
+                            "Select Folder (Manual)",
                             onClicked = {
                                 FileManagerScreen.openForFolderSelection(
                                     navigationNodeTraverser,
-                                    filter = Filter.PicturesAndVideos //TODO allow Compound Filters, because I want to show Pictures AND movies.
+                                    filter = Filter.PicturesAndVideos
                                 )
                             }).toDynamicLambda(noChipWhenNotSelectable = true)
                         )

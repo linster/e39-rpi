@@ -701,4 +701,68 @@ object E39Config : ConfigSpec() {
             "Use FakeNetworkConnectionsRepository instead of live NetworkManager D-Bus (for desktop dev and headless uitest; #166)."
         )
     }
+
+    /** Automatic photo-frame / screensaver slideshow settings (#200). */
+    object SlideshowConfig : ConfigSpec() {
+        val rootFolders by optional(
+            listOf("/home/hmi/media"),
+            "rootFolders",
+            "Configured root folder path(s) scanned for automatic slideshow / photo-frame mode (#200)."
+        )
+        val recursive by optional(
+            true,
+            "recursive",
+            "Recursively scan subdirectories beneath configured slideshow root folders."
+        )
+        val slideDurationSeconds by optional(
+            10,
+            "slideDurationSeconds",
+            "Seconds each slide is displayed before auto-advancing."
+        )
+        val sortMode by optional(
+            "SHUFFLE",
+            "sortMode",
+            "Slide order mode: SHUFFLE, ALPHABETIC, ALPHABETIC_INV, MODIFIED_DATE, MODIFIED_DATE_INV, DATE_TAKEN, DATE_TAKEN_INV, NO_SORT."
+        )
+        val mediaFilter by optional(
+            "IMAGES_ONLY",
+            "mediaFilter",
+            "Media filter for automatic slideshow: IMAGES_ONLY or IMAGES_AND_VIDEO."
+        )
+        val triggerMode by optional(
+            "MANUAL",
+            "triggerMode",
+            "Automatic trigger: MANUAL, AUTO_START_ON_LAUNCH, IDLE_SCREENSAVER, or AUTO_START_AND_IDLE."
+        )
+        val idleTimeoutMinutes by optional(
+            5,
+            "idleTimeoutMinutes",
+            "Minutes of inactivity before launching the screensaver slideshow."
+        )
+        val rescanIntervalSeconds by optional(
+            60,
+            "rescanIntervalSeconds",
+            "Periodic folder rescan interval (seconds) to pick up newly mounted/unmounted NAS media."
+        )
+        val showClockOverlay by optional(
+            true,
+            "showClockOverlay",
+            "Show subtle clock & date overlay in a corner during photo-frame slideshow."
+        )
+        val showWeatherOverlay by optional(
+            true,
+            "showWeatherOverlay",
+            "Show subtle favourite-city weather overlay in a corner during photo-frame slideshow."
+        )
+        val showFilenameOverlay by optional(
+            false,
+            "showFilenameOverlay",
+            "Show subtle filename & slide counter overlay during photo-frame slideshow."
+        )
+        val keepScreenAwake by optional(
+            true,
+            "keepScreenAwake",
+            "Acquire ScreenBlankInhibitor.Slideshow to keep the screen awake while photo-frame slideshow runs."
+        )
+    }
 }
