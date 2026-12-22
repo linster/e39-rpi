@@ -9,7 +9,7 @@ import ca.stefanm.ibus.gui.apps.photoBooth.repo.CountdownTimerOption
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.FakeCameraRepository
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.KameraCameraRepository
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.V4l2CameraTools
-import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
+import ca.stefanm.ibus.gui.docs.PhotoBoothScreenDocPartition
 import ca.stefanm.ibus.lib.logging.SilentLogger
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -165,7 +165,7 @@ internal class PhotoBoothTest {
         val clazz = PhotoBoothScreen::class.java
         assertNotNull(clazz.getAnnotation(ScreenDoc::class.java))
         assertNotNull(clazz.getAnnotation(ScreenDoc.AllowsGoBack::class.java))
-        assertNotNull(clazz.getAnnotation(AppsScreenDocPartition::class.java))
+        assertNotNull(clazz.getAnnotation(PhotoBoothScreenDocPartition::class.java))
         assertTrue(clazz in AutoDiscoveredNodesRegistry().getAllDiscoveredNodeClasses())
     }
 

@@ -50,7 +50,7 @@ import ca.stefanm.ibus.gui.apps.photoBooth.repo.CameraSessionState
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.CapturedPhotoBatch
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.CountdownTimerOption
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.V4l2CameraTools
-import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
+import ca.stefanm.ibus.gui.docs.PhotoBoothScreenDocPartition
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -97,7 +97,7 @@ import javax.inject.Named
 )
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("photoBoothOptions")
-@AppsScreenDocPartition
+@PhotoBoothScreenDocPartition
 @AutoDiscover
 class PhotoBoothScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
