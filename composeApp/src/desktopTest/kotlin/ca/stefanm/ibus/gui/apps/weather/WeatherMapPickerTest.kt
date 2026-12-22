@@ -160,4 +160,47 @@ class WeatherMapPickerTest {
         )
         assertTrue("Zoomed-in local stations should reveal more nearby pins", closeKept.size > wideKept.size)
     }
+
+    @Test
+    fun `ZoomCalculator filterAndThinVisible uses exact rectangular bounds including corners and excluding north-south overflow`() {
+        val center = LatLng(45.40, -75.69)
+        val extents = Extents(center = center, mapScale = MapScale.KILOMETERS_100)
+        val viewportW = 400.dp
+        val viewportH = 200.dp
+
+        // Candidate grid spanning well beyond all four edges of the 400x200 viewport
+        val candidates = (-4..4).flatMap { dLat ->
+            (-4..4).map { dLon ->
+                LatLng(center.latitude + dLat * 0.45, center.longitude + dLon * 0.70)
+            }
+        }
+
+        val kept = ZoomCalculator.filterAndThinVisible(
+            items = candidates,
+            locationOf = { it },
+            extents = extents,
+            viewportWidth = viewportW,
+            viewportHeight = viewportH,
+            minSpacingDp = 10.0,
+            denseThreshold = 0, // always run thinning path
+        )
+
+        // 1. Every returned point MUST satisfy exact rectangular isLatLngInZoom (no north/south leak!)
+        kept.forEach { loc ->
+            assertTrue(
+                "Returned point $loc must be strictly inside rectangular viewport bounds",
+                ZoomCalculator.isLatLngInZoom(loc, extents, viewportW, viewportH),
+            )
+        }
+
+        // 2. Corner points (whose radial distance > halfH = 100 dp) MUST be included!
+        val cornerPoints = kept.filter { loc ->
+            val (dx, dy) = ZoomCalculator.offsetFromCenterDp(loc, extents)!!
+            kotlin.math.hypot(dx, dy) > viewportH.value / 2.0
+        }
+        assertTrue(
+            "Expected rectangular corner points with radial distance > halfH to be kept",
+            cornerPoints.isNotEmpty(),
+        )
+    }
 }

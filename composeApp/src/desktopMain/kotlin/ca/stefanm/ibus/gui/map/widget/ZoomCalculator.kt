@@ -26,20 +26,7 @@ object ZoomCalculator {
         viewportHeight : Dp,
         tileSizeDp : Double = DisplayMetrics.DEFAULT_TILE_SIZE_DP.toDouble(),
     ) : Boolean {
-        val zoom = extents.mapScaleState.mapZoomLevel
-
-        val (locationX, locationY) = latLngToTile(location, zoom)
-        val (centerX, centerY) = latLngToTile(extents.centerState, zoom)
-
-        // How far the location is from the middle of the viewport, in dp.
-        val fromCenterXDp = (locationX - centerX) * tileSizeDp
-        val fromCenterYDp = (locationY - centerY) * tileSizeDp
-
-        // Beyond Web Mercator's latitudes (the poles) there's no position for it.
-        if (!fromCenterXDp.isFinite() || !fromCenterYDp.isFinite()) {
-            return false
-        }
-
+        val (fromCenterXDp, fromCenterYDp) = offsetFromCenterDp(location, extents, tileSizeDp) ?: return false
         return abs(fromCenterXDp) <= viewportWidth.value / 2.0 &&
                 abs(fromCenterYDp) <= viewportHeight.value / 2.0
     }
@@ -60,11 +47,12 @@ object ZoomCalculator {
     }
 
     /**
-     * Filters [items] to the visible map viewport and, when more than [denseThreshold] markers
-     * fall inside the screen (e.g. ~844 Environment Canada stations at regional zoom), greedily
-     * thins overlapping pins so kept markers are at least [minSpacingDp] apart (preferring
-     * [isPriority] items and markers nearest the map center). Zooming in increases screen
-     * spacing so local stations automatically reveal themselves.
+     * Filters [items] to the rectangular visible map viewport via [isLatLngInZoom], and when
+     * more than [denseThreshold] markers fall inside the rectangle (e.g. ~844 Environment Canada
+     * stations at regional zoom), greedily thins overlapping pins so kept markers are at least
+     * [minSpacingDp] apart from each other (preferring [isPriority] items, then markers closer
+     * to the map center as a tie-breaker). Zooming in increases screen spacing so local stations
+     * automatically reveal themselves.
      */
     fun <T> filterAndThinVisible(
         items: List<T>,
@@ -77,36 +65,41 @@ object ZoomCalculator {
         tileSizeDp: Double = DisplayMetrics.DEFAULT_TILE_SIZE_DP.toDouble(),
         isPriority: (T) -> Boolean = { false },
     ): List<T> {
-        val halfW = viewportWidth.value / 2.0
-        val halfH = viewportHeight.value / 2.0
-        if (halfW <= 0.0 || halfH <= 0.0) return emptyList()
+        if (viewportWidth.value <= 0.0 || viewportHeight.value <= 0.0) return emptyList()
 
-        data class Projected<T>(val item: T, val dx: Double, val dy: Double, val distSq: Double, val priority: Boolean)
+        data class VisibleMarker<T>(
+            val item: T,
+            val dx: Double,
+            val dy: Double,
+            /** Sort tie-breaker only (visibility is strictly the rectangular [isLatLngInZoom] check). */
+            val centerSortDistanceSq: Double,
+            val priority: Boolean,
+        )
 
         val visible = items.mapNotNull { item ->
-            val (dx, dy) = offsetFromCenterDp(locationOf(item), extents, tileSizeDp) ?: return@mapNotNull null
-            if (abs(dx) <= halfW && abs(dy) <= halfH) {
-                Projected(item, dx, dy, dx * dx + dy * dy, isPriority(item))
-            } else {
-                null
+            val loc = locationOf(item)
+            if (!isLatLngInZoom(loc, extents, viewportWidth, viewportHeight, tileSizeDp)) {
+                return@mapNotNull null
             }
+            val (dx, dy) = offsetFromCenterDp(loc, extents, tileSizeDp) ?: return@mapNotNull null
+            VisibleMarker(item, dx, dy, dx * dx + dy * dy, isPriority(item))
         }
         if (visible.size <= denseThreshold || minSpacingDp <= 0.0) {
             return visible.map { it.item }
         }
 
-        val minDistSq = minSpacingDp * minSpacingDp
-        val kept = mutableListOf<Projected<T>>()
+        val minPairSpacingSq = minSpacingDp * minSpacingDp
+        val kept = mutableListOf<VisibleMarker<T>>()
         val ordered = visible.sortedWith(
-            compareByDescending<Projected<T>> { it.priority }.thenBy { it.distSq }
+            compareByDescending<VisibleMarker<T>> { it.priority }.thenBy { it.centerSortDistanceSq }
         )
         for (candidate in ordered) {
-            val overlaps = kept.any { existing ->
+            val overlapsExistingPin = kept.any { existing ->
                 val ddx = candidate.dx - existing.dx
                 val ddy = candidate.dy - existing.dy
-                ddx * ddx + ddy * ddy < minDistSq
+                ddx * ddx + ddy * ddy < minPairSpacingSq
             }
-            if (!overlaps) {
+            if (!overlapsExistingPin) {
                 kept.add(candidate)
             }
         }
