@@ -130,10 +130,12 @@ class MapScreen @Inject constructor(
         val shouldFollowGps by gpsMapCenterProvider.followGps.collectAsState(false)
 
 
+        val initialScale = (parameters.openMode as? MapScreenParameters.MapScreenOpenMode.PoiBrowser)?.initialScale
+            ?: MapScale.KILOMETERS_1_6
         var extents = remember {
             Extents(
                 center = parameters.openMode.center,
-                mapScale = MapScale.KILOMETERS_1_6
+                mapScale = initialScale
             )
         }
 
