@@ -1,6 +1,7 @@
 package ca.stefanm.ibus.gui.apps.weather.impl.views
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -12,6 +13,8 @@ import ca.stefanm.ibus.gui.apps.weather.impl.repo.SavedWeatherCity
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.WeatherRepository
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.gui.map.location.LocationRepository
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreenResult
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -30,9 +33,10 @@ import javax.inject.Inject
 
 @ScreenDoc(
     screenName = "WeatherAppSettingsScreen",
-    description = "Settings for the weather app: default forecast, add/delete/re-order cities, and manual weather refresh (#173)",
+    description = "Settings for the weather app: default forecast, add/delete/re-order cities, pick stations on map, and manual weather refresh (#173, #213)",
     navigatesTo = [
         ScreenDoc.NavigateTo(MultiCityListEditorScreen::class, linkDescription = "Re-order Multi-City List"),
+        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Pick city on Map"),
     ]
 )
 @ScreenDoc.AllowsGoBack
@@ -54,11 +58,31 @@ class WeatherAppSettingsScreen @Inject constructor(
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = WeatherAppSettingsScreen::class.java
 
-    override fun provideMainContent(): @Composable ((incomingResult: Navigator.IncomingResult?) -> Unit) = {
+    @Volatile
+    private var pendingMapPickAction: WeatherMapPickAction? = null
+
+    override fun provideMainContent(): @Composable ((incomingResult: Navigator.IncomingResult?) -> Unit) = { incoming ->
         val cities by multiCityListRepo.cities.collectAsState()
         val defaultSiteId by multiCityListRepo.defaultCitySiteId.collectAsState()
         val followGps by multiCityListRepo.followGpsDefault.collectAsState()
         val scope = rememberCoroutineScope()
+
+        LaunchedEffect(incoming) {
+            if (incoming?.resultFrom == MapScreen::class.java) {
+                val action = pendingMapPickAction ?: WeatherMapPickAction.ADD_CITY
+                pendingMapPickAction = null
+                val point = (incoming.result as? MapScreenResult.PointSelectedResult)?.point
+                if (point != null) {
+                    WeatherMapPickerHelper.applyMapPickedLocation(
+                        location = point,
+                        action = action,
+                        weatherRepository = weatherRepository,
+                        multiCityListRepo = multiCityListRepo,
+                        notificationHub = notificationHub,
+                    )
+                }
+            }
+        }
 
         val defaultCityLabel = when {
             followGps -> "Follow GPS"
@@ -70,7 +94,7 @@ class WeatherAppSettingsScreen @Inject constructor(
             header = "Weather App Settings",
             items = listOf(
                 "Select Default Forecast ($defaultCityLabel)" to {
-                    openSelectDefaultForecastPane(cities, defaultSiteId, followGps)
+                    openSelectDefaultForecastPane(cities, defaultSiteId, followGps, scope)
                 },
                 "Add to Multi-City List" to {
                     openAddCityOptionsPane(scope)
@@ -123,6 +147,7 @@ class WeatherAppSettingsScreen @Inject constructor(
         cities: List<SavedWeatherCity>,
         defaultSiteId: String?,
         followGps: Boolean,
+        scope: CoroutineScope,
     ) {
         val buttons: List<MenuItem> = buildList {
             add(
@@ -136,6 +161,23 @@ class WeatherAppSettingsScreen @Inject constructor(
                                 Notification.NotificationImage.NONE,
                                 "Default forecast: Follow GPS",
                             )
+                        )
+                    },
+                )
+            )
+            add(
+                TextMenuItem(
+                    title = "Pick on Map...",
+                    onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        WeatherMapPickerHelper.launchWeatherCityMapPicker(
+                            scope = scope,
+                            weatherRepository = weatherRepository,
+                            multiCityListRepo = multiCityListRepo,
+                            gpsPosition = locationRepository.getPositionStateFlow().value,
+                            navigationNodeTraverser = navigationNodeTraverser,
+                            notificationHub = notificationHub,
+                            onLaunched = { pendingMapPickAction = WeatherMapPickAction.SET_DEFAULT },
                         )
                     },
                 )
@@ -186,6 +228,21 @@ class WeatherAppSettingsScreen @Inject constructor(
                         notificationHub = notificationHub,
                         scope = scope,
                         tag = TAG,
+                    )
+                },
+            ),
+            TextMenuItem(
+                title = "Pick on Map...",
+                onClicked = {
+                    modalMenuService.closeSidePaneOverlay(true)
+                    WeatherMapPickerHelper.launchWeatherCityMapPicker(
+                        scope = scope,
+                        weatherRepository = weatherRepository,
+                        multiCityListRepo = multiCityListRepo,
+                        gpsPosition = locationRepository.getPositionStateFlow().value,
+                        navigationNodeTraverser = navigationNodeTraverser,
+                        notificationHub = notificationHub,
+                        onLaunched = { pendingMapPickAction = WeatherMapPickAction.ADD_CITY },
                     )
                 },
             ),

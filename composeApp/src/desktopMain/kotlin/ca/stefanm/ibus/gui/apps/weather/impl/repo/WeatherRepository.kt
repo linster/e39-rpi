@@ -43,6 +43,8 @@ interface WeatherRepository {
 
     suspend fun refreshCity(siteId: String, forceNetwork: Boolean = false): Result<CityWeatherReport>
     suspend fun refreshAll(siteIds: List<String>, forceNetwork: Boolean = false): Result<Unit>
+    /** Full cached Environment Canada station directory with coordinates (#213). */
+    suspend fun allCities(): Result<List<WeatherCity>>
     suspend fun searchCities(query: String): Result<List<WeatherCity>>
     suspend fun findNearestCity(lat: Double, lon: Double): Result<WeatherCity?>
     fun clearCache()
@@ -136,6 +138,8 @@ class EnvironmentCanadaWeatherRepository internal constructor(
         return if (firstError != null) Result.failure(firstError!!) else Result.success(Unit)
     }
 
+    override suspend fun allCities(): Result<List<WeatherCity>> = loadDirectory()
+
     override suspend fun searchCities(query: String): Result<List<WeatherCity>> {
         val dir = loadDirectory().getOrElse { return Result.failure(it) }
         val q = query.trim().lowercase()
@@ -228,8 +232,13 @@ class FakeWeatherRepository @Inject constructor(
         val CALGARY = WeatherCity("ab-52", "Calgary", "AB", "City of Calgary", 51.05, -114.07)
         val EDMONTON = WeatherCity("ab-50", "Edmonton", "AB", "City of Edmonton", 53.54, -113.49)
         val VANCOUVER = WeatherCity("bc-74", "Vancouver", "BC", "Metro Vancouver", 49.28, -123.12)
+        val KINGSTON = WeatherCity("on-69", "Kingston", "ON", "Kingston - Odessa - Frontenac Islands", 44.23, -76.48)
+        val CORNWALL = WeatherCity("on-152", "Cornwall", "ON", "Cornwall - Lancaster", 45.02, -74.73)
+        val MONTREAL = WeatherCity("qc-147", "Montréal", "QC", "Montréal Island", 45.50, -73.57)
+        val TORONTO = WeatherCity("on-143", "Toronto", "ON", "City of Toronto", 43.65, -79.38)
 
         val SAMPLE_CITIES = listOf(OTTAWA, CALGARY, EDMONTON, VANCOUVER)
+        val DIRECTORY_CITIES = listOf(OTTAWA, CALGARY, EDMONTON, VANCOUVER, KINGSTON, CORNWALL, MONTREAL, TORONTO)
 
         fun buildReportForPreset(
             city: WeatherCity,
@@ -526,7 +535,7 @@ class FakeWeatherRepository @Inject constructor(
             return Result.failure(IllegalStateException(msg))
         }
         val report = _reports.value[siteId] ?: buildReportForPreset(
-            SAMPLE_CITIES.firstOrNull { it.siteId == siteId } ?: WeatherCity(siteId, siteId.uppercase()),
+            DIRECTORY_CITIES.firstOrNull { it.siteId == siteId } ?: WeatherCity(siteId, siteId.uppercase()),
             WeatherScenarioPreset.SUNNY,
         )
         _reports.value = _reports.value + (siteId to report)
@@ -541,16 +550,18 @@ class FakeWeatherRepository @Inject constructor(
         return Result.success(Unit)
     }
 
+    override suspend fun allCities(): Result<List<WeatherCity>> = Result.success(DIRECTORY_CITIES)
+
     override suspend fun searchCities(query: String): Result<List<WeatherCity>> {
         val q = query.trim().lowercase()
-        val matches = if (q.isEmpty()) SAMPLE_CITIES else SAMPLE_CITIES.filter {
+        val matches = if (q.isEmpty()) DIRECTORY_CITIES else DIRECTORY_CITIES.filter {
             it.name.lowercase().contains(q) || it.siteId.lowercase().contains(q)
         }
         return Result.success(matches)
     }
 
     override suspend fun findNearestCity(lat: Double, lon: Double): Result<WeatherCity?> =
-        Result.success(EnvCanadaGeoJsonParser.findNearest(SAMPLE_CITIES, lat, lon))
+        Result.success(EnvCanadaGeoJsonParser.findNearest(DIRECTORY_CITIES, lat, lon))
 
     override fun clearCache() {
         _lastCacheHit.value = false

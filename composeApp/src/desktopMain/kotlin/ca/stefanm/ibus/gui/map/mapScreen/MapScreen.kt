@@ -130,10 +130,12 @@ class MapScreen @Inject constructor(
         val shouldFollowGps by gpsMapCenterProvider.followGps.collectAsState(false)
 
 
+        val initialScale = (parameters.openMode as? MapScreenParameters.MapScreenOpenMode.PoiBrowser)?.initialScale
+            ?: MapScale.KILOMETERS_1_6
         var extents = remember {
             Extents(
                 center = parameters.openMode.center,
-                mapScale = MapScale.KILOMETERS_1_6
+                mapScale = initialScale
             )
         }
 
@@ -383,16 +385,19 @@ class MapScreen @Inject constructor(
                 //TODO filter the list here by whether the poi fits on the map
 
                 val tileSizeDp = LocalDisplayMetrics.current.mapTileSizeDp.value.toDouble()
+                val preSelectedId = parameters.openMode.preSelected?.poi?.id
                 val filteredList = remember(extents.centerState, extents.mapScaleState, viewPortWidth, viewPortHeight, tileSizeDp) {
-                    list.filter {
-                        ZoomCalculator.isLatLngInZoom(
-                            it.location,
-                            extents,
-                            viewportWidth = viewPortWidth,
-                            viewportHeight = viewPortHeight,
-                            tileSizeDp = tileSizeDp,
-                        )
-                    }.also {
+                    ZoomCalculator.filterAndThinVisible(
+                        items = list.toList(),
+                        locationOf = { it.location },
+                        extents = extents,
+                        viewportWidth = viewPortWidth,
+                        viewportHeight = viewPortHeight,
+                        minSpacingDp = 22.0,
+                        denseThreshold = 20,
+                        tileSizeDp = tileSizeDp,
+                        isPriority = { it.id == preSelectedId },
+                    ).also {
                         bottombarInfo.value = bottombarInfo.value.copy(
                             totalIndices = it.size
                         )

@@ -4,6 +4,7 @@ import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.map.places.FoundMapPoi
 import ca.stefanm.ibus.gui.map.places.MapPoi
 import ca.stefanm.ibus.gui.map.poi.PoiRepository
+import ca.stefanm.ibus.gui.map.widget.MapScale
 import com.javadocmd.simplelatlng.LatLng
 
 data class MapScreenParameters(
@@ -36,7 +37,8 @@ data class MapScreenParameters(
             override val center: LatLng,
             val poiById : Map<Long, MapPoi>,
             val poiMode: PoiMode,
-            val preSelected: FoundMapPoi? = null
+            val preSelected: FoundMapPoi? = null,
+            val initialScale: MapScale = MapScale.KILOMETERS_1_6,
         ) : MapScreenOpenMode(center) {
             enum class PoiMode {
                 /** We're showing users a list of POIs to select one (the MapScree nreturns a LocationSelection result) */
@@ -59,13 +61,15 @@ data class MapScreenParameters(
             pois : List<FoundMapPoi>,
             poiMode: MapScreenOpenMode.PoiBrowser.PoiMode,
             preSelected: FoundMapPoi? = null,
+            initialScale: MapScale = MapScale.KILOMETERS_1_6,
         ) : MapScreenParameters {
             //MapPoi has information that can be displayed in a side pane.
             val openMode = MapScreenOpenMode.PoiBrowser(
                 center = center,
                 poiById = pois.map { it.poi }.associateBy { it.id },
                 poiMode = poiMode,
-                preSelected = preSelected
+                preSelected = preSelected,
+                initialScale = initialScale,
             )
             return MapScreenParameters(
                 persistUiStateOnClose = false,
