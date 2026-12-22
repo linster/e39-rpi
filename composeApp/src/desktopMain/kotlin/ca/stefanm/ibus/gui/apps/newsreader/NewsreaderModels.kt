@@ -239,6 +239,7 @@ object DripfeedMatrixActions {
     const val MATRIX_REDACT = "matrix:redact"
     const val MATRIX_RPC = "matrix:rpc"
     const val MATRIX_OPEN_MXC = "matrix:open_mxc"
+    const val MAP_SHOW_POI = "map:show_poi"
 
     const val DRIPFEED_VIEW_MORE = "dripfeed:view_more"
     const val DRIPFEED_DISMISS = "dripfeed:dismiss"

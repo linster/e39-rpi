@@ -37,6 +37,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.newsreader.DripfeedMatrixActions
 import ca.stefanm.ibus.gui.apps.newsreader.DripfeedMatrixArticle
 import ca.stefanm.ibus.gui.apps.newsreader.DripfeedRpcResult
@@ -65,9 +67,11 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.overviewproject.mime_types.MimeTypeDetector
 import java.io.File
 import javax.inject.Provider
 
@@ -436,14 +440,22 @@ class RemoteComposeCardRendererTest {
             override fun provideMainContent() = @androidx.compose.runtime.Composable { _: ca.stefanm.ibus.gui.menu.navigator.Navigator.IncomingResult? -> }
         }
         val dummyNav = ca.stefanm.ibus.gui.menu.navigator.Navigator(dummyRoot, SilentLogger)
+        val notificationHub = NotificationHub()
+        val traverser = NavigationNodeTraverser(
+            Provider { dummyNav },
+            Provider { setOf(dummyRoot) },
+            SilentLogger,
+        )
+        val actionRouter = ActionRouter(
+            mimeTools = MimeTools(SilentLogger, MimeTypeDetector()),
+            notificationHub = notificationHub,
+            navigationNodeTraverser = traverser,
+        )
         val dispatcher = MatrixRemoteCardActionDispatcher(
             repository = fakeRepo,
-            notificationHub = NotificationHub(),
-            navigationNodeTraverser = NavigationNodeTraverser(
-                Provider { dummyNav },
-                Provider { setOf(dummyRoot) },
-                SilentLogger,
-            ),
+            actionRouter = actionRouter,
+            notificationHub = notificationHub,
+            navigationNodeTraverser = traverser,
             logger = SilentLogger,
         )
 
@@ -490,5 +502,80 @@ class RemoteComposeCardRendererTest {
         assertEquals(listOf(eventId to "✅", eventId to "🔖"), reactions)
         assertEquals(listOf(eventId), redactions)
         assertEquals(listOf(Triple("pdf", eventId, mapOf<String, JsonElement>("layout" to JsonPrimitive("compact")))), rpcs)
+
+        // map:show_poi JSON payload (#234)
+        val jsonPoiRes = dispatcher.dispatch(
+            accountId = accountId,
+            roomId = roomId,
+            eventId = eventId,
+            actionName = DripfeedMatrixActions.MAP_SHOW_POI,
+            payload = """{"lat":45.3189,"lon":-75.9156,"label":"42 Maple Grove Rd","subtitle":"$789,900","address":"42 Maple Grove Rd, Kanata, ON"}""",
+            postNotification = false,
+        )
+        assertTrue(jsonPoiRes is RemoteCardActionResult.OpenedMapPoint)
+        val jsonPoi = (jsonPoiRes as RemoteCardActionResult.OpenedMapPoint).request
+        assertEquals(45.3189, jsonPoi.lat!!, 1e-6)
+        assertEquals(-75.9156, jsonPoi.lon!!, 1e-6)
+        assertEquals("42 Maple Grove Rd", jsonPoi.label)
+        assertEquals("\$789,900", jsonPoi.subtitle)
+        assertEquals("42 Maple Grove Rd, Kanata, ON", jsonPoi.address)
+
+        // map:show_poi with RFC 5870 geo: URI payload
+        val geoPayloadRes = dispatcher.dispatch(
+            accountId = accountId,
+            roomId = roomId,
+            eventId = eventId,
+            actionName = DripfeedMatrixActions.MAP_SHOW_POI,
+            payload = "geo:45.4215,-75.6972;u=15?q=45.4215,-75.6972(Parliament+Hill)",
+            postNotification = false,
+        )
+        assertTrue(geoPayloadRes is RemoteCardActionResult.OpenedMapPoint)
+        val geoPoi = (geoPayloadRes as RemoteCardActionResult.OpenedMapPoint).request
+        assertEquals(45.4215, geoPoi.lat!!, 1e-6)
+        assertEquals(-75.6972, geoPoi.lon!!, 1e-6)
+        assertEquals("Parliament Hill", geoPoi.label)
+
+        // Direct geo: URI as actionName
+        val bareGeoRes = dispatcher.dispatch(
+            accountId = accountId,
+            roomId = roomId,
+            eventId = eventId,
+            actionName = "geo:45.3189,-75.9156?q=Kanata+Lakes",
+            payload = null,
+            postNotification = false,
+        )
+        assertTrue(bareGeoRes is RemoteCardActionResult.OpenedMapPoint)
+        assertEquals("Kanata Lakes", (bareGeoRes as RemoteCardActionResult.OpenedMapPoint).request.label)
+
+        // Address-only JSON payload (no lat/lon)
+        val addrRes = dispatcher.dispatch(
+            accountId = accountId,
+            roomId = roomId,
+            eventId = eventId,
+            actionName = DripfeedMatrixActions.MAP_SHOW_POI,
+            payload = """{"address":"24 Sussex Dr, Ottawa, ON","label":"24 Sussex"}""",
+            postNotification = false,
+        )
+        assertTrue(addrRes is RemoteCardActionResult.OpenedMapPoint)
+        val addrPoi = (addrRes as RemoteCardActionResult.OpenedMapPoint).request
+        assertFalse(addrPoi.hasCoordinates)
+        assertTrue(addrPoi.hasAddress)
+        assertEquals("24 Sussex", addrPoi.displayLabel)
+
+        // Invalid / out-of-range coordinates rejected cleanly
+        assertTrue(
+            dispatcher.dispatch(
+                accountId, roomId, eventId, DripfeedMatrixActions.MAP_SHOW_POI,
+                """{"lat":99.0,"lon":-75.0}""",
+                postNotification = false,
+            ) is RemoteCardActionResult.Failed
+        )
+        assertTrue(
+            dispatcher.dispatch(
+                accountId, roomId, eventId, DripfeedMatrixActions.MAP_SHOW_POI,
+                "",
+                postNotification = false,
+            ) is RemoteCardActionResult.Failed
+        )
     }
 }

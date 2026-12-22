@@ -2,6 +2,8 @@ package ca.stefanm.ibus.gui.apps.newsreader
 
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.di.ApplicationScope
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.actionRouter.MapPointRequest
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.menu.Notification
@@ -14,9 +16,12 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
+import java.net.URLDecoder
+import java.nio.charset.StandardCharsets
 import javax.inject.Inject
 
 /**
@@ -26,6 +31,7 @@ sealed class RemoteCardActionResult {
     data class Dispatched(val summary: String) : RemoteCardActionResult()
     data class OpenDetails(val eventId: EventId, val payload: String?) : RemoteCardActionResult()
     data class OpenedMxcFile(val file: File) : RemoteCardActionResult()
+    data class OpenedMapPoint(val request: MapPointRequest) : RemoteCardActionResult()
     data class Failed(val message: String) : RemoteCardActionResult()
 }
 
@@ -39,12 +45,15 @@ sealed class RemoteCardActionResult {
  *  - `matrix:redact` → `m.room.redaction`
  *  - `matrix:rpc` (payload: JSON `{"op":"...","args":{...}}` or bare op string) → `dev.esquilax.card.rpc`
  *  - `matrix:open_mxc` (payload: `mxc://...`) → download via `OkioMediaStore` & open in `PdfViewerScreen`
+ *  - `map:show_poi` (payload: JSON `{"lat":...,"lon":...,"label":...}` or `geo:lat,lon?q=...` URI) →
+ *    delegated to [ActionRouter.openMapPoint] (#234, #236)
  *  - `dripfeed:view_more` / `dripfeed:open` → returns [RemoteCardActionResult.OpenDetails]
  *  - Legacy `dripfeed:dismiss` / `dripfeed:bookmark` → mapped to `matrix:react` (`✅` / `🔖`)
  */
 @ApplicationScope
 class MatrixRemoteCardActionDispatcher @Inject constructor(
     private val repository: MatrixNewsreaderRepository,
+    private val actionRouter: ActionRouter,
     private val notificationHub: NotificationHub,
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val logger: Logger,
@@ -126,11 +135,22 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
                     }
                     fileResult.fold(
                         onSuccess = { file ->
+                            // TODO(#236): Delegate downloaded mxc files to ActionRouter.handleFileAction(file, FileAction.VIEW).
                             PdfViewerScreen.openWithFilename(navigationNodeTraverser, filename = file)
                             RemoteCardActionResult.OpenedMxcFile(file)
                         },
                         onFailure = { RemoteCardActionResult.Failed("Could not open PDF: ${it.message}") },
                     )
+                }
+            }
+
+            DripfeedMatrixActions.MAP_SHOW_POI -> {
+                val request = parseMapPointPayload(payload)
+                if (request == null) {
+                    RemoteCardActionResult.Failed("Invalid map:show_poi payload")
+                } else {
+                    actionRouter.openMapPoint(request)
+                    RemoteCardActionResult.OpenedMapPoint(request)
                 }
             }
 
@@ -141,8 +161,19 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
             }
 
             else -> {
-                logger.w(TAG, "Unhandled RemoteCompose HostAction '$actionName' (payload=$payload)")
-                RemoteCardActionResult.Failed("Unknown card action '$actionName'")
+                val trimmedAction = actionName.trim()
+                if (trimmedAction.startsWith("geo:", ignoreCase = true)) {
+                    val request = parseMapPointPayload(trimmedAction)
+                    if (request != null) {
+                        actionRouter.openMapPoint(request)
+                        RemoteCardActionResult.OpenedMapPoint(request)
+                    } else {
+                        RemoteCardActionResult.Failed("Invalid geo: URI '$trimmedAction'")
+                    }
+                } else {
+                    logger.w(TAG, "Unhandled RemoteCompose HostAction '$actionName' (payload=$payload)")
+                    RemoteCardActionResult.Failed("Unknown card action '$actionName'")
+                }
             }
         }
 
@@ -155,11 +186,91 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
                     Notification(Notification.NotificationImage.ALERT_TRIANGLE, "Newsreader", result.message)
                 )
                 is RemoteCardActionResult.OpenDetails,
-                is RemoteCardActionResult.OpenedMxcFile -> Unit
+                is RemoteCardActionResult.OpenedMxcFile,
+                is RemoteCardActionResult.OpenedMapPoint -> Unit
             }
         }
 
         return result
+    }
+
+    /**
+     * Parses a `map:show_poi` payload as either a JSON object (`lat`, `lon`/`lng`, `label`,
+     * `subtitle`, `address`) or an RFC 5870 `geo:<lat>,<lon>[;params][?q=<label>]` URI (#234).
+     */
+    internal fun parseMapPointPayload(payload: String?): MapPointRequest? {
+        val trimmed = payload?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+
+        if (trimmed.startsWith("geo:", ignoreCase = true)) {
+            return parseGeoUri(trimmed)
+        }
+        if (trimmed.startsWith("{")) {
+            val obj = runCatching { json.parseToJsonElement(trimmed).jsonObject }.getOrNull() ?: return null
+            val lat = obj["lat"]?.jsonPrimitive?.let { it.doubleOrNull ?: it.contentOrNull?.toDoubleOrNull() }
+            val lon = (obj["lon"] ?: obj["lng"])?.jsonPrimitive?.let {
+                it.doubleOrNull ?: it.contentOrNull?.toDoubleOrNull()
+            }
+            if ((lat != null) != (lon != null)) return null
+            if (lat != null && lon != null && (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0)) {
+                return null
+            }
+            val label = obj["label"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            val subtitle = obj["subtitle"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            val address = obj["address"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            return MapPointRequest(
+                lat = lat,
+                lon = lon,
+                label = label,
+                subtitle = subtitle,
+                address = address,
+            ).takeIf { it.isValid }
+        }
+        return null
+    }
+
+    private fun parseGeoUri(uri: String): MapPointRequest? {
+        val body = uri.substring(4)
+        val qIdx = body.indexOf('?')
+        val coordPartRaw = if (qIdx >= 0) body.substring(0, qIdx) else body
+        val queryPart = if (qIdx >= 0) body.substring(qIdx + 1) else ""
+
+        // Strip RFC 5870 optional parameters like ";crs=wgs84;u=10"
+        val coordPart = coordPartRaw.substringBefore(';')
+        val coords = coordPart.split(',')
+        if (coords.size < 2) return null
+        val lat = coords[0].trim().toDoubleOrNull() ?: return null
+        val lon = coords[1].trim().toDoubleOrNull() ?: return null
+        if (!lat.isFinite() || !lon.isFinite() || lat !in -90.0..90.0 || lon !in -180.0..180.0) {
+            return null
+        }
+
+        val params = queryPart.split('&')
+            .filter { it.isNotBlank() }
+            .associate { pair ->
+                val eq = pair.indexOf('=')
+                val k = if (eq >= 0) pair.substring(0, eq) else pair
+                val v = if (eq >= 0) pair.substring(eq + 1) else ""
+                k.lowercase() to runCatching { URLDecoder.decode(v, StandardCharsets.UTF_8) }.getOrDefault(v)
+            }
+
+        // Standard Android/RFC geo query forms: ?q=Label or ?q=lat,lon(Label)
+        val rawQ = params["q"]?.trim()?.takeIf { it.isNotEmpty() }
+        val qLabel = rawQ?.let { q ->
+            val parenMatch = Regex("""^\s*[-+]?\d+(?:\.\d+)?\s*,\s*[-+]?\d+(?:\.\d+)?\s*\((.+)\)\s*$""").matchEntire(q)
+            parenMatch?.groupValues?.get(1)?.trim() ?: q
+        }
+        val label = params["label"]?.trim()?.takeIf { it.isNotEmpty() } ?: qLabel
+        val subtitle = params["subtitle"]?.trim()?.takeIf { it.isNotEmpty() }
+        val address = params["address"]?.trim()?.takeIf { it.isNotEmpty() }
+
+        return MapPointRequest(
+            lat = lat,
+            lon = lon,
+            label = label,
+            subtitle = subtitle,
+            address = address,
+        )
     }
 
     internal fun parseRpcPayload(payload: String?): Pair<String?, Map<String, JsonElement>> {
