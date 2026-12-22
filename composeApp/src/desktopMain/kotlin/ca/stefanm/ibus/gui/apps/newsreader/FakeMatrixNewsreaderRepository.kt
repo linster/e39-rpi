@@ -33,6 +33,15 @@ class FakeMatrixNewsreaderRepository @Inject constructor() : MatrixNewsreaderRep
         val FAKE_ACCOUNT_ID = MatrixAccountId("fake_newsreader")
         val ROOM_TECH = RoomId("!fake_news_tech:local")
         val ROOM_LOCAL = RoomId("!fake_news_local:local")
+        val ROOM_REAL_ESTATE = RoomId("!fake_real_estate:local")
+
+        private const val MXC_SAMPLE_CARDPUTER_RC = "mxc://local/sample-realestate-cardputer_320x170.rc"
+
+        private fun loadBundledRcResource(fileName: String): ByteArray =
+            FakeMatrixNewsreaderRepository::class.java
+                .getResourceAsStream("/newsreader/$fileName")
+                ?.use { it.readBytes() }
+                ?: ByteArray(0)
 
         /**
          * Builds a minimal, spec-compliant single-page PDF 1.4 document with exact xref byte offsets
@@ -81,70 +90,140 @@ class FakeMatrixNewsreaderRepository @Inject constructor() : MatrixNewsreaderRep
         }
     }
 
-    private val initialArticles = listOf(
-        DripfeedMatrixArticle(
-            accountId = FAKE_ACCOUNT_ID,
-            roomId = ROOM_TECH,
-            roomName = "Tech News",
-            eventId = EventId("\$fake_art_1"),
-            originTimestampMs = 1_797_800_300_000L,
-            articleId = 101L,
-            feedId = "feed_hn",
-            source = "Hacker News",
-            title = "Linux 7.1 CAN/IBus zero-copy telemetry ring",
-            summary = "Streamlined zero-copy ring buffer for embedded automotive HMI displays.",
-            canonicalUrl = "https://lwn.net/Articles/101",
-            publishedAtMs = 1_797_800_300_000L,
-            hasHnComments = true,
-            pdfMode = DripfeedPdfMode.PRE_UPLOAD,
-            pdfMxcUri = "mxc://local/fake_pdf_101",
-            defaultProfile = DripfeedCardDisplayProfile.E39_400X234,
-            actions = listOf(DripfeedMatrixActions.MATRIX_REACT, DripfeedMatrixActions.DRIPFEED_VIEW_MORE),
-            remoteCardProfiles = emptyMap(),
-        ),
-        DripfeedMatrixArticle(
-            accountId = FAKE_ACCOUNT_ID,
-            roomId = ROOM_TECH,
-            roomName = "Tech News",
-            eventId = EventId("\$fake_art_2"),
-            originTimestampMs = 1_797_800_200_000L,
-            articleId = 102L,
-            feedId = "feed_ars",
-            source = "Ars Technica",
-            title = "Matrix offline sync on 512 MB Linux handhelds",
-            summary = "How Trixnity and H2 keep news cards and PDFs readable through cellular dead zones.",
-            canonicalUrl = "https://arstechnica.com/102",
-            publishedAtMs = 1_797_800_200_000L,
-            hasHnComments = true,
-            pdfMode = DripfeedPdfMode.ON_DEMAND,
-            pdfMxcUri = null,
-            defaultProfile = DripfeedCardDisplayProfile.E39_400X234,
-            actions = listOf(DripfeedMatrixActions.MATRIX_REACT, DripfeedMatrixActions.DRIPFEED_VIEW_MORE),
-            remoteCardProfiles = emptyMap(),
-        ),
-        DripfeedMatrixArticle(
-            accountId = FAKE_ACCOUNT_ID,
-            roomId = ROOM_LOCAL,
-            roomName = "Local News",
-            eventId = EventId("\$fake_art_3"),
-            originTimestampMs = 1_797_800_100_000L,
-            articleId = 103L,
-            feedId = "feed_cbc",
-            source = "CBC Ottawa",
-            title = "Winter highway telemetry upgrade across Eastern Ontario",
-            summary = "New roadside weather stations publish real-time conditions along Highway 417.",
-            canonicalUrl = "https://cbc.ca/news/canada/ottawa/103",
-            publishedAtMs = 1_797_800_100_000L,
-            hasHnComments = false,
-            pdfMode = DripfeedPdfMode.PRE_UPLOAD,
-            pdfMxcUri = "mxc://local/fake_pdf_103",
-            defaultProfile = DripfeedCardDisplayProfile.E39_400X234,
-            actions = listOf(DripfeedMatrixActions.MATRIX_REACT, DripfeedMatrixActions.DRIPFEED_VIEW_MORE),
-            remoteCardProfiles = emptyMap(),
-        ),
-    )
+    private val sampleRealEstateProfiles: Map<DripfeedCardDisplayProfile, DripfeedRemoteCardPayload> by lazy {
+        val e39Bytes = loadBundledRcResource("sample-realestate-e39_400x234.rc")
+        val surfaceBytes = loadBundledRcResource("sample-realestate-surface_rt_1366x768.rc")
+        val cardputerBytes = loadBundledRcResource("sample-realestate-cardputer_320x170.rc")
+        buildMap {
+            if (cardputerBytes.isNotEmpty()) {
+                // Delivered via payload_mxc_uri (empty inline bytes) so NewsreaderHomeScreen exercises
+                // the live mxc:// download + cache path for photo-rich RemoteCompose cards (#229).
+                put(
+                    DripfeedCardDisplayProfile.CARDPUTER_320X170,
+                    DripfeedRemoteCardPayload(
+                        profile = DripfeedCardDisplayProfile.CARDPUTER_320X170,
+                        widthPx = 320,
+                        heightPx = 170,
+                        sizeBytes = cardputerBytes.size,
+                        payloadB64 = "",
+                        bytes = ByteArray(0),
+                        payloadMxcUri = MXC_SAMPLE_CARDPUTER_RC,
+                    ),
+                )
+            }
+            if (e39Bytes.isNotEmpty()) {
+                put(
+                    DripfeedCardDisplayProfile.E39_400X234,
+                    DripfeedRemoteCardPayload(
+                        profile = DripfeedCardDisplayProfile.E39_400X234,
+                        widthPx = 400,
+                        heightPx = 234,
+                        sizeBytes = e39Bytes.size,
+                        bytes = e39Bytes,
+                    ),
+                )
+            }
+            if (surfaceBytes.isNotEmpty()) {
+                put(
+                    DripfeedCardDisplayProfile.SURFACE_RT_1366X768,
+                    DripfeedRemoteCardPayload(
+                        profile = DripfeedCardDisplayProfile.SURFACE_RT_1366X768,
+                        widthPx = 1366,
+                        heightPx = 768,
+                        sizeBytes = surfaceBytes.size,
+                        bytes = surfaceBytes,
+                    ),
+                )
+            }
+        }
+    }
 
-    private val articlesFlow = MutableStateFlow(initialArticles)
+    private val initialArticles by lazy {
+        listOf(
+            DripfeedMatrixArticle(
+                accountId = FAKE_ACCOUNT_ID,
+                roomId = ROOM_TECH,
+                roomName = "Tech News",
+                eventId = EventId("\$fake_art_1"),
+                originTimestampMs = 1_797_800_300_000L,
+                articleId = 101L,
+                feedId = "feed_hn",
+                source = "Hacker News",
+                title = "Linux 7.1 CAN/IBus zero-copy telemetry ring",
+                summary = "Streamlined zero-copy ring buffer for embedded automotive HMI displays.",
+                canonicalUrl = "https://lwn.net/Articles/101",
+                publishedAtMs = 1_797_800_300_000L,
+                hasHnComments = true,
+                pdfMode = DripfeedPdfMode.PRE_UPLOAD,
+                pdfMxcUri = "mxc://local/fake_pdf_101",
+                defaultProfile = DripfeedCardDisplayProfile.E39_400X234,
+                actions = listOf(DripfeedMatrixActions.MATRIX_REACT, DripfeedMatrixActions.DRIPFEED_VIEW_MORE),
+                remoteCardProfiles = emptyMap(),
+            ),
+            DripfeedMatrixArticle(
+                accountId = FAKE_ACCOUNT_ID,
+                roomId = ROOM_REAL_ESTATE,
+                roomName = "Kanata Real Estate",
+                eventId = EventId("\$fake_art_listing_1"),
+                originTimestampMs = 1_797_800_250_000L,
+                articleId = 104L,
+                feedId = "feed_kanata_redfin",
+                source = "Redfin Kanata",
+                title = "42 Maple Grove Rd — \$789,900 (Price Drop -\$35K)",
+                summary = "4 bd · 3 ba · 2,340 sf in Kanata Lakes. Was \$824,900 (-4.2%). 2021 Sold \$640k -> 2026 -\$35k.",
+                canonicalUrl = "https://www.redfin.ca/on/ottawa/42-maple-grove-rd",
+                publishedAtMs = 1_797_800_250_000L,
+                hasHnComments = false,
+                pdfMode = DripfeedPdfMode.ON_DEMAND,
+                pdfMxcUri = null,
+                defaultProfile = DripfeedCardDisplayProfile.E39_400X234,
+                actions = listOf(DripfeedMatrixActions.MATRIX_REACT, DripfeedMatrixActions.DRIPFEED_VIEW_MORE),
+                remoteCardProfiles = sampleRealEstateProfiles,
+            ),
+            DripfeedMatrixArticle(
+                accountId = FAKE_ACCOUNT_ID,
+                roomId = ROOM_TECH,
+                roomName = "Tech News",
+                eventId = EventId("\$fake_art_2"),
+                originTimestampMs = 1_797_800_200_000L,
+                articleId = 102L,
+                feedId = "feed_ars",
+                source = "Ars Technica",
+                title = "Matrix offline sync on 512 MB Linux handhelds",
+                summary = "How Trixnity and H2 keep news cards and PDFs readable through cellular dead zones.",
+                canonicalUrl = "https://arstechnica.com/102",
+                publishedAtMs = 1_797_800_200_000L,
+                hasHnComments = true,
+                pdfMode = DripfeedPdfMode.ON_DEMAND,
+                pdfMxcUri = null,
+                defaultProfile = DripfeedCardDisplayProfile.E39_400X234,
+                actions = listOf(DripfeedMatrixActions.MATRIX_REACT, DripfeedMatrixActions.DRIPFEED_VIEW_MORE),
+                remoteCardProfiles = emptyMap(),
+            ),
+            DripfeedMatrixArticle(
+                accountId = FAKE_ACCOUNT_ID,
+                roomId = ROOM_LOCAL,
+                roomName = "Local News",
+                eventId = EventId("\$fake_art_3"),
+                originTimestampMs = 1_797_800_100_000L,
+                articleId = 103L,
+                feedId = "feed_cbc",
+                source = "CBC Ottawa",
+                title = "Winter highway telemetry upgrade across Eastern Ontario",
+                summary = "New roadside weather stations publish real-time conditions along Highway 417.",
+                canonicalUrl = "https://cbc.ca/news/canada/ottawa/103",
+                publishedAtMs = 1_797_800_100_000L,
+                hasHnComments = false,
+                pdfMode = DripfeedPdfMode.PRE_UPLOAD,
+                pdfMxcUri = "mxc://local/fake_pdf_103",
+                defaultProfile = DripfeedCardDisplayProfile.E39_400X234,
+                actions = listOf(DripfeedMatrixActions.MATRIX_REACT, DripfeedMatrixActions.DRIPFEED_VIEW_MORE),
+                remoteCardProfiles = emptyMap(),
+            ),
+        )
+    }
+
+    private val articlesFlow by lazy { MutableStateFlow(initialArticles) }
     private val rpcResultsFlow = MutableStateFlow<List<DripfeedRpcResult>>(
         listOf(
             DripfeedRpcResult(
@@ -229,6 +308,7 @@ class FakeMatrixNewsreaderRepository @Inject constructor() : MatrixNewsreaderRep
             listOf(
                 NewsreaderRoomSummary(FAKE_ACCOUNT_ID, ROOM_TECH, "Tech News", "#news-tech:local", isPinned = false),
                 NewsreaderRoomSummary(FAKE_ACCOUNT_ID, ROOM_LOCAL, "Local News", "#news-local:local", isPinned = false),
+                NewsreaderRoomSummary(FAKE_ACCOUNT_ID, ROOM_REAL_ESTATE, "Kanata Real Estate", "#kanata-listings:local", isPinned = false),
             )
         )
 
@@ -365,9 +445,16 @@ class FakeMatrixNewsreaderRepository @Inject constructor() : MatrixNewsreaderRep
         mxcUri: String,
         targetFile: File,
     ): Result<File> = runCatching {
+        targetFile.parentFile?.mkdirs()
+        if (mxcUri.endsWith(".rc")) {
+            val fileName = mxcUri.substringAfterLast('/')
+            val rcBytes = loadBundledRcResource(fileName)
+            check(rcBytes.isNotEmpty()) { "Missing bundled sample RemoteCompose fixture: $fileName" }
+            targetFile.writeBytes(rcBytes)
+            return@runCatching targetFile
+        }
         val headline = initialArticles.firstOrNull { mxcUri.contains(it.articleId.toString()) }?.title
             ?: "Dripfeed Sample Article"
-        targetFile.parentFile?.mkdirs()
         targetFile.writeBytes(buildMinimalValidPdfBytes(headline))
         targetFile
     }

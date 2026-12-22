@@ -62,6 +62,16 @@ enum class RcTextOverflowKind {
     ELLIPSIS,
 }
 
+enum class RcContentScaleKind {
+    FIT,
+    CROP,
+    FILL_BOUNDS,
+    INSIDE,
+    NONE,
+    FILL_WIDTH,
+    FILL_HEIGHT,
+}
+
 sealed interface RcSceneModifier {
     data class Padding(
         val left: Float,
@@ -103,6 +113,15 @@ sealed interface RcSceneModifier {
         val actionName: String,
         val payload: String? = null,
     ) : RcSceneModifier
+
+    /**
+     * In-document RemoteCompose click action group (e.g. `ValueIntegerExpressionChangeActionOperation`
+     * / `ValueIntegerChangeActionOperation` driving a `StateLayout` carousel) executed directly
+     * inside [RemoteComposeCardSession] without leaving the card (#229).
+     */
+    data class ClickLocalAction(
+        val actionIndex: Int,
+    ) : RcSceneModifier
 }
 
 sealed interface RcSceneNode {
@@ -142,6 +161,42 @@ sealed interface RcSceneNode {
         val overflow: RcTextOverflowKind = RcTextOverflowKind.CLIP,
         val maxLines: Int = Int.MAX_VALUE,
     ) : RcSceneNode
+
+    data class Image(
+        override val modifiers: List<RcSceneModifier> = emptyList(),
+        val bitmapId: Int,
+        val imageBytes: ByteArray,
+        val widthPx: Int = 0,
+        val heightPx: Int = 0,
+        val contentScale: RcContentScaleKind = RcContentScaleKind.CROP,
+        val alpha: Float = 1f,
+        val contentDescription: String? = null,
+    ) : RcSceneNode {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Image) return false
+            return modifiers == other.modifiers &&
+                bitmapId == other.bitmapId &&
+                imageBytes.contentEquals(other.imageBytes) &&
+                widthPx == other.widthPx &&
+                heightPx == other.heightPx &&
+                contentScale == other.contentScale &&
+                alpha == other.alpha &&
+                contentDescription == other.contentDescription
+        }
+
+        override fun hashCode(): Int {
+            var result = modifiers.hashCode()
+            result = 31 * result + bitmapId
+            result = 31 * result + imageBytes.contentHashCode()
+            result = 31 * result + widthPx
+            result = 31 * result + heightPx
+            result = 31 * result + contentScale.hashCode()
+            result = 31 * result + alpha.hashCode()
+            result = 31 * result + (contentDescription?.hashCode() ?: 0)
+            return result
+        }
+    }
 
     data class Spacer(
         override val modifiers: List<RcSceneModifier> = emptyList(),

@@ -182,8 +182,10 @@ object DripfeedMatrixEventParser {
         profile: DripfeedCardDisplayProfile,
         obj: JsonObject,
     ): DripfeedRemoteCardPayload? {
-        val b64 = obj["payload_b64"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
-        val bytes = runCatching { Base64.getDecoder().decode(b64) }.getOrNull() ?: return null
+        val b64 = obj["payload_b64"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val mxc = obj["payload_mxc_uri"]?.jsonPrimitive?.contentOrNull?.takeIf { it.startsWith("mxc://") }
+        val bytes = b64?.let { runCatching { Base64.getDecoder().decode(it) }.getOrNull() } ?: ByteArray(0)
+        if (bytes.isEmpty() && mxc == null) return null
         val w = obj["width_px"]?.jsonPrimitive?.intOrNull ?: profile.widthPx
         val h = obj["height_px"]?.jsonPrimitive?.intOrNull ?: profile.heightPx
         val sz = obj["size_bytes"]?.jsonPrimitive?.intOrNull ?: bytes.size
@@ -192,8 +194,9 @@ object DripfeedMatrixEventParser {
             widthPx = w,
             heightPx = h,
             sizeBytes = sz,
-            payloadB64 = b64,
+            payloadB64 = b64.orEmpty(),
             bytes = bytes,
+            payloadMxcUri = mxc,
         )
     }
 

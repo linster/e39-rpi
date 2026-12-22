@@ -16,7 +16,19 @@ class FakeMatrixNewsreaderRepositoryTest {
     fun fakeRepositoryServesArticlesRpcsReactionsAndValidPdfBytes() = runBlocking {
         val repo = FakeMatrixNewsreaderRepository()
         val initial = repo.observeUnreadArticles().first()
-        assertEquals(3, initial.size)
+        assertEquals(4, initial.size)
+
+        // Verify photo-carousel sample card serves mxc:// .rc payload via downloadMxcToFile
+        val listing = initial.first { it.articleId == 104L }
+        val cpPayload = listing.selectCardFor(DripfeedCardDisplayProfile.CARDPUTER_320X170)!!
+        assertTrue(cpPayload.payloadMxcUri!!.startsWith("mxc://"))
+        val tmpRc = Files.createTempFile("fake-newsreader", ".rc").toFile()
+        try {
+            val rcFile = repo.downloadMxcToFile(listing.accountId, cpPayload.payloadMxcUri!!, tmpRc).getOrThrow()
+            assertTrue(rcFile.length() > 1000L)
+        } finally {
+            tmpRc.delete()
+        }
 
         val art2 = initial.first { it.articleId == 102L }
         val reqId = repo.sendCardRpc(
@@ -45,6 +57,6 @@ class FakeMatrixNewsreaderRepositoryTest {
 
         // Sending dismiss reaction removes article from unread flow
         repo.sendReaction(art2.accountId, art2.roomId, art2.eventId, DripfeedMatrixActions.REACT_DISMISS).getOrThrow()
-        assertEquals(2, repo.observeUnreadArticles().first().size)
+        assertEquals(3, repo.observeUnreadArticles().first().size)
     }
 }
