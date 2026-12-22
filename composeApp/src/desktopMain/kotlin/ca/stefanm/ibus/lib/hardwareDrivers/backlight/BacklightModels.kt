@@ -58,6 +58,10 @@ sealed interface ScreenBlankInhibitor {
     data object VideoTranscode : ScreenBlankInhibitor {
         override val label: String = "Video transcode"
     }
+
+    data object PhotoBooth : ScreenBlankInhibitor {
+        override val label: String = "Photo Booth"
+    }
 }
 
 /** Pure scaling and clamping helpers between 5..100% and arbitrary `max_brightness` ranges. */

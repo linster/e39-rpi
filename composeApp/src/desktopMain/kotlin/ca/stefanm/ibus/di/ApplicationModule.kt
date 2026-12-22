@@ -49,6 +49,7 @@ import dagger.Component
 import ca.stefanm.ibus.gui.apps.music.repo.MpdModule
 import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderModule
+import ca.stefanm.ibus.gui.apps.photoBooth.repo.PhotoBoothModule
 import ca.stefanm.ibus.gui.apps.weather.impl.di.WeatherModule
 import ca.stefanm.ibus.gui.networkSetup.editConnection.di.NetworkEditModule
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.AccountModule
@@ -95,6 +96,7 @@ annotation class ApplicationScope
     ContactsModule::class,
     AccountModule::class,
     MpdModule::class,
+    PhotoBoothModule::class,
     WeatherModule::class,
     NewsreaderModule::class,
     NetworkEditModule::class,

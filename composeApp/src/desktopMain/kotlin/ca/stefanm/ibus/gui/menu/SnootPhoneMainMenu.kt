@@ -14,6 +14,8 @@ import ca.stefanm.ibus.gui.docs.MainMenusScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.gallery.SlideShowAppHomeScreen
+import ca.stefanm.ibus.gui.apps.photoBooth.PhotoBoothScreen
+import ca.stefanm.ibus.gui.apps.photoBooth.repo.CameraRepository
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderHomeScreen
 import ca.stefanm.ibus.gui.apps.weather.WeatherAppHomeScreen
 import ca.stefanm.ibus.gui.audio.NowPlayingMenu
@@ -47,6 +49,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "File Manager"),
         ScreenDoc.NavigateTo(VideoPlayerAppHomeScreen::class, linkDescription = "Video Player"),
         ScreenDoc.NavigateTo(SlideShowAppHomeScreen::class, linkDescription = "Slideshow"),
+        ScreenDoc.NavigateTo(PhotoBoothScreen::class, linkDescription = "Photo Booth"),
         ScreenDoc.NavigateTo(WeatherAppHomeScreen::class, linkDescription = "Weather"),
         ScreenDoc.NavigateTo(NewsreaderHomeScreen::class, linkDescription = "Newsreader"),
         ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Settings"),
@@ -61,6 +64,7 @@ class SnootPhoneMainMenu @Inject constructor(
     private val logger: Logger,
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val configurationStorage: ConfigurationStorage,
+    private val cameraRepository: CameraRepository,
 ) : NavigationNode<Nothing> {
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -84,6 +88,11 @@ class SnootPhoneMainMenu @Inject constructor(
             add("File Manager" to { FileManagerScreen.openForBrowsing(navigationNodeTraverser) })
             add("Video Player" to { navigateToNode(VideoPlayerAppHomeScreen::class.java) })
             add("Slideshow" to { navigateToNode(SlideShowAppHomeScreen::class.java) })
+            if (platform.machineType == ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType.CARDPUTER_ZERO ||
+                cameraRepository.hasAnyCamera()
+            ) {
+                add("Photo Booth" to { navigateToNode(PhotoBoothScreen::class.java) })
+            }
             add("Weather" to { navigateToNode(WeatherAppHomeScreen::class.java) })
             add("Newsreader" to { navigateToNode(NewsreaderHomeScreen::class.java) })
             add("Settings" to { navigateToNode(SettingsRootMenu::class.java) })
