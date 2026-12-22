@@ -1,0 +1,244 @@
+package ca.stefanm.ibus.lib.immich
+
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.di.AutoDiscoveredNodesRegistry
+import ca.stefanm.ibus.gui.apps.photoBooth.ImmichSettingsScreen
+import ca.stefanm.ibus.gui.docs.PhotoBoothScreenDocPartition
+import ca.stefanm.ibus.lib.logging.SilentLogger
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.time.Instant
+
+internal class ImmichClientAndQueueTest {
+
+    @Test
+    fun `buildMultipartUploadBody encodes required Immich form fields and binary payload`() {
+        val dir = Files.createTempDirectory("immich-mp-test").toFile()
+        try {
+            val jpg = File(dir, "IMG_20261222_120000.jpg")
+            val rawBytes = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0x01, 0x02, 0xFF.toByte(), 0xD9.toByte())
+            jpg.writeBytes(rawBytes)
+
+            val ts = Instant.parse("2026-12-22T12:00:00Z")
+            val body = HttpImmichClient.buildMultipartUploadBody(
+                boundary = "TESTBOUNDARY123",
+                file = jpg,
+                deviceAssetId = "asset-1",
+                deviceId = "cardputer-01",
+                fileCreatedAt = ts,
+                fileModifiedAt = ts,
+            )
+            val text = String(body, StandardCharsets.ISO_8859_1)
+            assertTrue(text.contains("--TESTBOUNDARY123\r\n"))
+            assertTrue(text.contains("name=\"deviceAssetId\"\r\n\r\nasset-1\r\n"))
+            assertTrue(text.contains("name=\"deviceId\"\r\n\r\ncardputer-01\r\n"))
+            assertTrue(text.contains("name=\"fileCreatedAt\"\r\n\r\n2026-12-22T12:00:00Z\r\n"))
+            assertTrue(text.contains("name=\"fileModifiedAt\"\r\n\r\n2026-12-22T12:00:00Z\r\n"))
+            assertTrue(text.contains("name=\"assetData\"; filename=\"IMG_20261222_120000.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n"))
+            assertTrue(text.endsWith("--TESTBOUNDARY123--\r\n"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `HttpImmichClient exercises ping bulk-upload-check upload albums 401 and unreachable host`() = runBlocking {
+        val dir = Files.createTempDirectory("immich-http-test").toFile()
+        var validKey = "secret-key-xyz"
+        val createdAlbums = mutableListOf<Pair<String, String>>()
+        val albumAddedAssets = mutableListOf<String>()
+        var uploadCallCount = 0
+
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/api/") { ex ->
+            val key = ex.requestHeaders.getFirst("x-api-key")
+            val path = ex.requestURI.path
+            val method = ex.requestMethod
+            val reqBody = ex.requestBody.readBytes()
+
+            if (path != "/api/server/ping" && key != validKey) {
+                val msg = """{"message":"Invalid API key"}""".toByteArray()
+                ex.sendResponseHeaders(401, msg.size.toLong())
+                ex.responseBody.use { it.write(msg) }
+                return@createContext
+            }
+
+            val (code, respBody) = when {
+                method == "GET" && path == "/api/server/ping" -> 200 to """{"res":"pong"}"""
+                method == "GET" && path == "/api/server/about" -> 200 to """{"version":"v1.129.0"}"""
+                method == "POST" && path == "/api/assets/bulk-upload-check" -> {
+                    val bodyStr = String(reqBody, StandardCharsets.UTF_8)
+                    if (bodyStr.contains("dup-file")) {
+                        200 to """{"results":[{"id":"dup-file","action":"reject","reason":"duplicate","assetId":"existing-99"},{"id":"new-file","action":"accept"}]}"""
+                    } else {
+                        200 to """{"results":[]}"""
+                    }
+                }
+                method == "POST" && path == "/api/assets" -> {
+                    uploadCallCount++
+                    val status = if (uploadCallCount == 1) "created" else "duplicate"
+                    201 to """{"id":"asset-$uploadCallCount","status":"$status"}"""
+                }
+                method == "GET" && path == "/api/albums" -> {
+                    val listJson = createdAlbums.joinToString(",") { (id, name) ->
+                        """{"id":"$id","albumName":"$name"}"""
+                    }
+                    200 to "[$listJson]"
+                }
+                method == "POST" && path == "/api/albums" -> {
+                    val bodyStr = String(reqBody, StandardCharsets.UTF_8)
+                    val name = Regex(""""albumName"\s*:\s*"([^"]+)"""").find(bodyStr)?.groupValues?.get(1) ?: "Album"
+                    val id = "alb-${createdAlbums.size + 1}"
+                    createdAlbums.add(id to name)
+                    201 to """{"id":"$id","albumName":"$name"}"""
+                }
+                method == "PUT" && path.startsWith("/api/albums/") && path.endsWith("/assets") -> {
+                    albumAddedAssets.add(String(reqBody, StandardCharsets.UTF_8))
+                    200 to """[{"id":"asset-1","success":true}]"""
+                }
+                else -> 404 to """{"error":"not found"}"""
+            }
+            val bytes = respBody.toByteArray(StandardCharsets.UTF_8)
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.sendResponseHeaders(code, bytes.size.toLong())
+            ex.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+
+        try {
+            val baseUrl = "http://127.0.0.1:${server.address.port}"
+            val settingsRepo = ImmichSettingsRepository(
+                initial = ImmichSettings(serverUrl = baseUrl, apiKey = validKey, deviceId = "test-dev"),
+                persist = {},
+            )
+            val client = HttpImmichClient(settingsRepo, SilentLogger)
+
+            // 1. Ping OK
+            val pingOk = client.ping().getOrThrow()
+            assertEquals("v1.129.0", pingOk.version)
+
+            // 2. Bulk duplicate check
+            val dups = client.checkDuplicates(
+                listOf(
+                    ImmichAssetChecksum("dup-file", "aaaa"),
+                    ImmichAssetChecksum("new-file", "bbbb"),
+                )
+            ).getOrThrow()
+            assertEquals(mapOf("dup-file" to "existing-99"), dups)
+
+            // 3. Multipart upload (created then duplicate)
+            val photo = File(dir, "shot.jpg").apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
+            val up1 = client.uploadAsset(photo).getOrThrow()
+            assertEquals("asset-1", up1.assetId)
+            assertEquals(ImmichUploadStatus.CREATED, up1.status)
+            val up2 = client.uploadAsset(photo).getOrThrow()
+            assertEquals(ImmichUploadStatus.DUPLICATE, up2.status)
+
+            // 4. Album create + reuse + add assets
+            val albId1 = client.ensureAlbumAndAddAssets("Road Trip", listOf("asset-1")).getOrThrow()
+            val albId2 = client.ensureAlbumAndAddAssets("road trip", listOf("asset-2")).getOrThrow()
+            assertEquals(albId1, albId2)
+            assertEquals(1, createdAlbums.size)
+            assertEquals(2, albumAddedAssets.size)
+
+            // 5. 401 bad API key is non-retryable
+            settingsRepo.setApiKey("wrong-key")
+            val authFail = client.ping()
+            assertTrue(authFail.isFailure)
+            val authEx = authFail.exceptionOrNull() as ImmichApiException
+            assertEquals(401, authEx.statusCode)
+            assertFalse(authEx.retryable)
+
+            // 6. Unreachable host is retryable
+            server.stop(0)
+            settingsRepo.setApiKey(validKey)
+            val netFail = client.ping()
+            assertTrue(netFail.isFailure)
+            val netEx = netFail.exceptionOrNull() as ImmichApiException
+            assertTrue(netEx.retryable)
+        } finally {
+            runCatching { server.stop(0) }
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `ImmichUploadQueue skips duplicates queues offline uploads persistently and retries cleanly`() = runBlocking {
+        val dir = Files.createTempDirectory("immich-queue-test").toFile()
+        try {
+            val queueFile = File(dir, "immich-pending.json")
+            val settingsRepo = ImmichSettingsRepository(
+                initial = ImmichSettings(
+                    serverUrl = "http://immich.local:2283",
+                    apiKey = "good-key",
+                    defaultAlbumName = "Cardputer Photo Booth",
+                ),
+                persist = {},
+            )
+            val fakeClient = FakeImmichClient(settingsRepo)
+            val queue = ImmichUploadQueue(fakeClient, settingsRepo, queueFile, SilentLogger)
+
+            val photo1 = File(dir, "IMG_1.jpg").apply { writeText("unique-photo-1") }
+            val photo2 = File(dir, "IMG_2.jpg").apply { writeText("unique-photo-2") }
+
+            // 1. Offline -> queued persistently on disk without losing photos
+            fakeClient.simulatedReachable = false
+            val offlineSummary = queue.uploadNowOrEnqueue(listOf(photo1, photo2))
+            assertEquals(2, offlineSummary.queuedForRetry)
+            assertEquals(0, offlineSummary.uploaded)
+            assertTrue(queueFile.isFile)
+            assertEquals(2, queue.pending.value.size)
+
+            // 2. Reload queue from disk -> still sees both pending entries
+            val reloadedQueue = ImmichUploadQueue(fakeClient, settingsRepo, queueFile, SilentLogger)
+            assertEquals(2, reloadedQueue.pending.value.size)
+
+            // 3. Back online -> retry drains queue and assigns to album
+            fakeClient.simulatedReachable = true
+            val retrySummary = reloadedQueue.retryPendingUploads()
+            assertEquals(2, retrySummary.uploaded)
+            assertEquals(0, retrySummary.queuedForRetry)
+            assertTrue(reloadedQueue.pending.value.isEmpty())
+            assertEquals(2, fakeClient.albumAssetIds("Cardputer Photo Booth").size)
+
+            // 4. Re-uploading photo1 skips transfer via SHA-1 duplicate check
+            val dupSummary = reloadedQueue.uploadNowOrEnqueue(listOf(photo1))
+            assertEquals(0, dupSummary.uploaded)
+            assertEquals(1, dupSummary.duplicates)
+            assertEquals(2, fakeClient.uploadedFiles.size)
+
+            // 5. 401 auth failure is NOT queued as offline retry
+            fakeClient.simulatedAuthValid = false
+            val photo3 = File(dir, "IMG_3.jpg").apply { writeText("unique-photo-3") }
+            val authSummary = reloadedQueue.uploadNowOrEnqueue(listOf(photo3))
+            assertEquals(1, authSummary.failed)
+            assertEquals(0, authSummary.queuedForRetry)
+            assertTrue(reloadedQueue.pending.value.isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `ImmichSettingsScreen is AutoDiscovered with PhotoBoothScreenDocPartition`() {
+        val settings = ImmichSettings(serverUrl = "http://immich.local:2283/", apiKey = "abcd1234efgh")
+        assertEquals("http://immich.local:2283", settings.normalizedServerUrl)
+        assertEquals("••••efgh", settings.maskedApiKey)
+        assertTrue(settings.isConfigured)
+
+        val clazz = ImmichSettingsScreen::class.java
+        assertNotNull(clazz.getAnnotation(ScreenDoc::class.java))
+        assertNotNull(clazz.getAnnotation(ScreenDoc.AllowsGoBack::class.java))
+        assertNotNull(clazz.getAnnotation(PhotoBoothScreenDocPartition::class.java))
+        assertTrue(clazz in AutoDiscoveredNodesRegistry().getAllDiscoveredNodeClasses())
+    }
+}

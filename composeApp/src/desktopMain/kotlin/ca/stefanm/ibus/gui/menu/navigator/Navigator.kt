@@ -117,6 +117,7 @@ import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
 import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowSettingsScreen
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.gallery.SlideShowAppHomeScreen
+import ca.stefanm.ibus.gui.apps.photoBooth.ImmichSettingsScreen
 import ca.stefanm.ibus.gui.apps.photoBooth.PhotoBoothScreen
 import ca.stefanm.ibus.gui.apps.newsreader.DripFeedCardDetailsScreen
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderHomeScreen
@@ -309,6 +310,7 @@ class NavigationModule {
         imageViewerScreen: ImageViewerScreen,
         slideShowAppHomeScreen: SlideShowAppHomeScreen,
         photoBoothScreen: PhotoBoothScreen,
+        immichSettingsScreen: ImmichSettingsScreen,
         autoSlideshowScreen: AutoSlideshowScreen,
         autoSlideshowSettingsScreen: AutoSlideshowSettingsScreen,
         smoothScrollToolbarTest: SmoothScrollToolbarTest,
@@ -476,6 +478,7 @@ class NavigationModule {
         imageViewerScreen,
         slideShowAppHomeScreen,
         photoBoothScreen,
+        immichSettingsScreen,
         autoSlideshowScreen,
         autoSlideshowSettingsScreen,
         smoothScrollToolbarTest,
