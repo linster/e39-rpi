@@ -1,12 +1,16 @@
 package ca.stefanm.ibus.gui.apps.weather
 
+import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.gui.apps.weather.impl.models.WeatherCity
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.FakeWeatherRepository
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.MultiCityListRepo
 import ca.stefanm.ibus.gui.apps.weather.impl.repo.SavedWeatherCity
 import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherMapPickAction
 import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherMapPickerHelper
+import ca.stefanm.ibus.gui.map.Extents
 import ca.stefanm.ibus.gui.map.places.MapPoiLabels
+import ca.stefanm.ibus.gui.map.widget.MapScale
+import ca.stefanm.ibus.gui.map.widget.ZoomCalculator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.lib.logging.StdOutLogger
 import com.javadocmd.simplelatlng.LatLng
@@ -120,5 +124,40 @@ class WeatherMapPickerTest {
         assertEquals("on-69", setDefault?.normalizedSiteId)
         assertEquals(countBefore, multiCity.cities.value.size)
         assertEquals("on-69", multiCity.defaultCitySiteId.value)
+    }
+
+    @Test
+    fun `ZoomCalculator filterAndThinVisible declutters dense stations at wide zoom and reveals them when zoomed in`() {
+        val ottawa = LatLng(45.40, -75.69)
+        // Simulate 35 tightly clustered stations around Ottawa/Montréal
+        val denseCluster = (0 until 35).map { i ->
+            LatLng(45.40 + (i % 7) * 0.03, -75.69 + (i / 7) * 0.03)
+        }
+
+        val wideExtents = Extents(center = ottawa, mapScale = MapScale.KILOMETERS_100)
+        val wideKept = ZoomCalculator.filterAndThinVisible(
+            items = denseCluster,
+            locationOf = { it },
+            extents = wideExtents,
+            viewportWidth = 400.dp,
+            viewportHeight = 200.dp,
+            minSpacingDp = 22.0,
+            denseThreshold = 20,
+        )
+        assertTrue("Dense cluster at 100km should be thinned (kept=${wideKept.size})", wideKept.size < denseCluster.size)
+        assertTrue("At least 1 station should remain visible", wideKept.isNotEmpty())
+
+        // Zooming in to 7km spreads pins out on screen so more local stations become selectable
+        val closeExtents = Extents(center = ottawa, mapScale = MapScale.KILOMETERS_7)
+        val closeKept = ZoomCalculator.filterAndThinVisible(
+            items = denseCluster,
+            locationOf = { it },
+            extents = closeExtents,
+            viewportWidth = 400.dp,
+            viewportHeight = 200.dp,
+            minSpacingDp = 22.0,
+            denseThreshold = 20,
+        )
+        assertTrue("Zoomed-in local stations should reveal more nearby pins", closeKept.size > wideKept.size)
     }
 }
