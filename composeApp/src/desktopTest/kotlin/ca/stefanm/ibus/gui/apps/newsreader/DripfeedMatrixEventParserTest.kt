@@ -340,4 +340,68 @@ class DripfeedMatrixEventParserTest {
         assertNotNull(cp)
         assertEquals("mxc://matrix.home.esquilax.dev/LargePhotoCardCp", cp!!.payloadMxcUri)
     }
+
+    @Test
+    fun parsesOptionalGenericLocationMetadataIntoMapPoint() {
+        val rawLocationObj = json.parseToJsonElement(
+            """
+            {
+              "msgtype": "m.notice",
+              "body": "42 Maple Grove Rd — $789,900",
+              "dev.esquilax.dripfeed.article": {
+                "article_id": 88,
+                "source": "Redfin Kanata",
+                "location": {
+                  "lat": 45.3189,
+                  "lon": -75.9156,
+                  "label": "42 Maple Grove Rd",
+                  "subtitle": "$789,900 · Price Drop -$35k",
+                  "address": "42 Maple Grove Rd, Kanata, ON"
+                }
+              }
+            }
+            """.trimIndent()
+        ).jsonObject
+
+        val withLoc = DripfeedMatrixEventParser.parseArticleMessage(
+            raw = rawLocationObj,
+            accountId = MatrixAccountId("stefan_home"),
+            roomId = RoomId("!kanata:home"),
+            roomName = "Kanata",
+            eventId = EventId("\$ev_88"),
+            originTimestampMs = 1000L,
+        )
+        assertNotNull(withLoc?.mapPoint)
+        assertEquals(45.3189, withLoc!!.mapPoint!!.lat!!, 1e-6)
+        assertEquals(-75.9156, withLoc.mapPoint!!.lon!!, 1e-6)
+        assertEquals("42 Maple Grove Rd", withLoc.mapPoint!!.label)
+        assertEquals("\$789,900 · Price Drop -\$35k", withLoc.mapPoint!!.subtitle)
+
+        val rawGeoUri = json.parseToJsonElement(
+            """
+            {
+              "msgtype": "m.notice",
+              "body": "Pickup Locker",
+              "dev.esquilax.dripfeed.article": {
+                "article_id": 89,
+                "source": "Deliveries",
+                "geo_uri": "geo:45.4215,-75.6972?q=Parliament+Locker"
+              }
+            }
+            """.trimIndent()
+        ).jsonObject
+
+        val withGeo = DripfeedMatrixEventParser.parseArticleMessage(
+            raw = rawGeoUri,
+            accountId = MatrixAccountId("stefan_home"),
+            roomId = RoomId("!pkg:home"),
+            roomName = "Deliveries",
+            eventId = EventId("\$ev_89"),
+            originTimestampMs = 2000L,
+        )
+        assertNotNull(withGeo?.mapPoint)
+        assertEquals(45.4215, withGeo!!.mapPoint!!.lat!!, 1e-6)
+        assertEquals(-75.6972, withGeo.mapPoint!!.lon!!, 1e-6)
+        assertEquals("Parliament Locker", withGeo.mapPoint!!.label)
+    }
 }

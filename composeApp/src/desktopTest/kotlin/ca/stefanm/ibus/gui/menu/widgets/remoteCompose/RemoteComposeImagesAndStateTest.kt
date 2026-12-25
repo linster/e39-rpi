@@ -25,6 +25,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
+import ca.stefanm.ibus.gui.apps.newsreader.MatrixRemoteCardActionDispatcher
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.gui.menu.widgets.themes.Themes
 import org.jetbrains.skia.EncodedImageFormat
@@ -194,6 +195,12 @@ class RemoteComposeImagesAndStateTest {
 
             val s1 = session.invokeLocalAction(localActions[1].actionIndex)
             assertTrue("Expected 2/3 slide caption after Next in $name", collectTexts(s1.root).any { it.startsWith("2/3") })
+
+            val extractedPoi = MatrixRemoteCardActionDispatcher.extractMapPointFromRcBytes(bytes)
+            assertNotNull("Expected map:show_poi HostAction in $name", extractedPoi)
+            assertEquals(45.3189, extractedPoi!!.lat!!, 1e-6)
+            assertEquals(-75.9156, extractedPoi.lon!!, 1e-6)
+            assertEquals("42 Maple Grove Rd", extractedPoi.label)
 
             // Render both Slide 0 and Slide 1 through ImageComposeScene to verify Skia bitmap decoding
             for (scene in listOf(s0, s1)) {

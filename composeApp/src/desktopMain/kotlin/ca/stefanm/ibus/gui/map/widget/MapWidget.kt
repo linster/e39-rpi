@@ -2,12 +2,14 @@ package ca.stefanm.ibus.gui.map
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import org.jxmapviewer.viewer.GeoPosition
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -29,6 +31,7 @@ import ca.stefanm.ibus.gui.map.widget.ExtentCalculator
 import ca.stefanm.ibus.gui.map.widget.MapScale
 import ca.stefanm.ibus.gui.map.widget.MapScaleWidget
 import ca.stefanm.ibus.gui.map.widget.tile.TileView
+import ca.stefanm.ibus.gui.menu.display.DisplayLayoutClass
 import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
 import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
 import com.ginsberg.cirkle.circular
@@ -143,7 +146,8 @@ data class PoiOverlay(
                 val boxHeight = 48.dp
                 val circleRadius = 8.dp
 
-                val selectedColor = ThemeWrapper.ThemeHandle.current.colors.selectedColor
+                val theme = ThemeWrapper.ThemeHandle.current
+                val selectedColor = theme.colors.selectedColor
                 val isSelected = allocatedIndex == currentIndex
                 val circleColor = if (isSelected) {
                     selectedColor
@@ -154,6 +158,97 @@ data class PoiOverlay(
                         Color.Blue
                     }
                 }
+
+                if (showPoiNameBox) {
+                    val layoutClass = LocalDisplayMetrics.current.layoutClass
+                    val maxLabelWidth = when (layoutClass) {
+                        DisplayLayoutClass.COMPACT -> 210.dp
+                        DisplayLayoutClass.STANDARD -> 250.dp
+                        DisplayLayoutClass.WIDE -> 320.dp
+                    }
+                    val titleFontSp = when (layoutClass) {
+                        DisplayLayoutClass.COMPACT -> 10.sp
+                        DisplayLayoutClass.STANDARD -> 11.sp
+                        DisplayLayoutClass.WIDE -> 13.sp
+                    }
+                    val subtitleFontSp = when (layoutClass) {
+                        DisplayLayoutClass.COMPACT -> 8.5.sp
+                        DisplayLayoutClass.STANDARD -> 9.5.sp
+                        DisplayLayoutClass.WIDE -> 11.sp
+                    }
+                    val pinDiameter = when (layoutClass) {
+                        DisplayLayoutClass.COMPACT -> 14.dp
+                        DisplayLayoutClass.STANDARD -> 16.dp
+                        DisplayLayoutClass.WIDE -> 20.dp
+                    }
+                    val gapDp = 4.dp
+                    val cleanSubtitle = poi.details["subtitle"]?.trim()?.takeIf { it.isNotEmpty() }
+                    val borderColor = if (isSelected) selectedColor else theme.colors.sideMenuBorder
+
+                    Layout(
+                        content = {
+                            Canvas(
+                                modifier = Modifier
+                                    .size(pinDiameter)
+                                    .clickable { onPoiClicked(poi) }
+                            ) {
+                                val r = size.minDimension / 2f
+                                val c = Offset(size.width / 2f, size.height / 2f)
+                                drawCircle(color = theme.colors.menuBackground, radius = r, center = c)
+                                drawCircle(color = circleColor, radius = r * 0.85f, center = c)
+                                drawCircle(color = Color(0xFFD32F2F), radius = r * 0.55f, center = c)
+                                drawCircle(color = Color.White, radius = r * 0.22f, center = c)
+                            }
+
+                            Column(
+                                modifier = Modifier
+                                    .widthIn(max = maxLabelWidth)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(theme.colors.menuBackground.copy(alpha = 0.92f))
+                                    .border(1.5.dp, borderColor, RoundedCornerShape(4.dp))
+                                    .clickable { onPoiClicked(poi) }
+                                    .padding(horizontal = 6.dp, vertical = 3.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Text(
+                                    text = poi.name,
+                                    color = theme.colors.TEXT_WHITE,
+                                    fontSize = titleFontSp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (cleanSubtitle != null) {
+                                    Text(
+                                        text = cleanSubtitle,
+                                        color = theme.colors.textMenuColorAccent,
+                                        fontSize = subtitleFontSp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    ) { measurables, constraints ->
+                        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                        val pin = measurables[0].measure(loose)
+                        val callout = measurables[1].measure(loose)
+                        val gapPx = gapDp.roundToPx()
+                        val totalWidth = maxOf(pin.width, callout.width)
+                        val totalHeight = pin.height + 2 * (callout.height + gapPx)
+                        layout(totalWidth, totalHeight) {
+                            val pinTop = totalHeight / 2 - pin.height / 2
+                            pin.place(
+                                x = totalWidth / 2 - pin.width / 2,
+                                y = pinTop,
+                            )
+                            callout.place(
+                                x = totalWidth / 2 - callout.width / 2,
+                                y = pinTop - gapPx - callout.height,
+                            )
+                        }
+                    }
+                } else {
                 Box(
                     Modifier
                         .width(boxWidth)
@@ -163,19 +258,19 @@ data class PoiOverlay(
                 ) {
                     val textMeasurer = rememberTextMeasurer()
                     val circleIndexStyle = TextStyle(
-                        color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                        fontSize = ThemeWrapper.ThemeHandle.current.smallItem.fontSize,
+                        color = theme.colors.TEXT_WHITE,
+                        fontSize = theme.smallItem.fontSize,
                     )
                     val circleIndexStyleSelected = TextStyle(
                         color = Color.Black,
-                        fontSize = ThemeWrapper.ThemeHandle.current.smallItem.fontSize,
+                        fontSize = theme.smallItem.fontSize,
                         fontWeight = FontWeight.Bold
                     )
                     //TODO if isPreselected, make the font red so that you
                     //TODO know which one you're looking for.
                     val circleIndexStylePreSelectedSelected = TextStyle(
                         color = Color.Red,
-                        fontSize = ThemeWrapper.ThemeHandle.current.smallItem.fontSize,
+                        fontSize = theme.smallItem.fontSize,
                     )
                     val circleTextLayout = remember(indexHint, circleIndexStyle, circleIndexStyleSelected, isSelected) {
                         val style = if (isSelected) {
@@ -209,42 +304,7 @@ data class PoiOverlay(
                             )
                         )
                     }
-
-                    if (showPoiNameBox) {
-                        Box(
-                            Modifier
-                                .height(boxHeight * 0.3f)
-                                .width(boxWidth * 0.5f)
-                                .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
-
-                                .clickable { onPoiClicked(poi) }
-                        ) {
-                            Text(
-                                text = poi.name,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding((0.6 * ThemeWrapper.ThemeHandle.current.smallItem.chipWidth).dp),
-                                color = ThemeWrapper.ThemeHandle.current.colors.TEXT_WHITE,
-                                fontSize = TextUnit.Unspecified,
-//                            fontSize = ThemeWrapper.ThemeHandle.current.smallItem.fontSize,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (isSelected) {
-                                //Draw the selection
-                                val highlightWidth = ThemeWrapper.ThemeHandle.current.smallItem.highlightWidth.dp
-                                Canvas(
-                                    Modifier.fillMaxSize()
-                                ) {
-                                    drawRect(
-                                        color = selectedColor,
-                                        style = Stroke(
-                                            width = highlightWidth.toPx()
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    }
+                }
                 }
             }
 
