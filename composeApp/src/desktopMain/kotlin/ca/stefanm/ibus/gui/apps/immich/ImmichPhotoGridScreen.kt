@@ -1,0 +1,478 @@
+package ca.stefanm.ibus.gui.apps.immich
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.docs.ImmichScreenDocPartition
+import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
+import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
+import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
+import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
+import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
+import ca.stefanm.ibus.gui.menu.widgets.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
+import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.lib.immich.ImmichAssetSummary
+import ca.stefanm.ibus.lib.immich.ImmichAssetType
+import ca.stefanm.ibus.lib.immich.ImmichClient
+import ca.stefanm.ibus.lib.immich.ImmichThumbnailCache
+import ca.stefanm.ibus.lib.immich.ImmichThumbnailSize
+import ca.stefanm.ibus.lib.logging.Logger
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+sealed interface ImmichPhotoGridParams {
+    object AllPhotos : ImmichPhotoGridParams
+    data class Album(val albumId: String, val albumName: String) : ImmichPhotoGridParams
+}
+
+private sealed interface GridLoadState {
+    object Loading : GridLoadState
+    data class Loaded(
+        val assets: List<ImmichAssetSummary>,
+        val page: Int = 1,
+        val nextPage: Int? = null,
+        val total: Int? = null,
+    ) : GridLoadState
+    data class Error(val message: String) : GridLoadState
+}
+
+/**
+ * Knob-driven photo thumbnail grid screen for both the main Immich library (`AllPhotos`, paginated)
+ * and individual albums (`Album`).
+ *
+ * Adapts grid columns to viewport width (3 cols on CardputerZero 320×170, 4 cols on E39 400×234,
+ * 5 cols on 800×480+) and uses a single shared `KnobObserverBuilderState` across the top toolbar
+ * and `SmoothScroll.GridScroll`.
+ */
+@ScreenDoc(
+    screenName = "ImmichPhotoGridScreen",
+    description = "Multi-column knob-driven Immich photo thumbnail grid for all photos or a selected album",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(ImmichAssetViewerScreen::class, linkDescription = "Open Photo Viewer"),
+    ],
+)
+@ScreenDoc.AllowsGoBack
+@ImmichScreenDocPartition
+@AutoDiscover
+class ImmichPhotoGridScreen @Inject constructor(
+    private val navigationNodeTraverser: NavigationNodeTraverser,
+    private val immichClient: ImmichClient,
+    private val thumbnailCache: ImmichThumbnailCache,
+    private val logger: Logger,
+) : NavigationNode<Nothing> {
+
+    companion object {
+        const val TAG = "ImmichPhotoGridScreen"
+        const val DEFAULT_PAGE_SIZE = 24
+
+        fun openAllPhotos(navigationNodeTraverser: NavigationNodeTraverser) {
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                ImmichPhotoGridScreen::class.java,
+                ImmichPhotoGridParams.AllPhotos,
+            )
+        }
+
+        fun openAlbum(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            albumId: String,
+            albumName: String,
+        ) {
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                ImmichPhotoGridScreen::class.java,
+                ImmichPhotoGridParams.Album(albumId = albumId, albumName = albumName),
+            )
+        }
+    }
+
+    override val thisClass: Class<out NavigationNode<Nothing>>
+        get() = ImmichPhotoGridScreen::class.java
+
+    override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { incomingResult ->
+        val params = (incomingResult?.requestParameters as? ImmichPhotoGridParams) ?: ImmichPhotoGridParams.AllPhotos
+        val theme = ThemeWrapper.ThemeHandle.current
+        val scope = rememberCoroutineScope()
+
+        var page by remember(params) { mutableIntStateOf(1) }
+        var reloadNonce by remember(params) { mutableIntStateOf(0) }
+        var loadState by remember(params) { mutableStateOf<GridLoadState>(GridLoadState.Loading) }
+        var focusedAsset by remember(params) { mutableStateOf<ImmichAssetSummary?>(null) }
+
+        LaunchedEffect(params, page, reloadNonce) {
+            loadState = GridLoadState.Loading
+            focusedAsset = null
+            loadState = when (params) {
+                ImmichPhotoGridParams.AllPhotos -> {
+                    immichClient.listRecentAssets(page = page, pageSize = DEFAULT_PAGE_SIZE).fold(
+                        onSuccess = { res ->
+                            GridLoadState.Loaded(
+                                assets = res.assets,
+                                page = res.page,
+                                nextPage = res.nextPage,
+                                total = res.total,
+                            )
+                        },
+                        onFailure = { err -> GridLoadState.Error(err.message ?: "Failed to load photos") },
+                    )
+                }
+                is ImmichPhotoGridParams.Album -> {
+                    immichClient.getAlbum(params.albumId).fold(
+                        onSuccess = { detail ->
+                            GridLoadState.Loaded(
+                                assets = detail.assets,
+                                page = 1,
+                                nextPage = null,
+                                total = detail.assets.size,
+                            )
+                        },
+                        onFailure = { err -> GridLoadState.Error(err.message ?: "Failed to load album") },
+                    )
+                }
+            }
+        }
+
+        val headerTitle = when (params) {
+            ImmichPhotoGridParams.AllPhotos -> {
+                val loaded = loadState as? GridLoadState.Loaded
+                val suffix = when {
+                    loaded == null -> ""
+                    loaded.total != null -> " (${loaded.total})"
+                    else -> " (${loaded.assets.size})"
+                }
+                "Immich · Photos$suffix"
+            }
+            is ImmichPhotoGridParams.Album -> "Album · ${params.albumName}"
+        }
+
+        val loaded = loadState as? GridLoadState.Loaded
+        val hasPrevPage = params is ImmichPhotoGridParams.AllPhotos && page > 1
+        val hasNextPage = params is ImmichPhotoGridParams.AllPhotos && loaded?.nextPage != null
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(theme.colors.menuBackground),
+        ) {
+            BmwSingleLineHeader(headerTitle)
+
+            // Re-initialize knob listener when load state / page / item count changes so focus
+            // stays valid and toolbar + grid share one consistent knob index space.
+            key(params, page, loadState) {
+                val knobState = setupListener(
+                    knobListenerService = MenuWindowKnobListener.current,
+                    logger = logger,
+                    tag = TAG,
+                )
+
+                // Compact top toolbar
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(theme.colors.sideMenuBorder),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                        LaunchedEffect(allocatedIndex, currentIndex) {
+                            if (allocatedIndex == currentIndex) focusedAsset = null
+                        }
+                        MenuItem(
+                            boxModifier = Modifier.weight(1f),
+                            label = "Back",
+                            isSmallSize = true,
+                            isSelected = allocatedIndex == currentIndex,
+                            chipOrientation = ItemChipOrientation.W,
+                            onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                navigationNodeTraverser.goBack()
+                            },
+                        )
+                    }
+                    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                        LaunchedEffect(allocatedIndex, currentIndex) {
+                            if (allocatedIndex == currentIndex) focusedAsset = null
+                        }
+                        MenuItem(
+                            boxModifier = Modifier.weight(1f),
+                            label = "Refresh",
+                            isSmallSize = true,
+                            isSelected = allocatedIndex == currentIndex,
+                            chipOrientation = ItemChipOrientation.W,
+                            onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                reloadNonce++
+                            },
+                        )
+                    }
+                    if (hasPrevPage) {
+                        KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                            LaunchedEffect(allocatedIndex, currentIndex) {
+                                if (allocatedIndex == currentIndex) focusedAsset = null
+                            }
+                            MenuItem(
+                                boxModifier = Modifier.weight(1f),
+                                label = "Prev",
+                                isSmallSize = true,
+                                isSelected = allocatedIndex == currentIndex,
+                                chipOrientation = ItemChipOrientation.W,
+                                onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                    page = (page - 1).coerceAtLeast(1)
+                                },
+                            )
+                        }
+                    }
+                    if (hasNextPage) {
+                        KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                            LaunchedEffect(allocatedIndex, currentIndex) {
+                                if (allocatedIndex == currentIndex) focusedAsset = null
+                            }
+                            MenuItem(
+                                boxModifier = Modifier.weight(1f),
+                                label = "Next",
+                                isSmallSize = true,
+                                isSelected = allocatedIndex == currentIndex,
+                                chipOrientation = ItemChipOrientation.W,
+                                onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                    loaded?.nextPage?.let { page = it }
+                                },
+                            )
+                        }
+                    }
+                }
+
+                // Main grid viewport
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    val columns = when {
+                        maxWidth < 360.dp -> 3
+                        maxWidth < 550.dp -> 4
+                        else -> 5
+                    }
+                    val rowHeightFraction = when {
+                        maxHeight < 220.dp -> 0.5f
+                        else -> 0.34f
+                    }
+
+                    when (val state = loadState) {
+                        GridLoadState.Loading -> {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "Loading photos...",
+                                    color = theme.colors.textMenuColorAccent,
+                                    fontSize = theme.bigItem.fontSize,
+                                )
+                            }
+                        }
+                        is GridLoadState.Error -> {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 10.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = state.message,
+                                    color = theme.statusChipColors.criticalFg,
+                                    fontSize = theme.smallItem.fontSize,
+                                )
+                            }
+                        }
+                        is GridLoadState.Loaded -> {
+                            if (state.assets.isEmpty()) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "No photos in this view",
+                                        color = theme.colors.textMenuColorAccent,
+                                        fontSize = theme.bigItem.fontSize,
+                                    )
+                                }
+                            } else {
+                                val sourceTitle = when (params) {
+                                    ImmichPhotoGridParams.AllPhotos -> "Photos"
+                                    is ImmichPhotoGridParams.Album -> params.albumName
+                                }
+                                val gridItems: List<@Composable KnobObserverBuilderScope.(Int, Int) -> Unit> =
+                                    state.assets.mapIndexed { idx, asset ->
+                                        { allocatedIndex, currentIndex ->
+                                            val isSelected = allocatedIndex == currentIndex
+                                            LaunchedEffect(isSelected) {
+                                                if (isSelected) focusedAsset = asset
+                                            }
+                                            ImmichGridTile(
+                                                asset = asset,
+                                                thumbnailCache = thumbnailCache,
+                                                isSelected = isSelected,
+                                                onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                                    scope.launch {
+                                                        ImmichAssetViewerScreen.open(
+                                                            navigationNodeTraverser = navigationNodeTraverser,
+                                                            assets = state.assets,
+                                                            initialIndex = idx,
+                                                            sourceTitle = sourceTitle,
+                                                        )
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+
+                                SmoothScroll.GridScroll(
+                                    modifier = Modifier.fillMaxSize(),
+                                    knobState = knobState,
+                                    tag = TAG,
+                                    logger = logger,
+                                    rowHeightFraction = rowHeightFraction,
+                                    columnWeights = List(columns) { 1f },
+                                    items = gridItems,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Compact 1-line focused-asset footer strip
+            val footerText = focusedAsset?.let { asset ->
+                buildList {
+                    add(asset.originalFileName)
+                    asset.displayDate?.let { add(it) }
+                    asset.locationLabel?.let { add(it) }
+                }.joinToString(" · ")
+            } ?: when {
+                loaded != null && params is ImmichPhotoGridParams.AllPhotos ->
+                    "Page $page · ${loaded.assets.size} shown" + (loaded.total?.let { " of $it" }.orEmpty())
+                loaded != null -> "${loaded.assets.size} photo(s)"
+                else -> "Immich"
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(theme.colors.sideMenuBorder)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = footerText,
+                    color = theme.colors.textMenuColorAccent,
+                    fontSize = theme.smallItem.fontSize,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ImmichGridTile(
+    asset: ImmichAssetSummary,
+    thumbnailCache: ImmichThumbnailCache,
+    isSelected: Boolean,
+    onClicked: () -> Unit,
+) {
+    val theme = ThemeWrapper.ThemeHandle.current
+    var bitmap by remember(asset.id) {
+        mutableStateOf<ImageBitmap?>(thumbnailCache.getCached(asset.id, ImmichThumbnailSize.THUMBNAIL))
+    }
+
+    LaunchedEffect(asset.id) {
+        if (bitmap == null) {
+            bitmap = thumbnailCache.getOrLoad(asset.id, ImmichThumbnailSize.THUMBNAIL)
+        }
+    }
+
+    val borderWidth = if (isSelected) 3.dp else 1.dp
+    val borderColor = if (isSelected) theme.colors.selectedColor else theme.colors.sideMenuBorder
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(2.dp)
+            .border(borderWidth, borderColor)
+            .background(Color(0xFF101820))
+            .clickable { onClicked() }
+            .semantics(mergeDescendants = true) {
+                selected = isSelected
+                contentDescription = asset.originalFileName
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val img = bitmap
+        if (img != null) {
+            Image(
+                bitmap = img,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        } else {
+            Text(
+                text = "...",
+                color = theme.colors.textMenuColorAccent,
+                fontSize = theme.smallItem.fontSize,
+            )
+        }
+
+        // Subtle badge overlay for video or favorite assets
+        val badge = buildString {
+            if (asset.type == ImmichAssetType.VIDEO) append("▶")
+            if (asset.isFavorite) {
+                if (isNotEmpty()) append(" ")
+                append("★")
+            }
+        }
+        if (badge.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .background(Color(0xAA000000))
+                    .padding(horizontal = 3.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = badge,
+                    color = if (asset.isFavorite) theme.colors.selectedColor else Color.White,
+                    fontSize = theme.smallItem.fontSize,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
+}

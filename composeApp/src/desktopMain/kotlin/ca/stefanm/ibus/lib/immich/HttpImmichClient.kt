@@ -5,6 +5,8 @@ import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -170,6 +172,58 @@ class HttpImmichClient @Inject constructor(
         }
     }
 
+    private fun sendBytes(request: HttpRequest): HttpResponse<ByteArray> {
+        val response = try {
+            http.send(request, HttpResponse.BodyHandlers.ofByteArray())
+        } catch (e: IOException) {
+            throw ImmichApiException(
+                "Immich server unreachable: ${e.message ?: e::class.simpleName}",
+                retryable = true,
+                cause = e,
+            )
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw ImmichApiException("Immich request interrupted", retryable = true, cause = e)
+        }
+
+        when (response.statusCode()) {
+            in 200..299 -> return response
+            401, 403 -> throw ImmichApiException(
+                "Immich rejected API key (HTTP ${response.statusCode()})",
+                statusCode = response.statusCode(),
+                retryable = false,
+            )
+            in 500..599 -> throw ImmichApiException(
+                "Immich server error (HTTP ${response.statusCode()})",
+                statusCode = response.statusCode(),
+                retryable = true,
+            )
+            else -> throw ImmichApiException(
+                "Immich API error HTTP ${response.statusCode()}",
+                statusCode = response.statusCode(),
+                retryable = false,
+            )
+        }
+    }
+
+    private fun parseAssetSummary(obj: JsonObject): ImmichAssetSummary? {
+        val id = obj["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+        val exif = runCatching { obj["exifInfo"]?.jsonObject }.getOrNull()
+        return ImmichAssetSummary(
+            id = id,
+            originalFileName = obj["originalFileName"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: id,
+            type = ImmichAssetType.fromApi(obj["type"]?.jsonPrimitive?.contentOrNull),
+            fileCreatedAt = obj["fileCreatedAt"]?.jsonPrimitive?.contentOrNull,
+            localDateTime = obj["localDateTime"]?.jsonPrimitive?.contentOrNull,
+            isFavorite = obj["isFavorite"]?.jsonPrimitive?.booleanOrNull ?: false,
+            duration = obj["duration"]?.jsonPrimitive?.contentOrNull?.takeIf { it != "0:00:00.00000" && it.isNotBlank() },
+            city = exif?.get("city")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+            country = exif?.get("country")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+            width = exif?.get("exifImageWidth")?.jsonPrimitive?.intOrNull,
+            height = exif?.get("exifImageHeight")?.jsonPrimitive?.intOrNull,
+        )
+    }
+
     override suspend fun ping(settingsOverride: ImmichSettings?): Result<ImmichServerInfo> =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -266,6 +320,78 @@ class HttpImmichClient @Inject constructor(
                 fetchAlbums(settings)
             }
         }
+
+    override suspend fun getAlbum(albumId: String): Result<ImmichAlbumDetail> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val settings = requireConfigured()
+                val resp = send(requestBuilder(settings, "/api/albums/$albumId").GET().build())
+                val obj = json.parseToJsonElement(resp.body()).jsonObject
+                val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: albumId
+                val name = obj["albumName"]?.jsonPrimitive?.contentOrNull ?: ""
+                val description = obj["description"]?.jsonPrimitive?.contentOrNull ?: ""
+                val thumbId = obj["albumThumbnailAssetId"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                val assets = obj["assets"]?.jsonArray.orEmpty().mapNotNull { elem ->
+                    runCatching { parseAssetSummary(elem.jsonObject) }.getOrNull()
+                }
+                val assetCount = obj["assetCount"]?.jsonPrimitive?.intOrNull ?: assets.size
+                ImmichAlbumDetail(
+                    id = id,
+                    albumName = name,
+                    description = description,
+                    assetCount = assetCount,
+                    albumThumbnailAssetId = thumbId ?: assets.firstOrNull()?.id,
+                    assets = assets,
+                )
+            }
+        }
+
+    override suspend fun listRecentAssets(page: Int, pageSize: Int): Result<ImmichAssetPage> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val settings = requireConfigured()
+                val safePage = page.coerceAtLeast(1)
+                val safeSize = pageSize.coerceIn(1, 100)
+                val payload = buildJsonObject {
+                    put("page", safePage)
+                    put("size", safeSize)
+                    put("order", "desc")
+                    put("withExif", true)
+                }.toString()
+                val req = requestBuilder(settings, "/api/search/metadata")
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                    .build()
+                val resp = send(req)
+                val root = json.parseToJsonElement(resp.body()).jsonObject
+                val assetsObj = root["assets"]?.jsonObject ?: root
+                val items = assetsObj["items"]?.jsonArray.orEmpty().mapNotNull { elem ->
+                    runCatching { parseAssetSummary(elem.jsonObject) }.getOrNull()
+                }
+                val nextPage = assetsObj["nextPage"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+                val total = assetsObj["total"]?.jsonPrimitive?.intOrNull
+                ImmichAssetPage(
+                    assets = items,
+                    page = safePage,
+                    nextPage = nextPage,
+                    total = total,
+                )
+            }
+        }
+
+    override suspend fun fetchAssetThumbnail(
+        assetId: String,
+        size: ImmichThumbnailSize,
+    ): Result<ByteArray> = withContext(Dispatchers.IO) {
+        runCatching {
+            val settings = requireConfigured()
+            val req = requestBuilder(settings, "/api/assets/$assetId/thumbnail?size=${size.queryValue}")
+                .header("Accept", "image/*")
+                .GET()
+                .build()
+            sendBytes(req).body()
+        }
+    }
 
     private fun fetchAlbums(settings: ImmichSettings): List<ImmichAlbumSummary> {
         val listResp = send(requestBuilder(settings, "/api/albums").GET().build())

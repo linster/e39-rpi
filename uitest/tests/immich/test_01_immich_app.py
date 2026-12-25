@@ -1,6 +1,8 @@
-"""Standalone Immich Client App (#232):
+"""Standalone Immich Client App (Grid View & Album Viewer):
 - Launches ImmichClientHomeScreen from SnootPhoneMainMenu -> Immich.
-- Verifies live server status strip, Refresh Server Status, and Settings -> ImmichSettingsScreen.
+- Exercises All Photos -> ImmichPhotoGridScreen -> ImmichAssetViewerScreen (Next, Info side pane).
+- Exercises Albums -> ImmichAlbumsScreen -> Album Grid -> Back.
+- Exercises Settings -> ImmichSettingsScreen -> Test Connection.
 - Captures verified screenshots at E39 (400x234) and CardputerZero (320x170).
 """
 
@@ -14,26 +16,79 @@ def _exercise_immich_app(hmi, suffix: str):
     hmi.select(r"^Immich$")
     hmi.wait_for_screen("ImmichClientHomeScreen")
     hmi.wait_for(lambda _: any("Connected" in t.text for t in hmi.texts()), "Immich connected status")
+    hmi.wait_for(lambda _: any("Albums (3)" in t.text for t in hmi.items()), "Demo albums count visible")
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-home-{suffix}")
 
-    # 2. Refresh server status
-    hmi.select(r"^Refresh Server Status$")
-    hmi.wait_for(lambda _: any("Connected" in t.text for t in hmi.texts()), "Immich status refreshed")
+    # 2. All Photos -> ImmichPhotoGridScreen -> focus first photo tile -> open ImmichAssetViewerScreen
+    hmi.select(r"^All Photos$")
+    hmi.wait_for_screen("ImmichPhotoGridScreen")
+    hmi.wait_for(lambda _: any("PHOTOS (8)" in t.text.upper() for t in hmi.texts()), "All photos grid loaded")
+    # Toolbar starts on Back (0) -> Refresh (1) -> first photo tile (2)
+    hmi.right(2)
+    hmi.wait_for(lambda _: any("E39_Banff_Overlook.jpg" in t.text for t in hmi.texts()), "First tile focused")
+    hmi.wait_idle(from_now=True)
+    hmi.shot(f"immich-grid-{suffix}")
+
+    # Press knob on highlighted photo tile to open full-screen viewer
+    hmi.press()
+    hmi.wait_for_screen("ImmichAssetViewerScreen")
+    hmi.wait_for(lambda _: any("1/8" in t.text for t in hmi.texts()), "Viewer showing photo 1/8")
+    hmi.wait_idle(from_now=True)
+    hmi.shot(f"immich-viewer-{suffix}")
+
+    # Step to next photo (2/8) and inspect Info side pane
+    hmi.select(r"^Next$")
+    hmi.wait_for(lambda _: any("2/8" in t.text for t in hmi.texts()), "Viewer showing photo 2/8")
+    hmi.select(r"^Info$")
+    hmi.wait_for(lambda s: s.side_pane_open, "Photo Info side pane")
+    hmi.wait_idle(from_now=True)
+    hmi.shot(f"immich-viewer-info-{suffix}")
+    hmi.select(r"^Go Back$")
+    hmi.wait_for(lambda s: not s.side_pane_open, "Photo Info side pane closed")
+
+    # Back to grid -> Back to ImmichClientHomeScreen
+    hmi.select(r"^Back$")
+    hmi.wait_for_screen("ImmichPhotoGridScreen")
+    hmi.wait_idle(from_now=True)
+    hmi.select(r"^Back$")
+    hmi.wait_for_screen("ImmichClientHomeScreen")
     hmi.wait_idle(from_now=True)
 
-    # 3. Open Settings -> ImmichSettingsScreen -> Test Connection -> Go Back
+    # 3. Albums -> ImmichAlbumsScreen -> open Road Trip album grid
+    hmi.select(r"^Albums \(3\)$")
+    hmi.wait_for_screen("ImmichAlbumsScreen")
+    hmi.wait_for(lambda _: any("Road Trip" in t.text for t in hmi.texts()), "Albums list loaded")
+    hmi.wait_idle(from_now=True)
+    hmi.shot(f"immich-albums-{suffix}")
+
+    hmi.select(r"Road Trip")
+    hmi.wait_for_screen("ImmichPhotoGridScreen")
+    hmi.wait_for(lambda _: any("ALBUM · ROAD TRIP" in t.text.upper() for t in hmi.texts()), "Album grid loaded")
+    hmi.right(2)
+    hmi.wait_idle(from_now=True)
+    hmi.shot(f"immich-album-grid-{suffix}")
+
+    # Back -> ImmichAlbumsScreen -> Go Back -> ImmichClientHomeScreen
+    hmi.left(2)
+    hmi.press()
+    hmi.wait_for_screen("ImmichAlbumsScreen")
+    hmi.wait_idle(from_now=True)
+    hmi.select(r"^Go Back$")
+    hmi.wait_for_screen("ImmichClientHomeScreen")
+    hmi.wait_idle(from_now=True)
+
+    # 4. Settings -> ImmichSettingsScreen -> Test Connection -> Go Back
     hmi.select(r"^Settings$")
     hmi.wait_for_screen("ImmichSettingsScreen")
     hmi.wait_idle(from_now=True)
-    hmi.shot(f"immich-settings-{suffix}")
     hmi.select(r"^Test Connection$")
     hmi.wait_idle(from_now=True)
     hmi.select(r"^Go Back$")
     hmi.wait_for_screen("ImmichClientHomeScreen")
     hmi.wait_idle(from_now=True)
 
-    # 4. Return to SnootPhoneMainMenu
+    # 5. Return to SnootPhoneMainMenu
     hmi.select(r"^Go Back$")
     hmi.wait_for_screen("SnootPhoneMainMenu")
     hmi.wait_idle(from_now=True)
