@@ -23,9 +23,9 @@ def _exercise_immich_app(hmi, suffix: str):
     # 2. All Photos -> ImmichPhotoGridScreen -> focus first photo tile -> open ImmichAssetViewerScreen
     hmi.select(r"^All Photos$")
     hmi.wait_for_screen("ImmichPhotoGridScreen")
-    hmi.wait_for(lambda _: any("PHOTOS (8)" in t.text.upper() for t in hmi.texts()), "All photos grid loaded")
-    # Toolbar starts on Back (0) -> Refresh (1) -> first photo tile (2)
-    hmi.right(2)
+    hmi.wait_for(lambda _: any("Photos (8)" in t.text for t in hmi.texts()), "All photos grid loaded")
+    # NorthButtonRow occupies indices 0 (⏴), 1 (Menu), 2 (⏵); first photo tile is index 3
+    hmi.right(3)
     hmi.wait_for(lambda _: any("E39_Banff_Overlook.jpg" in t.text for t in hmi.texts()), "First tile focused")
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-grid-{suffix}")
@@ -47,11 +47,13 @@ def _exercise_immich_app(hmi, suffix: str):
     hmi.select(r"^Go Back$")
     hmi.wait_for(lambda s: not s.side_pane_open, "Photo Info side pane closed")
 
-    # Back to grid -> Back to ImmichClientHomeScreen
+    # Back to grid -> NorthButtonRow Menu -> Go Back to ImmichClientHomeScreen
     hmi.select(r"^Back$")
     hmi.wait_for_screen("ImmichPhotoGridScreen")
     hmi.wait_idle(from_now=True)
-    hmi.select(r"^Back$")
+    hmi.select(r"^Menu$")
+    hmi.wait_for(lambda s: s.side_pane_open, "Immich Grid menu side pane")
+    hmi.select(r"^Go Back$")
     hmi.wait_for_screen("ImmichClientHomeScreen")
     hmi.wait_idle(from_now=True)
 
@@ -64,14 +66,16 @@ def _exercise_immich_app(hmi, suffix: str):
 
     hmi.select(r"Road Trip")
     hmi.wait_for_screen("ImmichPhotoGridScreen")
-    hmi.wait_for(lambda _: any("ALBUM · ROAD TRIP" in t.text.upper() for t in hmi.texts()), "Album grid loaded")
-    hmi.right(2)
+    hmi.wait_for(lambda _: any("Road Trip" in t.text for t in hmi.texts()), "Album grid loaded")
+    hmi.right(3)
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-album-grid-{suffix}")
 
-    # Back -> ImmichAlbumsScreen -> Go Back -> ImmichClientHomeScreen
+    # NorthButtonRow Menu -> Go Back -> ImmichAlbumsScreen -> Go Back -> ImmichClientHomeScreen
     hmi.left(2)
     hmi.press()
+    hmi.wait_for(lambda s: s.side_pane_open, "Album Grid menu side pane")
+    hmi.select(r"^Go Back$")
     hmi.wait_for_screen("ImmichAlbumsScreen")
     hmi.wait_idle(from_now=True)
     hmi.select(r"^Go Back$")

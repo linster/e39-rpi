@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.Divider
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -40,14 +41,15 @@ import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
-import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
-import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
-import ca.stefanm.ibus.gui.menu.widgets.MenuItem
-import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.gui.pim.calendar.views.parts.NorthButtonRow
 import ca.stefanm.ibus.lib.immich.ImmichAssetSummary
 import ca.stefanm.ibus.lib.immich.ImmichAssetType
 import ca.stefanm.ibus.lib.immich.ImmichClient
@@ -77,24 +79,26 @@ private sealed interface GridLoadState {
  * Knob-driven photo thumbnail grid screen for both the main Immich library (`AllPhotos`, paginated)
  * and individual albums (`Album`).
  *
- * Adapts grid columns to viewport width (3 cols on CardputerZero 320×170, 4 cols on E39 400×234,
- * 5 cols on 800×480+) and uses a single shared `KnobObserverBuilderState` across the top toolbar
- * and `SmoothScroll.GridScroll`.
+ * Uses [NorthButtonRow] at the top (`⏴` / title / `Menu` / `⏵`) sharing a single
+ * `KnobObserverBuilderState` with [SmoothScroll.GridScroll] (3 cols on CardputerZero 320×170,
+ * 4 cols on E39 400×234, 5 cols on 800×480+).
  */
 @ScreenDoc(
     screenName = "ImmichPhotoGridScreen",
-    description = "Multi-column knob-driven Immich photo thumbnail grid for all photos or a selected album",
+    description = "Multi-column knob-driven Immich photo thumbnail grid with NorthButtonRow for all photos or a selected album",
     navigatesTo = [
         ScreenDoc.NavigateTo(ImmichAssetViewerScreen::class, linkDescription = "Open Photo Viewer"),
     ],
 )
 @ScreenDoc.AllowsGoBack
+@ScreenDoc.OpensSubScreen("immichGridMenu")
 @ImmichScreenDocPartition
 @AutoDiscover
 class ImmichPhotoGridScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val immichClient: ImmichClient,
     private val thumbnailCache: ImmichThumbnailCache,
+    private val modalMenuService: ModalMenuService,
     private val logger: Logger,
 ) : NavigationNode<Nothing> {
 
@@ -167,32 +171,71 @@ class ImmichPhotoGridScreen @Inject constructor(
             }
         }
 
-        val headerTitle = when (params) {
-            ImmichPhotoGridParams.AllPhotos -> {
-                val loaded = loadState as? GridLoadState.Loaded
-                val suffix = when {
-                    loaded == null -> ""
-                    loaded.total != null -> " (${loaded.total})"
-                    else -> " (${loaded.assets.size})"
-                }
-                "Immich · Photos$suffix"
-            }
-            is ImmichPhotoGridParams.Album -> "Album · ${params.albumName}"
-        }
-
         val loaded = loadState as? GridLoadState.Loaded
         val hasPrevPage = params is ImmichPhotoGridParams.AllPhotos && page > 1
         val hasNextPage = params is ImmichPhotoGridParams.AllPhotos && loaded?.nextPage != null
+
+        val northTitle = when (params) {
+            ImmichPhotoGridParams.AllPhotos -> when {
+                loaded == null -> "Photos"
+                page > 1 || hasNextPage -> "Photos · Pg $page"
+                loaded.total != null -> "Photos (${loaded.total})"
+                else -> "Photos (${loaded.assets.size})"
+            }
+            is ImmichPhotoGridParams.Album -> params.albumName.take(18)
+        }
+
+        @ScreenDoc.SubScreen(
+            screenName = "immichGridMenu",
+            paneDescription = "Grid options side pane with Refresh and Go Back",
+        )
+        fun openGridMenu() {
+            modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+                SidePanelMenu.SidePanelMenu(
+                    title = "Immich Grid",
+                    text = {
+                        InfoLabel(
+                            when (params) {
+                                ImmichPhotoGridParams.AllPhotos -> "All Photos (Page $page)"
+                                is ImmichPhotoGridParams.Album -> "Album: ${params.albumName}"
+                            },
+                            FontWeight.Bold,
+                        )
+                        loaded?.let { InfoLabel("${it.assets.size} photo(s) shown") }
+                    },
+                    buttons = listOf(
+                        TextMenuItem(
+                            title = "Refresh",
+                            onClicked = {
+                                modalMenuService.closeSidePaneOverlay(true)
+                                reloadNonce++
+                            },
+                        ),
+                        TextMenuItem(
+                            title = "Close Menu",
+                            onClicked = {
+                                modalMenuService.closeSidePaneOverlay(true)
+                            },
+                        ),
+                        TextMenuItem(
+                            title = "Go Back",
+                            onClicked = {
+                                modalMenuService.closeSidePaneOverlay(true)
+                                navigationNodeTraverser.goBack()
+                            },
+                        ),
+                    ),
+                )
+            }
+        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .background(theme.colors.menuBackground),
         ) {
-            BmwSingleLineHeader(headerTitle)
-
-            // Re-initialize knob listener when load state / page / item count changes so focus
-            // stays valid and toolbar + grid share one consistent knob index space.
+            // Re-initialize knob listener when load state / page changes so focus stays valid and
+            // NorthButtonRow + SmoothScroll.GridScroll share one consistent knob index space.
             key(params, page, loadState) {
                 val knobState = setupListener(
                     knobListenerService = MenuWindowKnobListener.current,
@@ -200,78 +243,25 @@ class ImmichPhotoGridScreen @Inject constructor(
                     tag = TAG,
                 )
 
-                // Compact top toolbar
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(theme.colors.sideMenuBorder),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                        LaunchedEffect(allocatedIndex, currentIndex) {
-                            if (allocatedIndex == currentIndex) focusedAsset = null
+                NorthButtonRow(
+                    knobState = knobState,
+                    timePeriodLabel = northTitle,
+                    onPreviousClicked = {
+                        if (hasPrevPage) {
+                            page = (page - 1).coerceAtLeast(1)
                         }
-                        MenuItem(
-                            boxModifier = Modifier.weight(1f),
-                            label = "Back",
-                            isSmallSize = true,
-                            isSelected = allocatedIndex == currentIndex,
-                            chipOrientation = ItemChipOrientation.W,
-                            onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                                navigationNodeTraverser.goBack()
-                            },
-                        )
-                    }
-                    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                        LaunchedEffect(allocatedIndex, currentIndex) {
-                            if (allocatedIndex == currentIndex) focusedAsset = null
+                    },
+                    onNextClicked = {
+                        if (hasNextPage) {
+                            loaded?.nextPage?.let { page = it }
                         }
-                        MenuItem(
-                            boxModifier = Modifier.weight(1f),
-                            label = "Refresh",
-                            isSmallSize = true,
-                            isSelected = allocatedIndex == currentIndex,
-                            chipOrientation = ItemChipOrientation.W,
-                            onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                                reloadNonce++
-                            },
-                        )
-                    }
-                    if (hasPrevPage) {
-                        KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                            LaunchedEffect(allocatedIndex, currentIndex) {
-                                if (allocatedIndex == currentIndex) focusedAsset = null
-                            }
-                            MenuItem(
-                                boxModifier = Modifier.weight(1f),
-                                label = "Prev",
-                                isSmallSize = true,
-                                isSelected = allocatedIndex == currentIndex,
-                                chipOrientation = ItemChipOrientation.W,
-                                onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                                    page = (page - 1).coerceAtLeast(1)
-                                },
-                            )
-                        }
-                    }
-                    if (hasNextPage) {
-                        KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                            LaunchedEffect(allocatedIndex, currentIndex) {
-                                if (allocatedIndex == currentIndex) focusedAsset = null
-                            }
-                            MenuItem(
-                                boxModifier = Modifier.weight(1f),
-                                label = "Next",
-                                isSmallSize = true,
-                                isSelected = allocatedIndex == currentIndex,
-                                chipOrientation = ItemChipOrientation.W,
-                                onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                                    loaded?.nextPage?.let { page = it }
-                                },
-                            )
-                        }
-                    }
-                }
+                    },
+                    onMenuClicked = {
+                        openGridMenu()
+                    },
+                )
+
+                Divider(color = theme.colors.sideMenuBorder, thickness = 1.dp)
 
                 // Main grid viewport
                 BoxWithConstraints(
@@ -331,8 +321,12 @@ class ImmichPhotoGridScreen @Inject constructor(
                                     state.assets.mapIndexed { idx, asset ->
                                         { allocatedIndex, currentIndex ->
                                             val isSelected = allocatedIndex == currentIndex
-                                            LaunchedEffect(isSelected) {
-                                                if (isSelected) focusedAsset = asset
+                                            LaunchedEffect(isSelected, currentIndex) {
+                                                if (isSelected) {
+                                                    focusedAsset = asset
+                                                } else if (currentIndex < 3) {
+                                                    focusedAsset = null
+                                                }
                                             }
                                             ImmichGridTile(
                                                 asset = asset,
