@@ -361,80 +361,112 @@ class ImageViewerScreen @Inject constructor(
             }
         }
 
+        fun openPhotoLocationOnMap(meta: PhotoItemMetadata, loc: LatLng) {
+            val photoPoi = PoiRepository.Poi(
+                name = meta.title,
+                location = loc,
+                icon = PoiRepository.Poi.PoiIcon.ColoredCircle(color = Color.Magenta),
+                isVisible = true,
+            )
+            // TODO(#234): Switch to ActionRouter.openMapPoint(MapPointRequest(...))
+            // once c756d1f8 / PR #237 merges so photos open in MapScreenOpenMode.AdHocPoi.
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                MapScreen::class.java,
+                MapScreenParameters(
+                    persistUiStateOnClose = false,
+                    usePersistedStateOnOpen = false,
+                    openMode = MapScreenParameters.MapScreenOpenMode.BrowsingMode(center = loc),
+                    markers = listOf(photoPoi),
+                ),
+            )
+        }
+
+        fun openPhotoMapPreviewSidePane(
+            meta: PhotoItemMetadata,
+            loc: LatLng,
+            onReturnToInfo: () -> Unit,
+        ) {
+            val photoPoi = PoiRepository.Poi(
+                name = meta.title,
+                location = loc,
+                icon = PoiRepository.Poi.PoiIcon.ColoredCircle(color = Color.Magenta),
+                isVisible = true,
+            )
+            modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+                SidePanelMenu.LatLngDetailSidePanelMenu(
+                    title = meta.title,
+                    poi = photoPoi,
+                    centerCrossHairsVisible = true,
+                    mapScale = MapScale.METERS_400,
+                    buttons = listOf(
+                        TextMenuItem(
+                            title = "Go Back",
+                            onClicked = { onReturnToInfo() },
+                        ),
+                        TextMenuItem(
+                            title = "Show on Map",
+                            onClicked = {
+                                modalMenuService.closeSidePaneOverlay(true)
+                                openPhotoLocationOnMap(meta, loc)
+                            },
+                        ),
+                    ),
+                )
+            }
+        }
+
         @ScreenDoc.SubScreen(
             screenName = "imageViewerPhotoInfo",
-            paneDescription = "Photo details side pane showing rich metadata, map preview & Show on Map when GPS coordinates are present, and Hide/Show Info Bar",
+            paneDescription = "Photo details side pane showing full-width metadata, Map Preview (LatLngDetailSidePanelMenu) & Show on Map when GPS coordinates are present, and Hide/Show Info Bar",
         )
         fun openPhotoInfoSidePane(meta: PhotoItemMetadata) {
             val loc = meta.location
-            modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            val buttons = buildList {
                 if (loc != null) {
-                    val photoPoi = PoiRepository.Poi(
-                        name = meta.title,
-                        location = loc,
-                        icon = PoiRepository.Poi.PoiIcon.ColoredCircle(color = Color.Magenta),
-                        isVisible = true,
+                    add(
+                        TextMenuItem(
+                            title = "Map Preview...",
+                            onClicked = {
+                                openPhotoMapPreviewSidePane(
+                                    meta = meta,
+                                    loc = loc,
+                                    onReturnToInfo = { openPhotoInfoSidePane(meta) },
+                                )
+                            },
+                        )
                     )
-                    SidePanelMenu.LatLngDetailSidePanelMenu(
-                        title = "Photo Info",
-                        poi = photoPoi,
-                        centerCrossHairsVisible = true,
-                        mapScale = MapScale.METERS_400,
-                        text = {
-                            InfoLabel(meta.title, FontWeight.Bold)
-                            meta.detailLines.forEach { line -> InfoLabel(line) }
-                        },
-                        buttons = listOf(
-                            TextMenuItem(
-                                title = "Go Back",
-                                onClicked = { modalMenuService.closeSidePaneOverlay(true) },
-                            ),
-                            TextMenuItem(
-                                title = "Show on Map",
-                                onClicked = {
-                                    modalMenuService.closeSidePaneOverlay(true)
-                                    // TODO(#234): Switch to ActionRouter.openMapPoint(MapPointRequest(...))
-                                    // once c756d1f8 / PR #237 merges so photos open in MapScreenOpenMode.AdHocPoi.
-                                    navigationNodeTraverser.navigateToNodeWithParameters(
-                                        MapScreen::class.java,
-                                        MapScreenParameters(
-                                            persistUiStateOnClose = false,
-                                            usePersistedStateOnOpen = false,
-                                            openMode = MapScreenParameters.MapScreenOpenMode.BrowsingMode(center = loc),
-                                            markers = listOf(photoPoi),
-                                        ),
-                                    )
-                                },
-                            ),
-                            TextMenuItem(
-                                title = if (showInfo) "Hide Info Bar" else "Show Info Bar",
-                                onClicked = {
-                                    showInfo = !showInfo
-                                    modalMenuService.closeSidePaneOverlay(true)
-                                },
-                            ),
-                        ),
-                    )
-                } else {
-                    SidePanelMenu.SmoothScrollSidePanelMenu(
-                        title = "Photo Info",
-                        tag = "$TAG:Info",
-                        onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-                        text = {
-                            InfoLabel(meta.title, FontWeight.Bold)
-                            meta.detailLines.forEach { line -> InfoLabel(line) }
-                        },
-                        buttons = listOf(
-                            TextMenuItem(
-                                title = if (showInfo) "Hide Info Bar" else "Show Info Bar",
-                                onClicked = {
-                                    showInfo = !showInfo
-                                    modalMenuService.closeSidePaneOverlay(true)
-                                },
-                            )
-                        ),
+                    add(
+                        TextMenuItem(
+                            title = "Show on Map",
+                            onClicked = {
+                                modalMenuService.closeSidePaneOverlay(true)
+                                openPhotoLocationOnMap(meta, loc)
+                            },
+                        )
                     )
                 }
+                add(
+                    TextMenuItem(
+                        title = if (showInfo) "Hide Info Bar" else "Show Info Bar",
+                        onClicked = {
+                            showInfo = !showInfo
+                            modalMenuService.closeSidePaneOverlay(true)
+                        },
+                    )
+                )
+            }
+
+            modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+                SidePanelMenu.SmoothScrollSidePanelMenu(
+                    title = "Photo Info",
+                    tag = "$TAG:Info",
+                    onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                    text = {
+                        InfoLabel(meta.title, FontWeight.Bold)
+                        meta.detailLines.forEach { line -> InfoLabel(line) }
+                    },
+                    buttons = buttons,
+                )
             }
         }
 

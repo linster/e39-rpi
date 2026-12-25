@@ -37,17 +37,23 @@ def _exercise_immich_app(hmi, suffix: str):
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-viewer-{suffix}")
 
-    # Step to next photo (2/8) via ➡ and open Photo Info LatLngDetailSidePanelMenu via Info*
+    # Step to next photo (2/8) via ➡ and open Photo Info side pane via Info*
     hmi.select(r"➡")
     hmi.wait_for(lambda _: any("2/8" in t.text and "Icefields_Parkway.jpg" in t.text for t in hmi.texts()), "Viewer showing photo 2/8")
     hmi.select(r"^Info\*$")
-    hmi.wait_for(lambda s: s.side_pane_open, "Photo Info side pane with map preview")
+    hmi.wait_for(lambda s: s.side_pane_open, "Photo Info side pane")
     hmi.wait_for(lambda _: any("52.8737" in t.text for t in hmi.texts()), "GPS coordinates in side pane")
-    hmi.wait_for(lambda _: any("Show on Map" in t.text for t in hmi.items()), "Show on Map action in side pane")
+    hmi.wait_for(lambda _: any("Map Preview" in t.text for t in hmi.items()), "Map Preview action in side pane")
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-viewer-info-{suffix}")
 
-    # Show on Map opens MapScreen centered on the photo's GPS coordinates; return cleanly to ImageViewerScreen
+    # Open unmodified LatLngDetailSidePanelMenu via Map Preview... then Show on Map -> MapScreen
+    hmi.select(r"^Map Preview")
+    hmi.wait_for(lambda s: s.side_pane_open, "LatLngDetailSidePanelMenu map preview")
+    hmi.wait_for(lambda _: any("Show on Map" in t.text for t in hmi.items()), "Show on Map in LatLngDetailSidePanelMenu")
+    hmi.wait_idle(from_now=True)
+    hmi.shot(f"immich-viewer-map-preview-{suffix}")
+
     hmi.select(r"^Show on Map$")
     hmi.wait_for_screen("MapScreen", timeout_s=15)
     hmi.wait_idle(from_now=True)

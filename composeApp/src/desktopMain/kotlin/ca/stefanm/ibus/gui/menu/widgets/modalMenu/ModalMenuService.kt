@@ -224,67 +224,26 @@ object SidePanelMenu {
         poi : PoiRepository.Poi,
         centerCrossHairsVisible : Boolean = true,
         mapScale : MapScale = MapScale.METERS_400,
-        buttons : List<MenuItem>,
-        text: (@Composable ColumnScope.() -> Unit)? = null,
+        buttons : List<MenuItem>
     ) {
         SidePanelMenu(title) {
-            if (text == null) {
-                Column(Modifier.padding(horizontal = 5.dp, vertical = 5.dp)) {
-                    Box(Modifier.fillMaxWidth(0.66F).aspectRatio(1F), contentAlignment = Alignment.TopCenter) {
-                        MapViewer(
-                            overlayProperties = OverlayProperties(
-                                centerCrossHairsVisible = centerCrossHairsVisible,
-                                mapScaleVisible = false,
-                                gpsReceptionIconVisible = false,
-                                gpsReceptionOverlayState = null,
-                                route = null,
-                                poiOverlay = PoiOverlay(listOf())
-                            ),
-                            extents = Extents(
-                                center = poi.location,
-                                mapScale = mapScale
-                            ),
-                            onCenterPositionUpdated = {}
-                        )
-                    }
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 5.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(0.38F)
-                            .aspectRatio(1F)
-                            .border(1.dp, ThemeWrapper.ThemeHandle.current.colors.sideMenuBorder),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        MapViewer(
-                            overlayProperties = OverlayProperties(
-                                centerCrossHairsVisible = centerCrossHairsVisible,
-                                mapScaleVisible = false,
-                                gpsReceptionIconVisible = false,
-                                gpsReceptionOverlayState = null,
-                                route = null,
-                                poiOverlay = PoiOverlay(listOf())
-                            ),
-                            extents = Extents(
-                                center = poi.location,
-                                mapScale = mapScale
-                            ),
-                            onCenterPositionUpdated = {}
-                        )
-                    }
-                    Column(
-                        modifier = Modifier.weight(1F),
-                        verticalArrangement = Arrangement.spacedBy(1.dp),
-                    ) {
-                        text()
-                    }
+            Column(Modifier.padding(horizontal = 5.dp, vertical = 5.dp)) {
+                Box(Modifier.fillMaxWidth(0.66F).aspectRatio(1F), contentAlignment = Alignment.TopCenter) {
+                    MapViewer(
+                        overlayProperties = OverlayProperties(
+                            centerCrossHairsVisible = centerCrossHairsVisible,
+                            mapScaleVisible = false,
+                            gpsReceptionIconVisible = false,
+                            gpsReceptionOverlayState = null,
+                            route = null,
+                            poiOverlay = PoiOverlay(listOf())
+                        ),
+                        extents = Extents(
+                            center = poi.location,
+                            mapScale = mapScale
+                        ),
+                        onCenterPositionUpdated = {}
+                    )
                 }
             }
             SmoothScroll.SmoothScroll(
