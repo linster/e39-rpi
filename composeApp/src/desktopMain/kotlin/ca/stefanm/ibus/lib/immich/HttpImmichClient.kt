@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -258,6 +259,32 @@ class HttpImmichClient @Inject constructor(
         }
     }
 
+    override suspend fun listAlbums(): Result<List<ImmichAlbumSummary>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val settings = requireConfigured()
+                fetchAlbums(settings)
+            }
+        }
+
+    private fun fetchAlbums(settings: ImmichSettings): List<ImmichAlbumSummary> {
+        val listResp = send(requestBuilder(settings, "/api/albums").GET().build())
+        val albums = json.parseToJsonElement(listResp.body()).jsonArray
+        return albums.mapNotNull { elem ->
+            val obj = elem.jsonObject
+            val id = obj["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val name = obj["albumName"]?.jsonPrimitive?.contentOrNull ?: ""
+            val assetCount = obj["assetCount"]?.jsonPrimitive?.intOrNull ?: 0
+            val thumbId = obj["albumThumbnailAssetId"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ImmichAlbumSummary(
+                id = id,
+                albumName = name,
+                assetCount = assetCount,
+                albumThumbnailAssetId = thumbId,
+            )
+        }
+    }
+
     override suspend fun ensureAlbumAndAddAssets(albumName: String, assetIds: List<String>): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
@@ -268,17 +295,9 @@ class HttpImmichClient @Inject constructor(
                 }
 
                 // 1. Look up existing album by name.
-                val listResp = send(requestBuilder(settings, "/api/albums").GET().build())
-                val albums = json.parseToJsonElement(listResp.body()).jsonArray
-                var albumId = albums.firstNotNullOfOrNull { elem ->
-                    val obj = elem.jsonObject
-                    val name = obj["albumName"]?.jsonPrimitive?.contentOrNull
-                    if (name.equals(trimmedName, ignoreCase = true)) {
-                        obj["id"]?.jsonPrimitive?.contentOrNull
-                    } else {
-                        null
-                    }
-                }
+                var albumId = fetchAlbums(settings)
+                    .firstOrNull { it.albumName.equals(trimmedName, ignoreCase = true) }
+                    ?.id
 
                 // 2. Create album if missing.
                 if (albumId == null) {

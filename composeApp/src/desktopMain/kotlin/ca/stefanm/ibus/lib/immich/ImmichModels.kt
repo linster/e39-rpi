@@ -31,6 +31,14 @@ data class ImmichServerInfo(
     val version: String?,
 )
 
+/** Summary of an Immich album returned by `GET /api/albums` (#232). */
+data class ImmichAlbumSummary(
+    val id: String,
+    val albumName: String,
+    val assetCount: Int = 0,
+    val albumThumbnailAssetId: String? = null,
+)
+
 /** File checksum descriptor for Immich `POST /api/assets/bulk-upload-check`. */
 data class ImmichAssetChecksum(
     val id: String,

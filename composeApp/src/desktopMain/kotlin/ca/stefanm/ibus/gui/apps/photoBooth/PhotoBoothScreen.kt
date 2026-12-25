@@ -42,6 +42,7 @@ import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
+import ca.stefanm.ibus.gui.apps.immich.ImmichSettingsScreen
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.BurstModeOption
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.CameraDeviceInfo
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.CameraRepository

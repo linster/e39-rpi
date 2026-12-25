@@ -141,6 +141,13 @@ annotation class AppsScreenDocPartition
 annotation class PhotoBoothScreenDocPartition
 
 @ScreenDoc.GraphPartition(
+    partitionName = "Immich",
+    description = "Standalone Immich client app screens (home, settings, and future photo grid / album viewers)"
+)
+@BaseScreenDocPartition
+annotation class ImmichScreenDocPartition
+
+@ScreenDoc.GraphPartition(
     partitionName = "MainMenus",
     description = "Top-level HMI launcher menus (BMWMainMenu and SnootPhoneMainMenu)"
 )

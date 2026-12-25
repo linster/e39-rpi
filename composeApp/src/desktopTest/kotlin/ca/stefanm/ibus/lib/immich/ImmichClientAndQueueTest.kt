@@ -2,8 +2,9 @@ package ca.stefanm.ibus.lib.immich
 
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.di.AutoDiscoveredNodesRegistry
-import ca.stefanm.ibus.gui.apps.photoBooth.ImmichSettingsScreen
-import ca.stefanm.ibus.gui.docs.PhotoBoothScreenDocPartition
+import ca.stefanm.ibus.gui.apps.immich.ImmichClientHomeScreen
+import ca.stefanm.ibus.gui.apps.immich.ImmichSettingsScreen
+import ca.stefanm.ibus.gui.docs.ImmichScreenDocPartition
 import ca.stefanm.ibus.lib.logging.SilentLogger
 import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.runBlocking
@@ -90,7 +91,7 @@ internal class ImmichClientAndQueueTest {
                 }
                 method == "GET" && path == "/api/albums" -> {
                     val listJson = createdAlbums.joinToString(",") { (id, name) ->
-                        """{"id":"$id","albumName":"$name"}"""
+                        """{"id":"$id","albumName":"$name","assetCount":2,"albumThumbnailAssetId":"asset-1"}"""
                     }
                     200 to "[$listJson]"
                 }
@@ -143,12 +144,17 @@ internal class ImmichClientAndQueueTest {
             val up2 = client.uploadAsset(photo).getOrThrow()
             assertEquals(ImmichUploadStatus.DUPLICATE, up2.status)
 
-            // 4. Album create + reuse + add assets
+            // 4. Album create + reuse + add assets + listAlbums
             val albId1 = client.ensureAlbumAndAddAssets("Road Trip", listOf("asset-1")).getOrThrow()
             val albId2 = client.ensureAlbumAndAddAssets("road trip", listOf("asset-2")).getOrThrow()
             assertEquals(albId1, albId2)
             assertEquals(1, createdAlbums.size)
             assertEquals(2, albumAddedAssets.size)
+            val listedAlbums = client.listAlbums().getOrThrow()
+            assertEquals(1, listedAlbums.size)
+            assertEquals("Road Trip", listedAlbums[0].albumName)
+            assertEquals(2, listedAlbums[0].assetCount)
+            assertEquals("asset-1", listedAlbums[0].albumThumbnailAssetId)
 
             // 5. 401 bad API key is non-retryable
             settingsRepo.setApiKey("wrong-key")
@@ -209,6 +215,10 @@ internal class ImmichClientAndQueueTest {
             assertEquals(0, retrySummary.queuedForRetry)
             assertTrue(reloadedQueue.pending.value.isEmpty())
             assertEquals(2, fakeClient.albumAssetIds("Cardputer Photo Booth").size)
+            val fakeAlbums = fakeClient.listAlbums().getOrThrow()
+            assertEquals(1, fakeAlbums.size)
+            assertEquals("Cardputer Photo Booth", fakeAlbums[0].albumName)
+            assertEquals(2, fakeAlbums[0].assetCount)
 
             // 4. Re-uploading photo1 skips transfer via SHA-1 duplicate check
             val dupSummary = reloadedQueue.uploadNowOrEnqueue(listOf(photo1))
@@ -229,16 +239,18 @@ internal class ImmichClientAndQueueTest {
     }
 
     @Test
-    fun `ImmichSettingsScreen is AutoDiscovered with PhotoBoothScreenDocPartition`() {
+    fun `Immich app screens are AutoDiscovered with ImmichScreenDocPartition`() {
         val settings = ImmichSettings(serverUrl = "http://immich.local:2283/", apiKey = "abcd1234efgh")
         assertEquals("http://immich.local:2283", settings.normalizedServerUrl)
         assertEquals("••••efgh", settings.maskedApiKey)
         assertTrue(settings.isConfigured)
 
-        val clazz = ImmichSettingsScreen::class.java
-        assertNotNull(clazz.getAnnotation(ScreenDoc::class.java))
-        assertNotNull(clazz.getAnnotation(ScreenDoc.AllowsGoBack::class.java))
-        assertNotNull(clazz.getAnnotation(PhotoBoothScreenDocPartition::class.java))
-        assertTrue(clazz in AutoDiscoveredNodesRegistry().getAllDiscoveredNodeClasses())
+        val discovered = AutoDiscoveredNodesRegistry().getAllDiscoveredNodeClasses()
+        for (clazz in listOf(ImmichClientHomeScreen::class.java, ImmichSettingsScreen::class.java)) {
+            assertNotNull("Missing @ScreenDoc on ${clazz.simpleName}", clazz.getAnnotation(ScreenDoc::class.java))
+            assertNotNull("Missing @AllowsGoBack on ${clazz.simpleName}", clazz.getAnnotation(ScreenDoc.AllowsGoBack::class.java))
+            assertNotNull("Missing @ImmichScreenDocPartition on ${clazz.simpleName}", clazz.getAnnotation(ImmichScreenDocPartition::class.java))
+            assertTrue("${clazz.simpleName} missing from AutoDiscoveredNodesRegistry", clazz in discovered)
+        }
     }
 }

@@ -1,4 +1,4 @@
-package ca.stefanm.ibus.gui.apps.photoBooth
+package ca.stefanm.ibus.gui.apps.immich
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -10,7 +10,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
-import ca.stefanm.ibus.gui.docs.PhotoBoothScreenDocPartition
+import ca.stefanm.ibus.gui.docs.ImmichScreenDocPartition
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -30,15 +30,15 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Knob-controlled Immich server & upload configuration screen shared by Photo Booth (#232) and
- * File Manager folder sync (#233).
+ * Knob-controlled Immich server & upload configuration screen shared by the standalone Immich
+ * client app, Photo Booth (#232), and File Manager folder sync (#233).
  */
 @ScreenDoc(
     screenName = "ImmichSettingsScreen",
     description = "Configure Immich server URL, API key, default album, auto-upload, connection test, and offline retry queue (#232)",
 )
 @ScreenDoc.AllowsGoBack
-@PhotoBoothScreenDocPartition
+@ImmichScreenDocPartition
 @AutoDiscover
 class ImmichSettingsScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,

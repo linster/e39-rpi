@@ -26,9 +26,15 @@ class FakeImmichClient @Inject constructor(
     @Volatile
     var simulatedVersion: String = "v1.129.0-fake"
 
+    private data class FakeAlbum(
+        val id: String,
+        val name: String,
+        val assetIds: MutableSet<String> = linkedSetOf(),
+    )
+
     private val idCounter = AtomicInteger(0)
     private val checksumToAssetId = ConcurrentHashMap<String, String>()
-    private val albumsByName = ConcurrentHashMap<String, Pair<String, MutableSet<String>>>()
+    private val albumsByName = ConcurrentHashMap<String, FakeAlbum>()
     val uploadedFiles: MutableList<File> = mutableListOf()
 
     fun reset() {
@@ -41,7 +47,7 @@ class FakeImmichClient @Inject constructor(
     }
 
     fun albumAssetIds(albumName: String): Set<String> =
-        albumsByName[albumName.lowercase()]?.second?.toSet().orEmpty()
+        albumsByName[albumName.lowercase()]?.assetIds?.toSet().orEmpty()
 
     private fun checkConnection(override: ImmichSettings? = null): ImmichSettings {
         val s = override ?: settingsRepository.settings.value
@@ -94,14 +100,28 @@ class FakeImmichClient @Inject constructor(
         }
     }
 
+    override suspend fun listAlbums(): Result<List<ImmichAlbumSummary>> =
+        runCatching {
+            checkConnection()
+            albumsByName.values.map { album ->
+                ImmichAlbumSummary(
+                    id = album.id,
+                    albumName = album.name,
+                    assetCount = album.assetIds.size,
+                    albumThumbnailAssetId = album.assetIds.firstOrNull(),
+                )
+            }
+        }
+
     override suspend fun ensureAlbumAndAddAssets(albumName: String, assetIds: List<String>): Result<String> =
         runCatching {
             checkConnection()
-            val key = albumName.trim().lowercase()
-            val pair = albumsByName.computeIfAbsent(key) {
-                "fake-album-${idCounter.incrementAndGet()}" to linkedSetOf()
+            val trimmed = albumName.trim()
+            val key = trimmed.lowercase()
+            val album = albumsByName.computeIfAbsent(key) {
+                FakeAlbum(id = "fake-album-${idCounter.incrementAndGet()}", name = trimmed)
             }
-            pair.second.addAll(assetIds)
-            pair.first
+            album.assetIds.addAll(assetIds)
+            album.id
         }
 }

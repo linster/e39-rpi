@@ -24,6 +24,9 @@ interface ImmichClient {
         deviceAssetId: String = defaultDeviceAssetId(file),
     ): Result<ImmichUploadResult>
 
+    /** Lists Immich albums accessible to the configured API key (`GET /api/albums`). */
+    suspend fun listAlbums(): Result<List<ImmichAlbumSummary>>
+
     /** Finds or creates [albumName] and adds [assetIds] to it. Returns the Immich album ID. */
     suspend fun ensureAlbumAndAddAssets(albumName: String, assetIds: List<String>): Result<String>
 
