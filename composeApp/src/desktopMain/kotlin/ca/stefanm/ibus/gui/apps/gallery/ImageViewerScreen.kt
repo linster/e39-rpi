@@ -1,12 +1,16 @@
 package ca.stefanm.ibus.gui.apps.gallery
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -14,7 +18,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
@@ -36,8 +42,11 @@ import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.logging.Logger
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
@@ -53,10 +62,11 @@ import kotlin.time.Duration
 
 @ScreenDoc(
     screenName = "ImageViewerScreen",
-    description = "Displays a single image or slideshow slide full-bleed with memory-safe decoding, toggleable toolbar overlay, and metadata info",
+    description = "Displays a single image, slideshow slide, or async paged photo sequence full-bleed with memory-safe decoding, toggleable toolbar overlay, info bar, and metadata side pane",
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
+@ScreenDoc.OpensSubScreen("imageViewerPhotoInfo")
 @AppsScreenDocPartition
 @AutoDiscover
 class ImageViewerScreen @Inject constructor(
@@ -95,7 +105,25 @@ class ImageViewerScreen @Inject constructor(
                 parameters
             )
         }
+
+        fun openForSequence(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            parameters: ImageViewerScreenOpenParameters.PagedSequence
+        ) {
+            if (parameters.count <= 0) return
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                ImageViewerScreen::class.java,
+                parameters
+            )
+        }
     }
+
+    /** Generic metadata descriptor for an item in [ImageViewerScreenOpenParameters.PagedSequence]. */
+    data class PhotoItemMetadata(
+        val title: String,
+        val infoBarText: String,
+        val detailLines: List<String> = emptyList(),
+    )
 
     sealed interface ImageViewerScreenOpenParameters {
         /** Open one file in the image viewer. */
@@ -130,6 +158,22 @@ class ImageViewerScreen @Inject constructor(
             val onPauseAutoAdvanceRequested: () -> Unit = {},
             val onResumeAutoAdvanceRequested: () -> Unit = {}
         ) : ImageViewerScreenOpenParameters
+
+        /**
+         * Generic paged sequence of async-loaded photos (e.g. Immich library/album, Matrix gallery)
+         * with Prev/Next navigation, optional placeholder bitmap, background prefetch, bottom
+         * info bar, and detailed metadata side pane.
+         */
+        data class PagedSequence(
+            val count: Int,
+            val initialIndex: Int = 0,
+            val sourceTitle: String = "",
+            val showInfoByDefault: Boolean = true,
+            val getCachedPlaceholder: (index: Int) -> ImageBitmap? = { null },
+            val loadImageBitmap: suspend (index: Int) -> ImageBitmap?,
+            val prefetch: (suspend (index: Int) -> Unit)? = null,
+            val metadataAt: (index: Int) -> PhotoItemMetadata,
+        ) : ImageViewerScreenOpenParameters
     }
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -154,6 +198,11 @@ class ImageViewerScreen @Inject constructor(
             return@content
         }
 
+        if (openParameters is ImageViewerScreenOpenParameters.PagedSequence && openParameters.count <= 0) {
+            LaunchedEffect(Unit) { navigationNodeTraverser.goBack() }
+            return@content
+        }
+
         val displayMetrics = LocalDisplayMetrics.current
         val (decodeWidth, decodeHeight) = remember(displayMetrics.targetWidthPx, displayMetrics.targetHeightPx) {
             GalleryPhotoHelper.targetDecodeSizePx(displayMetrics)
@@ -163,14 +212,27 @@ class ImageViewerScreen @Inject constructor(
             is ImageViewerScreenOpenParameters.SingleFile -> openParameters.image
             is ImageViewerScreenOpenParameters.SlideShow -> openParameters.image
             is ImageViewerScreenOpenParameters.SingleBytes -> null
+            is ImageViewerScreenOpenParameters.PagedSequence -> null
         }
+
+        val pagedParams = openParameters as? ImageViewerScreenOpenParameters.PagedSequence
+        var pagedIndex by remember(pagedParams) {
+            mutableIntStateOf(
+                if (pagedParams != null) pagedParams.initialIndex.coerceIn(0, pagedParams.count - 1) else 0
+            )
+        }
+        val pagedHasPrev = pagedParams != null && pagedIndex > 0
+        val pagedHasNext = pagedParams != null && pagedIndex < pagedParams.count - 1
+        val pagedMetadata = pagedParams?.metadataAt?.invoke(pagedIndex)
 
         // Start full-bleed (chrome hidden) on WIDE TV displays so photos shine immediately;
         // press knob or click to reveal controls.
         var overlayVisible by remember(openParameters, displayMetrics.layoutClass) {
             mutableStateOf(displayMetrics.layoutClass != DisplayLayoutClass.WIDE)
         }
-        var showInfo by remember(openParameters) { mutableStateOf(false) }
+        var showInfo by remember(openParameters) {
+            mutableStateOf(pagedParams?.showInfoByDefault ?: false)
+        }
 
         if (openParameters !is ImageViewerScreenOpenParameters.SlideShow) {
             bottomBarController.HideBottomPanelWhileInComposition()
@@ -185,29 +247,74 @@ class ImageViewerScreen @Inject constructor(
             }
         }
 
+        // Async bitmap loader + adjacent prefetch for PagedSequence.
+        var pagedBitmap by remember(pagedParams, pagedIndex) {
+            mutableStateOf<ImageBitmap?>(pagedParams?.getCachedPlaceholder?.invoke(pagedIndex))
+        }
+        var pagedLoading by remember(pagedParams, pagedIndex) {
+            mutableStateOf(pagedParams != null && pagedBitmap == null)
+        }
+        LaunchedEffect(pagedParams, pagedIndex) {
+            if (pagedParams != null) {
+                val loaded = pagedParams.loadImageBitmap(pagedIndex)
+                if (loaded != null) {
+                    pagedBitmap = loaded
+                }
+                pagedLoading = false
+
+                pagedParams.prefetch?.let { prefetcher ->
+                    if (pagedIndex + 1 < pagedParams.count) {
+                        launch { prefetcher(pagedIndex + 1) }
+                    }
+                    if (pagedIndex - 1 >= 0) {
+                        launch { prefetcher(pagedIndex - 1) }
+                    }
+                }
+            }
+        }
+
         val coroutineScope = rememberCoroutineScope()
 
         // Claim steering-wheel/radio Prev/NextTrack through TrackButtonArbiter while viewing
-        // a slideshow with chrome hidden so background MPD/Bluetooth does not also skip tracks.
+        // a slideshow or paged sequence with chrome hidden so background MPD/Bluetooth does not skip tracks.
         RegisterTrackButtonHandler(
             arbiter = trackButtonArbiter,
             name = TAG,
             priority = TrackButtonPriority.FOREGROUND_APP,
-            enabled = !overlayVisible && openParameters is ImageViewerScreenOpenParameters.SlideShow,
+            enabled = !overlayVisible && (
+                openParameters is ImageViewerScreenOpenParameters.SlideShow ||
+                    openParameters is ImageViewerScreenOpenParameters.PagedSequence
+                ),
             onNext = {
-                if (openParameters is ImageViewerScreenOpenParameters.SlideShow && openParameters.hasNext()) {
-                    coroutineScope.launch { openParameters.onImageNavigateForward(false) }
+                when (openParameters) {
+                    is ImageViewerScreenOpenParameters.SlideShow -> {
+                        if (openParameters.hasNext()) {
+                            coroutineScope.launch { openParameters.onImageNavigateForward(false) }
+                        }
+                    }
+                    is ImageViewerScreenOpenParameters.PagedSequence -> {
+                        if (pagedIndex < openParameters.count - 1) pagedIndex++
+                    }
+                    else -> {}
                 }
             },
             onPrev = {
-                if (openParameters is ImageViewerScreenOpenParameters.SlideShow && openParameters.hasPrev()) {
-                    coroutineScope.launch { openParameters.onImageNavigateBackward() }
+                when (openParameters) {
+                    is ImageViewerScreenOpenParameters.SlideShow -> {
+                        if (openParameters.hasPrev()) {
+                            coroutineScope.launch { openParameters.onImageNavigateBackward() }
+                        }
+                    }
+                    is ImageViewerScreenOpenParameters.PagedSequence -> {
+                        if (pagedIndex > 0) pagedIndex--
+                    }
+                    else -> {}
                 }
             },
         )
 
         // When chrome is hidden (TV presentation): knob press reveals toolbar, Menu exits,
-        // and in SlideShow mode knob turns delegate to SlideshowService.
+        // and in SlideShow / PagedSequence mode knob turns step Next/Prev.
         // filterEvents = false is required so BMBTMenuPressed reaches this collector.
         LaunchedEffect(overlayVisible, openParameters) {
             if (!overlayVisible) {
@@ -222,12 +329,22 @@ class ImageViewerScreen @Inject constructor(
                             }
                         }
                         is InputEvent.NavKnobTurned -> {
-                            if (openParameters is ImageViewerScreenOpenParameters.SlideShow) {
-                                if (event.direction == InputEvent.NavKnobTurned.Direction.RIGHT) {
-                                    if (openParameters.hasNext()) openParameters.onImageNavigateForward(false)
-                                } else {
-                                    if (openParameters.hasPrev()) openParameters.onImageNavigateBackward()
+                            when (openParameters) {
+                                is ImageViewerScreenOpenParameters.SlideShow -> {
+                                    if (event.direction == InputEvent.NavKnobTurned.Direction.RIGHT) {
+                                        if (openParameters.hasNext()) openParameters.onImageNavigateForward(false)
+                                    } else {
+                                        if (openParameters.hasPrev()) openParameters.onImageNavigateBackward()
+                                    }
                                 }
+                                is ImageViewerScreenOpenParameters.PagedSequence -> {
+                                    if (event.direction == InputEvent.NavKnobTurned.Direction.RIGHT) {
+                                        if (pagedIndex < openParameters.count - 1) pagedIndex++
+                                    } else {
+                                        if (pagedIndex > 0) pagedIndex--
+                                    }
+                                }
+                                else -> {}
                             }
                         }
                         else -> {}
@@ -236,18 +353,35 @@ class ImageViewerScreen @Inject constructor(
             }
         }
 
+        @ScreenDoc.SubScreen(
+            screenName = "imageViewerPhotoInfo",
+            paneDescription = "Photo details side pane showing rich metadata lines with Hide Info Bar and Go Back actions",
+        )
+        fun openPhotoInfoSidePane(meta: PhotoItemMetadata) {
+            modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+                SidePanelMenu.SmoothScrollSidePanelMenu(
+                    title = "Photo Info",
+                    tag = "$TAG:Info",
+                    onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                    text = {
+                        InfoLabel(meta.title, FontWeight.Bold)
+                        meta.detailLines.forEach { line -> InfoLabel(line) }
+                    },
+                    buttons = listOf(
+                        TextMenuItem(
+                            title = if (showInfo) "Hide Info Bar" else "Show Info Bar",
+                            onClicked = {
+                                showInfo = !showInfo
+                                modalMenuService.closeSidePaneOverlay(true)
+                            },
+                        )
+                    ),
+                )
+            }
+        }
+
         val platformContext = LocalPlatformContext.current
-        val modelData: Any = when (openParameters) {
-            is ImageViewerScreenOpenParameters.SingleBytes -> openParameters.bytes
-            is ImageViewerScreenOpenParameters.SingleFile -> openParameters.image
-            is ImageViewerScreenOpenParameters.SlideShow -> openParameters.image
-        }
-        val imageRequest = remember(modelData, decodeWidth, decodeHeight) {
-            ImageRequest.Builder(platformContext)
-                .data(modelData)
-                .size(decodeWidth, decodeHeight)
-                .build()
-        }
+        val theme = ThemeWrapper.ThemeHandle.current
 
         Box(
             modifier = Modifier
@@ -256,68 +390,147 @@ class ImageViewerScreen @Inject constructor(
                 .clickable { overlayVisible = !overlayVisible },
             contentAlignment = Alignment.Center,
         ) {
-            AsyncImage(
-                modifier = Modifier.fillMaxSize(),
-                model = imageRequest,
-                contentScale = ContentScale.Fit,
-                contentDescription = activeFile?.name ?: "Image",
-            )
-
-            if (openParameters is ImageViewerScreenOpenParameters.SlideShow) {
-                var isSlideshowRunning by remember(openParameters) {
-                    mutableStateOf(openParameters.wasStartedWithAutoAdvance)
+            if (pagedParams != null) {
+                val bmp = pagedBitmap
+                if (bmp != null) {
+                    Image(
+                        bitmap = bmp,
+                        contentDescription = pagedMetadata?.title ?: "Image",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        text = if (pagedLoading) "Loading preview..." else "Preview unavailable",
+                        color = theme.colors.textMenuColorAccent,
+                        fontSize = theme.bigItem.fontSize,
+                    )
                 }
+            } else {
+                val modelData: Any = when (openParameters) {
+                    is ImageViewerScreenOpenParameters.SingleBytes -> openParameters.bytes
+                    is ImageViewerScreenOpenParameters.SingleFile -> openParameters.image
+                    is ImageViewerScreenOpenParameters.SlideShow -> openParameters.image
+                    is ImageViewerScreenOpenParameters.PagedSequence -> Unit
+                }
+                val imageRequest = remember(modelData, decodeWidth, decodeHeight) {
+                    ImageRequest.Builder(platformContext)
+                        .data(modelData)
+                        .size(decodeWidth, decodeHeight)
+                        .build()
+                }
+                AsyncImage(
+                    modifier = Modifier.fillMaxSize(),
+                    model = imageRequest,
+                    contentScale = ContentScale.Fit,
+                    contentDescription = activeFile?.name ?: "Image",
+                )
+            }
 
-                LaunchedEffect(isSlideshowRunning, openParameters.image) {
-                    if (isSlideshowRunning) {
-                        delay(openParameters.advanceAfterDuration)
-                        openParameters.onImageNavigateForward(true)
+            when {
+                openParameters is ImageViewerScreenOpenParameters.SlideShow -> {
+                    var isSlideshowRunning by remember(openParameters) {
+                        mutableStateOf(openParameters.wasStartedWithAutoAdvance)
+                    }
+
+                    LaunchedEffect(isSlideshowRunning, openParameters.image) {
+                        if (isSlideshowRunning) {
+                            delay(openParameters.advanceAfterDuration)
+                            openParameters.onImageNavigateForward(true)
+                        }
+                    }
+
+                    if (overlayVisible) {
+                        val knobState = setupListener(knobListenerServiceMain, logger, TAG)
+                        Box(Modifier.align(Alignment.TopCenter)) {
+                            ImageViewerToolbars.SlideShowToolbar(
+                                knobState = knobState,
+                                params = openParameters.copy(
+                                    onPauseAutoAdvanceRequested = {
+                                        openParameters.onPauseAutoAdvanceRequested()
+                                        isSlideshowRunning = false
+                                    },
+                                    onResumeAutoAdvanceRequested = {
+                                        openParameters.onResumeAutoAdvanceRequested()
+                                        isSlideshowRunning = true
+                                    }
+                                ),
+                                onHideOverlay = { overlayVisible = false },
+                            )
+                        }
                     }
                 }
-
-                if (overlayVisible) {
+                pagedParams != null && overlayVisible -> {
+                    key(pagedHasPrev, pagedHasNext) {
+                        val knobState = setupListener(knobListenerServiceMain, logger, TAG)
+                        Box(Modifier.align(Alignment.TopCenter)) {
+                            ImageViewerToolbars.PagedToolbar(
+                                knobState = knobState,
+                                hasPrev = pagedHasPrev,
+                                hasNext = pagedHasNext,
+                                onPrev = { if (pagedIndex > 0) pagedIndex-- },
+                                onNext = { if (pagedIndex < pagedParams.count - 1) pagedIndex++ },
+                                onExit = { navigationNodeTraverser.goBack() },
+                                showInfo = showInfo,
+                                onInfoClicked = {
+                                    val meta = pagedParams.metadataAt(pagedIndex)
+                                    if (!showInfo) {
+                                        showInfo = true
+                                    } else if (meta.detailLines.isNotEmpty()) {
+                                        openPhotoInfoSidePane(meta)
+                                    } else {
+                                        showInfo = false
+                                    }
+                                },
+                                onHideOverlay = { overlayVisible = false },
+                            )
+                        }
+                    }
+                }
+                overlayVisible -> {
                     val knobState = setupListener(knobListenerServiceMain, logger, TAG)
                     Box(Modifier.align(Alignment.TopCenter)) {
-                        ImageViewerToolbars.SlideShowToolbar(
+                        ImageViewerToolbars.SingleToolbar(
                             knobState = knobState,
-                            params = openParameters.copy(
-                                onPauseAutoAdvanceRequested = {
-                                    openParameters.onPauseAutoAdvanceRequested()
-                                    isSlideshowRunning = false
-                                },
-                                onResumeAutoAdvanceRequested = {
-                                    openParameters.onResumeAutoAdvanceRequested()
-                                    isSlideshowRunning = true
-                                }
-                            ),
+                            onExit = { navigationNodeTraverser.goBack() },
+                            showInfo = showInfo,
+                            onToggleInfo = if (activeFile != null) {
+                                { showInfo = !showInfo }
+                            } else null,
                             onHideOverlay = { overlayVisible = false },
                         )
                     }
                 }
-            } else if (overlayVisible) {
-                val knobState = setupListener(knobListenerServiceMain, logger, TAG)
-                Box(Modifier.align(Alignment.TopCenter)) {
-                    ImageViewerToolbars.SingleToolbar(
-                        knobState = knobState,
-                        onExit = { navigationNodeTraverser.goBack() },
-                        showInfo = showInfo,
-                        onToggleInfo = if (activeFile != null) {
-                            { showInfo = !showInfo }
-                        } else null,
-                        onHideOverlay = { overlayVisible = false },
-                    )
-                }
             }
 
-            if (showInfo && activeFile != null) {
-                val caption = GalleryPhotoHelper.formatPhotoInfo(
-                    file = activeFile,
-                    dimensions = photoDimensions,
-                )
-                ImageViewerToolbars.PhotoInfoBar(
-                    infoText = caption,
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                )
+            if (showInfo) {
+                val infoCaption: String? = when {
+                    pagedParams != null && pagedMetadata != null -> {
+                        val prefix = buildString {
+                            if (pagedParams.sourceTitle.isNotBlank()) {
+                                append(pagedParams.sourceTitle)
+                                append(" · ")
+                            }
+                            append("${pagedIndex + 1}/${pagedParams.count}")
+                        }
+                        if (pagedMetadata.infoBarText.isNotBlank()) {
+                            "$prefix · ${pagedMetadata.infoBarText}"
+                        } else {
+                            prefix
+                        }
+                    }
+                    activeFile != null -> GalleryPhotoHelper.formatPhotoInfo(
+                        file = activeFile,
+                        dimensions = photoDimensions,
+                    )
+                    else -> null
+                }
+                if (infoCaption != null) {
+                    ImageViewerToolbars.PhotoInfoBar(
+                        infoText = infoCaption,
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
             }
         }
     }

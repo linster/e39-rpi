@@ -28,6 +28,7 @@ object ImageViewerToolbars {
             is ImageViewerScreen.ImageViewerScreenOpenParameters.SingleBytes -> return
             is ImageViewerScreen.ImageViewerScreenOpenParameters.SingleFile -> params.image.absolutePath.takeLast(30)
             is ImageViewerScreen.ImageViewerScreenOpenParameters.SlideShow -> return
+            is ImageViewerScreen.ImageViewerScreenOpenParameters.PagedSequence -> return
         }
         BmwSingleLineHeader(headerText)
     }
@@ -138,6 +139,95 @@ object ImageViewerToolbars {
                         }
                     )
                 }
+            }
+        }
+    }
+
+    @Composable
+    fun PagedToolbar(
+        knobState: KnobObserverBuilderState,
+        hasPrev: Boolean,
+        hasNext: Boolean,
+        onPrev: () -> Unit,
+        onNext: () -> Unit,
+        onExit: () -> Unit,
+        showInfo: Boolean = false,
+        onInfoClicked: (() -> Unit)? = null,
+        onHideOverlay: (() -> Unit)? = null,
+    ) {
+        Row(
+            modifier = Modifier
+                .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground.copy(alpha = 0.88f))
+                .fillMaxWidth()
+        ) {
+            // Keep Forward (➡) first so stepping through photos is a single knob press.
+            if (hasNext) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(0.85F, true),
+                        label = "➡ ",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSelected = currentIndex == allocatedIndex,
+                        isSmallSize = true,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                            onNext()
+                        }
+                    )
+                }
+            }
+            if (hasPrev) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(0.85F, true),
+                        label = " ⬅",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSelected = currentIndex == allocatedIndex,
+                        isSmallSize = true,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                            onPrev()
+                        }
+                    )
+                }
+            }
+            if (onInfoClicked != null) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1.1F, true),
+                        label = if (showInfo) "Info*" else "Info",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSelected = currentIndex == allocatedIndex,
+                        isSmallSize = true,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                            onInfoClicked()
+                        }
+                    )
+                }
+            }
+            if (onHideOverlay != null) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1.0F, true),
+                        label = "Hide",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSelected = currentIndex == allocatedIndex,
+                        isSmallSize = true,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                            onHideOverlay()
+                        }
+                    )
+                }
+            }
+            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                MenuItem(
+                    boxModifier = Modifier.weight(1.2F, true),
+                    label = "Close",
+                    chipOrientation = ItemChipOrientation.N,
+                    isSelected = currentIndex == allocatedIndex,
+                    isSmallSize = true,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                        onExit()
+                    }
+                )
             }
         }
     }

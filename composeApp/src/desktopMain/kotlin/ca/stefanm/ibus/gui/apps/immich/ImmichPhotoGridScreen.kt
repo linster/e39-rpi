@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.docs.ImmichScreenDocPartition
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -90,13 +91,13 @@ private sealed interface GridLoadState {
  * - **Photo tiles (indices `3+`)**: Rotating the knob steps left-to-right across the responsive grid
  *   (3 cols on CardputerZero 320×170, 4 cols on E39 400×234, 5 cols on 800×480+), automatically
  *   scrolling off-screen rows into view via [SmoothScroll.GridScroll] and updating the bottom
- *   metadata footer. Pressing the knob opens [ImmichAssetViewerScreen].
+ *   metadata footer. Pressing the knob opens [ImageViewerScreen] in paged-sequence mode.
  */
 @ScreenDoc(
     screenName = "ImmichPhotoGridScreen",
     description = "Multi-column knob-driven Immich photo thumbnail grid with NorthButtonRow for all photos or a selected album",
     navigatesTo = [
-        ScreenDoc.NavigateTo(ImmichAssetViewerScreen::class, linkDescription = "Open Photo Viewer"),
+        ScreenDoc.NavigateTo(ImageViewerScreen::class, linkDescription = "Open Photo Viewer"),
     ],
 )
 @ScreenDoc.AllowsGoBack
@@ -130,6 +131,33 @@ class ImmichPhotoGridScreen @Inject constructor(
             navigationNodeTraverser.navigateToNodeWithParameters(
                 ImmichPhotoGridScreen::class.java,
                 ImmichPhotoGridParams.Album(albumId = albumId, albumName = albumName),
+            )
+        }
+
+        internal fun buildPhotoMetadata(asset: ImmichAssetSummary): ImageViewerScreen.PhotoItemMetadata {
+            val infoBarText = buildList {
+                add(asset.originalFileName)
+                asset.displayDate?.let { add(it) }
+                asset.locationLabel?.let { add(it) }
+            }.joinToString(" · ")
+
+            val detailLines = buildList {
+                add("Type: ${asset.type.name}" + (asset.duration?.let { " · $it" }.orEmpty()))
+                asset.displayDate?.let { add("Date: $it") }
+                if (asset.width != null && asset.height != null) {
+                    add("Size: ${asset.width} × ${asset.height}")
+                }
+                asset.locationLabel?.let { add("Location: $it") }
+                if (asset.isFavorite) {
+                    add("Favorite: ★ Yes")
+                }
+                add("ID: ${asset.id}")
+            }
+
+            return ImageViewerScreen.PhotoItemMetadata(
+                title = asset.originalFileName,
+                infoBarText = infoBarText,
+                detailLines = detailLines,
             )
         }
     }
@@ -343,11 +371,28 @@ class ImmichPhotoGridScreen @Inject constructor(
                                                 isSelected = isSelected,
                                                 onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                                                     scope.launch {
-                                                        ImmichAssetViewerScreen.open(
+                                                        ImageViewerScreen.openForSequence(
                                                             navigationNodeTraverser = navigationNodeTraverser,
-                                                            assets = state.assets,
-                                                            initialIndex = idx,
-                                                            sourceTitle = sourceTitle,
+                                                            parameters = ImageViewerScreen.ImageViewerScreenOpenParameters.PagedSequence(
+                                                                count = state.assets.size,
+                                                                initialIndex = idx,
+                                                                sourceTitle = sourceTitle,
+                                                                showInfoByDefault = true,
+                                                                getCachedPlaceholder = { i ->
+                                                                    val id = state.assets[i].id
+                                                                    thumbnailCache.getCached(id, ImmichThumbnailSize.PREVIEW)
+                                                                        ?: thumbnailCache.getCached(id, ImmichThumbnailSize.THUMBNAIL)
+                                                                },
+                                                                loadImageBitmap = { i ->
+                                                                    val id = state.assets[i].id
+                                                                    thumbnailCache.getOrLoad(id, ImmichThumbnailSize.PREVIEW)
+                                                                        ?: thumbnailCache.getOrLoad(id, ImmichThumbnailSize.THUMBNAIL)
+                                                                },
+                                                                prefetch = { i ->
+                                                                    thumbnailCache.getOrLoad(state.assets[i].id, ImmichThumbnailSize.PREVIEW)
+                                                                },
+                                                                metadataAt = { i -> buildPhotoMetadata(state.assets[i]) },
+                                                            ),
                                                         )
                                                     }
                                                 },

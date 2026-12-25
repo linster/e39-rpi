@@ -30,25 +30,30 @@ def _exercise_immich_app(hmi, suffix: str):
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-grid-{suffix}")
 
-    # Press knob on highlighted photo tile to open full-screen viewer
+    # Press knob on highlighted photo tile to open shared ImageViewerScreen in PagedSequence mode
     hmi.press()
-    hmi.wait_for_screen("ImmichAssetViewerScreen")
-    hmi.wait_for(lambda _: any("1/8" in t.text for t in hmi.texts()), "Viewer showing photo 1/8")
+    hmi.wait_for_screen("ImageViewerScreen")
+    hmi.wait_for(lambda _: any("1/8" in t.text and "E39_Banff_Overlook.jpg" in t.text for t in hmi.texts()), "Viewer showing photo 1/8 with info bar")
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-viewer-{suffix}")
 
-    # Step to next photo (2/8) and inspect Info side pane
-    hmi.select(r"^Next$")
-    hmi.wait_for(lambda _: any("2/8" in t.text for t in hmi.texts()), "Viewer showing photo 2/8")
-    hmi.select(r"^Info$")
+    # Step to next photo (2/8) via ➡ and open Photo Info side pane via Info*
+    hmi.select(r"➡")
+    hmi.wait_for(lambda _: any("2/8" in t.text and "Icefields_Parkway.jpg" in t.text for t in hmi.texts()), "Viewer showing photo 2/8")
+    hmi.select(r"^Info\*$")
     hmi.wait_for(lambda s: s.side_pane_open, "Photo Info side pane")
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-viewer-info-{suffix}")
-    hmi.select(r"^Go Back$")
-    hmi.wait_for(lambda s: not s.side_pane_open, "Photo Info side pane closed")
 
-    # Back to grid -> NorthButtonRow Menu -> Go Back to ImmichClientHomeScreen
-    hmi.select(r"^Back$")
+    # Verify Info does both: Hide Info Bar dismisses side pane and hides bottom PhotoInfoBar, then Info brings it back
+    hmi.select(r"^Hide Info Bar$")
+    hmi.wait_for(lambda s: not s.side_pane_open, "Photo Info side pane closed")
+    hmi.wait_for(lambda _: not any("Icefields_Parkway.jpg" in t.text for t in hmi.texts()), "Bottom info bar hidden")
+    hmi.select(r"^Info$")
+    hmi.wait_for(lambda _: any("Icefields_Parkway.jpg" in t.text for t in hmi.texts()), "Bottom info bar restored")
+
+    # Close back to grid -> NorthButtonRow Menu -> Go Back to ImmichClientHomeScreen
+    hmi.select(r"^Close$")
     hmi.wait_for_screen("ImmichPhotoGridScreen")
     hmi.wait_idle(from_now=True)
     hmi.select(r"^Menu$")

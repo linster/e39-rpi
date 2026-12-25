@@ -3,7 +3,6 @@ package ca.stefanm.ibus.lib.immich
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.di.AutoDiscoveredNodesRegistry
 import ca.stefanm.ibus.gui.apps.immich.ImmichAlbumsScreen
-import ca.stefanm.ibus.gui.apps.immich.ImmichAssetViewerScreen
 import ca.stefanm.ibus.gui.apps.immich.ImmichClientHomeScreen
 import ca.stefanm.ibus.gui.apps.immich.ImmichPhotoGridScreen
 import ca.stefanm.ibus.gui.apps.immich.ImmichSettingsScreen
@@ -319,6 +318,11 @@ internal class ImmichClientAndQueueTest {
         assertNotNull(thumb)
         assertEquals(160, thumb!!.width)
         assertNotNull(cache.getCached(page1.assets.first().id, ImmichThumbnailSize.THUMBNAIL))
+        val meta = ImmichPhotoGridScreen.buildPhotoMetadata(page1.assets.first())
+        assertEquals("E39_Banff_Overlook.jpg", meta.title)
+        assertTrue(meta.infoBarText.contains("Banff, Canada"))
+        assertTrue(meta.detailLines.any { it.contains("4032 × 3024") })
+        assertTrue(meta.detailLines.any { it.contains("Favorite: ★ Yes") })
     }
 
     @Test
@@ -333,7 +337,6 @@ internal class ImmichClientAndQueueTest {
             ImmichClientHomeScreen::class.java,
             ImmichAlbumsScreen::class.java,
             ImmichPhotoGridScreen::class.java,
-            ImmichAssetViewerScreen::class.java,
             ImmichSettingsScreen::class.java,
         )
         for (clazz in screens) {
