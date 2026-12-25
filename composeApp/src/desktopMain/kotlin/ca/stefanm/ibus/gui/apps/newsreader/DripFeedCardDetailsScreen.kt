@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontStyle
@@ -37,9 +38,12 @@ import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.actionRouter.MapPointRequest
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.display.DisplayLayoutClass
 import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
@@ -122,6 +126,7 @@ internal class DetailsAutoMarkDoneTracker {
     description = "Full-width Dripfeed article reader & HN comments screen with NorthButtonRowWithScroll and Matrix mxc:// PDF handoff",
     navigatesTo = [
         ScreenDoc.NavigateTo(PdfViewerScreen::class, linkDescription = "View PDF / View PDF + HN"),
+        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Show on Map"),
     ],
 )
 @ScreenDoc.AllowsGoBack
@@ -136,6 +141,7 @@ class DripFeedCardDetailsScreen @Inject constructor(
     private val repository: MatrixNewsreaderRepository,
     private val settingsRepository: NewsreaderSettingsRepository,
     private val actionDispatcher: MatrixRemoteCardActionDispatcher,
+    private val actionRouter: ActionRouter,
     private val pdfResolver: NewsreaderPdfResolver,
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
@@ -158,7 +164,40 @@ class DripFeedCardDetailsScreen @Inject constructor(
                 ),
             )
         }
+
+        /**
+         * Resolves a generic [MapPointRequest] for [article] from either parsed Matrix metadata
+         * ([DripfeedMatrixArticle.mapPoint]) or any embedded `map:show_poi` / `geo:` HostAction
+         * inside the card's inline or locally cached RemoteCompose `.rc` bytes (#234).
+         */
+        internal fun resolveMapPointForArticle(article: DripfeedMatrixArticle): MapPointRequest? {
+            article.mapPoint?.takeIf { it.isValid }?.let { return it }
+            for (payload in article.remoteCardProfiles.values) {
+                if (payload.bytes.isNotEmpty()) {
+                    MatrixRemoteCardActionDispatcher.extractMapPointFromRcBytes(payload.bytes)?.let { return it }
+                }
+            }
+            for (payload in article.remoteCardProfiles.values) {
+                val mxc = payload.payloadMxcUri ?: continue
+                val cached = NewsreaderHomeScreen.mxcRcCacheFile(mxc)
+                if (cached.isFile && cached.length() > 0L) {
+                    val bytes = runCatching { cached.readBytes() }.getOrNull() ?: continue
+                    MatrixRemoteCardActionDispatcher.extractMapPointFromRcBytes(bytes)?.let { return it }
+                }
+            }
+            return null
+        }
     }
+
+    private data class SavedDetailsUiState(
+        val paramEventId: EventId?,
+        val currentEventId: EventId?,
+        val viewMode: DetailsViewMode,
+        val scrollOffsetPx: Int,
+        val knobSelectedIndex: Int,
+    )
+
+    private var savedDetailsUiState: SavedDetailsUiState? = null
 
     data class DripFeedCardDetailsParams(
         val accountId: MatrixAccountId,
@@ -179,6 +218,12 @@ class DripFeedCardDetailsScreen @Inject constructor(
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { incoming ->
         val params = incoming?.requestParameters as? DripFeedCardDetailsParams
+        val restoredState = remember(params?.eventId) {
+            savedDetailsUiState?.takeIf { it.paramEventId == params?.eventId }
+        }
+        var pendingRestore by remember(params?.eventId) { mutableStateOf(restoredState) }
+        var navigatingToChild by remember(params?.eventId) { mutableStateOf(false) }
+
         val unreadArticles by remember { repository.observeUnreadArticles() }.collectAsState(emptyList())
         val connectionState by remember { repository.observeConnectionState() }
             .collectAsState(NewsreaderConnectionState.NoAccount)
@@ -199,8 +244,15 @@ class DripFeedCardDetailsScreen @Inject constructor(
         val autoMarkTracker = remember(params?.eventId) { DetailsAutoMarkDoneTracker() }
         val latestAutoMarkEnabled by rememberUpdatedState(settings.autoMarkDoneOnDetailsView)
 
-        var currentEventId by remember(params?.eventId) { mutableStateOf(params?.eventId) }
-        var viewMode by remember(currentEventId) { mutableStateOf(DetailsViewMode.READER) }
+        var currentEventId by remember(params?.eventId) {
+            mutableStateOf(restoredState?.currentEventId ?: params?.eventId)
+        }
+        var viewMode by remember(currentEventId) {
+            mutableStateOf(
+                if (restoredState?.currentEventId == currentEventId) restoredState?.viewMode ?: DetailsViewMode.READER
+                else DetailsViewMode.READER
+            )
+        }
         var requestedReaderFor by remember { mutableStateOf<EventId?>(null) }
         var requestedCommentsFor by remember { mutableStateOf<EventId?>(null) }
 
@@ -240,12 +292,7 @@ class DripFeedCardDetailsScreen @Inject constructor(
             }
         }
 
-        // Flush any remaining viewed article(s) if the user exits via hardware Back/Root
-        DisposableEffect(params?.eventId) {
-            onDispose {
-                flushAutoMarkDone(onlyEventId = null)
-            }
-        }
+        // (DisposableEffect moved below knobState & scrollState so child navigation preserves scroll/knob focus)
 
         val currentIndex = remember(navList, currentArticle) {
             if (currentArticle == null) -1 else navList.indexOfFirst { it.eventId == currentArticle.eventId }
@@ -319,8 +366,43 @@ class DripFeedCardDetailsScreen @Inject constructor(
         )
         val scrollState = rememberScrollState()
 
-        LaunchedEffect(currentArticle?.eventId, viewMode) {
-            scrollState.scrollTo(0)
+        fun snapshotDetailsUiState() {
+            navigatingToChild = true
+            savedDetailsUiState = SavedDetailsUiState(
+                paramEventId = params?.eventId,
+                currentEventId = currentEventId,
+                viewMode = viewMode,
+                scrollOffsetPx = scrollState.value,
+                knobSelectedIndex = knobState.getCurrentOrdinalPosition(),
+            )
+        }
+
+        val latestNavigatingToChild by rememberUpdatedState(navigatingToChild)
+
+        // Flush remaining viewed article(s) on real exit; preserve scroll & knob focus when opening Map/PDF (#234)
+        DisposableEffect(params?.eventId) {
+            onDispose {
+                if (!latestNavigatingToChild) {
+                    savedDetailsUiState = null
+                    flushAutoMarkDone(onlyEventId = null)
+                }
+            }
+        }
+
+        LaunchedEffect(currentArticle?.eventId, viewMode, pendingRestore) {
+            val restore = pendingRestore
+            if (restore != null && restore.currentEventId == currentArticle?.eventId) {
+                withFrameNanos { }
+                if (restore.scrollOffsetPx > 0 && scrollState.maxValue > 0) {
+                    scrollState.scrollTo(restore.scrollOffsetPx.coerceAtMost(scrollState.maxValue))
+                }
+                if (restore.knobSelectedIndex > 0) {
+                    knobState.selectByOrdinalPosition(restore.knobSelectedIndex)
+                }
+                pendingRestore = null
+            } else if (restore == null) {
+                scrollState.scrollTo(0)
+            }
         }
 
         fun openPdf(article: DripfeedMatrixArticle, includeComments: Boolean) {
@@ -339,6 +421,7 @@ class DripFeedCardDetailsScreen @Inject constructor(
                 )
                 res.fold(
                     onSuccess = { pdfFile ->
+                        snapshotDetailsUiState()
                         PdfViewerScreen.openWithFilename(navigationNodeTraverser, filename = pdfFile)
                     },
                     onFailure = { err ->
@@ -362,6 +445,7 @@ class DripFeedCardDetailsScreen @Inject constructor(
                 includeComments = false,
             ) != null
             val pdfButtonLabel = if (hasKnownPdf) "View PDF (Cached)" else "View PDF"
+            val mapPoint = resolveMapPointForArticle(article)
 
             val buttons = buildList<MenuItem> {
                 add(
@@ -369,6 +453,8 @@ class DripFeedCardDetailsScreen @Inject constructor(
                         title = "Go Back",
                         onClicked = {
                             modalMenuService.closeSidePaneOverlay(true)
+                            navigatingToChild = false
+                            savedDetailsUiState = null
                             flushAutoMarkDone(onlyEventId = null)
                             val handled = autoMarkTracker.allHandledEventIds()
                             navigationNodeTraverser.setResultAndGoBack(
@@ -457,6 +543,18 @@ class DripFeedCardDetailsScreen @Inject constructor(
                                 } else {
                                     DetailsViewMode.READER
                                 }
+                            },
+                        )
+                    )
+                }
+                if (mapPoint != null) {
+                    add(
+                        TextMenuItem(
+                            title = "Show on Map",
+                            onClicked = {
+                                modalMenuService.closeSidePaneOverlay(true)
+                                snapshotDetailsUiState()
+                                actionRouter.openMapPoint(mapPoint)
                             },
                         )
                     )

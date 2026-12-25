@@ -86,6 +86,20 @@ class AllocatedIdManager @Inject constructor(
         }
         currentId.value = allocatedIds.min()
     }
+
+    fun getCurrentOrdinalPosition(): Int {
+        val idx = allocatedIds.indexOf(currentId.value)
+        return if (idx >= 0) idx else 0
+    }
+
+    /** Moves focus to the [ordinal]th currently allocated item; returns true if in range. */
+    fun setCurrentByOrdinalPosition(ordinal: Int): Boolean {
+        if (ordinal !in allocatedIds.indices) {
+            return false
+        }
+        currentId.value = allocatedIds[ordinal]
+        return true
+    }
     fun incrementPointer() {
         if (allocatedIds.isEmpty()) {
             return
@@ -144,6 +158,16 @@ class KnobObserverBuilderState(
 
     fun resetIndexToStart() {
         allocatedIdManager.resetPointerToStart()
+    }
+
+    /** Returns the 0-based ordinal position of the currently selected item in allocation order. */
+    fun getCurrentOrdinalPosition(): Int {
+        return allocatedIdManager.getCurrentOrdinalPosition()
+    }
+
+    /** Restores knob focus to the [ordinal]th currently allocated item. */
+    fun selectByOrdinalPosition(ordinal: Int): Boolean {
+        return allocatedIdManager.setCurrentByOrdinalPosition(ordinal)
     }
     private fun incrementCurrentIndex() {
         //logState("beforeIncrement")

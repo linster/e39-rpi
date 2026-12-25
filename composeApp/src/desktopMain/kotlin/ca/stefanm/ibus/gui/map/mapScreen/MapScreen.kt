@@ -82,6 +82,7 @@ import javax.inject.Named
 @ScreenDoc.OpensSubScreen("guidanceMenu")
 @ScreenDoc.OpensSubScreen("poiOverlayMenu")
 @ScreenDoc.OpensSubScreen("selectablePoiSideMenu")
+@ScreenDoc.OpensSubScreen("adHocPoiSideMenu")
 @MapScreenDocPartition
 @AutoDiscover
 @ApplicationScope
@@ -130,9 +131,12 @@ class MapScreen @Inject constructor(
         val shouldFollowGps by gpsMapCenterProvider.followGps.collectAsState(false)
 
 
-        val initialScale = (parameters.openMode as? MapScreenParameters.MapScreenOpenMode.PoiBrowser)?.initialScale
-            ?: MapScale.KILOMETERS_1_6
-        var extents = remember {
+        val initialScale = when (val mode = parameters.openMode) {
+            is MapScreenParameters.MapScreenOpenMode.PoiBrowser -> mode.initialScale
+            is MapScreenParameters.MapScreenOpenMode.AdHocPoi -> mode.initialScale
+            else -> MapScale.KILOMETERS_1_6
+        }
+        var extents = remember(parameters) {
             Extents(
                 center = parameters.openMode.center,
                 mapScale = initialScale
@@ -243,20 +247,23 @@ class MapScreen @Inject constructor(
 
         LaunchedEffect(parameters.usePersistedStateOnOpen) {
             logger.d(TAG, "usePersistedStateOnOpen: ${parameters.usePersistedStateOnOpen}")
+            if (!parameters.usePersistedStateOnOpen) return@LaunchedEffect
             logger.d(TAG, "usePersistedStateOnOpen launched effect. $browsingState")
             extents = browsingState?.extents ?: return@LaunchedEffect
             currentOverlayState.value = browsingState?.mapOverlayState ?: return@LaunchedEffect
         }
 
-        DisposableEffect(currentOverlayState.value, extents) {
+        DisposableEffect(currentOverlayState.value, extents, parameters.persistUiStateOnClose) {
             //TODO does this get updated when extents zoom and center changes too?
-            logger.d("WAT", "Browsing state update triggered")
-            browsingState = BrowsingState(
-                extents = extents,
-                mapOverlayState = currentOverlayState.value
-            )
+            if (parameters.persistUiStateOnClose) {
+                logger.d("WAT", "Browsing state update triggered")
+                browsingState = BrowsingState(
+                    extents = extents,
+                    mapOverlayState = currentOverlayState.value
+                )
+            }
             onDispose {
-                if (!parameters.persistUiStateOnClose) {
+                if (!parameters.persistUiStateOnClose && parameters.openMode is MapScreenParameters.MapScreenOpenMode.BrowsingMode) {
                     //Save the state by default, and clear it when the user doesn't
                     //want the state.
                     browsingState = null
@@ -271,8 +278,10 @@ class MapScreen @Inject constructor(
             locationRepository.anyLocationServiceRunning()
         }.collectAsState(false)
 
-        LaunchedEffect(shouldFollowGps, anyLocationServiceRunning) {
-            if (anyLocationServiceRunning && shouldFollowGps) {
+        LaunchedEffect(shouldFollowGps, anyLocationServiceRunning, parameters.openMode) {
+            if (parameters.openMode is MapScreenParameters.MapScreenOpenMode.BrowsingMode &&
+                anyLocationServiceRunning && shouldFollowGps
+            ) {
                 gpsMapCenterProvider.center.collect {
                     extents.centerState = it
                 }
@@ -438,6 +447,23 @@ class MapScreen @Inject constructor(
             })
         }
 
+        val adHocPoiMarker = (parameters.openMode as? MapScreenParameters.MapScreenOpenMode.AdHocPoi)?.let { adHoc ->
+            PoiOverlay.PoiOverlayItem(
+                label = adHoc.label,
+                position = adHoc.center,
+                icon = {
+                    PoiOverlay.PoiOverlayItem.LabeledAdHocPoi(
+                        label = adHoc.label,
+                        subtitle = adHoc.subtitle,
+                        onClick = {
+                            currentOverlayState.value = MapOverlayState.ModifyViewMenu
+                            showAdHocPoiSideMenu(adHoc) { new -> currentOverlayState.value = new }
+                        },
+                    )
+                },
+            )
+        }
+
         val mapTileSizeDp = LocalDisplayMetrics.current.mapTileSizeDp.value.toDouble()
         MapViewer(
             overlayProperties = OverlayProperties(
@@ -476,6 +502,8 @@ class MapScreen @Inject constructor(
                             }
                         }.let { list ->
                             list + selectablePois
+                        }.let { list ->
+                            if (adHocPoiMarker != null) list + adHocPoiMarker else list
                         }
                     )
                 },
@@ -545,23 +573,29 @@ class MapScreen @Inject constructor(
                         )
                     ).let {
                         if (isLocationServiceRunningAccessor()) {
-                            it + listOf(
-                                ModalMenu.ModalMenuItem(
-                                    title = "Pan to GPS",
-                                    onClicked = {
-                                        onOverlayStateChanged(MapOverlayState.NoOverlay)
-                                        onRequestRecenterToLocation()
-                                    }
-                                ),
-                                //TODO don't show this if the open mode was POI (any POI mode)
-                                ModalMenu.ModalMenuItem(
-                                    title = "Keep following GPS",
-                                    onClicked = {
-                                        onOverlayStateChanged(MapOverlayState.NoOverlay)
-                                        gpsMapCenterProvider.followGps(true)
-                                    }
+                            val gpsControls = buildList {
+                                add(
+                                    ModalMenu.ModalMenuItem(
+                                        title = "Pan to GPS",
+                                        onClicked = {
+                                            onOverlayStateChanged(MapOverlayState.NoOverlay)
+                                            onRequestRecenterToLocation()
+                                        }
+                                    )
                                 )
-                            )
+                                if (mapScreenOpenMode is MapScreenParameters.MapScreenOpenMode.BrowsingMode) {
+                                    add(
+                                        ModalMenu.ModalMenuItem(
+                                            title = "Keep following GPS",
+                                            onClicked = {
+                                                onOverlayStateChanged(MapOverlayState.NoOverlay)
+                                                gpsMapCenterProvider.followGps(true)
+                                            }
+                                        )
+                                    )
+                                }
+                            }
+                            it + gpsControls
                         } else {
                             it
                         }
@@ -692,6 +726,28 @@ class MapScreen @Inject constructor(
                                 }
                             }
                             selectionEntry + closeEntries
+                        }
+                        is MapScreenParameters.MapScreenOpenMode.AdHocPoi -> {
+                            listOf(
+                                ModalMenu.ModalMenuItem(
+                                    title = "POI Details...",
+                                    onClicked = {
+                                        modalMenuService.closeModalMenu()
+                                        showAdHocPoiSideMenu(
+                                            adHocPoi = mapScreenOpenMode,
+                                            onOverlayStateChanged = onOverlayStateChanged,
+                                        )
+                                    }
+                                ),
+                                ModalMenu.ModalMenuItem(
+                                    title = "Go Back",
+                                    onClicked = {
+                                        modalMenuService.closeModalMenu()
+                                        onOverlayStateChanged(MapOverlayState.NoOverlay)
+                                        navigationNodeTraverser.goBack()
+                                    }
+                                ),
+                            )
                         }
                     }
 
@@ -914,5 +970,102 @@ class MapScreen @Inject constructor(
 
     }
 
+    @ScreenDoc.SubScreen(
+        screenName = "adHocPoiSideMenu",
+        paneDescription = "Side pane for an ad-hoc card POI offering Navigate Here, Save as POI, and Go Back"
+    )
+    private fun showAdHocPoiSideMenu(
+        adHocPoi: MapScreenParameters.MapScreenOpenMode.AdHocPoi,
+        onOverlayStateChanged: (new: MapOverlayState) -> Unit,
+    ) {
+        logger.d(TAG, "showAdHocPoiSideMenu for $adHocPoi")
+        modalMenuService.showSidePaneOverlay(darkenBackground = false) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = adHocPoi.label,
+                tag = "$TAG:adHocPoi",
+                onGoBack = {
+                    modalMenuService.closeSidePaneOverlay(true)
+                    onOverlayStateChanged(MapOverlayState.NoOverlay)
+                    navigationNodeTraverser.goBack()
+                },
+                text = @Composable {
+                    adHocPoi.subtitle?.trim()?.takeIf { it.isNotEmpty() }?.let { InfoLabel(it) }
+                    adHocPoi.address?.trim()?.takeIf {
+                        it.isNotEmpty() && !it.equals(adHocPoi.label.trim(), ignoreCase = true)
+                    }?.let { InfoLabel(it) }
+                    InfoLabel("%.5f, %.5f".format(adHocPoi.center.latitude, adHocPoi.center.longitude))
+                },
+                buttons = listOf(
+                    TextMenuItem(
+                        title = "Navigate Here",
+                        onClicked = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            onOverlayStateChanged(MapOverlayState.NoOverlay)
+                            navigateToAdHocPoi(adHocPoi, onOverlayStateChanged)
+                        },
+                    ),
+                    TextMenuItem(
+                        title = "Save as POI",
+                        onClicked = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            onOverlayStateChanged(MapOverlayState.NoOverlay)
+                            poiRepository.savePoiWithNotification(
+                                PoiRepository.Poi(
+                                    name = adHocPoi.label,
+                                    location = adHocPoi.center,
+                                    icon = PoiRepository.Poi.PoiIcon.ColoredCircle(Color.Magenta),
+                                    isVisible = true,
+                                )
+                            )
+                        },
+                    ),
+                    TextMenuItem(
+                        title = "Close Side-pane",
+                        onClicked = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            onOverlayStateChanged(MapOverlayState.NoOverlay)
+                        },
+                    ),
+                ),
+            )
+        }
+    }
 
+    private fun navigateToAdHocPoi(
+        adHocPoi: MapScreenParameters.MapScreenOpenMode.AdHocPoi,
+        onOverlayStateChanged: (new: MapOverlayState) -> Unit,
+    ) {
+        val state = guidanceService.getInstantaneousGuidanceSessionState()
+        if (state == GuidanceSession.SessionState.SETTING_UP ||
+            state == GuidanceSession.SessionState.READY_TO_CALCULATE
+        ) {
+            guidanceService.replacePoint(GuidanceService.RoutePoint.END, adHocPoi.center)
+            navigationNodeTraverser.navigateToNode(GuidanceSetupScreen::class.java)
+            return
+        }
+        onOverlayStateChanged(MapOverlayState.ModifyViewMenu)
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SidePanelMenu(
+                title = "Replace the current route?",
+                text = @Composable {
+                    if (state == GuidanceSession.SessionState.IN_GUIDANCE) {
+                        InfoLabel("Guidance will end.")
+                    }
+                    InfoLabel("End: ${adHocPoi.label}")
+                },
+                buttons = listOf(
+                    TextMenuItem("Keep It", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        onOverlayStateChanged(MapOverlayState.NoOverlay)
+                    }),
+                    TextMenuItem("Replace", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        onOverlayStateChanged(MapOverlayState.NoOverlay)
+                        guidanceService.replacePoint(GuidanceService.RoutePoint.END, adHocPoi.center)
+                        navigationNodeTraverser.navigateToNode(GuidanceSetupScreen::class.java)
+                    }),
+                ),
+            )
+        }
+    }
 }
