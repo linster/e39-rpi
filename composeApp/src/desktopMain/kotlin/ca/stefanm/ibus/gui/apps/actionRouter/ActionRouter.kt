@@ -5,9 +5,19 @@ import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
+import ca.stefanm.ibus.gui.map.location.LocationRepository
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
+import ca.stefanm.ibus.gui.map.repo.GeocodeRepository
+import ca.stefanm.ibus.gui.map.repo.MapsBackendException
+import ca.stefanm.ibus.gui.map.widget.MapScale
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
+import ca.stefanm.ibus.lib.logging.Logger
+import com.javadocmd.simplelatlng.LatLng
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
 
@@ -42,11 +52,37 @@ data class MapPointRequest(
             ?: if (hasCoordinates) "%.5f, %.5f".format(lat, lon) else "Map Point"
 }
 
-class ActionRouter @Inject constructor(
+class ActionRouter internal constructor(
     private val mimeTools: MimeTools,
     private val notificationHub: NotificationHub,
-    private val navigationNodeTraverser: NavigationNodeTraverser
+    private val navigationNodeTraverser: NavigationNodeTraverser,
+    private val geocodeRepository: GeocodeRepository?,
+    private val currentLocationProvider: () -> LatLng?,
+    private val coroutineScope: CoroutineScope,
+    private val logger: Logger,
 ) {
+
+    @Inject constructor(
+        mimeTools: MimeTools,
+        notificationHub: NotificationHub,
+        navigationNodeTraverser: NavigationNodeTraverser,
+        geocodeRepository: GeocodeRepository,
+        locationRepository: LocationRepository,
+        coroutineScope: CoroutineScope,
+        logger: Logger,
+    ) : this(
+        mimeTools = mimeTools,
+        notificationHub = notificationHub,
+        navigationNodeTraverser = navigationNodeTraverser,
+        geocodeRepository = geocodeRepository,
+        currentLocationProvider = { locationRepository.getPositionStateFlow().value },
+        coroutineScope = coroutineScope,
+        logger = logger,
+    )
+
+    companion object {
+        private const val TAG = "ActionRouter"
+    }
 
     // TODO(#236, #198): Replace hardcoded FileAction.VIEW dispatch with a central queryable
     //  handler registry (`availableFileActions` / `availableFolderActions`) so FileSidebar,
@@ -58,36 +94,112 @@ class ActionRouter @Inject constructor(
     }
 
     /**
-     * Stub entry point for "open a map point" cross-app intents (e.g. RemoteCompose `map:show_poi`
-     * HostActions from #234, Calendar event locations, or Contact addresses).
+     * Opens [MapScreen] centered on an ad-hoc labeled temporary POI (#234, #236).
      *
-     * TODO(#234, #236): Implement real map-point routing once the unified ActionRouter and
-     *  `MapScreen` ad-hoc temporary POI support land:
-     *  1. If `request.hasCoordinates`, navigate to `MapScreen` centered on `(lat, lon)` at
-     *     street/neighbourhood zoom with a temporary labeled POI marker (`label` + `subtitle`)
-     *     that does not pollute the saved POI database unless the user selects "Save as POI"
-     *     or "Navigate Here".
-     *  2. If only `request.address` is set, resolve coordinates via `e39-rpi-maps` gRPC
-     *     geocoding before opening `MapScreen`.
-     *  3. Preserve clean Go Back navigation to the calling screen (e.g. `NewsreaderHomeScreen` /
-     *     `DripFeedCardDetailsScreen`).
+     * - If [request] provides direct `(lat, lon)`, navigates immediately offline with zero
+     *   geocoding round-trip at street/neighbourhood zoom ([MapScale.METERS_400]).
+     * - If [request] provides only an [MapPointRequest.address], resolves coordinates asynchronously
+     *   via the configured `e39-rpi-maps` gRPC [GeocodeRepository] before opening [MapScreen].
      */
     fun openMapPoint(request: MapPointRequest) {
-        val detail = buildString {
-            append(request.displayLabel)
-            if (request.hasCoordinates) {
-                append(" (%.4f, %.4f)".format(request.lat, request.lon))
-            }
-            request.subtitle?.trim()?.takeIf { it.isNotEmpty() }?.let { sub ->
-                append(" · ")
-                append(sub)
-            }
+        if (!request.isValid) {
+            postMapError("Invalid map point", "No coordinates or address provided")
+            return
         }
+        if (request.hasCoordinates) {
+            openMapScreenForAdHocPoi(request, MapScale.METERS_400)
+            return
+        }
+        coroutineScope.launch(Dispatchers.IO) {
+            resolveAndOpenMapPoint(request, postFailureNotification = true)
+        }
+    }
+
+    /**
+     * Suspending entry point for [openMapPoint]: opens [MapScreen] immediately when coordinates
+     * are present, or awaits [GeocodeRepository.geocode] for address-only requests (#234).
+     */
+    suspend fun resolveAndOpenMapPoint(
+        request: MapPointRequest,
+        postFailureNotification: Boolean = false,
+    ): Result<MapPointRequest> {
+        if (!request.isValid) {
+            val msg = "Invalid map point: missing coordinates and address"
+            if (postFailureNotification) postMapError("Can't open map", msg)
+            return Result.failure(IllegalArgumentException(msg))
+        }
+
+        if (request.hasCoordinates) {
+            openMapScreenForAdHocPoi(request, MapScale.METERS_400)
+            return Result.success(request)
+        }
+
+        val query = request.address!!.trim()
+        val geocoder = geocodeRepository
+        if (geocoder == null) {
+            val msg = "Geocoder unavailable for '$query'"
+            if (postFailureNotification) postMapError("Can't look up address", msg)
+            return Result.failure(IllegalStateException(msg))
+        }
+
+        val near = currentLocationProvider()
+        return geocoder.geocode(query = query, near = near).fold(
+            onSuccess = { candidates ->
+                val top = candidates.firstOrNull()
+                if (top == null) {
+                    val msg = "Address not found on the map: $query"
+                    if (postFailureNotification) postMapError("Address not found", query)
+                    Result.failure(NoSuchElementException(msg))
+                } else {
+                    val resolved = MapPointRequest(
+                        lat = top.location.latitude,
+                        lon = top.location.longitude,
+                        label = request.label?.trim()?.takeIf { it.isNotEmpty() } ?: top.label,
+                        subtitle = request.subtitle,
+                        address = request.address?.trim()?.takeIf { it.isNotEmpty() } ?: top.label,
+                    )
+                    val scale = if (top.precision.isExact || top.precision == GeocodeRepository.Precision.STREET) {
+                        MapScale.METERS_400
+                    } else {
+                        MapScale.KILOMETERS_1_6
+                    }
+                    openMapScreenForAdHocPoi(resolved, scale)
+                    Result.success(resolved)
+                }
+            },
+            onFailure = { e ->
+                logger.w(TAG, "Geocoding '$query' failed: $e")
+                val (topText, detail) = when (e) {
+                    is GeocodeRepository.NoGeocodingData ->
+                        "Can't look up addresses" to "This map has no address data"
+                    is MapsBackendException.Unavailable ->
+                        "Can't reach maps backend" to (e.message ?: "Maps backend unavailable")
+                    else ->
+                        "Couldn't look up address" to (e.message ?: e.toString())
+                }
+                if (postFailureNotification) postMapError(topText, detail)
+                Result.failure(IllegalStateException("$topText: $detail", e))
+            },
+        )
+    }
+
+    private fun openMapScreenForAdHocPoi(request: MapPointRequest, scale: MapScale) {
+        MapScreen.openForAdHocPoi(
+            navigationNodeTraverser = navigationNodeTraverser,
+            center = LatLng(request.lat!!, request.lon!!),
+            label = request.displayLabel,
+            subtitle = request.subtitle,
+            address = request.address,
+            initialScale = scale,
+        )
+    }
+
+    private fun postMapError(topText: String, contentText: String) {
         notificationHub.postNotificationBackground(
             Notification(
-                Notification.NotificationImage.MAP_WAYPOINT,
-                "Open Map Point (Pending #236)",
-                detail,
+                Notification.NotificationImage.MAP_GENERAL,
+                topText,
+                contentText,
             )
         )
     }

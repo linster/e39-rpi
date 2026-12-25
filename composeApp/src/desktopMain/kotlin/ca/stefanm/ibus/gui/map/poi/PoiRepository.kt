@@ -76,6 +76,33 @@ class PoiRepository @Inject constructor(
         inBackground("Can't save POI.") { remotePoiRepository.save(new) }
     }
 
+    /** Saves [new] in the background and notifies the user on success or failure. */
+    fun savePoiWithNotification(new: Poi) {
+        logger.d(TAG, "savePoiWithNotification: $new")
+        coroutineScope.launch(Dispatchers.IO) {
+            remotePoiRepository.save(new).fold(
+                onSuccess = { saved ->
+                    notificationHub.postNotification(
+                        Notification(
+                            Notification.NotificationImage.MAP_WAYPOINT,
+                            topText = "Saved as POI",
+                            contentText = saved.name,
+                        )
+                    )
+                },
+                onFailure = { err ->
+                    notificationHub.postNotification(
+                        Notification(
+                            Notification.NotificationImage.ALERT_CIRCLE,
+                            topText = "Can't save POI.",
+                            contentText = err.message ?: "Maps backend error",
+                        )
+                    )
+                },
+            )
+        }
+    }
+
     fun getAllPois() : List<Poi> = remotePoiRepository.pois.value
 
     fun getAllPoisFlow() : Flow<List<Poi>> = remotePoiRepository.pois

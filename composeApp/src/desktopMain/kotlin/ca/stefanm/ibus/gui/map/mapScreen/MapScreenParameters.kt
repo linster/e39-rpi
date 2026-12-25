@@ -53,6 +53,19 @@ data class MapScreenParameters(
                 Browse
             }
         }
+
+        /**
+         * Show a single ad-hoc temporary labeled POI marker at [center] (e.g. from a RemoteCompose
+         * `map:show_poi` HostAction, Calendar event, or Contact) without saving it to the user's
+         * POI database unless they explicitly choose "Save as POI" or "Navigate Here" (#234).
+         */
+        data class AdHocPoi(
+            override val center: LatLng,
+            val label: String,
+            val subtitle: String? = null,
+            val address: String? = null,
+            val initialScale: MapScale = MapScale.METERS_400,
+        ) : MapScreenOpenMode(center = center)
     }
 
     companion object {
@@ -78,5 +91,24 @@ data class MapScreenParameters(
                 markers = emptyList()
             )
         }
+
+        fun AdHocPoi(
+            center: LatLng,
+            label: String,
+            subtitle: String? = null,
+            address: String? = null,
+            initialScale: MapScale = MapScale.METERS_400,
+        ): MapScreenParameters = MapScreenParameters(
+            persistUiStateOnClose = false,
+            usePersistedStateOnOpen = false,
+            openMode = MapScreenOpenMode.AdHocPoi(
+                center = center,
+                label = label,
+                subtitle = subtitle,
+                address = address,
+                initialScale = initialScale,
+            ),
+            markers = emptyList(),
+        )
     }
 }

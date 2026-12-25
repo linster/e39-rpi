@@ -48,7 +48,14 @@ import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderConnectionState
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderRoomSummary
 import ca.stefanm.ibus.gui.apps.newsreader.RemoteCardActionResult
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreenParameters
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreenResult
+import ca.stefanm.ibus.gui.map.repo.FakeGeocodeRepository
+import ca.stefanm.ibus.gui.map.widget.MapScale
+import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
+import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerServiceIdentifier
@@ -58,6 +65,8 @@ import ca.stefanm.ibus.gui.menu.widgets.themes.Themes
 import ca.stefanm.ibus.lib.logging.SilentLogger
 import de.connect2x.trixnity.core.model.EventId
 import de.connect2x.trixnity.core.model.RoomId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -435,21 +444,30 @@ class RemoteComposeCardRendererTest {
             override suspend fun retryConnection(): Boolean = true
         }
 
-        val dummyRoot = object : ca.stefanm.ibus.gui.menu.navigator.NavigationNode<Nothing> {
+        val dummyRoot = object : NavigationNode<Nothing> {
             override val thisClass = this::class.java
-            override fun provideMainContent() = @androidx.compose.runtime.Composable { _: ca.stefanm.ibus.gui.menu.navigator.Navigator.IncomingResult? -> }
+            override fun provideMainContent() = @androidx.compose.runtime.Composable { _: Navigator.IncomingResult? -> }
         }
-        val dummyNav = ca.stefanm.ibus.gui.menu.navigator.Navigator(dummyRoot, SilentLogger)
+        val dummyMapNode = object : NavigationNode<MapScreenResult> {
+            override val thisClass: Class<out NavigationNode<MapScreenResult>> = MapScreen::class.java
+            override fun provideMainContent() = @androidx.compose.runtime.Composable { _: Navigator.IncomingResult? -> }
+        }
+        val dummyNav = Navigator(dummyRoot, SilentLogger)
         val notificationHub = NotificationHub()
         val traverser = NavigationNodeTraverser(
             Provider { dummyNav },
-            Provider { setOf(dummyRoot) },
+            Provider { setOf(dummyRoot, dummyMapNode) },
             SilentLogger,
         )
+        val fakeGeocoder = FakeGeocodeRepository()
         val actionRouter = ActionRouter(
             mimeTools = MimeTools(SilentLogger, MimeTypeDetector()),
             notificationHub = notificationHub,
             navigationNodeTraverser = traverser,
+            geocodeRepository = fakeGeocoder,
+            currentLocationProvider = { null },
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            logger = SilentLogger,
         )
         val dispatcher = MatrixRemoteCardActionDispatcher(
             repository = fakeRepo,
@@ -503,7 +521,7 @@ class RemoteComposeCardRendererTest {
         assertEquals(listOf(eventId), redactions)
         assertEquals(listOf(Triple("pdf", eventId, mapOf<String, JsonElement>("layout" to JsonPrimitive("compact")))), rpcs)
 
-        // map:show_poi JSON payload (#234)
+        // map:show_poi JSON payload (#234): opens MapScreen directly offline in AdHocPoi mode
         val jsonPoiRes = dispatcher.dispatch(
             accountId = accountId,
             roomId = roomId,
@@ -519,6 +537,20 @@ class RemoteComposeCardRendererTest {
         assertEquals("42 Maple Grove Rd", jsonPoi.label)
         assertEquals("\$789,900", jsonPoi.subtitle)
         assertEquals("42 Maple Grove Rd, Kanata, ON", jsonPoi.address)
+        assertEquals(MapScreen::class.java, dummyNav.mainContentScreen.value.node.thisClass)
+        val mapParams = dummyNav.mainContentScreen.value.incomingResult?.requestParameters as MapScreenParameters
+        val adHocMode = mapParams.openMode as MapScreenParameters.MapScreenOpenMode.AdHocPoi
+        assertEquals(45.3189, adHocMode.center.latitude, 1e-6)
+        assertEquals(-75.9156, adHocMode.center.longitude, 1e-6)
+        assertEquals("42 Maple Grove Rd", adHocMode.label)
+        assertEquals("\$789,900", adHocMode.subtitle)
+        assertEquals("42 Maple Grove Rd, Kanata, ON", adHocMode.address)
+        assertEquals(MapScale.METERS_400, adHocMode.initialScale)
+        assertFalse(mapParams.persistUiStateOnClose)
+        assertFalse(mapParams.usePersistedStateOnOpen)
+        // Go Back returns cleanly to calling screen
+        traverser.goBack()
+        assertEquals(dummyRoot.thisClass, dummyNav.mainContentScreen.value.node.thisClass)
 
         // map:show_poi with RFC 5870 geo: URI payload
         val geoPayloadRes = dispatcher.dispatch(
@@ -534,6 +566,8 @@ class RemoteComposeCardRendererTest {
         assertEquals(45.4215, geoPoi.lat!!, 1e-6)
         assertEquals(-75.6972, geoPoi.lon!!, 1e-6)
         assertEquals("Parliament Hill", geoPoi.label)
+        assertEquals(MapScreen::class.java, dummyNav.mainContentScreen.value.node.thisClass)
+        traverser.goBack()
 
         // Direct geo: URI as actionName
         val bareGeoRes = dispatcher.dispatch(
@@ -546,21 +580,38 @@ class RemoteComposeCardRendererTest {
         )
         assertTrue(bareGeoRes is RemoteCardActionResult.OpenedMapPoint)
         assertEquals("Kanata Lakes", (bareGeoRes as RemoteCardActionResult.OpenedMapPoint).request.label)
+        assertEquals(MapScreen::class.java, dummyNav.mainContentScreen.value.node.thisClass)
+        traverser.goBack()
 
-        // Address-only JSON payload (no lat/lon)
+        // Address-only JSON payload resolved via configured GeocodeRepository (FakeGeocodeRepository)
         val addrRes = dispatcher.dispatch(
             accountId = accountId,
             roomId = roomId,
             eventId = eventId,
             actionName = DripfeedMatrixActions.MAP_SHOW_POI,
-            payload = """{"address":"24 Sussex Dr, Ottawa, ON","label":"24 Sussex"}""",
+            payload = """{"address":"240 McLeod St, Ottawa ON K2P 2R1, Canada","label":"Museum of Nature"}""",
             postNotification = false,
         )
         assertTrue(addrRes is RemoteCardActionResult.OpenedMapPoint)
         val addrPoi = (addrRes as RemoteCardActionResult.OpenedMapPoint).request
-        assertFalse(addrPoi.hasCoordinates)
-        assertTrue(addrPoi.hasAddress)
-        assertEquals("24 Sussex", addrPoi.displayLabel)
+        assertTrue(addrPoi.hasCoordinates)
+        assertEquals(45.41279, addrPoi.lat!!, 1e-4)
+        assertEquals(-75.68874, addrPoi.lon!!, 1e-4)
+        assertEquals("Museum of Nature", addrPoi.displayLabel)
+        assertEquals(MapScreen::class.java, dummyNav.mainContentScreen.value.node.thisClass)
+        traverser.goBack()
+
+        // Unresolvable address-only payload fails cleanly without navigating
+        val missingAddrRes = dispatcher.dispatch(
+            accountId = accountId,
+            roomId = roomId,
+            eventId = eventId,
+            actionName = DripfeedMatrixActions.MAP_SHOW_POI,
+            payload = """{"address":"99999 Nowhere Blvd, Atlantis"}""",
+            postNotification = false,
+        )
+        assertTrue(missingAddrRes is RemoteCardActionResult.Failed)
+        assertEquals(dummyRoot.thisClass, dummyNav.mainContentScreen.value.node.thisClass)
 
         // Invalid / out-of-range coordinates rejected cleanly
         assertTrue(

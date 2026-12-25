@@ -2,12 +2,14 @@ package ca.stefanm.ibus.gui.map
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.*
 import org.jxmapviewer.viewer.GeoPosition
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -29,6 +31,7 @@ import ca.stefanm.ibus.gui.map.widget.ExtentCalculator
 import ca.stefanm.ibus.gui.map.widget.MapScale
 import ca.stefanm.ibus.gui.map.widget.MapScaleWidget
 import ca.stefanm.ibus.gui.map.widget.tile.TileView
+import ca.stefanm.ibus.gui.menu.display.DisplayLayoutClass
 import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
 import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
 import com.ginsberg.cirkle.circular
@@ -283,6 +286,111 @@ data class PoiOverlay(
                     modifier = Modifier.size(21.dp),
                     colorFilter = tint?.let { ColorFilter.tint(tint, BlendMode.SrcAtop) }
                 )
+            }
+
+            /**
+             * Temporary labeled POI marker for `MapScreenOpenMode.AdHocPoi` (#234).
+             *
+             * Uses a symmetric [Layout] so the pin dot is mathematically centered at
+             * `(width / 2, height / 2)` — matching [PoiOverlayLayer]'s centering on `(lat, lon)` —
+             * with a high-contrast themed callout badge (`label` + optional `subtitle`) directly above.
+             */
+            @Composable
+            fun LabeledAdHocPoi(
+                label: String,
+                subtitle: String? = null,
+                onClick: () -> Unit = {},
+            ) {
+                val theme = ThemeWrapper.ThemeHandle.current
+                val layoutClass = LocalDisplayMetrics.current.layoutClass
+                val maxLabelWidth = when (layoutClass) {
+                    DisplayLayoutClass.COMPACT -> 210.dp
+                    DisplayLayoutClass.STANDARD -> 250.dp
+                    DisplayLayoutClass.WIDE -> 320.dp
+                }
+                val titleFontSp = when (layoutClass) {
+                    DisplayLayoutClass.COMPACT -> 10.sp
+                    DisplayLayoutClass.STANDARD -> 11.sp
+                    DisplayLayoutClass.WIDE -> 13.sp
+                }
+                val subtitleFontSp = when (layoutClass) {
+                    DisplayLayoutClass.COMPACT -> 8.5.sp
+                    DisplayLayoutClass.STANDARD -> 9.5.sp
+                    DisplayLayoutClass.WIDE -> 11.sp
+                }
+                val pinDiameter = when (layoutClass) {
+                    DisplayLayoutClass.COMPACT -> 14.dp
+                    DisplayLayoutClass.STANDARD -> 16.dp
+                    DisplayLayoutClass.WIDE -> 20.dp
+                }
+                val gapDp = 4.dp
+                val cleanSubtitle = subtitle?.trim()?.takeIf { it.isNotEmpty() }
+
+                Layout(
+                    content = {
+                        // Child 0: Pin dot placed at exact center (lat, lon)
+                        Canvas(
+                            modifier = Modifier
+                                .size(pinDiameter)
+                                .clickable { onClick() }
+                        ) {
+                            val r = size.minDimension / 2f
+                            val c = Offset(size.width / 2f, size.height / 2f)
+                            drawCircle(color = theme.colors.menuBackground, radius = r, center = c)
+                            drawCircle(color = theme.colors.selectedColor, radius = r * 0.85f, center = c)
+                            drawCircle(color = Color(0xFFD32F2F), radius = r * 0.55f, center = c)
+                            drawCircle(color = Color.White, radius = r * 0.22f, center = c)
+                        }
+
+                        // Child 1: High-contrast callout badge centered above the pin
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = maxLabelWidth)
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(theme.colors.menuBackground.copy(alpha = 0.92f))
+                                .border(1.5.dp, theme.colors.selectedColor, RoundedCornerShape(4.dp))
+                                .clickable { onClick() }
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Text(
+                                text = label,
+                                color = theme.colors.TEXT_WHITE,
+                                fontSize = titleFontSp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (cleanSubtitle != null) {
+                                Text(
+                                    text = cleanSubtitle,
+                                    color = theme.colors.textMenuColorAccent,
+                                    fontSize = subtitleFontSp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                ) { measurables, constraints ->
+                    val loose = constraints.copy(minWidth = 0, minHeight = 0)
+                    val pin = measurables[0].measure(loose)
+                    val callout = measurables[1].measure(loose)
+                    val gapPx = gapDp.roundToPx()
+                    val totalWidth = maxOf(pin.width, callout.width)
+                    val totalHeight = pin.height + 2 * (callout.height + gapPx)
+                    layout(totalWidth, totalHeight) {
+                        val pinTop = totalHeight / 2 - pin.height / 2
+                        pin.place(
+                            x = totalWidth / 2 - pin.width / 2,
+                            y = pinTop,
+                        )
+                        callout.place(
+                            x = totalWidth / 2 - callout.width / 2,
+                            y = pinTop - gapPx - callout.height,
+                        )
+                    }
+                }
             }
 
         }

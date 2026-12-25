@@ -177,7 +177,11 @@ class FakeMatrixNewsreaderRepository @Inject constructor() : MatrixNewsreaderRep
                 pdfMode = DripfeedPdfMode.ON_DEMAND,
                 pdfMxcUri = null,
                 defaultProfile = DripfeedCardDisplayProfile.E39_400X234,
-                actions = listOf(DripfeedMatrixActions.MATRIX_REACT, DripfeedMatrixActions.DRIPFEED_VIEW_MORE),
+                actions = listOf(
+                    DripfeedMatrixActions.MATRIX_REACT,
+                    DripfeedMatrixActions.DRIPFEED_VIEW_MORE,
+                    DripfeedMatrixActions.MAP_SHOW_POI,
+                ),
                 remoteCardProfiles = sampleRealEstateProfiles,
             ),
             DripfeedMatrixArticle(

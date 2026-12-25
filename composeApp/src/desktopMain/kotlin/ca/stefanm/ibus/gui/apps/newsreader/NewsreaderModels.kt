@@ -2,6 +2,7 @@ package ca.stefanm.ibus.gui.apps.newsreader
 
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration
 import ca.stefanm.ibus.configuration.E39Config
+import ca.stefanm.ibus.gui.apps.actionRouter.MapPointRequest
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.menu.display.DisplayLayoutClass
 import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
@@ -121,6 +122,7 @@ data class DripfeedMatrixArticle(
     val defaultProfile: DripfeedCardDisplayProfile,
     val actions: List<String>,
     val remoteCardProfiles: Map<DripfeedCardDisplayProfile, DripfeedRemoteCardPayload>,
+    val mapPoint: MapPointRequest? = null,
 ) {
     /** Select the best `.rc` binary card for [preferred] (exact -> default -> any available). */
     fun selectCardFor(preferred: DripfeedCardDisplayProfile): DripfeedRemoteCardPayload? =

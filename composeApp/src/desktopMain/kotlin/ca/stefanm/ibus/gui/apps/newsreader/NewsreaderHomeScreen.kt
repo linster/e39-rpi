@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -30,7 +31,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -47,6 +50,7 @@ import java.io.File
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.chat.screens.setup.MatrixAccountsScreen
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.display.DisplayLayoutClass
 import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
@@ -87,6 +91,7 @@ import javax.inject.Named
     description = "InGuidanceSubScreen-style split scroll page for Matrix Dripfeed RemoteCompose article cards",
     navigatesTo = [
         ScreenDoc.NavigateTo(DripFeedCardDetailsScreen::class, linkDescription = "View More"),
+        ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Show on Map"),
         ScreenDoc.NavigateTo(NewsreaderSettingsScreen::class, linkDescription = "Settings"),
         ScreenDoc.NavigateTo(MatrixAccountsScreen::class, linkDescription = "Matrix Accounts"),
     ],
@@ -112,12 +117,31 @@ class NewsreaderHomeScreen @Inject constructor(
 
     companion object {
         const val TAG = "NewsreaderHomeScreen"
+
+        internal fun mxcRcCacheFile(mxcUri: String): File {
+            val cacheDir = File(ConfigurationStorage.e39BaseFolder, "matrix/mxc-rc-cache")
+            val safeName = mxcUri.removePrefix("mxc://").replace(Regex("[^a-zA-Z0-9._-]+"), "_") + ".rc"
+            return File(cacheDir, safeName)
+        }
     }
+
+    private data class SavedFeedUiState(
+        val selectedRoomFilter: RoomId? = null,
+        val activeCardEventId: EventId? = null,
+        val activeCardIndex: Int = 0,
+        val scrollOffsetPx: Int = 0,
+    )
+
+    private var savedFeedUiState: SavedFeedUiState? = null
 
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = NewsreaderHomeScreen::class.java
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { incoming ->
+        val restoredState = remember { savedFeedUiState }
+        var pendingRestore by remember { mutableStateOf(restoredState) }
+        var exitingScreen by remember { mutableStateOf(false) }
+
         val connectionState by remember { repository.observeConnectionState() }
             .collectAsState(NewsreaderConnectionState.NoAccount)
         val unreadArticles by remember { repository.observeUnreadArticles() }
@@ -140,8 +164,9 @@ class NewsreaderHomeScreen @Inject constructor(
             }
         }
 
-        var selectedRoomFilter by remember { mutableStateOf<RoomId?>(null) }
+        var selectedRoomFilter by remember { mutableStateOf(restoredState?.selectedRoomFilter) }
         var locallyHiddenEventIds by remember { mutableStateOf(emptySet<EventId>()) }
+        var activeCardIndex by remember { mutableStateOf(restoredState?.activeCardIndex ?: 0) }
 
         // Hide articles that were dismissed/bookmarked/auto-marked-done from DripFeedCardDetailsScreen immediately
         LaunchedEffect(incoming) {
@@ -152,8 +177,8 @@ class NewsreaderHomeScreen @Inject constructor(
             }
         }
 
-        // Clear stale room filter if that room is no longer present
-        if (selectedRoomFilter != null && availableRooms.none { it.roomId == selectedRoomFilter }) {
+        // Clear stale room filter once rooms have loaded if that room is no longer present
+        if (selectedRoomFilter != null && availableRooms.isNotEmpty() && availableRooms.none { it.roomId == selectedRoomFilter }) {
             selectedRoomFilter = null
         }
 
@@ -179,6 +204,49 @@ class NewsreaderHomeScreen @Inject constructor(
         }
         val scrollState = rememberScrollState()
 
+        fun snapshotFeedUiState(overrideCardIndex: Int? = null) {
+            val idx = if (visibleArticles.isEmpty()) {
+                overrideCardIndex ?: activeCardIndex
+            } else {
+                (overrideCardIndex ?: activeCardIndex).coerceIn(0, visibleArticles.lastIndex)
+            }
+            savedFeedUiState = SavedFeedUiState(
+                selectedRoomFilter = selectedRoomFilter,
+                activeCardEventId = visibleArticles.getOrNull(idx)?.eventId,
+                activeCardIndex = idx,
+                scrollOffsetPx = scrollState.value,
+            )
+        }
+
+        // Restore active card and scroll offset cleanly after returning via Go Back (#234;
+        // cross-screen knob focus persistence is tracked centrally in #217).
+        LaunchedEffect(pendingRestore, visibleArticles.size) {
+            val target = pendingRestore ?: return@LaunchedEffect
+            if (connectionState is NewsreaderConnectionState.NoAccount || visibleArticles.isEmpty()) {
+                return@LaunchedEffect
+            }
+            val resolvedIndex = target.activeCardEventId
+                ?.let { id -> visibleArticles.indexOfFirst { it.eventId == id }.takeIf { it >= 0 } }
+                ?: target.activeCardIndex.coerceIn(0, visibleArticles.lastIndex)
+            activeCardIndex = resolvedIndex
+
+            withFrameNanos { }
+            if (target.scrollOffsetPx > 0 && scrollState.maxValue > 0) {
+                scrollState.scrollTo(target.scrollOffsetPx.coerceAtMost(scrollState.maxValue))
+            }
+            pendingRestore = null
+        }
+
+        val latestExiting by rememberUpdatedState(exitingScreen)
+
+        DisposableEffect(Unit) {
+            onDispose {
+                if (latestExiting) {
+                    savedFeedUiState = null
+                }
+            }
+        }
+
         val selectedRoomLabel = selectedRoomFilter?.let { roomId ->
             availableRooms.firstOrNull { it.roomId == roomId }?.displayName ?: roomId.full
         } ?: "All Rooms"
@@ -193,8 +261,17 @@ class NewsreaderHomeScreen @Inject constructor(
                 activeProfile = activeProfile,
                 selectedRoomLabel = selectedRoomLabel,
                 canFilterRooms = availableRooms.size > 1,
-                onGoBack = { navigationNodeTraverser.goBack() },
-                onOpenMatrixAccounts = { navigationNodeTraverser.navigateToNode(MatrixAccountsScreen::class.java) },
+                activeCardIndex = activeCardIndex,
+                onActiveCardIndexChanged = { activeCardIndex = it },
+                onGoBack = {
+                    exitingScreen = true
+                    savedFeedUiState = null
+                    navigationNodeTraverser.goBack()
+                },
+                onOpenMatrixAccounts = {
+                    snapshotFeedUiState()
+                    navigationNodeTraverser.navigateToNode(MatrixAccountsScreen::class.java)
+                },
                 onRetrySync = {
                     scope.launch {
                         val ok = repository.retryConnection()
@@ -274,7 +351,10 @@ class NewsreaderHomeScreen @Inject constructor(
                         )
                     }
                 },
-                onOpenSettings = { navigationNodeTraverser.navigateToNode(NewsreaderSettingsScreen::class.java) },
+                onOpenSettings = {
+                    snapshotFeedUiState()
+                    navigationNodeTraverser.navigateToNode(NewsreaderSettingsScreen::class.java)
+                },
                 onCardHostAction = { article, actionName, payload ->
                     val isDismissOrBookmark = actionName == DripfeedMatrixActions.DRIPFEED_DISMISS ||
                         actionName == DripfeedMatrixActions.DRIPFEED_BOOKMARK ||
@@ -285,6 +365,9 @@ class NewsreaderHomeScreen @Inject constructor(
                     if (isDismissOrBookmark) {
                         // Optimistically remove the card immediately so knob focus shifts cleanly even offline
                         locallyHiddenEventIds = locallyHiddenEventIds + article.eventId
+                    } else {
+                        val cardIdx = visibleArticles.indexOfFirst { it.eventId == article.eventId }.takeIf { it >= 0 }
+                        snapshotFeedUiState(overrideCardIndex = cardIdx)
                     }
 
                     scope.launch {
@@ -329,6 +412,8 @@ fun NewsreaderSplitFeedContent(
     onOpenSettings: () -> Unit,
     onCardHostAction: (article: DripfeedMatrixArticle, actionName: String, payload: String?) -> Unit,
     modifier: Modifier = Modifier,
+    activeCardIndex: Int? = null,
+    onActiveCardIndexChanged: ((Int) -> Unit)? = null,
     onDownloadMxcCard: suspend (article: DripfeedMatrixArticle, mxcUri: String, targetFile: File) -> Result<File> = { _, _, _ ->
         Result.failure(UnsupportedOperationException("mxc:// card download not configured"))
     },
@@ -339,10 +424,18 @@ fun NewsreaderSplitFeedContent(
 
     // Exact InGuidanceSubScreen pattern: track each card row's top Y for ↑ / ↓ article stepping
     val rowTops = remember { mutableStateMapOf<Int, Int>() }
-    var activeCardIndex by remember { mutableStateOf(0) }
-    val clampedActiveIndex = if (articles.isEmpty()) 0 else activeCardIndex.coerceIn(0, articles.lastIndex)
-    if (activeCardIndex != clampedActiveIndex) {
-        activeCardIndex = clampedActiveIndex
+    var internalActiveCardIndex by remember { mutableStateOf(0) }
+    val rawActiveCardIndex = activeCardIndex ?: internalActiveCardIndex
+    val updateActiveCardIndex: (Int) -> Unit = { next ->
+        if (onActiveCardIndexChanged != null) {
+            onActiveCardIndexChanged(next)
+        } else {
+            internalActiveCardIndex = next
+        }
+    }
+    val clampedActiveIndex = if (articles.isEmpty()) 0 else rawActiveCardIndex.coerceIn(0, articles.lastIndex)
+    if (articles.isNotEmpty() && rawActiveCardIndex != clampedActiveIndex) {
+        updateActiveCardIndex(clampedActiveIndex)
     }
 
     val (leftWeight, rightWeight) = when (layoutClass) {
@@ -394,7 +487,7 @@ fun NewsreaderSplitFeedContent(
                         onClicked = {
                             if (articles.isNotEmpty() && clampedActiveIndex < articles.lastIndex) {
                                 val next = clampedActiveIndex + 1
-                                activeCardIndex = next
+                                updateActiveCardIndex(next)
                                 scope.launch {
                                     rowTops[next]?.let { scrollState.animateScrollTo(it) }
                                 }
@@ -408,7 +501,7 @@ fun NewsreaderSplitFeedContent(
                         onClicked = {
                             if (articles.isNotEmpty() && clampedActiveIndex > 0) {
                                 val prev = clampedActiveIndex - 1
-                                activeCardIndex = prev
+                                updateActiveCardIndex(prev)
                                 scope.launch {
                                     scrollState.animateScrollTo(rowTops[prev] ?: 0)
                                 }
@@ -496,14 +589,21 @@ fun NewsreaderSplitFeedContent(
                                     val rcPayload = article.selectCardFor(splitCardProfile)
                                     val cardKnobState = if (isActiveCard) knobState else null
                                     var resolvedRcBytes by remember(article.eventId.full, rcPayload?.payloadMxcUri, rcPayload?.sizeBytes) {
-                                        mutableStateOf(rcPayload?.bytes?.takeIf { it.isNotEmpty() })
+                                        val inline = rcPayload?.bytes?.takeIf { it.isNotEmpty() }
+                                        val cached = if (inline == null) {
+                                            rcPayload?.payloadMxcUri?.let { mxc ->
+                                                val target = NewsreaderHomeScreen.mxcRcCacheFile(mxc)
+                                                if (target.isFile && target.length() > 0L) {
+                                                    runCatching { target.readBytes() }.getOrNull()?.takeIf { it.isNotEmpty() }
+                                                } else null
+                                            }
+                                        } else null
+                                        mutableStateOf(inline ?: cached)
                                     }
                                     LaunchedEffect(rcPayload?.payloadMxcUri) {
                                         val mxc = rcPayload?.payloadMxcUri ?: return@LaunchedEffect
                                         if (resolvedRcBytes != null) return@LaunchedEffect
-                                        val cacheDir = File(ConfigurationStorage.e39BaseFolder, "matrix/mxc-rc-cache")
-                                        val safeName = mxc.removePrefix("mxc://").replace(Regex("[^a-zA-Z0-9._-]+"), "_") + ".rc"
-                                        val target = File(cacheDir, safeName)
+                                        val target = NewsreaderHomeScreen.mxcRcCacheFile(mxc)
                                         val loaded = if (target.isFile && target.length() > 0L) {
                                             runCatching { target.readBytes() }.getOrNull()
                                         } else {
@@ -524,7 +624,7 @@ fun NewsreaderSplitFeedContent(
                                                 .fillMaxWidth()
                                                 .height(cardHeightDp),
                                             onHostAction = { actionName, payload ->
-                                                activeCardIndex = index
+                                                updateActiveCardIndex(index)
                                                 onCardHostAction(article, actionName, payload)
                                             },
                                         )
@@ -533,7 +633,7 @@ fun NewsreaderSplitFeedContent(
                                             article = article,
                                             knobState = cardKnobState,
                                             onAction = { actionName, payload ->
-                                                activeCardIndex = index
+                                                updateActiveCardIndex(index)
                                                 onCardHostAction(article, actionName, payload)
                                             },
                                         )

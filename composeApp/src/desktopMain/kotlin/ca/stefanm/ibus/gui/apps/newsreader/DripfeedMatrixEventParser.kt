@@ -1,5 +1,6 @@
 package ca.stefanm.ibus.gui.apps.newsreader
 
+import ca.stefanm.ibus.gui.apps.actionRouter.MapPointRequest
 import ca.stefanm.ibus.gui.chat.service.DripfeedAwareRoomMessageSerializer
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import de.connect2x.trixnity.core.model.EventId
@@ -84,6 +85,8 @@ object DripfeedMatrixEventParser {
             }
         }
 
+        val mapPoint = extractMapPointMetadata(raw, articleExt, cardExt)
+
         return DripfeedMatrixArticle(
             accountId = accountId,
             roomId = roomId,
@@ -103,7 +106,32 @@ object DripfeedMatrixEventParser {
             defaultProfile = defaultProfile,
             actions = actions,
             remoteCardProfiles = profilesMap,
+            mapPoint = mapPoint,
         )
+    }
+
+    /**
+     * Extracts optional generic geographic metadata from a Matrix card message (`location` JSON
+     * object, RFC 5870 `geo_uri`, or direct `lat`+`lon` fields) with zero domain-specific logic (#234).
+     */
+    private fun extractMapPointMetadata(
+        raw: JsonObject,
+        articleExt: JsonObject?,
+        cardExt: JsonObject?,
+    ): MapPointRequest? {
+        val sources = listOfNotNull(articleExt, cardExt, raw)
+        for (src in sources) {
+            (src["location"] as? JsonObject)?.let { locObj ->
+                MatrixRemoteCardActionDispatcher.parseMapPointJsonObject(locObj)?.let { return it }
+            }
+            src["geo_uri"]?.jsonPrimitive?.contentOrNull?.let { uri ->
+                MatrixRemoteCardActionDispatcher.parseMapPointPayload(uri)?.let { return it }
+            }
+            if (src["lat"] != null && (src["lon"] != null || src["lng"] != null)) {
+                MatrixRemoteCardActionDispatcher.parseMapPointJsonObject(src)?.let { return it }
+            }
+        }
+        return null
     }
 
     fun parseRpcResult(
