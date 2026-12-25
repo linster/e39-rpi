@@ -539,13 +539,16 @@ class RemoteComposeCardRendererTest {
         assertEquals("42 Maple Grove Rd, Kanata, ON", jsonPoi.address)
         assertEquals(MapScreen::class.java, dummyNav.mainContentScreen.value.node.thisClass)
         val mapParams = dummyNav.mainContentScreen.value.incomingResult?.requestParameters as MapScreenParameters
-        val adHocMode = mapParams.openMode as MapScreenParameters.MapScreenOpenMode.AdHocPoi
-        assertEquals(45.3189, adHocMode.center.latitude, 1e-6)
-        assertEquals(-75.9156, adHocMode.center.longitude, 1e-6)
-        assertEquals("42 Maple Grove Rd", adHocMode.label)
-        assertEquals("\$789,900", adHocMode.subtitle)
-        assertEquals("42 Maple Grove Rd, Kanata, ON", adHocMode.address)
-        assertEquals(MapScale.METERS_400, adHocMode.initialScale)
+        val browserMode = mapParams.openMode as MapScreenParameters.MapScreenOpenMode.PoiBrowser
+        assertEquals(MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.BrowseOfferNavigation, browserMode.poiMode)
+        assertEquals(45.3189, browserMode.center.latitude, 1e-6)
+        assertEquals(-75.9156, browserMode.center.longitude, 1e-6)
+        assertEquals(MapScale.METERS_400, browserMode.initialScale)
+        assertEquals(1, browserMode.poiById.size)
+        val singlePoi = browserMode.poiById.values.single()
+        assertEquals("42 Maple Grove Rd", singlePoi.name)
+        assertEquals("\$789,900", singlePoi.details["subtitle"])
+        assertEquals("42 Maple Grove Rd, Kanata, ON", singlePoi.details["address"])
         assertFalse(mapParams.persistUiStateOnClose)
         assertFalse(mapParams.usePersistedStateOnOpen)
         // Go Back returns cleanly to calling screen

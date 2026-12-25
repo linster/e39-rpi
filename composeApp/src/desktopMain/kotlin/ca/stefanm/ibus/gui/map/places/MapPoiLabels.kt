@@ -53,6 +53,7 @@ object MapPoiLabels {
         val d = poi.details
         val street = listOfNotNull(d["addr:housenumber"], d["addr:street"]).joinToString(" ").ifBlank { null }
         return listOfNotNull(street, d["addr:city"]).joinToString(", ").ifBlank { null }
+            ?: d["address"]?.takeIf { it.isNotBlank() }
     }
 
     /**
@@ -64,6 +65,7 @@ object MapPoiLabels {
         val what = listOfNotNull(poi.category?.singular, kind(poi)).joinToString(": ")
         return listOfNotNull(
             what.ifBlank { null },
+            d["subtitle"]?.takeIf { it.isNotBlank() },
             d["brand"]?.takeIf { !poi.name.contains(it, ignoreCase = true) }?.let { "Brand: $it" },
             d["operator"]?.takeIf { it != d["brand"] && !poi.name.contains(it, ignoreCase = true) }
                 ?.let { "Operator: $it" },
@@ -78,6 +80,7 @@ object MapPoiLabels {
             d["ele"]?.let { "Elevation: ${it.removeSuffix(" m").trim()} m" },
             d["website"]?.removePrefix("https://")?.removePrefix("http://")?.removePrefix("www.")
                 ?.removeSuffix("/"),
+            d["coordinates"]?.takeIf { it.isNotBlank() },
         )
     }
 }

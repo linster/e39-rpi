@@ -60,18 +60,18 @@ def _exercise_map_show_poi(hmi, suffix: str):
         assert any("42 Maple Grove Rd" in t for t in map_texts), f"Missing POI label on MapScreen: {map_texts}"
         assert any("$789,900" in t for t in map_texts), f"Missing POI subtitle on MapScreen: {map_texts}"
 
-        # 2. Press knob on MapScreen -> ModifyViewMenu with POI Details... and Go Back
+        # 2. Press knob on MapScreen -> ModifyViewMenu with View POI details and Go Back
         hmi.press()
         hmi.wait_for(lambda s: s.modal_menu_open, "MapScreen modal menu")
         hmi.wait_idle(from_now=True)
         menu_items = [t.text for t in hmi.items()]
-        assert any("POI Details" in t for t in menu_items), f"Missing POI Details in menu: {menu_items}"
+        assert any("View POI details" in t for t in menu_items), f"Missing View POI details in menu: {menu_items}"
         assert any(t == "Go Back" for t in menu_items), f"Missing Go Back in menu: {menu_items}"
         hmi.shot(f"03-map-modal-menu-{suffix}")
 
-        # 3. Open POI Details... side pane -> verify coordinates, address, Navigate Here, Save as POI
-        hmi.select(r"^POI Details")
-        hmi.wait_for(lambda s: s.side_pane_open, "AdHocPoi details side pane")
+        # 3. Open View POI details side pane -> verify coordinates, address, Set as Guidance end, Save as POI
+        hmi.select(r"^View POI details$")
+        hmi.wait_for(lambda s: s.side_pane_open, "PoiBrowser details side pane")
         hmi.wait_idle(from_now=True)
         hmi.shot(f"04-map-poi-details-{suffix}")
 
@@ -79,10 +79,17 @@ def _exercise_map_show_poi(hmi, suffix: str):
         assert any("42 Maple Grove Rd" in t for t in pane_texts), pane_texts
         assert any("$789,900" in t for t in pane_texts), pane_texts
         assert any("45.31890, -75.91560" in t for t in pane_texts), f"Missing coordinates in side pane: {pane_texts}"
-        assert any("Navigate Here" in t for t in pane_texts), pane_texts
+        assert any("Set as Guidance end" in t for t in pane_texts), pane_texts
         assert any("Save as POI" in t for t in pane_texts), pane_texts
 
-        # 4. Select Go Back -> returns cleanly to NewsreaderHomeScreen preserving active card & scroll
+        # Close side pane -> verify knob still works on MapScreen -> Go Back to NewsreaderHomeScreen
+        hmi.select(r"^Go Back$")
+        hmi.wait_for(lambda s: not s.side_pane_open, "PoiBrowser details side pane closed")
+        hmi.wait_idle(from_now=True)
+
+        # 4. Press knob -> Go Back returns cleanly to NewsreaderHomeScreen preserving active card & scroll
+        hmi.press()
+        hmi.wait_for(lambda s: s.modal_menu_open, "MapScreen modal menu after closing side pane")
         hmi.select(r"^Go Back$")
         hmi.wait_for_screen("NewsreaderHomeScreen", timeout_s=10)
         hmi.wait_idle(from_now=True)
@@ -92,7 +99,7 @@ def _exercise_map_show_poi(hmi, suffix: str):
         assert any("42 Maple Grove Rd" in t for t in returned_texts), f"Lost active card after Go Back: {returned_texts}"
         assert any("NEWSREADER (2/4)" in t.upper() for t in returned_texts), f"Expected preserved active card 2/4: {returned_texts}"
 
-        # 5. Open DripFeedCardDetailsScreen via MORE on the preserved card -> Menu -> Show on Map -> Navigate Here
+        # 5. Open DripFeedCardDetailsScreen via MORE on the preserved card -> Menu -> Show on Map -> Set as Guidance end
         hmi.select(r"^MORE$")
         hmi.wait_for_screen("DripFeedCardDetailsScreen", timeout_s=10)
         hmi.wait_idle(from_now=True)
@@ -113,7 +120,7 @@ def _exercise_map_show_poi(hmi, suffix: str):
         hmi.wait_for_screen("DripFeedCardDetailsScreen", timeout_s=10)
         hmi.wait_idle(from_now=True)
 
-        # Reopen MapScreen from Details Menu and verify Navigate Here sets GuidanceSession.end
+        # Reopen MapScreen from Details Menu and verify Set as Guidance end sets GuidanceSession.end in place
         hmi.select(r"^Menu$")
         hmi.wait_for(lambda s: s.side_pane_open, "Article Actions side pane (2nd open)")
         hmi.select(r"^Show on Map$")
@@ -121,13 +128,12 @@ def _exercise_map_show_poi(hmi, suffix: str):
         hmi.wait_idle(from_now=True)
 
         hmi.press()
-        hmi.wait_for(lambda s: s.modal_menu_open, "MapScreen menu for Navigate Here")
-        hmi.select(r"^POI Details")
-        hmi.wait_for(lambda s: s.side_pane_open, "AdHocPoi details side pane for Navigate Here")
-        hmi.select(r"^Navigate Here$")
-        hmi.wait_for_screen("SetupRouteSubScreen", timeout_s=10)
+        hmi.wait_for(lambda s: s.modal_menu_open, "MapScreen menu for Set as Guidance end")
+        hmi.select(r"^View POI details$")
+        hmi.wait_for(lambda s: s.side_pane_open, "PoiBrowser details side pane for Set as Guidance end")
+        hmi.select(r"^Set as Guidance end$")
+        hmi.wait_for(lambda s: not s.side_pane_open, "PoiBrowser details closed after setting guidance end")
         hmi.wait_idle(from_now=True)
-        hmi.shot(f"06-guidance-setup-destination-{suffix}")
 
         guidance = hmi.guidance()
         assert guidance.session.HasField("end"), f"Expected guidance destination set, got {guidance.session}"

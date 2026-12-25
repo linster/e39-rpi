@@ -7,6 +7,9 @@ import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.map.location.LocationRepository
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
+import ca.stefanm.ibus.gui.map.mapScreen.MapScreenParameters
+import ca.stefanm.ibus.gui.map.places.FoundMapPoi
+import ca.stefanm.ibus.gui.map.places.MapPoi
 import ca.stefanm.ibus.gui.map.repo.GeocodeRepository
 import ca.stefanm.ibus.gui.map.repo.MapsBackendException
 import ca.stefanm.ibus.gui.map.widget.MapScale
@@ -184,13 +187,34 @@ class ActionRouter internal constructor(
     }
 
     private fun openMapScreenForAdHocPoi(request: MapPointRequest, scale: MapScale) {
-        MapScreen.openForAdHocPoi(
-            navigationNodeTraverser = navigationNodeTraverser,
-            center = LatLng(request.lat!!, request.lon!!),
-            label = request.displayLabel,
-            subtitle = request.subtitle,
-            address = request.address,
-            initialScale = scale,
+        val center = LatLng(request.lat!!, request.lon!!)
+        val label = request.displayLabel
+        val details = buildMap {
+            request.subtitle?.trim()?.takeIf { it.isNotEmpty() }?.let { put("subtitle", it) }
+            request.address?.trim()?.takeIf {
+                it.isNotEmpty() && !it.equals(label.trim(), ignoreCase = true)
+            }?.let { put("address", it) }
+            put("coordinates", "%.5f, %.5f".format(center.latitude, center.longitude))
+        }
+        val found = FoundMapPoi(
+            poi = MapPoi(
+                id = 1L,
+                name = label,
+                location = center,
+                category = null,
+                details = details,
+            ),
+            distanceMeters = 0.0,
+        )
+        navigationNodeTraverser.navigateToNodeWithParameters(
+            MapScreen::class.java,
+            MapScreenParameters.PoiBrowser(
+                center = center,
+                pois = listOf(found),
+                poiMode = MapScreenParameters.MapScreenOpenMode.PoiBrowser.PoiMode.BrowseOfferNavigation,
+                preSelected = found,
+                initialScale = scale,
+            ),
         )
     }
 
