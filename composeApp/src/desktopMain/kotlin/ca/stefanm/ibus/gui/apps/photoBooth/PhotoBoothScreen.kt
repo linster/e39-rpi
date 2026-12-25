@@ -42,6 +42,7 @@ import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
+import ca.stefanm.ibus.gui.apps.immich.ImmichSettingsScreen
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.BurstModeOption
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.CameraDeviceInfo
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.CameraRepository
@@ -70,6 +71,8 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenBlankInhibitor
 import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
+import ca.stefanm.ibus.lib.immich.ImmichSettingsRepository
+import ca.stefanm.ibus.lib.immich.ImmichUploadQueue
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -90,9 +93,10 @@ import javax.inject.Named
  */
 @ScreenDoc(
     screenName = "PhotoBoothScreen",
-    description = "Knob-controlled camera and photo booth viewfinder with auto-focus, auto-exposure, countdown timer, and post-capture review (#231)",
+    description = "Knob-controlled camera and photo booth viewfinder with auto-focus, auto-exposure, countdown timer, post-capture review, and Immich upload (#231, #232)",
     navigatesTo = [
         ScreenDoc.NavigateTo(ImageViewerScreen::class, linkDescription = "Open Photo Booth Gallery"),
+        ScreenDoc.NavigateTo(ImmichSettingsScreen::class, linkDescription = "Configure Immich Upload Settings"),
     ]
 )
 @ScreenDoc.AllowsGoBack
@@ -103,6 +107,8 @@ class PhotoBoothScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val configurationStorage: ConfigurationStorage,
     private val cameraRepository: CameraRepository,
+    private val immichSettingsRepository: ImmichSettingsRepository,
+    private val immichUploadQueue: ImmichUploadQueue,
     private val bottomBarController: BottomBarController,
     private val screenTimeoutController: ScreenTimeoutController,
     private val modalMenuService: ModalMenuService,
@@ -133,6 +139,8 @@ class PhotoBoothScreen @Inject constructor(
         val activeDevice by cameraRepository.activeDevice.collectAsState()
         val activeResolution by cameraRepository.resolution.collectAsState()
         val mirrorPreview by cameraRepository.mirrorPreview.collectAsState()
+        val immichSettings by immichSettingsRepository.settings.collectAsState()
+        val pendingImmichUploads by immichUploadQueue.pending.collectAsState()
 
         val saveDir = remember {
             V4l2CameraTools.resolveSaveDirectory(
@@ -279,6 +287,21 @@ class PhotoBoothScreen @Inject constructor(
             }
         }
 
+        fun enqueueImmichUpload(files: List<File>, titlePrefix: String = "Immich") {
+            // Run on an off-composition scope so leaving PhotoBoothScreen never aborts an active upload.
+            CoroutineScope(Dispatchers.IO).launch {
+                val summary = immichUploadQueue.uploadNowOrEnqueue(files)
+                val icon = if (summary.failed > 0 || summary.queuedForRetry > 0) {
+                    Notification.NotificationImage.ALERT_TRIANGLE
+                } else {
+                    Notification.NotificationImage.NONE
+                }
+                notificationHub.postNotificationBackground(
+                    Notification(icon, titlePrefix, summary.toStatusMessage())
+                )
+            }
+        }
+
         fun openLatestInGallery() {
             val latest = reviewBatch?.latest ?: V4l2CameraTools.latestPhotoInDirectory(saveDir)
             if (latest == null) {
@@ -362,6 +385,39 @@ class PhotoBoothScreen @Inject constructor(
                         },
                     )
                 )
+                add(
+                    TextMenuItem(
+                        title = "Immich Settings...",
+                        onClicked = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            scope.launch {
+                                cameraRepository.stopPreview()
+                                navigationNodeTraverser.navigateToNode(ImmichSettingsScreen::class.java)
+                            }
+                        },
+                    )
+                )
+                if (pendingImmichUploads.isNotEmpty()) {
+                    add(
+                        TextMenuItem(
+                            title = "Retry Pending Uploads (${pendingImmichUploads.size})",
+                            onClicked = {
+                                modalMenuService.closeSidePaneOverlay(true)
+                                CoroutineScope(Dispatchers.IO).launch {
+                                    val summary = immichUploadQueue.retryPendingUploads()
+                                    val icon = if (summary.failed > 0 || summary.queuedForRetry > 0) {
+                                        Notification.NotificationImage.ALERT_TRIANGLE
+                                    } else {
+                                        Notification.NotificationImage.NONE
+                                    }
+                                    notificationHub.postNotificationBackground(
+                                        Notification(icon, "Immich Queue", summary.toStatusMessage())
+                                    )
+                                }
+                            },
+                        )
+                    )
+                }
                 if (devices.size > 1) {
                     devices.forEach { dev: CameraDeviceInfo ->
                         val isCurrent = dev.path == activeDevice?.path
@@ -466,7 +522,7 @@ class PhotoBoothScreen @Inject constructor(
             }
 
             // 5. Bottom 100%-knob-driven control bar (resets focus cleanly between Live and Review)
-            key(inReview, captureJob?.isActive == true) {
+            key(inReview, captureJob?.isActive == true, immichSettings.isConfigured) {
                 val knobState = setupListener(
                     knobListenerService = MenuWindowKnobListener.current,
                     logger = logger,
@@ -495,16 +551,42 @@ class PhotoBoothScreen @Inject constructor(
                                 chipOrientation = ItemChipOrientation.S,
                                 onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                                     val count = batch.files.size
-                                    notificationHub.postNotificationBackground(
-                                        Notification(
-                                            Notification.NotificationImage.NONE,
-                                            if (count == 1) "Photo Saved" else "$count Photos Saved",
-                                            batch.latest.name,
+                                    if (immichSettings.isConfigured && immichSettings.autoUploadPhotoBooth) {
+                                        notificationHub.postNotificationBackground(
+                                            Notification(
+                                                Notification.NotificationImage.NONE,
+                                                if (count == 1) "Saved · Uploading..." else "$count Saved · Uploading...",
+                                                batch.latest.name,
+                                            )
                                         )
-                                    )
+                                        enqueueImmichUpload(batch.files, titlePrefix = "Immich Auto-Upload")
+                                    } else {
+                                        notificationHub.postNotificationBackground(
+                                            Notification(
+                                                Notification.NotificationImage.NONE,
+                                                if (count == 1) "Photo Saved" else "$count Photos Saved",
+                                                batch.latest.name,
+                                            )
+                                        )
+                                    }
                                     reviewBatch = null
                                 },
                             )
+                        }
+                        if (immichSettings.isConfigured) {
+                            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                                MenuItem(
+                                    boxModifier = Modifier.weight(1f),
+                                    label = if (wide) "Upload Immich" else "Upload",
+                                    isSmallSize = true,
+                                    isSelected = allocatedIndex == currentIndex,
+                                    chipOrientation = ItemChipOrientation.S,
+                                    onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                        reviewBatch = null
+                                        enqueueImmichUpload(batch.files, titlePrefix = "Immich Upload")
+                                    },
+                                )
+                            }
                         }
                         KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                             MenuItem(

@@ -26,23 +26,30 @@ def _exercise_photo_booth(hmi, suffix: str, compact: bool):
         hmi.select(r"^(T:|Timer: )?(3s|5s|10s)$")
         hmi.wait_idle(from_now=True)
 
-    # 3. Snap photo -> lands in Review mode with Keep / Retake / Delete
+    # 3. Snap photo -> lands in Review mode with Keep / Upload / Retake / Delete
     hmi.select(r"^Snap")
     hmi.wait_for(lambda _: any(t.text == "Keep" for t in hmi.items()), "Post-capture review bar")
     hmi.wait_idle(from_now=True)
+    assert any(t.text.startswith("Upload") for t in hmi.items()), [t.text for t in hmi.items()]
     hmi.shot(f"photobooth-review-{suffix}")
 
-    # 4. Keep photo -> returns cleanly to live viewfinder
-    hmi.select(r"^Keep$")
+    # 4. Upload photo to Immich -> returns cleanly to live viewfinder
+    hmi.select(r"^Upload")
     hmi.wait_for(lambda _: any(t.text.startswith("Snap") for t in hmi.items()), "Back to live viewfinder")
     hmi.wait_idle(from_now=True)
 
-    # 5. Open Options side pane -> verify Mode, Resolution, Mirror, Refocus, and camera list
+    # 5. Open Options side pane -> verify Mode, Resolution, Mirror, Refocus, Immich Settings
     hmi.select(r"^(Opts|Options)$")
     hmi.wait_for(lambda s: s.side_pane_open, "Photo Booth Options side pane")
     hmi.shot(f"photobooth-options-{suffix}")
-    hmi.select(r"^Refocus / Reset AE$")
-    hmi.wait_for(lambda s: not s.side_pane_open, "Options pane closed after Refocus")
+    hmi.select(r"^Immich Settings\.\.\.$")
+    hmi.wait_for_screen("ImmichSettingsScreen")
+    hmi.wait_idle(from_now=True)
+    hmi.shot(f"photobooth-immich-settings-{suffix}")
+    hmi.select(r"^Test Connection$")
+    hmi.wait_idle(from_now=True)
+    hmi.select(r"^Go Back$")
+    hmi.wait_for_screen("PhotoBoothScreen")
     hmi.wait_idle(from_now=True)
 
     # 6. Open Gallery -> launches ImageViewerScreen on the saved photo

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.gui.apps.immich.ImmichSettingsScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicSettingsScreen
 import ca.stefanm.ibus.gui.apps.weather.impl.views.WeatherAppSettingsScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerSettingsScreen
@@ -59,6 +60,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(GriffinPowermateConfigScreen::class, linkDescription = "Griffin Powermate Sensitivity"),
         ScreenDoc.NavigateTo(FileManagerSettingsScreen::class, linkDescription = "File Manager Settings"),
         ScreenDoc.NavigateTo(WeatherAppSettingsScreen::class, linkDescription = "Weather App Settings"),
+        ScreenDoc.NavigateTo(ImmichSettingsScreen::class, linkDescription = "Immich Settings"),
         ScreenDoc.NavigateTo(DateTimeScreen::class, linkDescription = "Date & Time"),
         ScreenDoc.NavigateTo(TimeZoneScreen::class, linkDescription = "Time Zone"),
         ScreenDoc.NavigateTo(OobeWelcomeScreen::class, linkDescription = "Setup Wizard (OOBE)"),
@@ -122,6 +124,7 @@ class SettingsRootMenu @Inject constructor(
             add("Griffin Powermate Sensitivity" to { navigateToNode(GriffinPowermateConfigScreen::class.java) })
             add("File Manager Settings" to { navigateToNode(FileManagerSettingsScreen::class.java) })
             add("Weather App Settings" to { navigateToNode(WeatherAppSettingsScreen::class.java) })
+            add("Immich Settings" to { navigateToNode(ImmichSettingsScreen::class.java) })
             add("Date & Time" to { navigateToNode(DateTimeScreen::class.java) })
             add("Time Zone" to { navigateToNode(TimeZoneScreen::class.java) })
             add("Setup Wizard (OOBE)" to { OobeWelcomeScreen.open(this, OobeSession(OobeLaunchMode.RE_RUN)) })

@@ -1,0 +1,335 @@
+package ca.stefanm.ibus.lib.immich
+
+import ca.stefanm.ibus.di.ApplicationScope
+import ca.stefanm.ibus.lib.logging.Logger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.IOException
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+import javax.inject.Inject
+
+/**
+ * Live [ImmichClient] backed by JDK `java.net.http.HttpClient` talking to the Immich v2 REST API
+ * (`x-api-key` auth, SHA-1 `bulk-upload-check`, multipart `POST /api/assets`, and album assignment)
+ * (#232, #233).
+ */
+@ApplicationScope
+class HttpImmichClient @Inject constructor(
+    private val settingsRepository: ImmichSettingsRepository,
+    private val logger: Logger,
+) : ImmichClient {
+
+    companion object {
+        const val TAG = "HttpImmichClient"
+        private val json = Json { ignoreUnknownKeys = true }
+        private val ISO_INSTANT_FMT = DateTimeFormatter.ISO_INSTANT
+        private val CONNECT_TIMEOUT = Duration.ofSeconds(10)
+        private val REQUEST_TIMEOUT = Duration.ofSeconds(60)
+
+        /**
+         * Pure multipart/form-data builder for Immich `POST /api/assets`, exposed as `internal`
+         * so unit tests can verify every field & binary boundary directly.
+         */
+        internal fun buildMultipartUploadBody(
+            boundary: String,
+            file: File,
+            deviceAssetId: String,
+            deviceId: String,
+            fileCreatedAt: Instant = Instant.ofEpochMilli(file.lastModified()),
+            fileModifiedAt: Instant = Instant.ofEpochMilli(file.lastModified()),
+        ): ByteArray {
+            val out = ByteArrayOutputStream()
+            val crlf = "\r\n"
+
+            fun writeTextPart(name: String, value: String) {
+                out.write("--$boundary$crlf".toByteArray(StandardCharsets.UTF_8))
+                out.write(
+                    "Content-Disposition: form-data; name=\"$name\"$crlf$crlf"
+                        .toByteArray(StandardCharsets.UTF_8)
+                )
+                out.write(value.toByteArray(StandardCharsets.UTF_8))
+                out.write(crlf.toByteArray(StandardCharsets.UTF_8))
+            }
+
+            writeTextPart("deviceAssetId", deviceAssetId)
+            writeTextPart("deviceId", deviceId)
+            writeTextPart("fileCreatedAt", ISO_INSTANT_FMT.format(fileCreatedAt.atOffset(ZoneOffset.UTC)))
+            writeTextPart("fileModifiedAt", ISO_INSTANT_FMT.format(fileModifiedAt.atOffset(ZoneOffset.UTC)))
+            writeTextPart("isFavorite", "false")
+
+            val safeFilename = file.name.replace("\"", "_")
+            val contentType = detectContentType(file)
+            out.write("--$boundary$crlf".toByteArray(StandardCharsets.UTF_8))
+            out.write(
+                "Content-Disposition: form-data; name=\"assetData\"; filename=\"$safeFilename\"$crlf"
+                    .toByteArray(StandardCharsets.UTF_8)
+            )
+            out.write("Content-Type: $contentType$crlf$crlf".toByteArray(StandardCharsets.UTF_8))
+            out.write(file.readBytes())
+            out.write(crlf.toByteArray(StandardCharsets.UTF_8))
+            out.write("--$boundary--$crlf".toByteArray(StandardCharsets.UTF_8))
+            return out.toByteArray()
+        }
+
+        internal fun detectContentType(file: File): String = when (file.extension.lowercase()) {
+            "jpg", "jpeg" -> "image/jpeg"
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "heic" -> "image/heic"
+            "heif" -> "image/heif"
+            "dng" -> "image/x-adobe-dng"
+            "mp4", "m4v" -> "video/mp4"
+            "mov" -> "video/quicktime"
+            "mkv" -> "video/x-matroska"
+            else -> runCatching { Files.probeContentType(file.toPath()) }.getOrNull() ?: "application/octet-stream"
+        }
+    }
+
+    override val isFake: Boolean = false
+
+    private val http: HttpClient = HttpClient.newBuilder()
+        .connectTimeout(CONNECT_TIMEOUT)
+        .followRedirects(HttpClient.Redirect.NORMAL)
+        .build()
+
+    private fun requireConfigured(override: ImmichSettings? = null): ImmichSettings {
+        val s = override ?: settingsRepository.settings.value
+        if (s.normalizedServerUrl.isEmpty()) {
+            throw ImmichApiException("Immich Server URL is not configured", retryable = false)
+        }
+        if (s.apiKey.isBlank()) {
+            throw ImmichApiException("Immich API key is not configured", retryable = false)
+        }
+        return s
+    }
+
+    private fun requestBuilder(settings: ImmichSettings, apiPath: String): HttpRequest.Builder {
+        val uri = try {
+            URI.create("${settings.normalizedServerUrl}$apiPath")
+        } catch (e: IllegalArgumentException) {
+            throw ImmichApiException("Invalid Immich URL: ${settings.normalizedServerUrl}", retryable = false, cause = e)
+        }
+        return HttpRequest.newBuilder(uri)
+            .timeout(REQUEST_TIMEOUT)
+            .header("x-api-key", settings.apiKey)
+            .header("Accept", "application/json")
+    }
+
+    private fun send(request: HttpRequest): HttpResponse<String> {
+        val response = try {
+            http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
+        } catch (e: IOException) {
+            throw ImmichApiException(
+                "Immich server unreachable: ${e.message ?: e::class.simpleName}",
+                retryable = true,
+                cause = e,
+            )
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw ImmichApiException("Immich request interrupted", retryable = true, cause = e)
+        }
+
+        when (response.statusCode()) {
+            in 200..299 -> return response
+            401, 403 -> throw ImmichApiException(
+                "Immich rejected API key (HTTP ${response.statusCode()})",
+                statusCode = response.statusCode(),
+                retryable = false,
+            )
+            in 500..599 -> throw ImmichApiException(
+                "Immich server error (HTTP ${response.statusCode()})",
+                statusCode = response.statusCode(),
+                retryable = true,
+            )
+            else -> throw ImmichApiException(
+                "Immich API error HTTP ${response.statusCode()}: ${response.body().take(180)}",
+                statusCode = response.statusCode(),
+                retryable = false,
+            )
+        }
+    }
+
+    override suspend fun ping(settingsOverride: ImmichSettings?): Result<ImmichServerInfo> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val settings = requireConfigured(settingsOverride)
+                // Verify server is up via /api/server/ping
+                val pingResp = send(requestBuilder(settings, "/api/server/ping").GET().build())
+                val pingObj = runCatching { json.parseToJsonElement(pingResp.body()).jsonObject }.getOrNull()
+                val res = pingObj?.get("res")?.jsonPrimitive?.contentOrNull
+                if (res != "pong") {
+                    throw ImmichApiException("Unexpected ping response from Immich", retryable = true)
+                }
+
+                // Verify API key is accepted via an authenticated endpoint (/api/server/about).
+                val aboutResp = send(requestBuilder(settings, "/api/server/about").GET().build())
+                val aboutObj = runCatching { json.parseToJsonElement(aboutResp.body()).jsonObject }.getOrNull()
+                val version = aboutObj?.get("version")?.jsonPrimitive?.contentOrNull
+                ImmichServerInfo(serverUrl = settings.normalizedServerUrl, version = version)
+            }
+        }
+
+    override suspend fun checkDuplicates(checksums: List<ImmichAssetChecksum>): Result<Map<String, String>> =
+        withContext(Dispatchers.IO) {
+            if (checksums.isEmpty()) return@withContext Result.success(emptyMap())
+            runCatching {
+                val settings = requireConfigured()
+                val payload = buildJsonObject {
+                    put("assets", buildJsonArray {
+                        checksums.forEach { entry ->
+                            add(buildJsonObject {
+                                put("id", entry.id)
+                                put("checksum", entry.checksum)
+                            })
+                        }
+                    })
+                }.toString()
+
+                val req = requestBuilder(settings, "/api/assets/bulk-upload-check")
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                    .build()
+                val resp = send(req)
+                val root = json.parseToJsonElement(resp.body()).jsonObject
+                val results = root["results"]?.jsonArray.orEmpty()
+                buildMap {
+                    for (elem in results) {
+                        val obj = elem.jsonObject
+                        val id = obj["id"]?.jsonPrimitive?.contentOrNull ?: continue
+                        val action = obj["action"]?.jsonPrimitive?.contentOrNull
+                        val reason = obj["reason"]?.jsonPrimitive?.contentOrNull
+                        val assetId = obj["assetId"]?.jsonPrimitive?.contentOrNull
+                        if (action == "reject" && reason == "duplicate" && !assetId.isNullOrBlank()) {
+                            put(id, assetId)
+                        }
+                    }
+                }
+            }
+        }
+
+    override suspend fun uploadAsset(
+        file: File,
+        deviceAssetId: String,
+    ): Result<ImmichUploadResult> = withContext(Dispatchers.IO) {
+        runCatching {
+            val settings = requireConfigured()
+            if (!file.isFile) {
+                throw ImmichApiException("File not found: ${file.absolutePath}", retryable = false)
+            }
+            val boundary = "----E39Immich${UUID.randomUUID().toString().replace("-", "")}"
+            val bodyBytes = buildMultipartUploadBody(
+                boundary = boundary,
+                file = file,
+                deviceAssetId = deviceAssetId,
+                deviceId = settings.deviceId.ifBlank { "e39-rpi-photobooth" },
+            )
+            val req = requestBuilder(settings, "/api/assets")
+                .header("Content-Type", "multipart/form-data; boundary=$boundary")
+                .POST(HttpRequest.BodyPublishers.ofByteArray(bodyBytes))
+                .build()
+            val resp = send(req)
+            val obj = json.parseToJsonElement(resp.body()).jsonObject
+            val assetId = obj["id"]?.jsonPrimitive?.contentOrNull
+                ?: throw ImmichApiException("Immich upload response missing asset id", retryable = false)
+            val statusStr = obj["status"]?.jsonPrimitive?.contentOrNull?.lowercase()
+            val status = if (statusStr == "duplicate") ImmichUploadStatus.DUPLICATE else ImmichUploadStatus.CREATED
+            logger.i(TAG, "Immich upload ${file.name} -> $assetId ($status)")
+            ImmichUploadResult(assetId = assetId, status = status)
+        }
+    }
+
+    override suspend fun listAlbums(): Result<List<ImmichAlbumSummary>> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val settings = requireConfigured()
+                fetchAlbums(settings)
+            }
+        }
+
+    private fun fetchAlbums(settings: ImmichSettings): List<ImmichAlbumSummary> {
+        val listResp = send(requestBuilder(settings, "/api/albums").GET().build())
+        val albums = json.parseToJsonElement(listResp.body()).jsonArray
+        return albums.mapNotNull { elem ->
+            val obj = elem.jsonObject
+            val id = obj["id"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            val name = obj["albumName"]?.jsonPrimitive?.contentOrNull ?: ""
+            val assetCount = obj["assetCount"]?.jsonPrimitive?.intOrNull ?: 0
+            val thumbId = obj["albumThumbnailAssetId"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            ImmichAlbumSummary(
+                id = id,
+                albumName = name,
+                assetCount = assetCount,
+                albumThumbnailAssetId = thumbId,
+            )
+        }
+    }
+
+    override suspend fun ensureAlbumAndAddAssets(albumName: String, assetIds: List<String>): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val settings = requireConfigured()
+                val trimmedName = albumName.trim()
+                if (trimmedName.isEmpty()) {
+                    throw ImmichApiException("Album name is empty", retryable = false)
+                }
+
+                // 1. Look up existing album by name.
+                var albumId = fetchAlbums(settings)
+                    .firstOrNull { it.albumName.equals(trimmedName, ignoreCase = true) }
+                    ?.id
+
+                // 2. Create album if missing.
+                if (albumId == null) {
+                    val createBody = buildJsonObject {
+                        put("albumName", trimmedName)
+                    }.toString()
+                    val createResp = send(
+                        requestBuilder(settings, "/api/albums")
+                            .header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(createBody, StandardCharsets.UTF_8))
+                            .build()
+                    )
+                    albumId = json.parseToJsonElement(createResp.body()).jsonObject["id"]?.jsonPrimitive?.contentOrNull
+                        ?: throw ImmichApiException("Immich album creation missing id", retryable = false)
+                }
+
+                // 3. Add assets to album.
+                if (assetIds.isNotEmpty()) {
+                    val addBody = buildJsonObject {
+                        put("ids", buildJsonArray {
+                            assetIds.distinct().forEach { add(kotlinx.serialization.json.JsonPrimitive(it)) }
+                        })
+                    }.toString()
+                    send(
+                        requestBuilder(settings, "/api/albums/$albumId/assets")
+                            .header("Content-Type", "application/json")
+                            .PUT(HttpRequest.BodyPublishers.ofString(addBody, StandardCharsets.UTF_8))
+                            .build()
+                    )
+                }
+
+                albumId
+            }
+        }
+}

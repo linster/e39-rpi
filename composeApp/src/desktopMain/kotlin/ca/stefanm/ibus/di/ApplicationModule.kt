@@ -51,6 +51,7 @@ import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderModule
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.PhotoBoothModule
 import ca.stefanm.ibus.gui.apps.weather.impl.di.WeatherModule
+import ca.stefanm.ibus.lib.immich.ImmichModule
 import ca.stefanm.ibus.gui.networkSetup.editConnection.di.NetworkEditModule
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.AccountModule
 import ca.stefanm.ibus.gui.pim.contacts.repo.ContactsModule
@@ -97,6 +98,7 @@ annotation class ApplicationScope
     AccountModule::class,
     MpdModule::class,
     PhotoBoothModule::class,
+    ImmichModule::class,
     WeatherModule::class,
     NewsreaderModule::class,
     NetworkEditModule::class,

@@ -799,4 +799,38 @@ object E39Config : ConfigSpec() {
             "Horizontally mirror the live camera preview (selfie mode)."
         )
     }
+
+    /** Shared Immich photo backup settings used by Photo Booth (#232) and File Manager (#233). */
+    object ImmichConfig : ConfigSpec() {
+        val useFakeData by optional(
+            false,
+            "useFakeData",
+            "Use FakeImmichClient instead of making live HTTP calls to an Immich server (#232)."
+        )
+        val serverUrl by optional(
+            "",
+            "serverUrl",
+            "Immich server base URL (e.g. http://homeserver:2283 or https://photos.example.com)."
+        )
+        val apiKey by optional(
+            "",
+            "apiKey",
+            "Immich API key sent via the x-api-key HTTP header."
+        )
+        val deviceId by optional(
+            "e39-rpi-photobooth",
+            "deviceId",
+            "Device identifier recorded on uploaded Immich assets."
+        )
+        val autoUploadPhotoBooth by optional(
+            false,
+            "autoUploadPhotoBooth",
+            "Automatically upload kept Photo Booth captures to Immich in the background."
+        )
+        val defaultAlbumName by optional(
+            "",
+            "defaultAlbumName",
+            "Optional Immich album name to add Photo Booth uploads to (empty = no album)."
+        )
+    }
 }

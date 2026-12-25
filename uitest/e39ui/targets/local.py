@@ -96,6 +96,12 @@ CONFIG = """e39Config {{
         useFakeData=true
         saveDirectory="{photo_booth_dir}"
     }}
+    immichConfig {{
+        useFakeData=true
+        serverUrl="http://immich.local:2283"
+        apiKey="demo-immich-key-9876"
+        defaultAlbumName="Cardputer Booth"
+    }}
 }}
 """
 
