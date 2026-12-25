@@ -253,6 +253,24 @@ class MusicPlayerScreen @Inject constructor(
                         modalMenuService.closeSidePaneOverlay(true)
                         scope.launch { mpdRepository.toggleConsume() }
                     }))
+                    val currentQueueSize = mpdRepository.queue.value.size
+                    add(TextMenuItem(
+                        title = if (currentQueueSize > 0) "Clear Playlist ($currentQueueSize)" else "Clear Playlist",
+                        onClicked = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            if (currentQueueSize == 0) {
+                                notificationHub.postNotificationBackground(
+                                    Notification(
+                                        Notification.NotificationImage.MUSIC,
+                                        "Playlist Empty",
+                                        "Queue is already empty",
+                                    )
+                                )
+                            } else {
+                                showConfirmClearPlaylistPane(scope, currentQueueSize)
+                            }
+                        },
+                    ))
                     add(TextMenuItem("Rescan Library", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         scope.launch {
@@ -287,6 +305,47 @@ class MusicPlayerScreen @Inject constructor(
                         navigationNodeTraverser.navigateToNode(MusicSettingsScreen::class.java)
                     }))
                 },
+            )
+        }
+    }
+
+    private fun showConfirmClearPlaylistPane(scope: CoroutineScope, queueSize: Int) {
+        // Go Back-default confirmation side pane so clearing the active queue is deliberate (#216).
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = "Clear Playlist",
+                tag = "$TAG:ConfirmClearPlaylist",
+                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                text = @Composable {
+                    InfoLabel("Clear $queueSize queued ${if (queueSize == 1) "track" else "tracks"}?", FontWeight.Bold)
+                },
+                buttons = listOf(
+                    TextMenuItem("Clear Playlist", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        scope.launch {
+                            mpdRepository.clearQueue().fold(
+                                onSuccess = {
+                                    notificationHub.postNotificationBackground(
+                                        Notification(
+                                            Notification.NotificationImage.MUSIC,
+                                            "Playlist Cleared",
+                                            "Playback queue cleared",
+                                        )
+                                    )
+                                },
+                                onFailure = { e ->
+                                    notificationHub.postNotificationBackground(
+                                        Notification(
+                                            Notification.NotificationImage.ALERT_TRIANGLE,
+                                            "Clear Playlist Failed",
+                                            e.message ?: "Unknown error",
+                                        )
+                                    )
+                                },
+                            )
+                        }
+                    }),
+                ),
             )
         }
     }
