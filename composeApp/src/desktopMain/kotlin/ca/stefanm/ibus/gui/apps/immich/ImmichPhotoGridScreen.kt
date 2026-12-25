@@ -79,9 +79,18 @@ private sealed interface GridLoadState {
  * Knob-driven photo thumbnail grid screen for both the main Immich library (`AllPhotos`, paginated)
  * and individual albums (`Album`).
  *
- * Uses [NorthButtonRow] at the top (`⏴` / title / `Menu` / `⏵`) sharing a single
- * `KnobObserverBuilderState` with [SmoothScroll.GridScroll] (3 cols on CardputerZero 320×170,
- * 4 cols on E39 400×234, 5 cols on 800×480+).
+ * ### Controls ([NorthButtonRow] + [SmoothScroll.GridScroll] sharing one `KnobObserverBuilderState`)
+ * - **`⏴` (index 0)**: Previous server page (`page - 1`) in `AllPhotos` mode (24 assets/page via
+ *   `POST /api/search/metadata`). No-op on page 1 or in `Album` mode (albums load all assets at once).
+ *   Does **not** scroll rows within the current page.
+ * - **`Menu` (index 1)**: Opens the `IMMICH GRID` side pane (`immichGridMenu`) showing the current
+ *   view/page summary with **`Refresh`**, **`Close Menu`**, and **`Go Back`** (leaves the grid).
+ * - **`⏵` (index 2)**: Next server page (`page + 1`) in `AllPhotos` mode when more pages exist
+ *   (`nextPage != null`). No-op on the last page or in `Album` mode.
+ * - **Photo tiles (indices `3+`)**: Rotating the knob steps left-to-right across the responsive grid
+ *   (3 cols on CardputerZero 320×170, 4 cols on E39 400×234, 5 cols on 800×480+), automatically
+ *   scrolling off-screen rows into view via [SmoothScroll.GridScroll] and updating the bottom
+ *   metadata footer. Pressing the knob opens [ImmichAssetViewerScreen].
  */
 @ScreenDoc(
     screenName = "ImmichPhotoGridScreen",

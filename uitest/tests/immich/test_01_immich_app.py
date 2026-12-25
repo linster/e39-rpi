@@ -53,6 +53,8 @@ def _exercise_immich_app(hmi, suffix: str):
     hmi.wait_idle(from_now=True)
     hmi.select(r"^Menu$")
     hmi.wait_for(lambda s: s.side_pane_open, "Immich Grid menu side pane")
+    hmi.wait_idle(from_now=True)
+    hmi.shot(f"immich-grid-menu-{suffix}")
     hmi.select(r"^Go Back$")
     hmi.wait_for_screen("ImmichClientHomeScreen")
     hmi.wait_idle(from_now=True)
