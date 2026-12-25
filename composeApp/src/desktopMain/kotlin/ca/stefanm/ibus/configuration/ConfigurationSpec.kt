@@ -765,4 +765,38 @@ object E39Config : ConfigSpec() {
             "Acquire ScreenBlankInhibitor.Slideshow to keep the screen awake while photo-frame slideshow runs."
         )
     }
+
+    /** Photo Booth camera app settings (#231). */
+    object PhotoBoothConfig : ConfigSpec() {
+        val useFakeData by optional(
+            false,
+            "useFakeData",
+            "Use FakeCameraRepository emitting synthetic preview frames instead of a live V4L2 camera (#231)."
+        )
+        val saveDirectory by optional(
+            "",
+            "saveDirectory",
+            "Directory where captured Photo Booth JPEGs are saved (empty = ~/Pictures/PhotoBooth)."
+        )
+        val preferredDevicePath by optional(
+            "",
+            "preferredDevicePath",
+            "Preferred V4L2 camera device path (e.g. /dev/video0; empty = auto-select first capture camera)."
+        )
+        val countdownSeconds by optional(
+            0,
+            "countdownSeconds",
+            "Shutter countdown timer in seconds (0 = instant, 3, 5, or 10)."
+        )
+        val burstCount by optional(
+            1,
+            "burstCount",
+            "Number of photos per shutter press (1 = single shot, 3 or 4 = photo-booth burst)."
+        )
+        val mirrorPreview by optional(
+            false,
+            "mirrorPreview",
+            "Horizontally mirror the live camera preview (selfie mode)."
+        )
+    }
 }

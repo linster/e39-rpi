@@ -117,6 +117,7 @@ import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
 import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowSettingsScreen
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.gallery.SlideShowAppHomeScreen
+import ca.stefanm.ibus.gui.apps.photoBooth.PhotoBoothScreen
 import ca.stefanm.ibus.gui.apps.newsreader.DripFeedCardDetailsScreen
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderHomeScreen
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderSettingsScreen
@@ -307,6 +308,7 @@ class NavigationModule {
         snootPhoneMainMenu: SnootPhoneMainMenu,
         imageViewerScreen: ImageViewerScreen,
         slideShowAppHomeScreen: SlideShowAppHomeScreen,
+        photoBoothScreen: PhotoBoothScreen,
         autoSlideshowScreen: AutoSlideshowScreen,
         autoSlideshowSettingsScreen: AutoSlideshowSettingsScreen,
         smoothScrollToolbarTest: SmoothScrollToolbarTest,
@@ -473,6 +475,7 @@ class NavigationModule {
         snootPhoneMainMenu,
         imageViewerScreen,
         slideShowAppHomeScreen,
+        photoBoothScreen,
         autoSlideshowScreen,
         autoSlideshowSettingsScreen,
         smoothScrollToolbarTest,

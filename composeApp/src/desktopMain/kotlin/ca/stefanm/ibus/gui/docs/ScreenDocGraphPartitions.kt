@@ -134,6 +134,13 @@ annotation class ContactsScreenDocPartition
 annotation class AppsScreenDocPartition
 
 @ScreenDoc.GraphPartition(
+    partitionName = "PhotoBooth",
+    description = "Knob-controlled Photo Booth camera app screens"
+)
+@BaseScreenDocPartition
+annotation class PhotoBoothScreenDocPartition
+
+@ScreenDoc.GraphPartition(
     partitionName = "MainMenus",
     description = "Top-level HMI launcher menus (BMWMainMenu and SnootPhoneMainMenu)"
 )

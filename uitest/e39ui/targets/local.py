@@ -92,6 +92,10 @@ CONFIG = """e39Config {{
     networkConfig {{
         useFakeData=true
     }}
+    photoBoothConfig {{
+        useFakeData=true
+        saveDirectory="{photo_booth_dir}"
+    }}
 }}
 """
 
@@ -212,6 +216,8 @@ class LocalTarget:
         host, _, port = self.bridge.partition(":")
         maps_host, _, maps_port = self.maps_backend.partition(":")
         mpd_host, _, mpd_port = self.mpd.partition(":")
+        photo_booth_dir = os.path.join(self.workdir, "photobooth")
+        os.makedirs(photo_booth_dir, exist_ok=True)
         with open(os.path.join(config_dir, "config.conf"), "w") as f:
             f.write(CONFIG.format(machine_type=self.machine_type,
                                   ibus_uri=ibus_uri, service_groups=", ".join(groups), bridge_host=host,
@@ -219,6 +225,7 @@ class LocalTarget:
                                   maps_host=maps_host, maps_port=int(maps_port or 50051),
                                   mpd_host=mpd_host, mpd_port=int(mpd_port or 6600),
                                   fake_music="true" if self.fake_music else "false",
+                                  photo_booth_dir=photo_booth_dir,
                                   window_manager_config="\n".join(
                                       f"        {k}={v}" for k, v in self.window_manager_config.items())))
         with open(os.path.join(config_dir, "theme.conf"), "w") as f:

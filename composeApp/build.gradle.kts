@@ -219,13 +219,30 @@ kotlin {
 // TODO update to Kotlin 2.4 eventually.
 //            implementation("io.github.kdroidfilter:composemediaplayer:0.11.4")
 
-            //Mime tools
-            //https://github.com/overview/mime-types
+            // Mime tools
+            // https://github.com/overview/mime-types
             implementation("org.overviewproject:mime-types:2.0.0")
             // This is more for getting exif data, etc, after we know
             // the mime-type
-            //https://github.com/drewnoakes/metadata-extractor
+            // https://github.com/drewnoakes/metadata-extractor
             implementation("com.drewnoakes:metadata-extractor:2.19.0")
+
+            // Kamera (Compose Multiplatform camera library, #231): exclude the multi-OS
+            // javacv-platform umbrella and bundle only javacv + javacpp + ffmpeg natives for
+            // the target Linux architecture (linux-x86_64 on dev laptops, linux-arm64 on Pi/CM0).
+            val bytedecoPlatform = if (System.getenv("BUILD_PI") == "true") "linux-arm64" else "linux-x86_64"
+            implementation("io.github.kashif-mehmood-km:camerak:1.2") {
+                exclude(group = "org.bytedeco", module = "javacv-platform")
+                exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-test")
+                exclude(group = "org.jetbrains.kotlinx", module = "kotlinx-coroutines-test-jvm")
+            }
+            implementation("org.bytedeco:javacv:1.5.12") {
+                exclude(group = "org.bytedeco")
+            }
+            implementation("org.bytedeco:javacpp:1.5.12")
+            runtimeOnly("org.bytedeco:javacpp:1.5.12:$bytedecoPlatform")
+            implementation("org.bytedeco:ffmpeg:7.1.1-1.5.12")
+            runtimeOnly("org.bytedeco:ffmpeg:7.1.1-1.5.12:$bytedecoPlatform")
         }
     }
 }
