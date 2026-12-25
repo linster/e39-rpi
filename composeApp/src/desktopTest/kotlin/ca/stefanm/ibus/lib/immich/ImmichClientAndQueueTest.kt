@@ -2,7 +2,9 @@ package ca.stefanm.ibus.lib.immich
 
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.di.AutoDiscoveredNodesRegistry
+import ca.stefanm.ibus.gui.apps.immich.ImmichAlbumsScreen
 import ca.stefanm.ibus.gui.apps.immich.ImmichClientHomeScreen
+import ca.stefanm.ibus.gui.apps.immich.ImmichPhotoGridScreen
 import ca.stefanm.ibus.gui.apps.immich.ImmichSettingsScreen
 import ca.stefanm.ibus.gui.docs.ImmichScreenDocPartition
 import ca.stefanm.ibus.lib.logging.SilentLogger
@@ -106,6 +108,39 @@ internal class ImmichClientAndQueueTest {
                     albumAddedAssets.add(String(reqBody, StandardCharsets.UTF_8))
                     200 to """[{"id":"asset-1","success":true}]"""
                 }
+                method == "GET" && path.startsWith("/api/albums/") -> {
+                    val albId = path.removePrefix("/api/albums/")
+                    200 to """{
+                        "id":"$albId",
+                        "albumName":"Road Trip",
+                        "description":"Mountain drive",
+                        "assetCount":2,
+                        "albumThumbnailAssetId":"asset-1",
+                        "assets":[
+                            {"id":"asset-1","originalFileName":"Banff.jpg","type":"IMAGE","localDateTime":"2026-08-14T12:00:00","isFavorite":true,"exifInfo":{"city":"Banff","country":"Canada","latitude":51.1784,"longitude":-115.5708,"exifImageWidth":4032,"exifImageHeight":3024}},
+                            {"id":"asset-2","originalFileName":"Clip.mp4","type":"VIDEO","duration":"0:00:12"}
+                        ]
+                    }"""
+                }
+                method == "POST" && path == "/api/search/metadata" -> {
+                    200 to """{
+                        "assets":{
+                            "total":3,
+                            "nextPage":"2",
+                            "items":[
+                                {"id":"asset-1","originalFileName":"Banff.jpg","type":"IMAGE","localDateTime":"2026-08-14T12:00:00","isFavorite":true,"exifInfo":{"city":"Banff","country":"Canada"}},
+                                {"id":"asset-2","originalFileName":"Clip.mp4","type":"VIDEO","duration":"0:00:12"}
+                            ]
+                        }
+                    }"""
+                }
+                method == "GET" && path.startsWith("/api/assets/") && path.endsWith("/thumbnail") -> {
+                    val payload = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x01, 0x02)
+                    ex.responseHeaders.add("Content-Type", "image/png")
+                    ex.sendResponseHeaders(200, payload.size.toLong())
+                    ex.responseBody.use { it.write(payload) }
+                    return@createContext
+                }
                 else -> 404 to """{"error":"not found"}"""
             }
             val bytes = respBody.toByteArray(StandardCharsets.UTF_8)
@@ -155,6 +190,26 @@ internal class ImmichClientAndQueueTest {
             assertEquals("Road Trip", listedAlbums[0].albumName)
             assertEquals(2, listedAlbums[0].assetCount)
             assertEquals("asset-1", listedAlbums[0].albumThumbnailAssetId)
+
+            // 4b. Album detail, metadata search pagination, and thumbnail fetch
+            val detail = client.getAlbum(albId1).getOrThrow()
+            assertEquals("Road Trip", detail.albumName)
+            assertEquals(2, detail.assets.size)
+            assertEquals("Banff, Canada", detail.assets[0].locationLabel)
+            assertEquals("2026-08-14", detail.assets[0].displayDate)
+            assertNotNull(detail.assets[0].location)
+            assertEquals(51.1784, detail.assets[0].location!!.latitude, 1e-4)
+            assertEquals(-115.5708, detail.assets[0].location!!.longitude, 1e-4)
+            assertEquals(ImmichAssetType.VIDEO, detail.assets[1].type)
+            assertEquals(null, detail.assets[1].location)
+
+            val recent = client.listRecentAssets(page = 1, pageSize = 2).getOrThrow()
+            assertEquals(2, recent.assets.size)
+            assertEquals(2, recent.nextPage)
+            assertEquals(3, recent.total)
+
+            val thumbBytes = client.fetchAssetThumbnail("asset-1", ImmichThumbnailSize.THUMBNAIL).getOrThrow()
+            assertEquals(6, thumbBytes.size)
 
             // 5. 401 bad API key is non-retryable
             settingsRepo.setApiKey("wrong-key")
@@ -239,6 +294,51 @@ internal class ImmichClientAndQueueTest {
     }
 
     @Test
+    fun `FakeImmichClient demo library supports pagination album details and thumbnail decoding`() = runBlocking {
+        val settingsRepo = ImmichSettingsRepository(
+            initial = ImmichSettings(serverUrl = "http://immich.local:2283", apiKey = "demo-key"),
+            persist = {},
+        )
+        val fakeClient = FakeImmichClient(settingsRepo).apply { ensureDemoLibrarySeeded() }
+
+        val albums = fakeClient.listAlbums().getOrThrow()
+        assertEquals(3, albums.size)
+
+        val roadTrip = albums.first { it.albumName.contains("Banff") }
+        val albumDetail = fakeClient.getAlbum(roadTrip.id).getOrThrow()
+        assertEquals(4, albumDetail.assets.size)
+
+        val page1 = fakeClient.listRecentAssets(page = 1, pageSize = 5).getOrThrow()
+        assertEquals(5, page1.assets.size)
+        assertEquals(2, page1.nextPage)
+        assertEquals(8, page1.total)
+
+        val page2 = fakeClient.listRecentAssets(page = 2, pageSize = 5).getOrThrow()
+        assertEquals(3, page2.assets.size)
+        assertEquals(null, page2.nextPage)
+
+        val cache = ImmichThumbnailCache(fakeClient, SilentLogger)
+        val thumb = cache.getOrLoad(page1.assets.first().id, ImmichThumbnailSize.THUMBNAIL)
+        assertNotNull(thumb)
+        assertEquals(160, thumb!!.width)
+        assertNotNull(cache.getCached(page1.assets.first().id, ImmichThumbnailSize.THUMBNAIL))
+        val meta = ImmichPhotoGridScreen.buildPhotoMetadata(page1.assets.first())
+        assertEquals("E39_Banff_Overlook.jpg", meta.title)
+        assertTrue(meta.infoBarText.contains("Banff, Canada"))
+        assertTrue(meta.detailLines.any { it.contains("4032 × 3024") })
+        assertTrue(meta.detailLines.any { it.contains("Favorite: ★ Yes") })
+        assertTrue(meta.detailLines.any { it.contains("GPS: 51.1784, -115.5708") })
+        assertNotNull(meta.location)
+        assertEquals(51.1784, meta.location!!.latitude, 1e-4)
+
+        // Demo asset without GPS and Null Island (0, 0) resolve to null location
+        val noGpsMeta = ImmichPhotoGridScreen.buildPhotoMetadata(page2.assets.last())
+        assertEquals(null, noGpsMeta.location)
+        assertEquals(null, ImmichAssetSummary(id = "z", originalFileName = "z.jpg", latitude = 0.0, longitude = 0.0).location)
+        assertEquals(null, ImmichAssetSummary(id = "bad", originalFileName = "b.jpg", latitude = 95.0, longitude = 0.0).location)
+    }
+
+    @Test
     fun `Immich app screens are AutoDiscovered with ImmichScreenDocPartition`() {
         val settings = ImmichSettings(serverUrl = "http://immich.local:2283/", apiKey = "abcd1234efgh")
         assertEquals("http://immich.local:2283", settings.normalizedServerUrl)
@@ -246,7 +346,13 @@ internal class ImmichClientAndQueueTest {
         assertTrue(settings.isConfigured)
 
         val discovered = AutoDiscoveredNodesRegistry().getAllDiscoveredNodeClasses()
-        for (clazz in listOf(ImmichClientHomeScreen::class.java, ImmichSettingsScreen::class.java)) {
+        val screens = listOf(
+            ImmichClientHomeScreen::class.java,
+            ImmichAlbumsScreen::class.java,
+            ImmichPhotoGridScreen::class.java,
+            ImmichSettingsScreen::class.java,
+        )
+        for (clazz in screens) {
             assertNotNull("Missing @ScreenDoc on ${clazz.simpleName}", clazz.getAnnotation(ScreenDoc::class.java))
             assertNotNull("Missing @AllowsGoBack on ${clazz.simpleName}", clazz.getAnnotation(ScreenDoc.AllowsGoBack::class.java))
             assertNotNull("Missing @ImmichScreenDocPartition on ${clazz.simpleName}", clazz.getAnnotation(ImmichScreenDocPartition::class.java))

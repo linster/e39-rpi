@@ -27,6 +27,18 @@ interface ImmichClient {
     /** Lists Immich albums accessible to the configured API key (`GET /api/albums`). */
     suspend fun listAlbums(): Result<List<ImmichAlbumSummary>>
 
+    /** Fetches full details & ordered assets of a single album (`GET /api/albums/{albumId}`). */
+    suspend fun getAlbum(albumId: String): Result<ImmichAlbumDetail>
+
+    /** Fetches a reverse-chronological page of library assets (`POST /api/search/metadata`). */
+    suspend fun listRecentAssets(page: Int = 1, pageSize: Int = 24): Result<ImmichAssetPage>
+
+    /** Fetches encoded thumbnail or preview image bytes (`GET /api/assets/{assetId}/thumbnail`). */
+    suspend fun fetchAssetThumbnail(
+        assetId: String,
+        size: ImmichThumbnailSize = ImmichThumbnailSize.THUMBNAIL,
+    ): Result<ByteArray>
+
     /** Finds or creates [albumName] and adds [assetIds] to it. Returns the Immich album ID. */
     suspend fun ensureAlbumAndAddAssets(albumName: String, assetIds: List<String>): Result<String>
 

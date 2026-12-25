@@ -67,8 +67,10 @@ private sealed interface ImmichConnectionState {
  */
 @ScreenDoc(
     screenName = "ImmichClientHomeScreen",
-    description = "Home screen for the standalone Immich client app showing server status, upload queue, media upload, and settings (extensible to grid and album viewers) (#232)",
+    description = "Home screen for the standalone Immich client app showing server status, photo grid, albums, upload queue, media upload, and settings (#232)",
     navigatesTo = [
+        ScreenDoc.NavigateTo(ImmichPhotoGridScreen::class, linkDescription = "All Photos Grid"),
+        ScreenDoc.NavigateTo(ImmichAlbumsScreen::class, linkDescription = "Albums"),
         ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "Upload Photo"),
         ScreenDoc.NavigateTo(ImmichSettingsScreen::class, linkDescription = "Immich Settings"),
     ],
@@ -187,9 +189,25 @@ class ImmichClientHomeScreen @Inject constructor(
             }
         }
 
+        val albumCount = (connectionState as? ImmichConnectionState.Connected)?.albums?.size
         val items: List<TextMenuItem> = buildList {
-            // Future Immich viewer entries (e.g. Photos Grid View, Albums Viewer) plug in right here.
             if (settings.isConfigured) {
+                add(
+                    TextMenuItem(
+                        title = "All Photos",
+                        onClicked = {
+                            ImmichPhotoGridScreen.openAllPhotos(navigationNodeTraverser)
+                        },
+                    )
+                )
+                add(
+                    TextMenuItem(
+                        title = if (albumCount != null) "Albums ($albumCount)" else "Albums",
+                        onClicked = {
+                            navigationNodeTraverser.navigateToNode(ImmichAlbumsScreen::class.java)
+                        },
+                    )
+                )
                 add(
                     TextMenuItem(
                         title = if (uploading) "Uploading Photo..." else "Upload Photo...",

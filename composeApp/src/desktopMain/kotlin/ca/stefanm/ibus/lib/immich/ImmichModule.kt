@@ -18,7 +18,7 @@ class ImmichModule {
         fake: Provider<FakeImmichClient>,
     ): ImmichClient =
         if (configurationStorage.config[E39Config.ImmichConfig.useFakeData]) {
-            fake.get()
+            fake.get().apply { ensureDemoLibrarySeeded() }
         } else {
             live.get()
         }

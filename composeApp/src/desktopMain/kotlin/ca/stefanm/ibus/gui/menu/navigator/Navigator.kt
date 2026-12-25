@@ -117,7 +117,9 @@ import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
 import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowSettingsScreen
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.gallery.SlideShowAppHomeScreen
+import ca.stefanm.ibus.gui.apps.immich.ImmichAlbumsScreen
 import ca.stefanm.ibus.gui.apps.immich.ImmichClientHomeScreen
+import ca.stefanm.ibus.gui.apps.immich.ImmichPhotoGridScreen
 import ca.stefanm.ibus.gui.apps.immich.ImmichSettingsScreen
 import ca.stefanm.ibus.gui.apps.photoBooth.PhotoBoothScreen
 import ca.stefanm.ibus.gui.apps.newsreader.DripFeedCardDetailsScreen
@@ -312,6 +314,8 @@ class NavigationModule {
         slideShowAppHomeScreen: SlideShowAppHomeScreen,
         photoBoothScreen: PhotoBoothScreen,
         immichClientHomeScreen: ImmichClientHomeScreen,
+        immichAlbumsScreen: ImmichAlbumsScreen,
+        immichPhotoGridScreen: ImmichPhotoGridScreen,
         immichSettingsScreen: ImmichSettingsScreen,
         autoSlideshowScreen: AutoSlideshowScreen,
         autoSlideshowSettingsScreen: AutoSlideshowSettingsScreen,
@@ -481,6 +485,8 @@ class NavigationModule {
         slideShowAppHomeScreen,
         photoBoothScreen,
         immichClientHomeScreen,
+        immichAlbumsScreen,
+        immichPhotoGridScreen,
         immichSettingsScreen,
         autoSlideshowScreen,
         autoSlideshowSettingsScreen,

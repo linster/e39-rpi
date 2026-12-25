@@ -1,5 +1,7 @@
 package ca.stefanm.ibus.lib.immich
 
+import com.javadocmd.simplelatlng.LatLng
+
 /** Shared Immich connection & Photo Booth upload settings (#232, #233). */
 data class ImmichSettings(
     val serverUrl: String = "",
@@ -37,6 +39,86 @@ data class ImmichAlbumSummary(
     val albumName: String,
     val assetCount: Int = 0,
     val albumThumbnailAssetId: String? = null,
+)
+
+enum class ImmichAssetType {
+    IMAGE,
+    VIDEO,
+    AUDIO,
+    OTHER,
+    ;
+
+    companion object {
+        fun fromApi(raw: String?): ImmichAssetType = when (raw?.uppercase()) {
+            "IMAGE" -> IMAGE
+            "VIDEO" -> VIDEO
+            "AUDIO" -> AUDIO
+            else -> OTHER
+        }
+    }
+}
+
+/** Thumbnail resolution requested from `GET /api/assets/{id}/thumbnail?size=...`. */
+enum class ImmichThumbnailSize(val queryValue: String) {
+    THUMBNAIL("thumbnail"),
+    PREVIEW("preview"),
+}
+
+/** Lightweight metadata for an Immich photo/video asset used in grid, album, and detail viewers. */
+data class ImmichAssetSummary(
+    val id: String,
+    val originalFileName: String,
+    val type: ImmichAssetType = ImmichAssetType.IMAGE,
+    val fileCreatedAt: String? = null,
+    val localDateTime: String? = null,
+    val isFavorite: Boolean = false,
+    val duration: String? = null,
+    val city: String? = null,
+    val country: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+) {
+    /** Validated EXIF GPS position, or `null` when missing/invalid/Null Island `(0, 0)`. */
+    val location: LatLng?
+        get() {
+            val lat = latitude ?: return null
+            val lon = longitude ?: return null
+            if (!lat.isFinite() || !lon.isFinite()) return null
+            if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
+            if (lat == 0.0 && lon == 0.0) return null
+            return LatLng(lat, lon)
+        }
+    /** Compact `YYYY-MM-DD` date label extracted from `localDateTime` or `fileCreatedAt`. */
+    val displayDate: String?
+        get() = (localDateTime ?: fileCreatedAt)
+            ?.takeIf { it.length >= 10 }
+            ?.substring(0, 10)
+
+    val locationLabel: String?
+        get() = listOfNotNull(
+            city?.takeIf { it.isNotBlank() },
+            country?.takeIf { it.isNotBlank() },
+        ).joinToString(", ").ifEmpty { null }
+}
+
+/** One page of assets returned by `POST /api/search/metadata`. */
+data class ImmichAssetPage(
+    val assets: List<ImmichAssetSummary>,
+    val page: Int,
+    val nextPage: Int? = null,
+    val total: Int? = null,
+)
+
+/** Full album metadata and asset list returned by `GET /api/albums/{id}`. */
+data class ImmichAlbumDetail(
+    val id: String,
+    val albumName: String,
+    val description: String = "",
+    val assetCount: Int = 0,
+    val albumThumbnailAssetId: String? = null,
+    val assets: List<ImmichAssetSummary> = emptyList(),
 )
 
 /** File checksum descriptor for Immich `POST /api/assets/bulk-upload-check`. */
