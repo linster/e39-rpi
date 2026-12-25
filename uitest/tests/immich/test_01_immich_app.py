@@ -56,6 +56,7 @@ def _exercise_immich_app(hmi, suffix: str):
 
     hmi.select(r"^Show on Map$")
     hmi.wait_for_screen("MapScreen", timeout_s=15)
+    hmi.wait_for(lambda _: any("Icefields_Parkway.jpg" in t.text for t in hmi.texts()), "Labeled POI on MapScreen")
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-photo-map-{suffix}")
     hmi.back()

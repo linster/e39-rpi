@@ -152,11 +152,17 @@ class ImmichPhotoGridScreen @Inject constructor(
                 add("ID: ${asset.id}")
             }
 
+            val mapSubtitle = listOfNotNull(
+                asset.displayDate,
+                asset.locationLabel,
+            ).joinToString(" · ").ifEmpty { null }
+
             return ImageViewerScreen.PhotoItemMetadata(
                 title = asset.originalFileName,
                 infoBarText = infoBarText,
                 detailLines = detailLines,
                 location = asset.location,
+                mapSubtitle = mapSubtitle,
             )
         }
     }

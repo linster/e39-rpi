@@ -27,11 +27,12 @@ import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonPriority
 import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.actionRouter.MapPointRequest
 import ca.stefanm.ibus.gui.apps.gallery.impl.GalleryPhotoHelper
 import ca.stefanm.ibus.gui.apps.gallery.impl.ImageViewerToolbars
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
-import ca.stefanm.ibus.gui.map.mapScreen.MapScreenParameters
 import ca.stefanm.ibus.gui.map.poi.PoiRepository
 import ca.stefanm.ibus.gui.map.widget.MapScale
 import ca.stefanm.ibus.gui.menu.Notification
@@ -86,6 +87,7 @@ class ImageViewerScreen @Inject constructor(
     private val modalMenuService: ModalMenuService,
     private val bottomBarController: BottomBarController,
     private val trackButtonArbiter: TrackButtonArbiter,
+    private val actionRouter: ActionRouter,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -131,6 +133,7 @@ class ImageViewerScreen @Inject constructor(
         val infoBarText: String,
         val detailLines: List<String> = emptyList(),
         val location: LatLng? = null,
+        val mapSubtitle: String? = null,
     )
 
     sealed interface ImageViewerScreenOpenParameters {
@@ -362,22 +365,13 @@ class ImageViewerScreen @Inject constructor(
         }
 
         fun openPhotoLocationOnMap(meta: PhotoItemMetadata, loc: LatLng) {
-            val photoPoi = PoiRepository.Poi(
-                name = meta.title,
-                location = loc,
-                icon = PoiRepository.Poi.PoiIcon.ColoredCircle(color = Color.Magenta),
-                isVisible = true,
-            )
-            // TODO(#234): Switch to ActionRouter.openMapPoint(MapPointRequest(...))
-            // once c756d1f8 / PR #237 merges so photos open in MapScreenOpenMode.AdHocPoi.
-            navigationNodeTraverser.navigateToNodeWithParameters(
-                MapScreen::class.java,
-                MapScreenParameters(
-                    persistUiStateOnClose = false,
-                    usePersistedStateOnOpen = false,
-                    openMode = MapScreenParameters.MapScreenOpenMode.BrowsingMode(center = loc),
-                    markers = listOf(photoPoi),
-                ),
+            actionRouter.openMapPoint(
+                MapPointRequest(
+                    lat = loc.latitude,
+                    lon = loc.longitude,
+                    label = meta.title,
+                    subtitle = meta.mapSubtitle,
+                )
             )
         }
 
