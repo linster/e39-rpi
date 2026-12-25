@@ -22,10 +22,11 @@ import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KeyedPersistedKnobStateHandle
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
-import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupPersistedListener
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
@@ -121,6 +122,9 @@ class MusicLibraryScreen @Inject constructor(
 
     companion object {
         const val TAG = "MusicLibraryScreen"
+
+        /** Persisted rotary-knob & SmoothScroll position per [LibraryLocation] (#217). */
+        internal val KNOB_STATE = KeyedPersistedKnobStateHandle<LibraryLocation>()
 
         internal fun formatTrackRow(song: MpdSong, includeArtist: Boolean): String {
             val trackPrefix = song.track?.takeIf { it.isNotBlank() }?.let { "$it. " } ?: ""
@@ -299,10 +303,12 @@ class MusicLibraryScreen @Inject constructor(
         }
 
         key(currentLocation, loadState.rows.size, loadState.isLoading, loadState.error) {
-            val knobState = setupListener(
+            val knobState = setupPersistedListener(
+                handle = KNOB_STATE.forKey(currentLocation),
                 knobListenerService = MenuWindowKnobListener.current,
                 logger = logger,
                 tag = TAG,
+                readyToRestore = !loadState.isLoading && loadState.error == null,
             )
 
             MusicLibraryScreenContent(

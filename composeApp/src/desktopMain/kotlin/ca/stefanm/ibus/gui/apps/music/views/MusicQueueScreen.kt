@@ -24,7 +24,8 @@ import ca.stefanm.ibus.gui.menu.widgets.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
-import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupPersistedListener
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.PersistedKnobStateHandle
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
@@ -57,6 +58,9 @@ class MusicQueueScreen @Inject constructor(
     companion object {
         const val TAG = "MusicQueueScreen"
 
+        /** Persisted rotary-knob & SmoothScroll position across visits to the Queue screen (#217). */
+        val KNOB_STATE = PersistedKnobStateHandle()
+
         internal fun formatQueueRowLabel(song: MpdSong, isCurrent: Boolean): String {
             val prefix = if (isCurrent) "> " else ""
             val index = song.pos?.let { "${it + 1}. " } ?: ""
@@ -74,7 +78,8 @@ class MusicQueueScreen @Inject constructor(
         val scope = rememberCoroutineScope()
 
         key(playbackState.playlistVersion, queue.size) {
-            val knobState = setupListener(
+            val knobState = setupPersistedListener(
+                handle = KNOB_STATE,
                 knobListenerService = MenuWindowKnobListener.current,
                 logger = logger,
                 tag = TAG,
