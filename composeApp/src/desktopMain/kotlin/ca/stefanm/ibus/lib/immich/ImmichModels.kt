@@ -1,5 +1,7 @@
 package ca.stefanm.ibus.lib.immich
 
+import com.javadocmd.simplelatlng.LatLng
+
 /** Shared Immich connection & Photo Booth upload settings (#232, #233). */
 data class ImmichSettings(
     val serverUrl: String = "",
@@ -73,9 +75,21 @@ data class ImmichAssetSummary(
     val duration: String? = null,
     val city: String? = null,
     val country: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
     val width: Int? = null,
     val height: Int? = null,
 ) {
+    /** Validated EXIF GPS position, or `null` when missing/invalid/Null Island `(0, 0)`. */
+    val location: LatLng?
+        get() {
+            val lat = latitude ?: return null
+            val lon = longitude ?: return null
+            if (!lat.isFinite() || !lon.isFinite()) return null
+            if (lat !in -90.0..90.0 || lon !in -180.0..180.0) return null
+            if (lat == 0.0 && lon == 0.0) return null
+            return LatLng(lat, lon)
+        }
     /** Compact `YYYY-MM-DD` date label extracted from `localDateTime` or `fileCreatedAt`. */
     val displayDate: String?
         get() = (localDateTime ?: fileCreatedAt)

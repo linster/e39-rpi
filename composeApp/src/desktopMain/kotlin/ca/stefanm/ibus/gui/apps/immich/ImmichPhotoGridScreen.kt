@@ -42,7 +42,11 @@ import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
+import ca.stefanm.ibus.gui.menu.widgets.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
@@ -50,7 +54,6 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
-import ca.stefanm.ibus.gui.pim.calendar.views.parts.NorthButtonRow
 import ca.stefanm.ibus.lib.immich.ImmichAssetSummary
 import ca.stefanm.ibus.lib.immich.ImmichAssetType
 import ca.stefanm.ibus.lib.immich.ImmichClient
@@ -80,22 +83,14 @@ private sealed interface GridLoadState {
  * Knob-driven photo thumbnail grid screen for both the main Immich library (`AllPhotos`, paginated)
  * and individual albums (`Album`).
  *
- * ### Controls ([NorthButtonRow] + [SmoothScroll.GridScroll] sharing one `KnobObserverBuilderState`)
- * - **`⏴` (index 0)**: Previous server page (`page - 1`) in `AllPhotos` mode (24 assets/page via
- *   `POST /api/search/metadata`). No-op on page 1 or in `Album` mode (albums load all assets at once).
- *   Does **not** scroll rows within the current page.
- * - **`Menu` (index 1)**: Opens the `IMMICH GRID` side pane (`immichGridMenu`) showing the current
- *   view/page summary with **`Refresh`**, **`Close Menu`**, and **`Go Back`** (leaves the grid).
- * - **`⏵` (index 2)**: Next server page (`page + 1`) in `AllPhotos` mode when more pages exist
- *   (`nextPage != null`). No-op on the last page or in `Album` mode.
- * - **Photo tiles (indices `3+`)**: Rotating the knob steps left-to-right across the responsive grid
- *   (3 cols on CardputerZero 320×170, 4 cols on E39 400×234, 5 cols on 800×480+), automatically
- *   scrolling off-screen rows into view via [SmoothScroll.GridScroll] and updating the bottom
- *   metadata footer. Pressing the knob opens [ImageViewerScreen] in paged-sequence mode.
+ * Server page buttons (`⏴` / `⏵`) are placed at the start of the top toolbar (`AllPhotos` mode)
+ * so flipping through pages takes minimal knob clicks, followed by the centered title and `Menu`
+ * (`Refresh`, `Close Menu`, `Go Back`). Rotating through tiles scrolls rows into view automatically
+ * and pressing a tile opens [ImageViewerScreen] in paged-sequence mode.
  */
 @ScreenDoc(
     screenName = "ImmichPhotoGridScreen",
-    description = "Multi-column knob-driven Immich photo thumbnail grid with NorthButtonRow for all photos or a selected album",
+    description = "Immich photo thumbnail grid for all photos or a selected album",
     navigatesTo = [
         ScreenDoc.NavigateTo(ImageViewerScreen::class, linkDescription = "Open Photo Viewer"),
     ],
@@ -148,6 +143,9 @@ class ImmichPhotoGridScreen @Inject constructor(
                     add("Size: ${asset.width} × ${asset.height}")
                 }
                 asset.locationLabel?.let { add("Location: $it") }
+                asset.location?.let { loc ->
+                    add("GPS: %.4f, %.4f".format(loc.latitude, loc.longitude))
+                }
                 if (asset.isFavorite) {
                     add("Favorite: ★ Yes")
                 }
@@ -158,6 +156,7 @@ class ImmichPhotoGridScreen @Inject constructor(
                 title = asset.originalFileName,
                 infoBarText = infoBarText,
                 detailLines = detailLines,
+                location = asset.location,
             )
         }
     }
@@ -209,8 +208,10 @@ class ImmichPhotoGridScreen @Inject constructor(
         }
 
         val loaded = loadState as? GridLoadState.Loaded
-        val hasPrevPage = params is ImmichPhotoGridParams.AllPhotos && page > 1
-        val hasNextPage = params is ImmichPhotoGridParams.AllPhotos && loaded?.nextPage != null
+        val showPaging = params is ImmichPhotoGridParams.AllPhotos
+        val toolbarButtonCount = if (showPaging) 3 else 1
+        val hasPrevPage = showPaging && page > 1
+        val hasNextPage = showPaging && loaded?.nextPage != null
 
         val northTitle = when (params) {
             ImmichPhotoGridParams.AllPhotos -> when {
@@ -280,9 +281,10 @@ class ImmichPhotoGridScreen @Inject constructor(
                     tag = TAG,
                 )
 
-                NorthButtonRow(
+                ImmichGridNorthBar(
                     knobState = knobState,
-                    timePeriodLabel = northTitle,
+                    titleLabel = northTitle,
+                    showPaging = showPaging,
                     onPreviousClicked = {
                         if (hasPrevPage) {
                             page = (page - 1).coerceAtLeast(1)
@@ -361,7 +363,7 @@ class ImmichPhotoGridScreen @Inject constructor(
                                             LaunchedEffect(isSelected, currentIndex) {
                                                 if (isSelected) {
                                                     focusedAsset = asset
-                                                } else if (currentIndex < 3) {
+                                                } else if (currentIndex < toolbarButtonCount) {
                                                     focusedAsset = null
                                                 }
                                             }
@@ -445,6 +447,76 @@ class ImmichPhotoGridScreen @Inject constructor(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ImmichGridNorthBar(
+    knobState: KnobObserverBuilderState,
+    titleLabel: String,
+    showPaging: Boolean,
+    onPreviousClicked: () -> Unit,
+    onNextClicked: () -> Unit,
+    onMenuClicked: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
+            .fillMaxWidth()
+    ) {
+        if (showPaging) {
+            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                MenuItem(
+                    boxModifier = Modifier.weight(0.75F, true),
+                    label = "⏴",
+                    chipOrientation = ItemChipOrientation.N,
+                    isSelected = currentIndex == allocatedIndex,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                        onPreviousClicked()
+                    }
+                )
+            }
+            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                MenuItem(
+                    boxModifier = Modifier.weight(0.75F, true),
+                    label = "⏵",
+                    chipOrientation = ItemChipOrientation.N,
+                    isSelected = currentIndex == allocatedIndex,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                        onNextClicked()
+                    }
+                )
+            }
+        }
+
+        val measurements = ThemeWrapper.ThemeHandle.current.bigItem
+        Column(
+            Modifier.weight(3F, fill = true).fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            MenuItem(
+                boxModifier = Modifier.padding(
+                    top = measurements.chipWidth.dp,
+                    bottom = measurements.highlightWidth.dp
+                ),
+                label = titleLabel,
+                chipOrientation = ItemChipOrientation.NONE,
+                labelColor = ThemeWrapper.ThemeHandle.current.colors.textMenuColorAccent,
+                onClicked = {}
+            )
+        }
+
+        KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+            MenuItem(
+                boxModifier = Modifier.weight(1.3F, fill = true),
+                label = "Menu",
+                chipOrientation = ItemChipOrientation.N,
+                isSelected = allocatedIndex == currentIndex,
+                onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                    onMenuClicked()
+                }
+            )
         }
     }
 }

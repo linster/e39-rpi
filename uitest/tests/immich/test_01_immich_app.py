@@ -20,11 +20,11 @@ def _exercise_immich_app(hmi, suffix: str):
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-home-{suffix}")
 
-    # 2. All Photos -> ImmichPhotoGridScreen -> focus first photo tile -> open ImmichAssetViewerScreen
+    # 2. All Photos -> ImmichPhotoGridScreen -> focus first photo tile -> open ImageViewerScreen
     hmi.select(r"^All Photos$")
     hmi.wait_for_screen("ImmichPhotoGridScreen")
     hmi.wait_for(lambda _: any("Photos (8)" in t.text for t in hmi.texts()), "All photos grid loaded")
-    # NorthButtonRow occupies indices 0 (⏴), 1 (Menu), 2 (⏵); first photo tile is index 3
+    # NorthButtonRowWithPaging puts server pages at start: 0 (⏴), 1 (⏵), 2 (Menu); first photo tile is index 3
     hmi.right(3)
     hmi.wait_for(lambda _: any("E39_Banff_Overlook.jpg" in t.text for t in hmi.texts()), "First tile focused")
     hmi.wait_idle(from_now=True)
@@ -37,20 +37,33 @@ def _exercise_immich_app(hmi, suffix: str):
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-viewer-{suffix}")
 
-    # Step to next photo (2/8) via ➡ and open Photo Info side pane via Info*
+    # Step to next photo (2/8) via ➡ and open Photo Info LatLngDetailSidePanelMenu via Info*
     hmi.select(r"➡")
     hmi.wait_for(lambda _: any("2/8" in t.text and "Icefields_Parkway.jpg" in t.text for t in hmi.texts()), "Viewer showing photo 2/8")
     hmi.select(r"^Info\*$")
-    hmi.wait_for(lambda s: s.side_pane_open, "Photo Info side pane")
+    hmi.wait_for(lambda s: s.side_pane_open, "Photo Info side pane with map preview")
+    hmi.wait_for(lambda _: any("52.8737" in t.text for t in hmi.texts()), "GPS coordinates in side pane")
+    hmi.wait_for(lambda _: any("Show on Map" in t.text for t in hmi.items()), "Show on Map action in side pane")
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-viewer-info-{suffix}")
 
+    # Show on Map opens MapScreen centered on the photo's GPS coordinates; return cleanly to ImageViewerScreen
+    hmi.select(r"^Show on Map$")
+    hmi.wait_for_screen("MapScreen", timeout_s=15)
+    hmi.wait_idle(from_now=True)
+    hmi.shot(f"immich-photo-map-{suffix}")
+    hmi.back()
+    hmi.wait_for_screen("ImageViewerScreen", timeout_s=10)
+    hmi.wait_idle(from_now=True)
+
     # Verify Info does both: Hide Info Bar dismisses side pane and hides bottom PhotoInfoBar, then Info brings it back
+    hmi.select(r"^Info\*$")
+    hmi.wait_for(lambda s: s.side_pane_open, "Photo Info side pane (2nd open)")
     hmi.select(r"^Hide Info Bar$")
     hmi.wait_for(lambda s: not s.side_pane_open, "Photo Info side pane closed")
-    hmi.wait_for(lambda _: not any("Icefields_Parkway.jpg" in t.text for t in hmi.texts()), "Bottom info bar hidden")
+    hmi.wait_for(lambda _: not any("E39_Banff_Overlook.jpg" in t.text for t in hmi.texts()), "Bottom info bar hidden")
     hmi.select(r"^Info$")
-    hmi.wait_for(lambda _: any("Icefields_Parkway.jpg" in t.text for t in hmi.texts()), "Bottom info bar restored")
+    hmi.wait_for(lambda _: any("E39_Banff_Overlook.jpg" in t.text for t in hmi.texts()), "Bottom info bar restored")
 
     # Close back to grid -> NorthButtonRow Menu -> Go Back to ImmichClientHomeScreen
     hmi.select(r"^Close$")
@@ -74,12 +87,13 @@ def _exercise_immich_app(hmi, suffix: str):
     hmi.select(r"Road Trip")
     hmi.wait_for_screen("ImmichPhotoGridScreen")
     hmi.wait_for(lambda _: any("Road Trip" in t.text for t in hmi.texts()), "Album grid loaded")
-    hmi.right(3)
+    # Album mode omits server paging buttons: index 0 is Menu, index 1 is first photo tile
+    hmi.right(1)
     hmi.wait_idle(from_now=True)
     hmi.shot(f"immich-album-grid-{suffix}")
 
     # NorthButtonRow Menu -> Go Back -> ImmichAlbumsScreen -> Go Back -> ImmichClientHomeScreen
-    hmi.left(2)
+    hmi.left(1)
     hmi.press()
     hmi.wait_for(lambda s: s.side_pane_open, "Album Grid menu side pane")
     hmi.select(r"^Go Back$")

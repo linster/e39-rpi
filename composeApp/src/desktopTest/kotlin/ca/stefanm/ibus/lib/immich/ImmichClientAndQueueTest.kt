@@ -117,7 +117,7 @@ internal class ImmichClientAndQueueTest {
                         "assetCount":2,
                         "albumThumbnailAssetId":"asset-1",
                         "assets":[
-                            {"id":"asset-1","originalFileName":"Banff.jpg","type":"IMAGE","localDateTime":"2026-08-14T12:00:00","isFavorite":true,"exifInfo":{"city":"Banff","country":"Canada","exifImageWidth":4032,"exifImageHeight":3024}},
+                            {"id":"asset-1","originalFileName":"Banff.jpg","type":"IMAGE","localDateTime":"2026-08-14T12:00:00","isFavorite":true,"exifInfo":{"city":"Banff","country":"Canada","latitude":51.1784,"longitude":-115.5708,"exifImageWidth":4032,"exifImageHeight":3024}},
                             {"id":"asset-2","originalFileName":"Clip.mp4","type":"VIDEO","duration":"0:00:12"}
                         ]
                     }"""
@@ -197,7 +197,11 @@ internal class ImmichClientAndQueueTest {
             assertEquals(2, detail.assets.size)
             assertEquals("Banff, Canada", detail.assets[0].locationLabel)
             assertEquals("2026-08-14", detail.assets[0].displayDate)
+            assertNotNull(detail.assets[0].location)
+            assertEquals(51.1784, detail.assets[0].location!!.latitude, 1e-4)
+            assertEquals(-115.5708, detail.assets[0].location!!.longitude, 1e-4)
             assertEquals(ImmichAssetType.VIDEO, detail.assets[1].type)
+            assertEquals(null, detail.assets[1].location)
 
             val recent = client.listRecentAssets(page = 1, pageSize = 2).getOrThrow()
             assertEquals(2, recent.assets.size)
@@ -323,6 +327,15 @@ internal class ImmichClientAndQueueTest {
         assertTrue(meta.infoBarText.contains("Banff, Canada"))
         assertTrue(meta.detailLines.any { it.contains("4032 × 3024") })
         assertTrue(meta.detailLines.any { it.contains("Favorite: ★ Yes") })
+        assertTrue(meta.detailLines.any { it.contains("GPS: 51.1784, -115.5708") })
+        assertNotNull(meta.location)
+        assertEquals(51.1784, meta.location!!.latitude, 1e-4)
+
+        // Demo asset without GPS and Null Island (0, 0) resolve to null location
+        val noGpsMeta = ImmichPhotoGridScreen.buildPhotoMetadata(page2.assets.last())
+        assertEquals(null, noGpsMeta.location)
+        assertEquals(null, ImmichAssetSummary(id = "z", originalFileName = "z.jpg", latitude = 0.0, longitude = 0.0).location)
+        assertEquals(null, ImmichAssetSummary(id = "bad", originalFileName = "b.jpg", latitude = 95.0, longitude = 0.0).location)
     }
 
     @Test

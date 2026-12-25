@@ -10,6 +10,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -219,6 +220,8 @@ class HttpImmichClient @Inject constructor(
             duration = obj["duration"]?.jsonPrimitive?.contentOrNull?.takeIf { it != "0:00:00.00000" && it.isNotBlank() },
             city = exif?.get("city")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
             country = exif?.get("country")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() },
+            latitude = exif?.get("latitude")?.jsonPrimitive?.doubleOrNull,
+            longitude = exif?.get("longitude")?.jsonPrimitive?.doubleOrNull,
             width = exif?.get("exifImageWidth")?.jsonPrimitive?.intOrNull,
             height = exif?.get("exifImageHeight")?.jsonPrimitive?.intOrNull,
         )
