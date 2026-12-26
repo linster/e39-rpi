@@ -86,6 +86,22 @@ class CalendarEventEditScreen @Inject constructor(
                 CreateCalendarEventEditScreenOpenMode.NewEvent
             )
         }
+
+        fun createPrefilledEvent(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            summary: String = "",
+            location: String = "",
+            description: String = "",
+        ) {
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                CalendarEventEditScreen::class.java,
+                CreateCalendarEventEditScreenOpenMode.NewPrefilledEvent(
+                    initialSummary = summary,
+                    initialLocation = location,
+                    initialDescription = description,
+                ),
+            )
+        }
         fun openEventForEditing(
             navigationNodeTraverser: NavigationNodeTraverser,
             agendaCalendarEventData: AgendaCalendarEventData) {
@@ -136,6 +152,11 @@ class CalendarEventEditScreen @Inject constructor(
 
     sealed class CreateCalendarEventEditScreenOpenMode {
         object NewEvent : CreateCalendarEventEditScreenOpenMode()
+        data class NewPrefilledEvent(
+            val initialSummary: String = "",
+            val initialLocation: String = "",
+            val initialDescription: String = "",
+        ) : CreateCalendarEventEditScreenOpenMode()
         data class EditExisting(val event : AgendaCalendarEventData) : CreateCalendarEventEditScreenOpenMode()
     }
 
@@ -143,7 +164,8 @@ class CalendarEventEditScreen @Inject constructor(
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = @Composable { params ->
 
-        val isNewEvent = params?.requestParameters is CreateCalendarEventEditScreenOpenMode.NewEvent
+        val prefilled = params?.requestParameters as? CreateCalendarEventEditScreenOpenMode.NewPrefilledEvent
+        val isNewEvent = params?.requestParameters is CreateCalendarEventEditScreenOpenMode.NewEvent || prefilled != null
         // The event as opened (null for a new one). Fields that weren't
         // entered show (and keep, on Save) its values; an all-day event stays
         // all day until a time is entered.
@@ -165,12 +187,12 @@ class CalendarEventEditScreen @Inject constructor(
 
         val isNewEventComplete = remember { mutableStateOf(!isNewEvent) }
 
-        val eventName = remember {
+        val eventName = remember(prefilled, original) {
             mutableStateOf(
-                if (isNewEvent) {
-                    "Event Name"
-                } else {
-                    eventToEdit.value?.headerText ?: "null Event"
+                when {
+                    prefilled != null -> prefilled.initialSummary.ifBlank { "Event Name" }
+                    isNewEvent -> "Event Name"
+                    else -> eventToEdit.value?.headerText ?: "null Event"
                 }
             )
         }
@@ -313,6 +335,8 @@ class CalendarEventEditScreen @Inject constructor(
                     endDate = endDateEntered.value,
                     startTime = startLocalTime.value,
                     endTime = endLocalTime.value,
+                    location = prefilled?.initialLocation.orEmpty(),
+                    description = prefilled?.initialDescription.orEmpty(),
                 )
             },
             canDelete = original?.eventRef?.let { !it.readOnly } == true,
@@ -425,6 +449,8 @@ class CalendarEventEditScreen @Inject constructor(
         endDate: LocalDate?,
         startTime: LocalTime?,
         endTime: LocalTime?,
+        location: String = "",
+        description: String = "",
     ) {
         val edited = editedEvent(original, name, startDate, endDate, startTime, endTime) ?: return
         val timesChanged = original != null &&
@@ -432,7 +458,7 @@ class CalendarEventEditScreen @Inject constructor(
         val changed = original == null || timesChanged || edited.headerText != original.headerText
         // Nothing to ask about if it doesn't repeat or nothing changed.
         if (original?.eventRef?.recurring != true || !changed) {
-            save(scope, original, edited, EventScope.THIS_OCCURRENCE)
+            save(scope, original, edited, EventScope.THIS_OCCURRENCE, location, description)
             return
         }
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
@@ -448,12 +474,12 @@ class CalendarEventEditScreen @Inject constructor(
                 buttons = buildList {
                     add(TextMenuItem("This Occurrence", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
-                        save(scope, original, edited, EventScope.THIS_OCCURRENCE)
+                        save(scope, original, edited, EventScope.THIS_OCCURRENCE, location, description)
                     }))
                     if (!timesChanged) {
                         add(TextMenuItem("Whole Series", onClicked = {
                             modalMenuService.closeSidePaneOverlay(true)
-                            save(scope, original, edited, EventScope.WHOLE_SERIES)
+                            save(scope, original, edited, EventScope.WHOLE_SERIES, location, description)
                         }))
                     }
                     add(TextMenuItem("Cancel", onClicked = { modalMenuService.closeSidePaneOverlay(true) }))
@@ -462,9 +488,16 @@ class CalendarEventEditScreen @Inject constructor(
         }
     }
 
-    private fun save(scope: CoroutineScope, original: AgendaCalendarEventData?, edited: AgendaCalendarEventData, eventScope: EventScope) {
+    private fun save(
+        scope: CoroutineScope,
+        original: AgendaCalendarEventData?,
+        edited: AgendaCalendarEventData,
+        eventScope: EventScope,
+        location: String = "",
+        description: String = "",
+    ) {
         scope.launch {
-            weekViewRepo.saveEditedEvent(original, edited, eventScope).fold(
+            weekViewRepo.saveEditedEvent(original, edited, eventScope, location = location, description = description).fold(
                 onSuccess = { saved ->
                     notify(Notification.NotificationImage.MESSAGE_CIRCLE, "Event saved", saved.headerText)
                     navigationNodeTraverser.goBack()

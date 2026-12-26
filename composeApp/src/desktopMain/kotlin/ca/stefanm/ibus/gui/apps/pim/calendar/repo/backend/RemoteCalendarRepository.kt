@@ -222,12 +222,14 @@ class RemoteCalendarRepository @Inject constructor(
         summary: String,
         times: EventTimes,
         location: String = "",
+        description: String = "",
         calendarId: String? = null,
     ): Result<AgendaCalendarEventData> = result {
         val calendar = calendarId ?: defaultEventCalendar().getOrThrow().id
         val created = client.createEvent(calendar, event {
             this.summary = summary
             this.location = location
+            this.description = description
             setTimes(times)
         })
         logger.i(TAG, "Created event ${created.eventId} '${created.summary}'")

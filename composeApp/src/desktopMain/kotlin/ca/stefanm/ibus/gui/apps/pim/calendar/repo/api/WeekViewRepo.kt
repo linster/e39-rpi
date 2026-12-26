@@ -63,10 +63,17 @@ class WeekViewRepo @Inject constructor(
         original: AgendaCalendarEventData?,
         edited: AgendaCalendarEventData,
         scope: EventScope = EventScope.THIS_OCCURRENCE,
+        location: String = "",
+        description: String = "",
     ): Result<AgendaCalendarEventData> {
         val ref = original?.eventRef
         if (ref == null) {
-            return remoteCalendarRepository.createEvent(summary = edited.headerText, times = timesOf(edited))
+            return remoteCalendarRepository.createEvent(
+                summary = edited.headerText,
+                times = timesOf(edited),
+                location = location,
+                description = description,
+            )
         }
         val summary = edited.headerText.takeIf { it != original.headerText }
         val times = if (edited.start != original.start || edited.end != original.end || edited.allDayEvent != original.allDayEvent) {
