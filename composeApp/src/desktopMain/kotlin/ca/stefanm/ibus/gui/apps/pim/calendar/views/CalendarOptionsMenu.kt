@@ -9,6 +9,8 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.pim.calendar.CalendarScreen
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarView
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarViewConfigRepo
+import ca.stefanm.ibus.gui.pim.calendar.views.editor.CalendarEventEditScreen
+import ca.stefanm.ibus.gui.pim.calendar.views.editor.TodoItemEditorScreen
 import javax.inject.Inject
 
 
@@ -32,8 +34,14 @@ class CalendarOptionsMenu @Inject constructor(
                     TextMenuItem("Change View", onClicked = {
                         showViewModeSelect()
                     }),
-                    TextMenuItem("New Event", onClicked = {  }),
-                    TextMenuItem("New Todo", onClicked = {  }),
+                    TextMenuItem("New Event", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        CalendarEventEditScreen.createNewEvent(navigationNodeTraverser)
+                    }),
+                    TextMenuItem("New Todo", onClicked = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        navigationNodeTraverser.navigateToNode(TodoItemEditorScreen::class.java)
+                    }),
                     TextMenuItem("Go Back", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
                         navigationNodeTraverser.navigateToRoot()

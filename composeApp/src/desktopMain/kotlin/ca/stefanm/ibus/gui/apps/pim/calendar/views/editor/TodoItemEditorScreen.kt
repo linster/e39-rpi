@@ -86,12 +86,25 @@ class TodoItemEditorScreen @Inject constructor(
             )
         }
 
+        /** Opens the editor for a new to-do prefilled with [summary] and [description]. */
+        fun createPrefilledTodo(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            summary: String = "",
+            description: String = "",
+        ) {
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                TodoItemEditorScreen::class.java,
+                OpenMode.Prefilled(summary = summary, description = description),
+            )
+        }
+
         /** Default time when a time is added to a due day. */
         val DEFAULT_DUE_TIME = LocalTime(17, 0)
     }
 
     sealed interface OpenMode {
         data object NewTodo : OpenMode
+        data class Prefilled(val summary: String = "", val description: String = "") : OpenMode
         data class EditExisting(val todo: TodoItem) : OpenMode
     }
 
@@ -124,7 +137,15 @@ class TodoItemEditorScreen @Inject constructor(
         val mode = params?.requestParameters as? OpenMode ?: OpenMode.NewTodo
         val original = (mode as? OpenMode.EditExisting)?.todo
         val zone = remember { TimeZone.currentSystemDefault() }
-        val draft = remember(mode) { mutableStateOf(original?.let { Draft.of(it, zone) } ?: Draft()) }
+        val draft = remember(mode) {
+            mutableStateOf(
+                when (mode) {
+                    is OpenMode.EditExisting -> Draft.of(mode.todo, zone)
+                    is OpenMode.Prefilled -> Draft(summary = mode.summary, description = mode.description)
+                    OpenMode.NewTodo -> Draft()
+                }
+            )
+        }
         val saving = remember(mode) { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
 
