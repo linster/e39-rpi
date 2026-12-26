@@ -142,7 +142,7 @@ class VideoViewActionHandler internal constructor(
     override suspend fun handleTyped(subject: ActionSubject.ActionFile): ActionResult =
         subject.materializeToFile().fold(
             onSuccess = { file ->
-                val allowShrink = (subject as? ActionSubject.FileManagerFile)?.allowModify == true &&
+                val allowShrink = subject is ActionSubject.FileManagerFile &&
                     file.parentFile?.canWrite() == true
 
                 when (
@@ -262,7 +262,6 @@ class VideoTranscodeActionHandler @Inject constructor(
     override val priority: Int = 90
 
     override fun canHandleTyped(subject: ActionSubject.FileManagerFile): Boolean {
-        if (!subject.allowModify) return false
         val parent = subject.file.parentFile ?: return false
         if (!parent.canWrite()) return false
         return ActionFileTypes.resolve(subject, mimeTools) == FileType.Movie

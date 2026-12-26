@@ -212,13 +212,13 @@ internal class VideoViewAutoOfferTest {
                 modalMenuService = menu,
             )
 
-            // 1. Heavy video with allowModify = true opens "Large Video" side pane without navigating yet
-            val writableSubject = ActionSubject.FileManagerFile(
+            // 1. Heavy video in writable folder opens "Large Video" side pane even with allowModify = false
+            val subject = ActionSubject.FileManagerFile(
                 file = heavyFile,
-                allowModify = true,
+                allowModify = false,
                 explicitMimeTypeHint = "video/mp4",
             )
-            assertEquals(ActionResult.Handled, router.dispatch(writableSubject, ActionVerb.VIEW, postNotification = false))
+            assertEquals(ActionResult.Handled, router.dispatch(subject, ActionVerb.VIEW, postNotification = false))
             assertEquals(dummyRoot.thisClass, nav.mainContentScreen.value.node.thisClass)
             val heavyPaneUi = menu.sidePaneOverlay.value.ui
             assertNotNull(heavyPaneUi)
@@ -228,20 +228,22 @@ internal class VideoViewAutoOfferTest {
             renderSidePaneScreenshots(outDir, "01-large-video-prompt", heavyPaneUi!!)
             menu.closeSidePaneOverlay(true)
 
-            // 2. Same heavy video with allowModify = false navigates directly to VideoPlayerScreen
-            val readOnlySubject = ActionSubject.FileManagerFile(
-                file = heavyFile,
-                allowModify = false,
-                explicitMimeTypeHint = "video/mp4",
+            // 2. Remote ActionFile (e.g. MatrixFile) skips local adjacent shrink prompt and plays directly
+            val remoteSubject = ActionSubject.MatrixFile(
+                accountId = ca.stefanm.ibus.gui.chat.service.MatrixAccountId("home"),
+                mxcUri = "mxc://home/vid1",
+                displayName = "dashcam_4k.mp4",
+                mimeTypeHint = "video/mp4",
+                downloadToFile = { Result.success(heavyFile) },
             )
-            assertEquals(ActionResult.Handled, router.dispatch(readOnlySubject, ActionVerb.VIEW, postNotification = false))
+            assertEquals(ActionResult.Handled, router.dispatch(remoteSubject, ActionVerb.VIEW, postNotification = false))
             assertNull(menu.sidePaneOverlay.value.ui)
             assertEquals(VideoPlayerScreen::class.java, nav.mainContentScreen.value.node.thisClass)
             traverser.goBack()
 
             // 3. Once dashcam_4k.small.mp4 exists, opening dashcam_4k.mp4 opens "Shrunk Copy Found" side pane
             File(tmpDir, "dashcam_4k.small.mp4").writeBytes(ByteArray(18_432))
-            assertEquals(ActionResult.Handled, router.dispatch(writableSubject, ActionVerb.VIEW, postNotification = false))
+            assertEquals(ActionResult.Handled, router.dispatch(subject, ActionVerb.VIEW, postNotification = false))
             assertEquals(dummyRoot.thisClass, nav.mainContentScreen.value.node.thisClass)
             val shrunkPaneUi = menu.sidePaneOverlay.value.ui
             assertNotNull(shrunkPaneUi)

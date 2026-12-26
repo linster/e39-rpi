@@ -264,16 +264,12 @@ class ActionRouterScaffoldingTest {
             val mp4 = File(tmpDir, "drive.mp4").apply { writeBytes(byteArrayOf(0, 1, 2, 3)) }
             val pdf = File(tmpDir, "manual.pdf").apply { writeBytes("%PDF-1.4\n".toByteArray()) }
 
-            // Writable video gets both Open... (VIEW) and Shrink Video... (TRANSFORM)
-            val writableVideo = ActionSubject.FileManagerFile(mp4, allowModify = true, explicitMimeTypeHint = "video/mp4")
-            assertEquals(listOf("video.view", "video.transcode"), router.availableActions(writableVideo).map { it.id })
-
-            // Read-only video hides Shrink Video...
-            val readOnlyVideo = ActionSubject.FileManagerFile(mp4, allowModify = false, explicitMimeTypeHint = "video/mp4")
-            assertEquals(listOf("video.view"), router.availableActions(readOnlyVideo).map { it.id })
+            // Writable folder video gets both Open... (VIEW) and Shrink Video... (TRANSFORM), even when allowModify = false
+            val videoSubject = ActionSubject.FileManagerFile(mp4, allowModify = false, explicitMimeTypeHint = "video/mp4")
+            assertEquals(listOf("video.view", "video.transcode"), router.availableActions(videoSubject).map { it.id })
 
             // Dispatch TRANSFORM -> VideoTranscodeScreen
-            assertEquals(ActionResult.Handled, router.dispatch(writableVideo, ActionVerb.TRANSFORM, postNotification = false))
+            assertEquals(ActionResult.Handled, router.dispatch(videoSubject, ActionVerb.TRANSFORM, postNotification = false))
             assertEquals(VideoTranscodeScreen::class.java, nav.mainContentScreen.value.node.thisClass)
             traverser.goBack()
 
