@@ -46,7 +46,11 @@ data class FileManagerScreenOpenParameters(
 
     val fileFilter : Filter = Filter.AllFilesAndFolders,
 
+    /** Optional direct callback invoked after `goBack()` when picking a file in [OpenMode.SELECT_FILE]. */
+    val onFileSelected: ((File) -> Unit)? = null,
 
+    /** Optional direct callback invoked after `goBack()` when picking a folder in [OpenMode.SELECT_FOLDER_LOCATION]. */
+    val onFolderSelected: ((File) -> Unit)? = null,
 ) {
     /** Should the view show a "Select this folder" dummy entry? */
     val showSelectThisFolderEntries : Boolean

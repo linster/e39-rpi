@@ -5,6 +5,8 @@ import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageViewActionHan
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.GuidanceNavigateActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.MapViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.PoiSaveActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.matrixChat.MatrixSendFileActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.matrixChat.MatrixSendLocationActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pdfViewer.PdfViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoTranscodeActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoViewActionHandler
@@ -49,4 +51,12 @@ abstract class ActionRouterModule {
     @Binds
     @IntoSet
     abstract fun bindPoiSave(handler: PoiSaveActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindMatrixSendFile(handler: MatrixSendFileActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindMatrixSendLocation(handler: MatrixSendLocationActionHandler): ActionHandler
 }

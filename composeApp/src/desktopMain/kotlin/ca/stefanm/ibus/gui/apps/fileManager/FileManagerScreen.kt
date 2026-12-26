@@ -309,10 +309,16 @@ class FileManagerScreen @Inject constructor(
                             logger.w(TAG, "The user selected 'Select this file' for $entry when the open mode was ${params.openMode}. Params were $params")
                             return@openSidebarForFile
                         }
-                        navigationNodeTraverser.setResultAndGoBack(
-                            thisClass,
-                            FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected(it)
-                        )
+                        val directCallback = params.onFileSelected
+                        if (directCallback != null) {
+                            navigationNodeTraverser.goBack()
+                            directCallback(it)
+                        } else {
+                            navigationNodeTraverser.setResultAndGoBack(
+                                thisClass,
+                                FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected(it)
+                            )
+                        }
                     },
                     onDeleteSelected = {
                         DeleteFileScreen.deleteFile(navigationNodeTraverser, it)
@@ -329,10 +335,16 @@ class FileManagerScreen @Inject constructor(
                     logger.w(TAG, "The user selected 'Select this entry' for $entry when the open mode was ${params.openMode}. Params were $params")
                     return
                 }
-                navigationNodeTraverser.setResultAndGoBack(
-                    thisClass,
-                    FileManagerScreenResult.FileManagerScreenResultForSelectFolder.FolderSelected(directory = entry.path)
-                )
+                val directCallback = params.onFolderSelected
+                if (directCallback != null && params.openMode == OpenMode.SELECT_FOLDER_LOCATION) {
+                    navigationNodeTraverser.goBack()
+                    directCallback(entry.path)
+                } else {
+                    navigationNodeTraverser.setResultAndGoBack(
+                        thisClass,
+                        FileManagerScreenResult.FileManagerScreenResultForSelectFolder.FolderSelected(directory = entry.path)
+                    )
+                }
             }
         }
     }

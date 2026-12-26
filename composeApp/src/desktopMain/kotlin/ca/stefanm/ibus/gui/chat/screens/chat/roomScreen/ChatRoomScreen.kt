@@ -27,6 +27,12 @@ import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.docs.MatrixChatScreenDocPartition
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.matrixChat.MatrixMediaTransfer
+import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
+import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
+import ca.stefanm.ibus.gui.apps.fileManager.impl.OpenMode
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.ChatMessage
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageAuthor
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageMetadata
@@ -82,6 +88,9 @@ class ChatRoomScreen @Inject constructor(
     private val notificationHub: NotificationHub,
     private val modalMenuService: ModalMenuService,
     private val matrixService: MatrixService,
+    private val actionRouter: ActionRouter,
+    private val matrixMediaTransfer: MatrixMediaTransfer,
+    private val coroutineScope: CoroutineScope,
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)
     private val knobListenerService: KnobListenerService,
     private val logger: Logger
@@ -370,7 +379,9 @@ class ChatRoomScreen @Inject constructor(
 
                     when (message) {
                         is ChatMessage.EmptyMessage -> {}
-                        is ChatMessage.GeoLocation -> {}
+                        is ChatMessage.GeoLocation -> {
+                            GeoLocationMessageView(message, isSelected) { openChatMessagePopup(message) }
+                        }
                         is ChatMessage.PollMessage -> {}
                         is ChatMessage.TextChat -> {
                             TextMessageView(message, isSelected) { openTextMessagePopup(message) }
@@ -378,6 +389,10 @@ class ChatRoomScreen @Inject constructor(
 
                         is ChatMessage.ImageMessage -> {
                             ImageMessageView(matrixClient, message, isSelected) { openImageMessagePopup(message) }
+                        }
+
+                        is ChatMessage.MediaMessage -> {
+                            MediaMessageView(message, isSelected) { openMediaMessagePopup(message) }
                         }
                     }
                 }
@@ -463,6 +478,14 @@ class ChatRoomScreen @Inject constructor(
                         onClicked = {
                             modalMenuService.closeModalMenu()
                             openMessageWriter()
+                        }
+                    ),
+                    ModalMenu.ModalMenuItem(
+                        title = "Send File / Photo...",
+                        onClicked = {
+                            roomScrollMode.value = RoomScrollMode.None
+                            modalMenuService.closeModalMenu()
+                            openSendFilePickerForCurrentRoom()
                         }
                     ),
                     ModalMenu.ModalMenuItem(
@@ -620,8 +643,61 @@ class ChatRoomScreen @Inject constructor(
     //TODO Need a side-pane for Room Outbox (messages not yet sent), so that they can be canceled or retried
     //TODO put it in as a screen accessible from the RoomProperties pane
 
-    fun openChatMessagePopup(message: ChatMessage) {
+    private fun openSendFilePickerForCurrentRoom() {
+        val targetAccount = accountId ?: matrixService.primaryAccountId() ?: return
+        val targetRoom = roomId ?: return
+        navigationNodeTraverser.navigateToNodeWithParameters(
+            FileManagerScreen::class.java,
+            FileManagerScreenOpenParameters(
+                openMode = OpenMode.SELECT_FILE,
+                onFileSelected = { selectedFile ->
+                    notificationHub.postNotificationBackground(
+                        Notification(
+                            Notification.NotificationImage.MESSAGE_CIRCLE,
+                            "Matrix Chat",
+                            "Sending ${selectedFile.name}...",
+                        )
+                    )
+                    coroutineScope.launch(Dispatchers.IO) {
+                        matrixMediaTransfer.sendFileToRoom(
+                            accountId = targetAccount,
+                            roomId = targetRoom,
+                            file = selectedFile,
+                        ).fold(
+                            onSuccess = {
+                                notificationHub.postNotificationBackground(
+                                    Notification(
+                                        Notification.NotificationImage.MESSAGE_CIRCLE,
+                                        "Sent to Matrix Chat",
+                                        selectedFile.name,
+                                    )
+                                )
+                            },
+                            onFailure = { err ->
+                                notificationHub.postNotificationBackground(
+                                    Notification(
+                                        Notification.NotificationImage.ALERT_TRIANGLE,
+                                        "Matrix Send Failed",
+                                        err.message ?: "Could not send ${selectedFile.name}",
+                                    )
+                                )
+                            },
+                        )
+                    }
+                },
+            ),
+        )
+    }
 
+    fun openChatMessagePopup(message: ChatMessage) {
+        when (message) {
+            is ChatMessage.ImageMessage -> openImageMessagePopup(message)
+            is ChatMessage.MediaMessage -> openMediaMessagePopup(message)
+            is ChatMessage.GeoLocation -> openLocationMessagePopup(message)
+            is ChatMessage.PollMessage -> openPollVoter(message)
+            is ChatMessage.TextChat -> openTextMessagePopup(message)
+            is ChatMessage.EmptyMessage -> Unit
+        }
     }
 
     fun openTextMessagePopup(message : ChatMessage.TextChat) {
@@ -629,7 +705,106 @@ class ChatRoomScreen @Inject constructor(
     }
 
     fun openImageMessagePopup(message : ChatMessage.ImageMessage) {
-        //TODO Have an option to open the image viewer for this image.
+        val resolvedAccount = accountId ?: matrixService.primaryAccountId() ?: return
+        val subject = ActionSubject.MatrixFile(
+            accountId = resolvedAccount,
+            mxcUri = message.mxcUri,
+            displayName = message.displayName,
+            mimeTypeHint = message.mimeType ?: "image/jpeg",
+            sizeBytes = message.imageFileSize?.takeIf { it > 0L },
+            downloadToFile = {
+                matrixMediaTransfer.downloadMediaToCache(
+                    accountId = resolvedAccount,
+                    eventId = message.metadata.eventId,
+                    displayName = message.displayName,
+                    encryptedFile = message.image,
+                    mxcUrl = message.url,
+                    mimeTypeHint = message.mimeType ?: "image/jpeg",
+                    maxSize = message.imageFileSize,
+                )
+            },
+        )
+        openSubjectActionsSidePane(
+            title = "Image Actions",
+            subtitle = message.displayName,
+            author = message.author.name ?: message.author.userId.full,
+            subject = subject,
+        )
+    }
+
+    fun openMediaMessagePopup(message: ChatMessage.MediaMessage) {
+        val resolvedAccount = accountId ?: matrixService.primaryAccountId() ?: return
+        val subject = ActionSubject.MatrixFile(
+            accountId = resolvedAccount,
+            mxcUri = message.mxcUri,
+            displayName = message.displayName,
+            mimeTypeHint = message.mimeType,
+            sizeBytes = message.fileSize?.takeIf { it > 0L },
+            downloadToFile = {
+                matrixMediaTransfer.downloadMediaToCache(
+                    accountId = resolvedAccount,
+                    eventId = message.metadata.eventId,
+                    displayName = message.displayName,
+                    encryptedFile = message.encryptedFile,
+                    mxcUrl = message.url,
+                    mimeTypeHint = message.mimeType,
+                    maxSize = message.fileSize,
+                )
+            },
+        )
+        openSubjectActionsSidePane(
+            title = if (message.isVideo) "Video Actions" else "File Actions",
+            subtitle = message.displayName,
+            author = message.author.name ?: message.author.userId.full,
+            subject = subject,
+        )
+    }
+
+    private fun openLocationMessagePopup(message: ChatMessage.GeoLocation) {
+        val subject = ActionSubject.LocationWithName(
+            location = message.latLng,
+            name = message.label,
+        )
+        openSubjectActionsSidePane(
+            title = "Location Actions",
+            subtitle = message.label,
+            author = message.author.name ?: message.author.userId.full,
+            subject = subject,
+        )
+    }
+
+    private fun openSubjectActionsSidePane(
+        title: String,
+        subtitle: String,
+        author: String,
+        subject: ActionSubject,
+    ) {
+        val actions = actionRouter.availableActions(subject)
+        roomScrollMode.value = RoomScrollMode.ModalMenu
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = title,
+                tag = "$TAG:MessageActions",
+                onGoBack = {
+                    roomScrollMode.value = RoomScrollMode.None
+                    modalMenuService.closeSidePaneOverlay(true)
+                },
+                text = @Composable {
+                    SidePanelMenu.InfoLabel(subtitle)
+                    SidePanelMenu.InfoLabel("From: $author")
+                },
+                buttons = actions.map { action ->
+                    TextMenuItem(
+                        title = action.label,
+                        onClicked = {
+                            roomScrollMode.value = RoomScrollMode.None
+                            modalMenuService.closeSidePaneOverlay(true)
+                            action.invoke()
+                        },
+                    )
+                },
+            )
+        }
     }
 
 }

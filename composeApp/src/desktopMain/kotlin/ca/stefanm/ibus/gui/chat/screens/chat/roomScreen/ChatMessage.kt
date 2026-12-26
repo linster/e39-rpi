@@ -68,9 +68,46 @@ sealed class ChatMessage(
         val image : EncryptedFile?,
         val imageFileSize : Long?,
         author: MessageAuthor,
-        metadata: MessageMetadata
+        metadata: MessageMetadata,
+        val url : String? = null,
+        val fileName : String? = null,
+        val mimeType : String? = null,
     ) : ChatMessage(author, metadata), StateObject {
-        val backingList = mutableStateListOf(text, image?.url, author, metadata)
+        val displayName: String
+            get() = fileName?.takeIf { it.isNotBlank() } ?: text.takeIf { it.isNotBlank() } ?: "image.jpg"
+
+        val mxcUri: String
+            get() = image?.url ?: url.orEmpty()
+
+        val backingList = mutableStateListOf(text, image?.url ?: url, author, metadata)
+        override val firstStateRecord: StateRecord
+            get() = backingList.firstStateRecord
+
+        override fun prependStateRecord(value: StateRecord) {
+            backingList.prependStateRecord(value)
+        }
+    }
+
+    class MediaMessage(
+        val body: String,
+        val fileName: String?,
+        val mimeType: String?,
+        val fileSize: Long?,
+        val encryptedFile: EncryptedFile?,
+        val url: String?,
+        val isVideo: Boolean,
+        author: MessageAuthor,
+        metadata: MessageMetadata,
+    ) : ChatMessage(author, metadata), StateObject {
+        val displayName: String
+            get() = fileName?.takeIf { it.isNotBlank() }
+                ?: body.takeIf { it.isNotBlank() }
+                ?: if (isVideo) "video.mp4" else "attachment"
+
+        val mxcUri: String
+            get() = encryptedFile?.url ?: url.orEmpty()
+
+        val backingList = mutableStateListOf(body, encryptedFile?.url ?: url, author, metadata)
         override val firstStateRecord: StateRecord
             get() = backingList.firstStateRecord
 
@@ -110,9 +147,10 @@ sealed class ChatMessage(
     class GeoLocation(
         val latLng: LatLng,
         author: MessageAuthor,
-        metadata: MessageMetadata
+        metadata: MessageMetadata,
+        val label: String = "%.5f, %.5f".format(latLng.latitude, latLng.longitude),
     ) : ChatMessage(author, metadata), StateObject {
-        val backingList = mutableStateListOf(latLng.toString(), author, metadata)
+        val backingList = mutableStateListOf(latLng.toString(), label, author, metadata)
         override val firstStateRecord: StateRecord
             get() = backingList.firstStateRecord
 

@@ -1,5 +1,6 @@
 package ca.stefanm.ibus.gui.chat.screens.chat.roomScreen
 
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.matrixChat.MatrixMediaTransfer
 import ca.stefanm.ibus.lib.logging.Logger
 import de.connect2x.trixnity.client.MatrixClient
 import de.connect2x.trixnity.client.flatten
@@ -98,16 +99,73 @@ internal fun timelineEventToChatMessage(
         )
 
         is RoomMessageEventContent -> {
-            if (content is RoomMessageEventContent.FileBased && content.info is ImageInfo) {
-                ChatMessage.ImageMessage(
+            when (content) {
+                is RoomMessageEventContent.FileBased.Image -> ChatMessage.ImageMessage(
                     text = content.body,
                     image = content.file,
                     imageFileSize = content.info?.size ?: 0L,
                     author = author,
-                    metadata = metadata.copy(isEncrypted = false),
+                    metadata = metadata.copy(isEncrypted = content.file != null),
+                    url = content.url,
+                    fileName = content.fileName,
+                    mimeType = content.info?.mimeType,
                 )
-            } else {
-                ChatMessage.TextChat(
+                is RoomMessageEventContent.FileBased.Video -> ChatMessage.MediaMessage(
+                    body = content.body,
+                    fileName = content.fileName,
+                    mimeType = content.info?.mimeType ?: "video/mp4",
+                    fileSize = content.info?.size,
+                    encryptedFile = content.file,
+                    url = content.url,
+                    isVideo = true,
+                    author = author,
+                    metadata = metadata.copy(isEncrypted = content.file != null),
+                )
+                is RoomMessageEventContent.FileBased -> {
+                    if (content.info is ImageInfo) {
+                        ChatMessage.ImageMessage(
+                            text = content.body,
+                            image = content.file,
+                            imageFileSize = content.info?.size ?: 0L,
+                            author = author,
+                            metadata = metadata.copy(isEncrypted = content.file != null),
+                            url = content.url,
+                            fileName = content.fileName,
+                            mimeType = content.info?.mimeType,
+                        )
+                    } else {
+                        ChatMessage.MediaMessage(
+                            body = content.body,
+                            fileName = content.fileName,
+                            mimeType = content.info?.mimeType,
+                            fileSize = content.info?.size,
+                            encryptedFile = content.file,
+                            url = content.url,
+                            isVideo = content.info?.mimeType?.startsWith("video/", ignoreCase = true) == true,
+                            author = author,
+                            metadata = metadata.copy(isEncrypted = content.file != null),
+                        )
+                    }
+                }
+                is RoomMessageEventContent.Location -> {
+                    val latLng = MatrixMediaTransfer.parseGeoUriLatLng(content.geoUri)
+                    if (latLng != null) {
+                        ChatMessage.GeoLocation(
+                            latLng = latLng,
+                            author = author,
+                            metadata = metadata,
+                            label = content.body.takeIf { it.isNotBlank() }
+                                ?: "%.5f, %.5f".format(latLng.latitude, latLng.longitude),
+                        )
+                    } else {
+                        ChatMessage.TextChat(
+                            contents = content.body,
+                            author = author,
+                            metadata = metadata,
+                        )
+                    }
+                }
+                else -> ChatMessage.TextChat(
                     contents = content.body,
                     author = author,
                     metadata = metadata,
