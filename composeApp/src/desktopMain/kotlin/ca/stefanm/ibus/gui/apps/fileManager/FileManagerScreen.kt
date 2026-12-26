@@ -21,9 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
-import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
-import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenFolderSelectionResultHelper
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpener
@@ -109,7 +106,6 @@ class FileManagerScreen @Inject constructor(
     private val fileSidebar: FileSidebar,
     private val folderSidebar: FolderSidebar,
     private val multiStepOperationBuilder: MultiStepOperationBuilder,
-    private val actionRouter: ActionRouter
 ) : NavigationNode<Nothing> {
 
     companion object : FileManagerScreenOpener, FileManagerScreenSelfOpener {
@@ -245,13 +241,6 @@ class FileManagerScreen @Inject constructor(
         FileManagerSettingsOverridesRepo.config[FileManagerSettings.allowFilesystemModification] &&
                 (params.openMode !in listOf(OpenMode.SELECT_FILE, OpenMode.SELECT_FOLDER_LOCATION))
 
-    fun openFile(file : File) {
-        actionRouter.launch(
-            subject = ActionSubject.FileManagerFile(file, allowModify = false),
-            verb = ActionVerb.VIEW,
-        )
-    }
-
     fun onDirectoryEntrySelected(
         params : FileManagerScreenOpenParameters,
         entry : DirectoryRepo.DirectoryEntry
@@ -314,9 +303,6 @@ class FileManagerScreen @Inject constructor(
                     onPermissionsActivityRequested = { PermissionsModifierScreen.changePermissions(navigationNodeTraverser, it) },
                     onRenameSelected = {
                         RenameFileScreen.renameFile(navigationNodeTraverser, it)
-                    },
-                    onOpenSelected = {
-                        openFile(it)
                     },
                     onSelectFile = {
                         if (params.openMode != OpenMode.SELECT_FILE) {

@@ -38,9 +38,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.LocationSubjectFactory
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.MapViewActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.pdfViewer.PdfViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.createTestModalMenuService
+import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
+import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
+import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.newsreader.DripfeedMatrixActions
 import ca.stefanm.ibus.gui.apps.newsreader.DripfeedMatrixArticle
 import ca.stefanm.ibus.gui.apps.newsreader.DripfeedRpcResult
@@ -82,6 +87,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.overviewproject.mime_types.MimeTypeDetector
 import java.io.File
 import javax.inject.Provider
 
@@ -440,7 +446,11 @@ class RemoteComposeCardRendererTest {
                 accountId: MatrixAccountId,
                 mxcUri: String,
                 targetFile: File,
-            ): Result<File> = Result.failure(UnsupportedOperationException())
+            ): Result<File> {
+                targetFile.parentFile?.mkdirs()
+                targetFile.writeBytes("%PDF-1.4\n".toByteArray())
+                return Result.success(targetFile)
+            }
 
             override suspend fun retryConnection(): Boolean = true
         }
@@ -453,13 +463,22 @@ class RemoteComposeCardRendererTest {
             override val thisClass: Class<out NavigationNode<MapScreenResult>> = MapScreen::class.java
             override fun provideMainContent() = @androidx.compose.runtime.Composable { _: Navigator.IncomingResult? -> }
         }
+        val dummyPdfNode = object : NavigationNode<Nothing> {
+            override val thisClass: Class<out NavigationNode<Nothing>> = PdfViewerScreen::class.java
+            override fun provideMainContent() = @androidx.compose.runtime.Composable { _: Navigator.IncomingResult? -> }
+        }
+        val dummyImageNode = object : NavigationNode<Nothing> {
+            override val thisClass: Class<out NavigationNode<Nothing>> = ImageViewerScreen::class.java
+            override fun provideMainContent() = @androidx.compose.runtime.Composable { _: Navigator.IncomingResult? -> }
+        }
         val dummyNav = Navigator(dummyRoot, SilentLogger)
         val notificationHub = NotificationHub()
         val traverser = NavigationNodeTraverser(
             Provider { dummyNav },
-            Provider { setOf(dummyRoot, dummyMapNode) },
+            Provider { setOf(dummyRoot, dummyMapNode, dummyPdfNode, dummyImageNode) },
             SilentLogger,
         )
+        val mimeTools = MimeTools(SilentLogger, MimeTypeDetector())
         val fakeGeocoder = FakeGeocodeRepository()
         val locationSubjectFactory = LocationSubjectFactory(
             geocodeRepository = fakeGeocoder,
@@ -470,7 +489,11 @@ class RemoteComposeCardRendererTest {
             notificationHub = notificationHub,
             coroutineScope = CoroutineScope(Dispatchers.Unconfined),
             logger = SilentLogger,
-            handlers = setOf(MapViewActionHandler(traverser)),
+            handlers = setOf(
+                MapViewActionHandler(traverser),
+                PdfViewActionHandler(mimeTools, traverser),
+                ImageViewActionHandler(mimeTools, traverser),
+            ),
             modalMenuService = createTestModalMenuService(notificationHub),
         )
         val dispatcher = MatrixRemoteCardActionDispatcher(
@@ -478,7 +501,6 @@ class RemoteComposeCardRendererTest {
             actionRouter = actionRouter,
             locationSubjectFactory = locationSubjectFactory,
             notificationHub = notificationHub,
-            navigationNodeTraverser = traverser,
             logger = SilentLogger,
         )
 
@@ -636,5 +658,40 @@ class RemoteComposeCardRendererTest {
                 postNotification = false,
             ) is RemoteCardActionResult.Failed
         )
+
+        // matrix:open_mxc routes through ActionRouter (#236): bare mxc:// -> PDF viewer, typed JSON -> Image viewer
+        val mxcPdfRes = dispatcher.dispatch(
+            accountId = accountId,
+            roomId = roomId,
+            eventId = eventId,
+            actionName = DripfeedMatrixActions.MATRIX_OPEN_MXC,
+            payload = "mxc://home/unit_test_article_42",
+            postNotification = false,
+        )
+        assertTrue(mxcPdfRes is RemoteCardActionResult.OpenedMxcFile)
+        val mxcPdfFile = (mxcPdfRes as RemoteCardActionResult.OpenedMxcFile).file
+        try {
+            assertEquals(PdfViewerScreen::class.java, dummyNav.mainContentScreen.value.node.thisClass)
+            traverser.goBack()
+        } finally {
+            mxcPdfFile.delete()
+        }
+
+        val mxcImgRes = dispatcher.dispatch(
+            accountId = accountId,
+            roomId = roomId,
+            eventId = eventId,
+            actionName = DripfeedMatrixActions.MATRIX_OPEN_MXC,
+            payload = """{"mxc":"mxc://home/unit_test_photo_99","filename":"e39.jpg","mimeType":"image/jpeg"}""",
+            postNotification = false,
+        )
+        assertTrue(mxcImgRes is RemoteCardActionResult.OpenedMxcFile)
+        val mxcImgFile = (mxcImgRes as RemoteCardActionResult.OpenedMxcFile).file
+        try {
+            assertEquals(ImageViewerScreen::class.java, dummyNav.mainContentScreen.value.node.thisClass)
+            traverser.goBack()
+        } finally {
+            mxcImgFile.delete()
+        }
     }
 }

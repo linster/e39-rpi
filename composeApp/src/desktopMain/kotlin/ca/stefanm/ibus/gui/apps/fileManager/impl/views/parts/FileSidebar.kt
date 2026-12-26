@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.widgets.ArbitraryContentsMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
@@ -42,7 +44,9 @@ class FileSidebar @Inject constructor(
 
     private val mimeTools: MimeTools,
 
-    private val previewProvider: PreviewProvider
+    private val previewProvider: PreviewProvider,
+
+    private val actionRouter: ActionRouter,
 ) {
 
     companion object {
@@ -60,7 +64,6 @@ class FileSidebar @Inject constructor(
         onMoveToSelected : (File) -> Unit = {},
         onPermissionsActivityRequested : (File) -> Unit = {},
         onRenameSelected : (File) -> Unit = {},
-        onOpenSelected : (File) -> Unit = {},
         onSelectFile : (File) -> Unit = {},
         onDeleteSelected : (File) -> Unit = {}
     ) {
@@ -68,8 +71,16 @@ class FileSidebar @Inject constructor(
             logger.w(TAG, "File $file is not a file.")
             return
         }
-        //TODO can we get a mime type on a file here?
-        //TODO maybe need a class for that....
+        val fileActions = if (allowOpen) {
+            actionRouter.availableActions(
+                ActionSubject.FileManagerFile(
+                    file = file,
+                    allowModify = allowModify,
+                )
+            )
+        } else {
+            emptyList()
+        }
         modalMenuService.showSidePaneOverlayWithKnobListener(darkenBackground = true) { knobListenerServiceModal ->
 
             SidePanelMenu.SidePanelMenu(
@@ -113,15 +124,16 @@ class FileSidebar @Inject constructor(
                                 }
                             }
                         }
-                        if (allowOpen) {
+                        fileActions.forEach { action ->
                             add(
                                 TextMenuItem(
-                                title = "Open...",
-                                onClicked = {
-                                    modalMenuService.closeSidePaneOverlay(true)
-                                    onOpenSelected(file)
-                                }
-                            ).toDynamicLambda())
+                                    title = action.label,
+                                    onClicked = {
+                                        modalMenuService.closeSidePaneOverlay(true)
+                                        action.invoke()
+                                    }
+                                ).toDynamicLambda()
+                            )
                         }
                         if (allowSelect) {
                             add(
