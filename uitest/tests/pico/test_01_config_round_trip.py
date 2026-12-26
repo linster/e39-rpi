@@ -78,9 +78,9 @@ def link(hmi, label):
 
 
 def choice(value, checked=None):
-    """A choice on a setting's screen (CheckBoxMenuItem: " [X] CLOCK"); `checked` None: either."""
-    box = {None: r"\[[ X]\]", True: r"\[X\]", False: r"\[ \]"}[checked]
-    return rf"^\s*{box} {re.escape(value)}$"
+    """A choice on a setting's screen (CheckBoxMenuItem); `checked` None: either."""
+    from e39ui.hmi import checkbox
+    return checkbox(value, checked)
 
 
 def choose(hmi, label, value):
@@ -169,7 +169,8 @@ def test_go_back_without_changes_changes_nothing(hmi, pico):
     hmi.wait_for_screen(SCREENS["Video Source on Startup"])
     hmi.expect_text(rf"^Current value: {before[0]}$")
     # The current value is the one checked, and only it.
-    checked = [t.text for t in hmi.texts() if re.match(r"^\s*\[X\] ", t.text)]
+    from e39ui.hmi import CHECKBOX_CHECKED
+    checked = [t.text for t in hmi.texts() if re.match(rf"^\s*{re.escape(CHECKBOX_CHECKED)} ", t.text)]
     assert len(checked) == 1 and re.match(choice(before[0], checked=True), checked[0]), checked
     hmi.shot("subscreen")
     hmi.select(r"^Go back without changes$")

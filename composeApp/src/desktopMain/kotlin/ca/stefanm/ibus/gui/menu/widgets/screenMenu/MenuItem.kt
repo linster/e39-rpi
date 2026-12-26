@@ -101,7 +101,7 @@ data class CheckBoxMenuItem(
     override val onClicked : () -> Unit = { onCheckChanged(!isChecked) },
 ) : MenuItem {
     fun getLabel() : String {
-        return " ${if (isChecked) "[X]" else "[ ]"} $title"
+        return " ${if (isChecked) TextMenuItem.CHECKBOX_CHECKED else TextMenuItem.CHECKBOX_UNCHECKED} $title"
     }
     override fun toView(boxModifier: Modifier, chipOrientation: ItemChipOrientation): @Composable () -> Unit = {
         MenuItem(

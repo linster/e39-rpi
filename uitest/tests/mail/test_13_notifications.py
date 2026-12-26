@@ -4,6 +4,8 @@ import time
 
 import pytest
 
+from e39ui.hmi import checkbox
+
 
 def no_notification_for(hmi, seconds=3):
     deadline = time.time() + seconds
@@ -28,7 +30,7 @@ def test_new_mail_notification(hmi):
 def test_notifications_off(hmi):
     hmi.go("MailSettingsScreen")
     hmi.select(r"Notify About New Mail$")
-    hmi.expect_text(r"\[ \] Notify About New Mail$")
+    hmi.expect_text(checkbox("Notify About New Mail", False))
     hmi.deliver_mail(subject="Quiet please")
     no_notification_for(hmi)
 
@@ -37,7 +39,7 @@ def test_notifications_off(hmi):
 def test_muted_account(hmi):
     hmi.go("MailMuteScreen")
     hmi.select(r"Home$")
-    hmi.expect_text(r"\[ \] Home$")
+    hmi.expect_text(checkbox("Home", False))
     # Sample new mail goes to Home's inbox.
     hmi.deliver_mail(subject="Muted")
     no_notification_for(hmi)
