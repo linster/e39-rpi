@@ -5,10 +5,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.apps.fileManager.FilerPickerParameters.Filter
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenFileSelectionResultHelper
+import ca.stefanm.ibus.gui.apps.fileManager.impl.settings.FileManagerSettings
+import ca.stefanm.ibus.gui.apps.fileManager.impl.settings.FileManagerSettingsOverridesRepo
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
@@ -29,6 +36,7 @@ import javax.inject.Inject
     navigatesTo = [
         ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "Open File Picker"),
         ScreenDoc.NavigateTo(VideoPlayerScreen::class, linkDescription = "Play selected video"),
+        ScreenDoc.NavigateTo(VideoTranscodeScreen::class, linkDescription = "Shrink large video"),
     ]
 )
 @ScreenDoc.AllowsGoBack
@@ -37,7 +45,8 @@ import javax.inject.Inject
 class VideoPlayerAppHomeScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val logger : Logger,
-    private val fileSelectionResultHelper: FileManagerScreenFileSelectionResultHelper
+    private val fileSelectionResultHelper: FileManagerScreenFileSelectionResultHelper,
+    private val actionRouter: ActionRouter,
 ) : NavigationNode<Nothing> {
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -47,13 +56,18 @@ class VideoPlayerAppHomeScreen @Inject constructor(
 
         val selectedFile = fileSelectionResultHelper.parseSelectedFile(params)
 
-        if (selectedFile != null) {
-            VideoPlayerScreen.openWithFile(
-                navigationNodeTraverser,
-                VideoPlayerScreen.VideoPlayerScreenParams(
-                    file = selectedFile
+        LaunchedEffect(selectedFile) {
+            if (selectedFile != null) {
+                navigationNodeTraverser.consumeIncomingResult()
+                actionRouter.launch(
+                    subject = ActionSubject.FileManagerFile(
+                        file = selectedFile,
+                        allowModify = FileManagerSettingsOverridesRepo.config[FileManagerSettings.allowFilesystemModification],
+                    ),
+                    verb = ActionVerb.VIEW,
+                    recipient = ActionRecipient.VIDEO_PLAYER,
                 )
-            )
+            }
         }
 
         Column(
