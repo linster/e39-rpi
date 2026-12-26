@@ -118,6 +118,21 @@ class ThemeRepository internal constructor(
         return file
     }
 
+    /** True if a custom `.conf` theme file exists on disk for [configFileName]. */
+    fun hasCustomFile(configFileName: String): Boolean =
+        File(folder, "$configFileName.${ThemeFiles.EXTENSION}").isFile
+
+    /** Deletes a custom `.conf` file for [configFileName] and reloads. Built-in themes revert to defaults. */
+    fun deleteCustomFile(configFileName: String): Boolean {
+        val file = File(folder, "$configFileName.${ThemeFiles.EXTENSION}")
+        val deleted = file.isFile && file.delete()
+        if (deleted) {
+            logger.i(TAG, "Deleted theme file $file")
+            reload()
+        }
+        return deleted
+    }
+
     /**
      * Watches [folder] and reloads on any change. It's made if it isn't
      * there, so theme files copied in later are seen too.

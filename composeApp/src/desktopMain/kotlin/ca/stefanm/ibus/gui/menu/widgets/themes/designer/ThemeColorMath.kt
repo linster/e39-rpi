@@ -7,6 +7,16 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
+private fun rgbHue(r: Float, g: Float, b: Float, maxC: Float, d: Float): Float {
+    if (d == 0F) return 0F
+    val h = when (maxC) {
+        r -> 60F * (((g - b) / d) % 6F)
+        g -> 60F * ((b - r) / d + 2F)
+        else -> 60F * ((r - g) / d + 4F)
+    }
+    return (h + 360F) % 360F
+}
+
 /** A colour as hue (0-360), saturation and lightness (0-1), and alpha (0-1). */
 data class Hsl(val h: Float, val s: Float, val l: Float, val alpha: Float = 1F) {
 
@@ -33,21 +43,39 @@ data class Hsl(val h: Float, val s: Float, val l: Float, val alpha: Float = 1F) 
 
     companion object {
         fun of(color: Color): Hsl {
-            val r = color.red
-            val g = color.green
-            val b = color.blue
-            val maxC = max(r, max(g, b))
-            val minC = min(r, min(g, b))
+            val maxC = max(color.red, max(color.green, color.blue))
+            val minC = min(color.red, min(color.green, color.blue))
             val l = (maxC + minC) / 2F
             val d = maxC - minC
             if (d == 0F) return Hsl(0F, 0F, l, color.alpha)
             val s = d / (1F - abs(2F * l - 1F))
-            val h = when (maxC) {
-                r -> 60F * (((g - b) / d) % 6F)
-                g -> 60F * ((b - r) / d + 2F)
-                else -> 60F * ((r - g) / d + 4F)
-            }
-            return Hsl((h + 360F) % 360F, s.coerceIn(0F, 1F), l, color.alpha)
+            return Hsl(rgbHue(color.red, color.green, color.blue, maxC, d), s.coerceIn(0F, 1F), l, color.alpha)
+        }
+    }
+}
+
+/** A colour as hue (0-360), saturation (0-1), value/brightness (0-1), and alpha (0-1). */
+data class Hsv(val h: Float, val s: Float, val v: Float, val alpha: Float = 1F) {
+
+    fun toColor(): Color = Color.hsv(
+        hue = ((h % 360F) + 360F) % 360F,
+        saturation = s.coerceIn(0F, 1F),
+        value = v.coerceIn(0F, 1F),
+        alpha = alpha.coerceIn(0F, 1F),
+    )
+
+    companion object {
+        fun of(color: Color): Hsv {
+            val maxC = max(color.red, max(color.green, color.blue))
+            val minC = min(color.red, min(color.green, color.blue))
+            val d = maxC - minC
+            val s = if (maxC == 0F) 0F else d / maxC
+            return Hsv(
+                h = rgbHue(color.red, color.green, color.blue, maxC, d),
+                s = s.coerceIn(0F, 1F),
+                v = maxC.coerceIn(0F, 1F),
+                alpha = color.alpha.coerceIn(0F, 1F),
+            )
         }
     }
 }
