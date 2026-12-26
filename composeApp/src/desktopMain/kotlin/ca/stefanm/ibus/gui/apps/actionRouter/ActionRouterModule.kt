@@ -3,6 +3,7 @@ package ca.stefanm.ibus.gui.apps.actionRouter
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.fileManager.FileManagerSaveActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageViewActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.immich.ImmichUploadActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.GuidanceNavigateActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.MapViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.PoiSaveActionHandler
@@ -64,4 +65,8 @@ abstract class ActionRouterModule {
     @Binds
     @IntoSet
     abstract fun bindFileManagerSave(handler: FileManagerSaveActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindImmichUpload(handler: ImmichUploadActionHandler): ActionHandler
 }

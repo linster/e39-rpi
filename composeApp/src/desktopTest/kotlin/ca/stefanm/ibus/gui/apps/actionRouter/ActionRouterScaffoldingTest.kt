@@ -11,6 +11,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.TypedActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.fileManager.FileManagerSaveActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageViewActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.immich.ImmichUploadActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.MapViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pdfViewer.PdfViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoTranscodeActionHandler
@@ -32,6 +33,12 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
+import ca.stefanm.ibus.lib.immich.FakeImmichClient
+import ca.stefanm.ibus.lib.immich.ImmichAssetSummary
+import ca.stefanm.ibus.lib.immich.ImmichAssetType
+import ca.stefanm.ibus.lib.immich.ImmichSettings
+import ca.stefanm.ibus.lib.immich.ImmichSettingsRepository
+import ca.stefanm.ibus.lib.immich.ImmichUploadQueue
 import ca.stefanm.ibus.lib.logging.SilentLogger
 import com.javadocmd.simplelatlng.LatLng
 import kotlinx.coroutines.CoroutineScope
@@ -348,6 +355,84 @@ class ActionRouterScaffoldingTest {
             assertEquals("photo (1).jpg", secondCopy.name)
             assertEquals(4L, firstCopy.length())
             assertEquals(4L, secondCopy.length())
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun immichUploadHandlerGatesOnConfigurationAndMediaTypeAndOpensAlbumPicker() = runBlocking {
+        val tmpDir = Files.createTempDirectory("action-router-immich").toFile()
+        try {
+            val settingsRepo = ImmichSettingsRepository(
+                initial = ImmichSettings(),
+                persist = {},
+            )
+            val fakeClient = FakeImmichClient(settingsRepo)
+            val queue = ImmichUploadQueue(
+                immichClient = fakeClient,
+                settingsRepository = settingsRepo,
+                queueFile = File(tmpDir, "immich-pending.json"),
+                logger = SilentLogger,
+            )
+            val hub = NotificationHub()
+            val menu = createTestModalMenuService(hub)
+            val mimeTools = MimeTools(SilentLogger, MimeTypeDetector())
+            val immichHandler = ImmichUploadActionHandler(
+                immichClient = fakeClient,
+                settingsRepository = settingsRepo,
+                uploadQueue = queue,
+                mimeTools = mimeTools,
+                modalMenuService = menu,
+                notificationHub = hub,
+                coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+                logger = SilentLogger,
+            )
+            val router = ActionRouter(
+                notificationHub = hub,
+                coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+                logger = SilentLogger,
+                handlers = setOf(immichHandler),
+                modalMenuService = menu,
+            )
+
+            val jpg = File(tmpDir, "e39.jpg").apply { writeBytes(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())) }
+            val mp4 = File(tmpDir, "drive.mp4").apply { writeBytes(byteArrayOf(0, 1, 2, 3)) }
+            val pdf = File(tmpDir, "manual.pdf").apply { writeBytes("%PDF-1.4\n".toByteArray()) }
+
+            val localJpg = ActionSubject.FileManagerFile(jpg, allowModify = false, explicitMimeTypeHint = "image/jpeg")
+            val matrixVid = ActionSubject.MatrixFile(
+                accountId = MatrixAccountId("home"),
+                mxcUri = "mxc://home/vid1",
+                displayName = "drive.mp4",
+                mimeTypeHint = "video/mp4",
+                downloadToFile = { Result.success(mp4) },
+            )
+            val localPdf = ActionSubject.FileManagerFile(pdf, allowModify = false, explicitMimeTypeHint = "application/pdf")
+            val immichAsset = ActionSubject.ImmichAssetFile(
+                asset = ImmichAssetSummary(id = "asset-1", originalFileName = "already.jpg", type = ImmichAssetType.IMAGE),
+                mimeTypeHint = "image/jpeg",
+                downloadToFile = { Result.success(jpg) },
+            )
+
+            // Unconfigured Immich hides the handler on everything
+            assertEquals(emptyList<String>(), router.availableActions(localJpg).map { it.id })
+            assertEquals(emptyList<String>(), router.availableActions(matrixVid).map { it.id })
+
+            // Once configured, photos & videos (local or Matrix) show Upload to Immich...; PDFs & Immich assets do not
+            settingsRepo.setServerUrl("http://immich.local:2283")
+            settingsRepo.setApiKey("test-api-key")
+            settingsRepo.setDefaultAlbumName("Road Trips")
+
+            assertEquals(listOf("immich.uploadFile"), router.availableActions(localJpg).map { it.id })
+            assertEquals(listOf("immich.uploadFile"), router.availableActions(matrixVid).map { it.id })
+            assertEquals(emptyList<String>(), router.availableActions(localPdf).map { it.id })
+            assertEquals(emptyList<String>(), router.availableActions(immichAsset).map { it.id })
+
+            // Dispatch opens the album picker side pane overlay
+            assertEquals(ActionResult.Handled, router.dispatch(matrixVid, ActionVerb.UPLOAD, postNotification = false))
+            assertTrue(menu.sidePaneOverlay.value.ui != null)
+            menu.closeSidePaneOverlay(true)
         } finally {
             tmpDir.deleteRecursively()
         }
