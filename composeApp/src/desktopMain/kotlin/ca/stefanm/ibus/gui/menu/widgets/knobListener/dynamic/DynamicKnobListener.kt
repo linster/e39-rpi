@@ -37,15 +37,22 @@ import javax.inject.Inject
 typealias AllocatedId = Int
 typealias CurrentId = Int
 
-class AllocatedIdManager @Inject constructor(
-    private val logger: Logger
+class AllocatedIdManager(
+    private val logger: Logger,
+    initialTargetId: AllocatedId? = null,
 ) {
+    @Inject
+    constructor(logger: Logger) : this(logger = logger, initialTargetId = null)
 
     companion object {
         const val TAG = "AllocatedIdManager"
     }
 
     private val allocatedIds = mutableListOf<AllocatedId>().circular()
+    private var pendingTargetId: AllocatedId? = initialTargetId?.takeIf { it >= 0 }
+
+    val hasPendingTarget: Boolean
+        get() = pendingTargetId != null
 
     fun addId() : AllocatedId {
         //Make the first allocated id be 0 if there isn't one allocated,
@@ -53,12 +60,48 @@ class AllocatedIdManager @Inject constructor(
         val newId = (allocatedIds.maxOrNull()?.let { it + 1 }) ?: 0
         val currentWasGone = currentId.value !in allocatedIds
         allocatedIds.add(newId)
-        // The current item went away (e.g. its list was rebuilt): the first
-        // item that comes is the current one.
-        if (currentWasGone) {
+        val pending = pendingTargetId
+        if (pending != null && newId == pending) {
+            currentId.value = newId
+            pendingTargetId = null
+        } else if (currentWasGone) {
+            // The current item went away (e.g. its list was rebuilt): the first
+            // item that comes is the current one.
             currentId.value = newId
         }
         return newId
+    }
+
+    /**
+     * Resolves any still-pending restore target after all initial items have allocated
+     * (e.g. when a list shrank since the snapshot was saved), clamping safely to the
+     * nearest valid allocated ID.
+     */
+    fun finalizePendingRestore(): AllocatedId? {
+        val pending = pendingTargetId ?: return currentId.value.takeIf { it in allocatedIds }
+        if (allocatedIds.isEmpty()) return null
+        val resolved = when {
+            pending in allocatedIds -> pending
+            else -> allocatedIds.filter { it <= pending }.maxOrNull() ?: allocatedIds.min()
+        }
+        currentId.value = resolved
+        pendingTargetId = null
+        return resolved
+    }
+
+    /**
+     * Programmatically moves the knob pointer to [targetId] (or the closest valid allocated ID
+     * if [targetId] is not currently allocated). Used by persisted state restore and jump menus (#216, #217).
+     */
+    fun selectId(targetId: AllocatedId): Boolean {
+        pendingTargetId = null
+        if (allocatedIds.isEmpty()) return false
+        val resolved = when {
+            targetId in allocatedIds -> targetId
+            else -> allocatedIds.filter { it >= targetId }.minOrNull() ?: allocatedIds.max()
+        }
+        currentId.value = resolved
+        return true
     }
 
     fun removeId(id : AllocatedId) {
@@ -81,12 +124,14 @@ class AllocatedIdManager @Inject constructor(
     private var currentId : MutableStateFlow<CurrentId> = MutableStateFlow(0)
 
     fun resetPointerToStart() {
+        pendingTargetId = null
         if (allocatedIds.isEmpty()) {
             return
         }
         currentId.value = allocatedIds.min()
     }
     fun incrementPointer() {
+        pendingTargetId = null
         if (allocatedIds.isEmpty()) {
             return
         }
@@ -95,6 +140,7 @@ class AllocatedIdManager @Inject constructor(
     }
 
     fun decrementPointer() {
+        pendingTargetId = null
         if (allocatedIds.isEmpty()) {
             return
         }
@@ -117,10 +163,23 @@ class AllocatedIdManager @Inject constructor(
 
 class KnobObserverBuilderState(
     private val service: KnobListenerService,
-    private val logger: Logger
+    private val logger: Logger,
+    val persistedHandle: PersistedKnobStateHandle? = null,
+    val isReadyToRestore: Boolean = true,
 ) {
 
-    private val allocatedIdManager = AllocatedIdManager(logger)
+    private val allocatedIdManager = AllocatedIdManager(
+        logger = logger,
+        initialTargetId = if (isReadyToRestore) persistedHandle?.snapshot?.selectedIndex else null,
+    )
+
+    val hasPendingRestore: Boolean
+        get() = allocatedIdManager.hasPendingTarget
+
+    fun finalizePendingRestore(): AllocatedId? = allocatedIdManager.finalizePendingRestore()
+
+    /** Programmatically moves knob focus to [targetId] (clamping if not allocated) (#216, #217). */
+    fun selectId(targetId: AllocatedId): Boolean = allocatedIdManager.selectId(targetId)
 
 
 
@@ -225,6 +284,46 @@ class KnobObserverBuilderState(
             val mainListenerEnabled = knobListenerService.listenerEnabled.collectAsState(true)
             LaunchedEffect(mainListenerEnabled.value) {
                 knobState.subscribeEvents(tag)
+            }
+            return knobState
+        }
+
+        /**
+         * Like [setupListener], but restores and persists rotary-knob selection (and coordinates
+         * `SmoothScroll` viewport offset automatically) via a screen's companion-object
+         * [PersistedKnobStateHandle] (#217).
+         *
+         * Pass `readyToRestore = false` while an async screen is showing a loading placeholder
+         * so placeholder rows do not overwrite the saved selection/scroll snapshot.
+         */
+        @Composable
+        fun setupPersistedListener(
+            handle: PersistedKnobStateHandle,
+            knobListenerService: KnobListenerService,
+            logger: Logger,
+            tag: String?,
+            readyToRestore: Boolean = true,
+        ): KnobObserverBuilderState {
+            val knobState = remember(handle, readyToRestore) {
+                KnobObserverBuilderState(
+                    service = knobListenerService,
+                    logger = logger,
+                    persistedHandle = handle,
+                    isReadyToRestore = readyToRestore,
+                )
+            }
+            val mainListenerEnabled = knobListenerService.listenerEnabled.collectAsState(true)
+            LaunchedEffect(knobState, mainListenerEnabled.value) {
+                knobState.subscribeEvents(tag)
+            }
+            LaunchedEffect(knobState, handle, readyToRestore) {
+                if (!readyToRestore) return@LaunchedEffect
+                knobState.finalizePendingRestore()
+                knobState.getCurrentSelectedItem().collect { currentId ->
+                    if (!knobState.hasPendingRestore) {
+                        handle.updateSelectedIndex(currentId)
+                    }
+                }
             }
             return knobState
         }

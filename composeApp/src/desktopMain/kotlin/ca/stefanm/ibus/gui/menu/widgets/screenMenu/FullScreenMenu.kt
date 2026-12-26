@@ -27,6 +27,7 @@ import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.PersistedKnobStateHandle
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambda
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambdas
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeSelectorScreen
@@ -91,12 +92,14 @@ object FullScreenMenu {
         header : String = "",
         logTag : String? = this.tag(),
         prependGoBackEntry : Boolean = true,
+        persistedState: PersistedKnobStateHandle? = null,
         items : List<Pair<String, NavigationNodeTraverser.() -> Unit>>
     ) {
         OneColumnSmoothScreen(
             header = header,
             logTag = logTag,
             prependGoBackEntry = prependGoBackEntry,
+            persistedState = persistedState,
             itemsProvider = {
                 items.map {
                     TextMenuItem(
@@ -114,12 +117,14 @@ object FullScreenMenu {
         header : String = "",
         logTag : String? = this.tag(),
         prependGoBackEntry : Boolean = true,
+        persistedState: PersistedKnobStateHandle? = null,
         items : List<@Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit>
     ) {
         OneColumnSmoothScreen(
             header = header,
             logTag = logTag,
             prependGoBackEntry = prependGoBackEntry,
+            persistedState = persistedState,
             itemsProvider = { items }
         )
     }
@@ -130,12 +135,14 @@ object FullScreenMenu {
         header : String = "",
         logTag : String? = this.tag(),
         prependGoBackEntry : Boolean = true,
+        persistedState: PersistedKnobStateHandle? = null,
         items : List<MenuItem>
     ) {
         OneColumnSmoothScreen(
             header = header,
             logTag = logTag,
             prependGoBackEntry = prependGoBackEntry,
+            persistedState = persistedState,
             itemsProvider = { items.map { it.toDynamicLambda() } }
         )
     }
@@ -145,6 +152,7 @@ object FullScreenMenu {
         header : String = "",
         logTag : String? = this.tag(),
         prependGoBackEntry : Boolean = true,
+        persistedState: PersistedKnobStateHandle? = null,
         itemsProvider : () -> List<@Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit>
     ) {
         val context = this
@@ -163,6 +171,7 @@ object FullScreenMenu {
                 logger = context.logger(),
                 prependGoBackEntry = prependGoBackEntry,
                 navigationNodeTraverser = context.navigationNodeTraverser(),
+                persistedState = persistedState,
                 items = itemsProvider()
             )
         }

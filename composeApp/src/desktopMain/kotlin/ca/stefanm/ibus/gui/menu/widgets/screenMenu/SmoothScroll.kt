@@ -17,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.Placeable
@@ -30,6 +31,7 @@ import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderScope
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.PersistedKnobStateHandle
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlin.math.abs
@@ -68,6 +70,7 @@ object SmoothScroll {
         modifier: Modifier,
         prependGoBackEntry : Boolean = false,
         tag : String? = null,
+        persistedState: PersistedKnobStateHandle? = null,
         items : List<@Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit>
     ) {
         SmoothScroll(
@@ -77,6 +80,7 @@ object SmoothScroll {
             logger = logger(),
             prependGoBackEntry = prependGoBackEntry,
             navigationNodeTraverser = navigationNodeTraverser(),
+            persistedState = persistedState,
             items = items
         )
     }
@@ -91,13 +95,23 @@ object SmoothScroll {
         logger: Logger,
         prependGoBackEntry : Boolean = false,
         navigationNodeTraverser: NavigationNodeTraverser? = null,
+        persistedState: PersistedKnobStateHandle? = null,
         items : List<@Composable KnobObserverBuilderScope.(allocatedIndex: Int, currentIndex: Int) -> Unit>
     ) {
-        val knobState = KnobObserverBuilderState.setupListener(
-            knobListenerService = knobListenerService,
-            logger,
-            "${(tag ?: "")} SmoothScroll"
-        )
+        val knobState = if (persistedState != null) {
+            KnobObserverBuilderState.setupPersistedListener(
+                handle = persistedState,
+                knobListenerService = knobListenerService,
+                logger = logger,
+                tag = "${(tag ?: "")} SmoothScroll",
+            )
+        } else {
+            KnobObserverBuilderState.setupListener(
+                knobListenerService = knobListenerService,
+                logger = logger,
+                tag = "${(tag ?: "")} SmoothScroll",
+            )
+        }
         SmoothScroll(
             modifier = modifier,
             knobState = knobState,
@@ -144,13 +158,31 @@ object SmoothScroll {
             return
         }
 
-        val scrollState = rememberScrollState(0)
+        val persistedHandle = knobState.persistedHandle
+        val initialScrollPx = if (persistedHandle != null && knobState.isReadyToRestore) {
+            persistedHandle.snapshot.scrollOffsetPx.coerceAtLeast(0)
+        } else {
+            0
+        }
+        val scrollState = rememberScrollState(initialScrollPx)
         // Per row (by its index in the list): where it's laid out. Kept across
         // recompositions: a row's LaunchedEffect may outlive the composition
         // it started in.
         val childIndexToPixelsFromTop = remember { mutableMapOf<Int, Int>() }
+        val childIndexToHeight = remember { mutableMapOf<Int, Int>() }
         val childIndexToPage = remember { mutableMapOf<Int, Int>() }
-        val previousPage = remember { intArrayOf(0) }
+        val viewportHeightPxRef = remember { intArrayOf(0) }
+        val previousPage = remember { intArrayOf(if (persistedHandle != null && knobState.isReadyToRestore) -1 else 0) }
+
+        if (persistedHandle != null && knobState.isReadyToRestore) {
+            LaunchedEffect(scrollState, persistedHandle, knobState) {
+                snapshotFlow { scrollState.value }.collect { offset ->
+                    if (!knobState.hasPendingRestore) {
+                        persistedHandle.updateScrollOffset(offset)
+                    }
+                }
+            }
+        }
 
         BoxWithConstraints() {
             val viewPortHeight = maxHeight
@@ -203,21 +235,41 @@ object SmoothScroll {
                             LaunchedEffect(allocatedIndex, currentIndex) {
 
                                 if (allocatedIndex == currentIndex) {
-                                    if (
-                                        childIndexToPage[index] != previousPage[0] /* We've moved a page */
-                                        && childIndexToPixelsFromTop.containsKey(index)
-                                    ) {
-                                        //Scroll to the page the item is on (its first item).
-                                        scrollState.scrollTo(
-                                            childIndexToPixelsFromTop[
-                                                childIndexToPage
-                                                    .filterValues { it == childIndexToPage[index] ?: 0 }
-                                                    .keys
-                                                    .min()
-                                                ] ?: 0
-                                        )
-                                        //Update the page we were on before
-                                        previousPage[0] = childIndexToPage[index] ?: -1
+                                    val targetPage = childIndexToPage[index]
+                                    val itemTop = childIndexToPixelsFromTop[index]
+                                    val itemHeight = childIndexToHeight[index] ?: 0
+                                    val vpHeight = viewportHeightPxRef[0]
+                                    if (targetPage != null && itemTop != null) {
+                                        if (previousPage[0] == -1) {
+                                            // First sync after restoring persisted state: keep the exact
+                                            // restored scroll offset if the selected item is already visible,
+                                            // otherwise jump cleanly to its page.
+                                            val isVisible = vpHeight > 0 &&
+                                                itemTop >= scrollState.value &&
+                                                (itemTop + itemHeight) <= (scrollState.value + vpHeight)
+                                            if (!isVisible) {
+                                                val pageStart = childIndexToPixelsFromTop[
+                                                    childIndexToPage
+                                                        .filterValues { it == targetPage }
+                                                        .keys
+                                                        .min()
+                                                ] ?: itemTop
+                                                scrollState.scrollTo(pageStart)
+                                            }
+                                            previousPage[0] = targetPage
+                                        } else if (targetPage != previousPage[0]) {
+                                            //Scroll to the page the item is on (its first item).
+                                            scrollState.scrollTo(
+                                                childIndexToPixelsFromTop[
+                                                    childIndexToPage
+                                                        .filterValues { it == targetPage }
+                                                        .keys
+                                                        .min()
+                                                ] ?: itemTop
+                                            )
+                                            //Update the page we were on before
+                                            previousPage[0] = targetPage
+                                        }
                                     }
                                 }
                             }
@@ -231,12 +283,14 @@ object SmoothScroll {
                 val layoutWidth = placeables.maxOf { it.width }
                 val layoutHeight = placeables.sumOf { it.height }
                 val viewPortHeightPx = viewPortHeight.roundToPx()
+                viewportHeightPxRef[0] = viewPortHeightPx
 
                 layout(width = layoutWidth, height = layoutHeight) {
                     var y = 0
                     placeables.forEachIndexed { index, item ->
                         item.placeRelative(x = 0, y = y)
                         childIndexToPixelsFromTop[index] = y
+                        childIndexToHeight[index] = item.height
                         childIndexToPage[index] = if (y == 0 || viewPortHeightPx == 0) {
                             0
                         } else {
