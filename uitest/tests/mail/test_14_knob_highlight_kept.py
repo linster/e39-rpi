@@ -8,6 +8,8 @@ AllocatedIdManager.removeId left the knob on an ID that was gone.
 
 import pytest
 
+from e39ui.hmi import checkbox_label
+
 
 @pytest.mark.fake_mail
 def test_highlight_survives_new_mail(hmi):
@@ -30,4 +32,4 @@ def test_highlight_survives_toggle(hmi):
     hmi.go("MailSettingsScreen")
     hmi.select(r"Notify About New Mail$")
     # The knob stays on the toggled row.
-    assert hmi.selected() == "[ ] Notify About New Mail", hmi.selected()
+    assert hmi.selected() == checkbox_label("Notify About New Mail", False), hmi.selected()

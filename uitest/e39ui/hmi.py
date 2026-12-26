@@ -17,6 +17,26 @@ class HmiError(AssertionError):
     pass
 
 
+CHECKBOX_CHECKED = "\U0001f5f9"   # 🗹 (TextMenuItem.CHECKBOX_CHECKED)
+CHECKBOX_UNCHECKED = "\u2610"     # ☐ (TextMenuItem.CHECKBOX_UNCHECKED)
+
+
+def checkbox_label(title: str, checked: bool) -> str:
+    """Exact trimmed label of a CheckBoxMenuItem as returned by `hmi.selected()`."""
+    glyph = CHECKBOX_CHECKED if checked else CHECKBOX_UNCHECKED
+    return f"{glyph} {title}"
+
+
+def checkbox(title: str, checked=None) -> str:
+    """Regex matching a CheckBoxMenuItem row for `title` (`checked=None` matches either state)."""
+    glyph = {
+        None: f"[{re.escape(CHECKBOX_CHECKED + CHECKBOX_UNCHECKED)}]",
+        True: re.escape(CHECKBOX_CHECKED),
+        False: re.escape(CHECKBOX_UNCHECKED),
+    }[checked]
+    return rf"^\s*{glyph} {re.escape(title)}$"
+
+
 class Hmi:
     """One HMI with a test probe at `address` ("127.0.0.1:port").
 
