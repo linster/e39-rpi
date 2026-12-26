@@ -9,17 +9,22 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.TypedActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.fileManager.FileManagerSaveActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.MapViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pdfViewer.PdfViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoTranscodeActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoViewActionHandler
+import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
+import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
+import ca.stefanm.ibus.gui.apps.fileManager.impl.OpenMode
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoTranscodeScreen
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreenParameters
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreenResult
@@ -275,6 +280,74 @@ class ActionRouterScaffoldingTest {
             val mapParams = nav.mainContentScreen.value.incomingResult?.requestParameters as MapScreenParameters
             val browser = mapParams.openMode as MapScreenParameters.MapScreenOpenMode.PoiBrowser
             assertEquals("42 Maple Grove Rd", browser.poiById.values.single().name)
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun fileManagerSaveHandlerOnlyTargetsRemoteFilesAndAvoidsOverwrites() = runBlocking {
+        val dummyRoot = object : NavigationNode<Nothing> {
+            override val thisClass = this::class.java
+            override fun provideMainContent() = @androidx.compose.runtime.Composable { _: Navigator.IncomingResult? -> }
+        }
+        val dummyFm = object : NavigationNode<Nothing> {
+            override val thisClass: Class<out NavigationNode<Nothing>> = FileManagerScreen::class.java
+            override fun provideMainContent() = @androidx.compose.runtime.Composable { _: Navigator.IncomingResult? -> }
+        }
+        val nav = Navigator(dummyRoot, SilentLogger)
+        val traverser = NavigationNodeTraverser(
+            Provider { nav },
+            Provider { setOf(dummyRoot, dummyFm) },
+            SilentLogger,
+        )
+        val hub = NotificationHub()
+        val saveHandler = FileManagerSaveActionHandler(
+            navigationNodeTraverser = traverser,
+            notificationHub = hub,
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            logger = SilentLogger,
+        )
+        val router = ActionRouter(
+            notificationHub = hub,
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            logger = SilentLogger,
+            handlers = setOf(saveHandler),
+            modalMenuService = createTestModalMenuService(hub),
+        )
+
+        val tmpDir = Files.createTempDirectory("action-router-fm-save").toFile()
+        try {
+            val src = File(tmpDir, "source.jpg").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+            val destDir = File(tmpDir, "dest").apply { mkdirs() }
+
+            // Local FileManagerFile must NOT offer Save to Folder...
+            val localFile = ActionSubject.FileManagerFile(src, allowModify = true)
+            assertEquals(emptyList<String>(), router.availableActions(localFile).map { it.id })
+
+            // Remote MatrixFile DOES offer Save to Folder...
+            val remoteFile = ActionSubject.MatrixFile(
+                accountId = MatrixAccountId("home"),
+                mxcUri = "mxc://home/photo1",
+                displayName = "photo.jpg",
+                mimeTypeHint = "image/jpeg",
+                downloadToFile = { Result.success(src) },
+            )
+            assertEquals(listOf("fileManager.save"), router.availableActions(remoteFile).map { it.id })
+
+            // Dispatch opens FileManagerScreen in SELECT_FOLDER_LOCATION mode
+            assertEquals(ActionResult.Handled, router.dispatch(remoteFile, ActionVerb.SAVE, postNotification = false))
+            assertEquals(FileManagerScreen::class.java, nav.mainContentScreen.value.node.thisClass)
+            val fmParams = nav.mainContentScreen.value.incomingResult?.requestParameters as FileManagerScreenOpenParameters
+            assertEquals(OpenMode.SELECT_FOLDER_LOCATION, fmParams.openMode)
+
+            // Invoking callback copies file cleanly, and a second save avoids overwriting via "photo (1).jpg"
+            val firstCopy = FileManagerSaveActionHandler.copyIntoFolder(src, destDir, "photo.jpg").getOrThrow()
+            val secondCopy = FileManagerSaveActionHandler.copyIntoFolder(src, destDir, "photo.jpg").getOrThrow()
+            assertEquals("photo.jpg", firstCopy.name)
+            assertEquals("photo (1).jpg", secondCopy.name)
+            assertEquals(4L, firstCopy.length())
+            assertEquals(4L, secondCopy.length())
         } finally {
             tmpDir.deleteRecursively()
         }
