@@ -1,4 +1,4 @@
-package ca.stefanm.ca.stefanm.ibus.gui.apps.actionRouter.actions
+package ca.stefanm.ibus.gui.apps.actionRouter.actions
 
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.lib.immich.ImmichAssetSummary
@@ -67,37 +67,74 @@ sealed interface ActionSubject {
         override suspend fun materializeToFile(): Result<File> = downloadToFile(asset)
     }
 
-    /** A location we want to send to someone. */
+    /** A location we want to view, navigate to, save as a POI, or share. */
     sealed interface LocationSubject : ActionSubject {
-        fun getLatLng() : LatLng
+        val displayName: String
+        val subtitle: String?
+            get() = null
+        val address: String?
+            get() = null
+
+        /** Non-null when coordinates are already known offline; null when geocoding is required. */
+        val knownLocation: LatLng?
+
+        suspend fun resolveLocation(): Result<LatLng>
     }
 
     /** Our current GPS location, in case we want to tell someone where
-     *  we are right now. Location and time matter.
+     *  we are right now. [location] and []time] matter.
      */
-    class CurrentGpsLocation(
-        val location : LatLng,
-        val time : Instant
+    data class CurrentGpsLocation(
+        val location: LatLng,
+        val time: Instant,
     ) : LocationSubject {
-        override fun getLatLng(): LatLng = location
-        fun getTimestamp(): Instant = time
+        override val displayName: String
+            get() = "%.5f, %.5f".format(location.latitude, location.longitude)
+
+        override val knownLocation: LatLng
+            get() = location
+
+        override suspend fun resolveLocation(): Result<LatLng> = Result.success(location)
     }
 
-    /** Some named location, like a bakery or POI. A low-fi way
-     *  of sharing a POI. Time doesn't matter as much for sharing these.
+    /**
+     * A named location (POI, card location, venue, EXIF photo location, etc.)
+     * with known coordinates and optional [subtitle] and [address].
      */
-    class LocationWithName(
-        val location : LatLng,
-        val name : String
+    data class LocationWithName(
+        val location: LatLng,
+        val name: String,
+        override val subtitle: String? = null,
+        override val address: String? = null,
     ) : LocationSubject {
-        override fun getLatLng(): LatLng = location
+        override val displayName: String
+            get() = name.trim().ifEmpty {
+                address?.trim()?.takeIf { it.isNotEmpty() }
+                    ?: "%.5f, %.5f".format(location.latitude, location.longitude)
+            }
+
+        override val knownLocation: LatLng
+            get() = location
+
+        override suspend fun resolveLocation(): Result<LatLng> = Result.success(location)
     }
 
-    class HouseCardLocation(
-        val location : LatLng,
-        // TODO fill in the other house card data.
+    /**
+     * An address-only location (e.g. Contact address, Calendar venue, or address-only `map:show_poi`)
+     * resolved lazily to coordinates via [geocode].
+     */
+    class UnresolvedAddress(
+        override val address: String,
+        val label: String? = null,
+        override val subtitle: String? = null,
+        private val geocode: suspend (address: String) -> Result<LatLng>,
     ) : LocationSubject {
-        override fun getLatLng(): LatLng = location
-    }
+        override val displayName: String
+            get() = label?.trim()?.takeIf { it.isNotEmpty() } ?: address.trim()
 
+        override val knownLocation: LatLng?
+            get() = null
+
+        override suspend fun resolveLocation(): Result<LatLng> = geocode(address)
+    }
 }
