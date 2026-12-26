@@ -25,6 +25,7 @@ import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoTranscodeScreen
+import ca.stefanm.ibus.gui.apps.videoPlayer.transcode.VideoProbeOutcome
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreenParameters
@@ -232,20 +233,27 @@ class ActionRouterScaffoldingTest {
             SilentLogger,
         )
         val mimeTools = MimeTools(SilentLogger, MimeTypeDetector())
+        val hub = NotificationHub()
+        val menu = createTestModalMenuService(hub)
         val handlers: Set<ActionHandler> = setOf(
             PdfViewActionHandler(mimeTools, traverser),
             ImageViewActionHandler(mimeTools, traverser),
-            VideoViewActionHandler(mimeTools, traverser),
+            VideoViewActionHandler(
+                mimeTools = mimeTools,
+                navigationNodeTraverser = traverser,
+                modalMenuService = menu,
+                probeVideo = { VideoProbeOutcome.BinaryMissing("ffprobe", "not needed in test") },
+                preferCompactDisplay = { false },
+            ),
             VideoTranscodeActionHandler(mimeTools, traverser),
             MapViewActionHandler(traverser),
         )
-        val hub = NotificationHub()
         val router = ActionRouter(
             notificationHub = hub,
             coroutineScope = CoroutineScope(Dispatchers.Unconfined),
             logger = SilentLogger,
             handlers = handlers,
-            modalMenuService = createTestModalMenuService(hub),
+            modalMenuService = menu,
         )
 
         assertEquals(FileType.PDF, ActionFileTypes.fromHintOrName("application/pdf", "doc"))
