@@ -2,7 +2,8 @@ package ca.stefanm.ibus.gui.apps.newsreader
 
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration
 import ca.stefanm.ibus.configuration.E39Config
-import ca.stefanm.ibus.gui.apps.actionRouter.MapPointRequest
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.LocationSubjectFactory
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.menu.display.DisplayLayoutClass
 import ca.stefanm.ibus.gui.menu.display.DisplayMetrics
@@ -99,6 +100,50 @@ data class DripfeedRemoteCardPayload(
         result = 31 * result + bytes.contentHashCode()
         result = 31 * result + (payloadMxcUri?.hashCode() ?: 0)
         return result
+    }
+}
+
+/**
+ * Parsed geographic location metadata from a Matrix card (`location`, `geo_uri`, or `map:show_poi`
+ * payload) that may carry direct coordinates and/or an address string for lazy geocoding (#234).
+ */
+data class MapPointRequest(
+    val lat: Double? = null,
+    val lon: Double? = null,
+    val label: String? = null,
+    val subtitle: String? = null,
+    val address: String? = null,
+) {
+    val hasCoordinates: Boolean
+        get() = lat != null && lon != null &&
+            lat.isFinite() && lon.isFinite() &&
+            lat in -90.0..90.0 && lon in -180.0..180.0
+
+    val hasAddress: Boolean
+        get() = !address.isNullOrBlank()
+
+    val isValid: Boolean
+        get() = hasCoordinates || hasAddress
+
+    val displayLabel: String
+        get() = label?.trim()?.takeIf { it.isNotEmpty() }
+            ?: address?.trim()?.takeIf { it.isNotEmpty() }
+            ?: if (hasCoordinates) "%.5f, %.5f".format(lat, lon) else "Map Point"
+
+    fun toLocationSubject(factory: LocationSubjectFactory): ActionSubject.LocationSubject? = when {
+        hasCoordinates -> factory.fromCoordinates(
+            lat = lat!!,
+            lon = lon!!,
+            label = displayLabel,
+            subtitle = subtitle,
+            address = address,
+        )
+        hasAddress -> factory.fromAddress(
+            address = address!!.trim(),
+            label = label,
+            subtitle = subtitle,
+        )
+        else -> null
     }
 }
 

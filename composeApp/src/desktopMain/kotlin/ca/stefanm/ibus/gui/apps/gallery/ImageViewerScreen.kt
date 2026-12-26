@@ -28,7 +28,9 @@ import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonPriority
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
-import ca.stefanm.ibus.gui.apps.actionRouter.MapPointRequest
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.gallery.impl.GalleryPhotoHelper
 import ca.stefanm.ibus.gui.apps.gallery.impl.ImageViewerToolbars
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
@@ -364,16 +366,12 @@ class ImageViewerScreen @Inject constructor(
             }
         }
 
-        fun openPhotoLocationOnMap(meta: PhotoItemMetadata, loc: LatLng) {
-            actionRouter.openMapPoint(
-                MapPointRequest(
-                    lat = loc.latitude,
-                    lon = loc.longitude,
-                    label = meta.title,
-                    subtitle = meta.mapSubtitle,
-                )
+        fun photoLocationSubject(meta: PhotoItemMetadata, loc: LatLng): ActionSubject.LocationWithName =
+            ActionSubject.LocationWithName(
+                location = loc,
+                name = meta.title,
+                subtitle = meta.mapSubtitle,
             )
-        }
 
         fun openPhotoMapPreviewSidePane(
             meta: PhotoItemMetadata,
@@ -386,6 +384,7 @@ class ImageViewerScreen @Inject constructor(
                 icon = PoiRepository.Poi.PoiIcon.ColoredCircle(color = Color.Magenta),
                 isVisible = true,
             )
+            val locationSubject = photoLocationSubject(meta, loc)
             modalMenuService.showSidePaneOverlay(darkenBackground = true) {
                 SidePanelMenu.LatLngDetailSidePanelMenu(
                     title = meta.title,
@@ -401,7 +400,11 @@ class ImageViewerScreen @Inject constructor(
                             title = "Show on Map",
                             onClicked = {
                                 modalMenuService.closeSidePaneOverlay(true)
-                                openPhotoLocationOnMap(meta, loc)
+                                actionRouter.launch(
+                                    subject = locationSubject,
+                                    verb = ActionVerb.VIEW,
+                                    recipient = ActionRecipient.MAP,
+                                )
                             },
                         ),
                     ),
@@ -411,7 +414,7 @@ class ImageViewerScreen @Inject constructor(
 
         @ScreenDoc.SubScreen(
             screenName = "imageViewerPhotoInfo",
-            paneDescription = "Photo details side pane showing full-width metadata, Map Preview (LatLngDetailSidePanelMenu) & Show on Map when GPS coordinates are present, and Hide/Show Info Bar",
+            paneDescription = "Photo details side pane showing full-width metadata, Map Preview (LatLngDetailSidePanelMenu) & location actions when GPS coordinates are present, and Hide/Show Info Bar",
         )
         fun openPhotoInfoSidePane(meta: PhotoItemMetadata) {
             val loc = meta.location
@@ -429,15 +432,18 @@ class ImageViewerScreen @Inject constructor(
                             },
                         )
                     )
-                    add(
-                        TextMenuItem(
-                            title = "Show on Map",
-                            onClicked = {
-                                modalMenuService.closeSidePaneOverlay(true)
-                                openPhotoLocationOnMap(meta, loc)
-                            },
+                    val locationSubject = photoLocationSubject(meta, loc)
+                    actionRouter.availableActions(locationSubject).forEach { action ->
+                        add(
+                            TextMenuItem(
+                                title = action.label,
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                    action.invoke()
+                                },
+                            )
                         )
-                    )
+                    }
                 }
                 add(
                     TextMenuItem(

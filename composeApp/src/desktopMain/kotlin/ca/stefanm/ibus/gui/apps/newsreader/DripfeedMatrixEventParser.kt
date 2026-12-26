@@ -1,6 +1,5 @@
 package ca.stefanm.ibus.gui.apps.newsreader
 
-import ca.stefanm.ibus.gui.apps.actionRouter.MapPointRequest
 import ca.stefanm.ibus.gui.chat.service.DripfeedAwareRoomMessageSerializer
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import de.connect2x.trixnity.core.model.EventId

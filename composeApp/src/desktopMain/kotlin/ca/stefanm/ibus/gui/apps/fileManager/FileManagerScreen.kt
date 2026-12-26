@@ -21,8 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
-import ca.stefanm.ibus.gui.apps.actionRouter.FileAction
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenFolderSelectionResultHelper
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpener
@@ -108,7 +106,6 @@ class FileManagerScreen @Inject constructor(
     private val fileSidebar: FileSidebar,
     private val folderSidebar: FolderSidebar,
     private val multiStepOperationBuilder: MultiStepOperationBuilder,
-    private val actionRouter: ActionRouter
 ) : NavigationNode<Nothing> {
 
     companion object : FileManagerScreenOpener, FileManagerScreenSelfOpener {
@@ -244,10 +241,6 @@ class FileManagerScreen @Inject constructor(
         FileManagerSettingsOverridesRepo.config[FileManagerSettings.allowFilesystemModification] &&
                 (params.openMode !in listOf(OpenMode.SELECT_FILE, OpenMode.SELECT_FOLDER_LOCATION))
 
-    fun openFile(file : File) {
-        actionRouter.handleFileAction(file, FileAction.VIEW)
-    }
-
     fun onDirectoryEntrySelected(
         params : FileManagerScreenOpenParameters,
         entry : DirectoryRepo.DirectoryEntry
@@ -311,18 +304,21 @@ class FileManagerScreen @Inject constructor(
                     onRenameSelected = {
                         RenameFileScreen.renameFile(navigationNodeTraverser, it)
                     },
-                    onOpenSelected = {
-                        openFile(it)
-                    },
                     onSelectFile = {
                         if (params.openMode != OpenMode.SELECT_FILE) {
                             logger.w(TAG, "The user selected 'Select this file' for $entry when the open mode was ${params.openMode}. Params were $params")
                             return@openSidebarForFile
                         }
-                        navigationNodeTraverser.setResultAndGoBack(
-                            thisClass,
-                            FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected(it)
-                        )
+                        val directCallback = params.onFileSelected
+                        if (directCallback != null) {
+                            navigationNodeTraverser.goBack()
+                            directCallback(it)
+                        } else {
+                            navigationNodeTraverser.setResultAndGoBack(
+                                thisClass,
+                                FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected(it)
+                            )
+                        }
                     },
                     onDeleteSelected = {
                         DeleteFileScreen.deleteFile(navigationNodeTraverser, it)
@@ -339,10 +335,16 @@ class FileManagerScreen @Inject constructor(
                     logger.w(TAG, "The user selected 'Select this entry' for $entry when the open mode was ${params.openMode}. Params were $params")
                     return
                 }
-                navigationNodeTraverser.setResultAndGoBack(
-                    thisClass,
-                    FileManagerScreenResult.FileManagerScreenResultForSelectFolder.FolderSelected(directory = entry.path)
-                )
+                val directCallback = params.onFolderSelected
+                if (directCallback != null && params.openMode == OpenMode.SELECT_FOLDER_LOCATION) {
+                    navigationNodeTraverser.goBack()
+                    directCallback(entry.path)
+                } else {
+                    navigationNodeTraverser.setResultAndGoBack(
+                        thisClass,
+                        FileManagerScreenResult.FileManagerScreenResultForSelectFolder.FolderSelected(directory = entry.path)
+                    )
+                }
             }
         }
     }
