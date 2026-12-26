@@ -369,7 +369,9 @@ class ModalMenuService @Inject constructor(
         isKeyboardShowing.value = false
         isTextKeyboardShowing.value = false
         _modalMenuOverlay.value = null
-        knobListenerServiceMain.enableListener()
+        if (_sidePaneOverlay.value.ui == null) {
+            knobListenerServiceMain.enableListener()
+        }
     }
 
     fun showKeyboard(
@@ -388,7 +390,9 @@ class ModalMenuService @Inject constructor(
             }
             DisposableEffect(Unit) {
                 onDispose {
-                    knobListenerServiceMain.enableListener()
+                    if (_sidePaneOverlay.value.ui == null) {
+                        knobListenerServiceMain.enableListener()
+                    }
                 }
             }
             Keyboard.showKeyboard(
@@ -964,7 +968,9 @@ class ModalMenuService @Inject constructor(
             DisposableEffect(Unit) {
                 onDispose {
                     logger.d("IntSlider", "Re-enabling main listener.")
-                    knobListenerServiceMain.enableListener()
+                    if (_sidePaneOverlay.value.ui == null) {
+                        knobListenerServiceMain.enableListener()
+                    }
                     onClose()
                 }
             }
