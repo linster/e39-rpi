@@ -129,12 +129,18 @@ sealed interface ActionSubject {
         override val subtitle: String? = null,
         private val geocode: suspend (address: String) -> Result<LatLng>,
     ) : LocationSubject {
+        @Volatile
+        private var resolvedLocation: LatLng? = null
+
         override val displayName: String
             get() = label?.trim()?.takeIf { it.isNotEmpty() } ?: address.trim()
 
         override val knownLocation: LatLng?
-            get() = null
+            get() = resolvedLocation
 
-        override suspend fun resolveLocation(): Result<LatLng> = geocode(address)
+        override suspend fun resolveLocation(): Result<LatLng> {
+            resolvedLocation?.let { return Result.success(it) }
+            return geocode(address).onSuccess { resolvedLocation = it }
+        }
     }
 }

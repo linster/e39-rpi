@@ -38,7 +38,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
-import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.LocationSubjectFactory
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.MapViewActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.createTestModalMenuService
 import ca.stefanm.ibus.gui.apps.newsreader.DripfeedMatrixActions
 import ca.stefanm.ibus.gui.apps.newsreader.DripfeedMatrixArticle
 import ca.stefanm.ibus.gui.apps.newsreader.DripfeedRpcResult
@@ -80,7 +82,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.overviewproject.mime_types.MimeTypeDetector
 import java.io.File
 import javax.inject.Provider
 
@@ -460,18 +461,22 @@ class RemoteComposeCardRendererTest {
             SilentLogger,
         )
         val fakeGeocoder = FakeGeocodeRepository()
-        val actionRouter = ActionRouter(
-            mimeTools = MimeTools(SilentLogger, MimeTypeDetector()),
-            notificationHub = notificationHub,
-            navigationNodeTraverser = traverser,
+        val locationSubjectFactory = LocationSubjectFactory(
             geocodeRepository = fakeGeocoder,
             currentLocationProvider = { null },
+            logger = SilentLogger,
+        )
+        val actionRouter = ActionRouter(
+            notificationHub = notificationHub,
             coroutineScope = CoroutineScope(Dispatchers.Unconfined),
             logger = SilentLogger,
+            handlers = setOf(MapViewActionHandler(traverser)),
+            modalMenuService = createTestModalMenuService(notificationHub),
         )
         val dispatcher = MatrixRemoteCardActionDispatcher(
             repository = fakeRepo,
             actionRouter = actionRouter,
+            locationSubjectFactory = locationSubjectFactory,
             notificationHub = notificationHub,
             navigationNodeTraverser = traverser,
             logger = SilentLogger,

@@ -39,7 +39,9 @@ import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.di.ApplicationModule
 import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
-import ca.stefanm.ibus.gui.apps.actionRouter.MapPointRequest
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.LocationSubjectFactory
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
@@ -142,6 +144,7 @@ class DripFeedCardDetailsScreen @Inject constructor(
     private val settingsRepository: NewsreaderSettingsRepository,
     private val actionDispatcher: MatrixRemoteCardActionDispatcher,
     private val actionRouter: ActionRouter,
+    private val locationSubjectFactory: LocationSubjectFactory,
     private val pdfResolver: NewsreaderPdfResolver,
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
@@ -542,14 +545,19 @@ class DripFeedCardDetailsScreen @Inject constructor(
                         )
                     )
                 }
-                if (mapPoint != null) {
+                val locationSubject = mapPoint?.toLocationSubject(locationSubjectFactory)
+                if (locationSubject != null) {
                     add(
                         TextMenuItem(
                             title = "Show on Map",
                             onClicked = {
                                 modalMenuService.closeSidePaneOverlay(true)
                                 snapshotDetailsUiState()
-                                actionRouter.openMapPoint(mapPoint)
+                                actionRouter.launch(
+                                    subject = locationSubject,
+                                    verb = ActionVerb.VIEW,
+                                    recipient = ActionRecipient.MAP,
+                                )
                             },
                         )
                     )

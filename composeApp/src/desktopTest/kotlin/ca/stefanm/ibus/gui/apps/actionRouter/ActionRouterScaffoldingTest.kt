@@ -1,3 +1,5 @@
+@file:OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+
 package ca.stefanm.ibus.gui.apps.actionRouter
 
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionFileTypes
@@ -40,30 +42,17 @@ import javax.inject.Provider
 
 class ActionRouterScaffoldingTest {
 
-    private fun buildRouter(handlers: Set<ActionHandler>): Pair<ActionRouter, NotificationHub> {
-        val dummyRoot = object : NavigationNode<Nothing> {
-            override val thisClass = this::class.java
-            override fun provideMainContent() = @androidx.compose.runtime.Composable { _: Navigator.IncomingResult? -> }
-        }
-        val nav = Navigator(dummyRoot, SilentLogger)
-        val traverser = NavigationNodeTraverser(
-            Provider { nav },
-            Provider { setOf(dummyRoot) },
-            SilentLogger,
-        )
+    private fun buildRouter(handlers: Set<ActionHandler>): Triple<ActionRouter, NotificationHub, ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService> {
         val hub = NotificationHub()
+        val menu = createTestModalMenuService(hub)
         val router = ActionRouter(
-            mimeTools = MimeTools(SilentLogger, MimeTypeDetector()),
             notificationHub = hub,
-            navigationNodeTraverser = traverser,
-            geocodeRepository = null,
-            currentLocationProvider = { null },
             coroutineScope = CoroutineScope(Dispatchers.Unconfined),
             logger = SilentLogger,
             handlers = handlers,
-            modalMenuService = null,
+            modalMenuService = menu,
         )
-        return router to hub
+        return Triple(router, hub, menu)
     }
 
     @Test
@@ -121,7 +110,7 @@ class ActionRouterScaffoldingTest {
             }
         }
 
-        val (router, _) = buildRouter(setOf(compressFile, showOnMap, extractArchive, viewPdf))
+        val (router, _, menu) = buildRouter(setOf(compressFile, showOnMap, extractArchive, viewPdf))
 
         val tmpPdf = Files.createTempFile("action-router", ".pdf").toFile()
         val tmpZip = Files.createTempFile("action-router", ".zip").toFile()
@@ -139,15 +128,18 @@ class ActionRouterScaffoldingTest {
             assertEquals(ActionResult.Handled, router.dispatch(pdfSubject, ActionVerb.VIEW, postNotification = false))
             assertEquals(listOf("pdf.view:${tmpPdf.name}"), executed)
 
-            // Two TRANSFORM handlers match writable zip; explicit recipient disambiguates cleanly
+            // Two TRANSFORM handlers match writable zip; null recipient opens chooser side pane, explicit recipient disambiguates
             val zipSubject = ActionSubject.FileManagerFile(tmpZip, allowModify = true)
             assertEquals(
                 listOf("archive.compress", "archive.extract"),
                 router.availableActions(zipSubject, verb = ActionVerb.TRANSFORM).map { it.id },
             )
-            assertTrue(
-                router.dispatch(zipSubject, ActionVerb.TRANSFORM, recipient = null, postNotification = false) is ActionResult.Failed
+            assertEquals(
+                ActionResult.Handled,
+                router.dispatch(zipSubject, ActionVerb.TRANSFORM, recipient = null, postNotification = false),
             )
+            assertTrue(menu.sidePaneOverlay.value.ui != null)
+            menu.closeSidePaneOverlay(true)
             assertEquals(
                 ActionResult.Handled,
                 router.dispatch(zipSubject, ActionVerb.TRANSFORM, recipient = ActionRecipient.ARCHIVE_EXTRACTOR, postNotification = false),
@@ -190,7 +182,7 @@ class ActionRouterScaffoldingTest {
                 error("SMTP exploded")
         }
 
-        val (router, _) = buildRouter(setOf(cancelledHandler, crashingHandler))
+        val (router, _, _) = buildRouter(setOf(cancelledHandler, crashingHandler))
         val loc = ActionSubject.LocationWithName(LatLng(45.42, -75.69), "Ottawa")
 
         val cancelRes = router.dispatch(loc, ActionVerb.SEND, ActionRecipient.MATRIX_CHAT, postNotification = false)
@@ -235,16 +227,13 @@ class ActionRouterScaffoldingTest {
             VideoTranscodeActionHandler(mimeTools, traverser),
             MapViewActionHandler(traverser),
         )
+        val hub = NotificationHub()
         val router = ActionRouter(
-            mimeTools = mimeTools,
-            notificationHub = NotificationHub(),
-            navigationNodeTraverser = traverser,
-            geocodeRepository = null,
-            currentLocationProvider = { null },
+            notificationHub = hub,
             coroutineScope = CoroutineScope(Dispatchers.Unconfined),
             logger = SilentLogger,
             handlers = handlers,
-            modalMenuService = null,
+            modalMenuService = createTestModalMenuService(hub),
         )
 
         assertEquals(FileType.PDF, ActionFileTypes.fromHintOrName("application/pdf", "doc"))

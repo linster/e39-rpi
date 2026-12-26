@@ -3,7 +3,10 @@ package ca.stefanm.ibus.gui.apps.newsreader
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
-import ca.stefanm.ibus.gui.apps.actionRouter.MapPointRequest
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.LocationSubjectFactory
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.menu.Notification
@@ -50,7 +53,7 @@ sealed class RemoteCardActionResult {
  *  - `matrix:rpc` (payload: JSON `{"op":"...","args":{...}}` or bare op string) → `dev.esquilax.card.rpc`
  *  - `matrix:open_mxc` (payload: `mxc://...`) → download via `OkioMediaStore` & open in `PdfViewerScreen`
  *  - `map:show_poi` (payload: JSON `{"lat":...,"lon":...,"label":...}` or `geo:lat,lon?q=...` URI) →
- *    delegated to [ActionRouter.openMapPoint] (#234, #236)
+ *    delegated to [ActionRouter.dispatch] (`VIEW` / `MAP`) (#234, #236)
  *  - `dripfeed:view_more` / `dripfeed:open` → returns [RemoteCardActionResult.OpenDetails]
  *  - Legacy `dripfeed:dismiss` / `dripfeed:bookmark` → mapped to `matrix:react` (`✅` / `🔖`)
  */
@@ -58,6 +61,7 @@ sealed class RemoteCardActionResult {
 class MatrixRemoteCardActionDispatcher @Inject constructor(
     private val repository: MatrixNewsreaderRepository,
     private val actionRouter: ActionRouter,
+    private val locationSubjectFactory: LocationSubjectFactory,
     private val notificationHub: NotificationHub,
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val logger: Logger,
@@ -274,10 +278,7 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
                 if (request == null) {
                     RemoteCardActionResult.Failed("Invalid map:show_poi payload")
                 } else {
-                    actionRouter.resolveAndOpenMapPoint(request, postFailureNotification = false).fold(
-                        onSuccess = { resolved -> RemoteCardActionResult.OpenedMapPoint(resolved) },
-                        onFailure = { err -> RemoteCardActionResult.Failed(err.message ?: "Could not open map point") },
-                    )
+                    dispatchMapPoint(request)
                 }
             }
 
@@ -292,10 +293,7 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
                 if (trimmedAction.startsWith("geo:", ignoreCase = true)) {
                     val request = parseMapPointPayload(trimmedAction)
                     if (request != null) {
-                        actionRouter.resolveAndOpenMapPoint(request, postFailureNotification = false).fold(
-                            onSuccess = { resolved -> RemoteCardActionResult.OpenedMapPoint(resolved) },
-                            onFailure = { err -> RemoteCardActionResult.Failed(err.message ?: "Could not open map point") },
-                        )
+                        dispatchMapPoint(request)
                     } else {
                         RemoteCardActionResult.Failed("Invalid geo: URI '$trimmedAction'")
                     }
@@ -321,6 +319,31 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
         }
 
         return result
+    }
+
+    private suspend fun dispatchMapPoint(request: MapPointRequest): RemoteCardActionResult {
+        val subject = request.toLocationSubject(locationSubjectFactory)
+            ?: return RemoteCardActionResult.Failed("Invalid map point: missing coordinates and address")
+        return when (
+            val res = actionRouter.dispatch(
+                subject = subject,
+                verb = ActionVerb.VIEW,
+                recipient = ActionRecipient.MAP,
+                postNotification = false,
+            )
+        ) {
+            ActionResult.Handled -> {
+                val loc = subject.knownLocation
+                val resolved = if (loc != null && !request.hasCoordinates) {
+                    request.copy(lat = loc.latitude, lon = loc.longitude)
+                } else {
+                    request
+                }
+                RemoteCardActionResult.OpenedMapPoint(resolved)
+            }
+            is ActionResult.Cancelled -> RemoteCardActionResult.Failed(res.reason ?: "Cancelled")
+            is ActionResult.Failed -> RemoteCardActionResult.Failed(res.message)
+        }
     }
 
     /** Delegates to [Companion.parseMapPointPayload] for instance callers and tests. */

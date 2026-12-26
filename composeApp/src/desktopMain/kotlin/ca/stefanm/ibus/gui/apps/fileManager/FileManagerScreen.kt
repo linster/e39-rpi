@@ -22,7 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
-import ca.stefanm.ibus.gui.apps.actionRouter.FileAction
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenFolderSelectionResultHelper
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpener
@@ -245,7 +246,10 @@ class FileManagerScreen @Inject constructor(
                 (params.openMode !in listOf(OpenMode.SELECT_FILE, OpenMode.SELECT_FOLDER_LOCATION))
 
     fun openFile(file : File) {
-        actionRouter.handleFileAction(file, FileAction.VIEW)
+        actionRouter.launch(
+            subject = ActionSubject.FileManagerFile(file, allowModify = false),
+            verb = ActionVerb.VIEW,
+        )
     }
 
     fun onDirectoryEntrySelected(
