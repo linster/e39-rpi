@@ -1,5 +1,12 @@
 package ca.stefanm.ibus.gui.apps.actionRouter
 
+import androidx.compose.runtime.Composable
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ResolvedAction
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
@@ -16,8 +23,13 @@ import ca.stefanm.ibus.gui.map.widget.MapScale
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.lib.logging.Logger
 import com.javadocmd.simplelatlng.LatLng
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -63,6 +75,8 @@ class ActionRouter internal constructor(
     private val currentLocationProvider: () -> LatLng?,
     private val coroutineScope: CoroutineScope,
     private val logger: Logger,
+    private val handlers: Set<ActionHandler> = emptySet(),
+    private val modalMenuService: ModalMenuService? = null,
 ) {
 
     @Inject constructor(
@@ -73,6 +87,8 @@ class ActionRouter internal constructor(
         locationRepository: LocationRepository,
         coroutineScope: CoroutineScope,
         logger: Logger,
+        handlers: Set<@JvmSuppressWildcards ActionHandler>,
+        modalMenuService: ModalMenuService,
     ) : this(
         mimeTools = mimeTools,
         notificationHub = notificationHub,
@@ -81,10 +97,188 @@ class ActionRouter internal constructor(
         currentLocationProvider = { locationRepository.getPositionStateFlow().value },
         coroutineScope = coroutineScope,
         logger = logger,
+        handlers = handlers,
+        modalMenuService = modalMenuService,
     )
 
     companion object {
         private const val TAG = "ActionRouter"
+    }
+
+    /**
+     * Queries all registered [ActionHandler]s that can handle [subject], optionally filtered
+     * by [verb] and/or [recipient], sorted deterministically for sidebars and chooser menus (#236).
+     */
+    fun availableActions(
+        subject: ActionSubject,
+        verb: ActionVerb? = null,
+        recipient: ActionRecipient? = null,
+    ): List<ResolvedAction> = matchingHandlers(subject, verb, recipient).map { handler ->
+        val label = handler.label(subject)
+        ResolvedAction(
+            id = handler.id,
+            verb = handler.verb,
+            recipient = handler.recipient,
+            label = label,
+            invoke = {
+                coroutineScope.launch(Dispatchers.IO) {
+                    executeHandler(handler, subject, postNotification = true)
+                }
+            },
+        )
+    }
+
+    /**
+     * Non-suspend fire-and-forget entry point for UI `onClicked` callbacks.
+     */
+    fun launch(
+        subject: ActionSubject,
+        verb: ActionVerb,
+        recipient: ActionRecipient? = null,
+        postNotification: Boolean = true,
+    ) {
+        coroutineScope.launch(Dispatchers.IO) {
+            dispatch(subject, verb, recipient, postNotification)
+        }
+    }
+
+    /**
+     * Dispatches `(subject, verb, recipient)` to a matching registered [ActionHandler] (#236):
+     * - 0 matches: notifies unsupported (if [postNotification]) and returns [ActionResult.Failed].
+     * - 1 match: runs the handler directly.
+     * - >1 matches: opens a chooser side pane if [modalMenuService] is available, otherwise returns [ActionResult.Failed].
+     */
+    suspend fun dispatch(
+        subject: ActionSubject,
+        verb: ActionVerb,
+        recipient: ActionRecipient? = null,
+        postNotification: Boolean = true,
+    ): ActionResult {
+        val matches = matchingHandlers(subject, verb, recipient)
+        return when (matches.size) {
+            0 -> {
+                val targetName = recipient?.displayName ?: verb.name.lowercase()
+                val msg = "No handler available to $targetName"
+                if (postNotification) {
+                    notificationHub.postNotificationBackground(
+                        Notification(
+                            recipient?.notificationIcon ?: Notification.NotificationImage.ALERT_TRIANGLE,
+                            "Action unavailable",
+                            msg,
+                        )
+                    )
+                }
+                ActionResult.Failed(msg)
+            }
+
+            1 -> executeHandler(matches.single(), subject, postNotification)
+
+            else -> {
+                val menu = modalMenuService
+                if (menu == null) {
+                    val ids = matches.joinToString(", ") { it.id }
+                    ActionResult.Failed("Multiple handlers matched ($ids); specify an ActionRecipient")
+                } else {
+                    showHandlerChooser(menu, verb, subject, matches, postNotification)
+                    ActionResult.Handled
+                }
+            }
+        }
+    }
+
+    private fun matchingHandlers(
+        subject: ActionSubject,
+        verb: ActionVerb?,
+        recipient: ActionRecipient?,
+    ): List<ActionHandler> = handlers
+        .asSequence()
+        .filter { verb == null || it.verb == verb }
+        .filter { recipient == null || it.recipient == recipient }
+        .filter { handler ->
+            runCatching { handler.canHandle(subject) }.getOrElse { err ->
+                logger.w(TAG, "Handler '${handler.id}'.canHandle threw: ${err.message}")
+                false
+            }
+        }
+        .sortedWith(
+            compareBy<ActionHandler> { it.verb.ordinal }
+                .thenByDescending { it.priority }
+                .thenBy { it.label(subject).lowercase() }
+                .thenBy { it.id }
+        )
+        .toList()
+
+    private suspend fun executeHandler(
+        handler: ActionHandler,
+        subject: ActionSubject,
+        postNotification: Boolean,
+    ): ActionResult {
+        val result = try {
+            handler.handle(subject)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            logger.w(TAG, "Handler '${handler.id}' failed: ${e.message}")
+            ActionResult.Failed(e.message ?: "Action failed", e)
+        }
+
+        if (postNotification) {
+            when (result) {
+                ActionResult.Handled -> Unit
+                is ActionResult.Cancelled -> result.reason?.takeIf { it.isNotBlank() }?.let { reason ->
+                    notificationHub.postNotificationBackground(
+                        Notification(
+                            handler.recipient.notificationIcon,
+                            handler.recipient.displayName,
+                            reason,
+                        )
+                    )
+                }
+                is ActionResult.Failed -> notificationHub.postNotificationBackground(
+                    Notification(
+                        Notification.NotificationImage.ALERT_TRIANGLE,
+                        handler.recipient.displayName,
+                        result.message,
+                    )
+                )
+            }
+        }
+        return result
+    }
+
+    private fun showHandlerChooser(
+        menu: ModalMenuService,
+        verb: ActionVerb,
+        subject: ActionSubject,
+        matches: List<ActionHandler>,
+        postNotification: Boolean,
+    ) {
+        val title = "${verb.name.lowercase().replaceFirstChar { it.uppercase() }} with..."
+        val subjectLabel = when (subject) {
+            is ActionSubject.ActionFile -> subject.displayName
+            is ActionSubject.LocationSubject -> subject.displayName
+        }
+        menu.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = title,
+                tag = "$TAG:Chooser:${verb.name}",
+                onGoBack = { menu.closeSidePaneOverlay(true) },
+                text = @Composable {
+                    InfoLabel(subjectLabel)
+                },
+                buttons = matches.map { handler ->
+                    TextMenuItem(
+                        title = handler.label(subject),
+                        onClicked = {
+                            menu.closeSidePaneOverlay(true)
+                            coroutineScope.launch(Dispatchers.IO) {
+                                executeHandler(handler, subject, postNotification)
+                            }
+                        },
+                    )
+                },
+            )
+        }
     }
 
     // TODO(#236, #198): Replace hardcoded FileAction.VIEW dispatch with a central queryable

@@ -46,6 +46,7 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.lib.logging.CompositeLogger
 import ca.stefanm.ibus.lib.logging.LogDistributionHub
 import dagger.Component
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouterModule
 import ca.stefanm.ibus.gui.apps.music.repo.MpdModule
 import ca.stefanm.ibus.gui.apps.music.repo.MpdRepository
 import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderModule
@@ -101,6 +102,7 @@ annotation class ApplicationScope
     ImmichModule::class,
     WeatherModule::class,
     NewsreaderModule::class,
+    ActionRouterModule::class,
     NetworkEditModule::class,
 ])
 @ApplicationScope
