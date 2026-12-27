@@ -51,7 +51,7 @@ class DisplayDebugWindow @Inject constructor(
 ) : WindowManager.E39Window {
 
     override val title: String = "Display & Screen"
-    override val size = DpSize(560.dp, 760.dp)
+    override val size = DpSize(560.dp, 820.dp)
     override val tag: Any = this
     override val defaultPosition = WindowManager.E39Window.DefaultPosition.ANYWHERE
 

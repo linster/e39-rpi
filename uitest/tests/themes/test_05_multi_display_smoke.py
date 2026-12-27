@@ -15,6 +15,7 @@ PROFILES = [
     ("volvo-p2", 'Volvo P2 4" LCD (800×480)', "VOLVO_P2", (800, 480), 2.0),
     ("cardputer-zero", 'Cardputer Zero 1.9" (320×170)', "CARDPUTER_ZERO", (320, 170), 0.75),
     ("hdmi-720p", "HDMI 720p (1280×720)", "HDMI_720P", (1280, 720), 2.5),
+    ("surface-rt", "Surface RT (1366×768)", "SURFACE_RT", (1366, 768), 2.5),
 ]
 
 
@@ -42,6 +43,10 @@ def assert_texts_in_bounds(hmi, expected_labels, w, h, label):
 def test_key_screens_across_all_display_profiles(hmi, target):
     if getattr(target, "config_dir", None) is None:
         pytest.skip("local target only (switches Display & Screen presets)")
+
+    if hmi.state().screen == "OobeWelcomeScreen":
+        hmi.select(r"Skip setup")
+        hmi.wait_for_screen("BMWMainMenu")
 
     initial_size = screenshot_size(hmi)
     try:

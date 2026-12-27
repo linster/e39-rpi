@@ -177,6 +177,7 @@ class ThemeDesignerDebugWindow @Inject constructor(
                     DisplayProfile.VOLVO_P2 to "Volvo P2",
                     DisplayProfile.CARDPUTER_ZERO to "Cardputer",
                     DisplayProfile.HDMI_720P to "720p",
+                    DisplayProfile.SURFACE_RT to "Surface RT",
                 ).forEach { (profile, shortLabel) ->
                     Button(onClick = {
                         displaySaveNote = null

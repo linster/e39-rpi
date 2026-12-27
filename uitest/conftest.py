@@ -40,9 +40,9 @@ def pytest_addoption(parser):
     g.addoption("--mpd", default="localhost:6600",
                 help="live MPD daemon (host:port) for --music mpd and @pytest.mark.mpd tests")
     g.addoption("--jar", default=None, help="local target: the HMI uber jar (default: the newest in composeApp/build/compose/jars)")
-    g.addoption("--display", choices=["e39", "volvo-p2", "cardputer-zero", "hdmi-720p", "hdmi-1080p"], default="e39",
+    g.addoption("--display", choices=["e39", "volvo-p2", "cardputer-zero", "hdmi-720p", "hdmi-1080p", "surface-rt"], default="e39",
                 help="local target: display profile preset (default: e39 @ 2x dev zoom = 800x468)")
-    g.addoption("--machine-type", choices=["e39", "volvo-p2", "cardputer-zero"], default="e39",
+    g.addoption("--machine-type", choices=["e39", "volvo-p2", "cardputer-zero", "surface-rt"], default="e39",
                 help="local target: CarPlatformConfiguration.MachineType (default: e39)")
     g.addoption("--dev-zoom", type=float, default=None,
                 help="local target: desktop dev zoom multiplier (default: preset's defaultDevZoom)")
