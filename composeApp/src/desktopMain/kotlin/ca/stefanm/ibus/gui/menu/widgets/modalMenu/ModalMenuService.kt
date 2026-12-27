@@ -71,12 +71,17 @@ import com.ginsberg.cirkle.circular
 import com.kizitonwose.calendar.compose.HorizontalCalendar
 import com.kizitonwose.calendar.compose.rememberCalendarState
 import com.kizitonwose.calendar.core.*
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -279,10 +284,40 @@ class ModalMenuService @Inject constructor(
         val darkenBackground : Boolean = false,
         /** Who showed it, for [closeSidePaneOverlayIfTagged]; null for the usual (menu) panes. */
         val tag : Any? = null,
+        /** True for interactive side panes that own the knob; false for passive display-only panes. */
+        val takesKnob : Boolean = false,
     )
 
     private val _sidePaneOverlay = MutableStateFlow(SidePaneOverlay())
     val sidePaneOverlay = _sidePaneOverlay.asStateFlow()
+
+    private val _overlayTakesKnob = MutableStateFlow(false)
+    /**
+     * Derived reactively from [_modalMenuOverlay] and [_sidePaneOverlay]: true whenever any modal
+     * overlay or interactive side pane is active (#82). Toggles [knobListenerServiceMain]
+     * synchronously on transitions (`false -> true` disables, `true -> false` re-enables) so the
+     * main screen never receives knob events while an overlay is showing and non-transition updates
+     * (like passive side panes or overlay swaps) never clobber the main listener state.
+     */
+    val overlayTakesKnob: StateFlow<Boolean> = _overlayTakesKnob.asStateFlow()
+
+    init {
+        val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        fun syncMainKnob() {
+            val taken = _modalMenuOverlay.value != null ||
+                (_sidePaneOverlay.value.ui != null && _sidePaneOverlay.value.takesKnob)
+            if (_overlayTakesKnob.value != taken) {
+                _overlayTakesKnob.value = taken
+                if (taken) {
+                    knobListenerServiceMain.disableListener()
+                } else {
+                    knobListenerServiceMain.enableListener()
+                }
+            }
+        }
+        syncScope.launch { _modalMenuOverlay.drop(1).collect { syncMainKnob() } }
+        syncScope.launch { _sidePaneOverlay.drop(1).collect { syncMainKnob() } }
+    }
 
     val isKeyboardShowing = MutableStateFlow(false)
 
@@ -322,14 +357,6 @@ class ModalMenuService @Inject constructor(
         autoCloseOnSelect : Boolean = true
     ) {
         _modalMenuOverlay.value = @Composable {
-            LaunchedEffect(Unit) {
-                knobListenerServiceMain.disableListener()
-            }
-            DisposableEffect(Unit) {
-                onDispose {
-                    knobListenerServiceMain.enableListener()
-                }
-            }
             ModalChipMenuWindowOverlay(
                 menuTopLeft = dimensions.menuTopLeft,
                 menuWidth = dimensions.menuWidth,
@@ -369,9 +396,6 @@ class ModalMenuService @Inject constructor(
         isKeyboardShowing.value = false
         isTextKeyboardShowing.value = false
         _modalMenuOverlay.value = null
-        if (_sidePaneOverlay.value.ui == null) {
-            knobListenerServiceMain.enableListener()
-        }
     }
 
     fun showKeyboard(
@@ -385,16 +409,6 @@ class ModalMenuService @Inject constructor(
         isKeyboardShowing.value = true
         isTextKeyboardShowing.value = true
         _modalMenuOverlay.value = {
-            LaunchedEffect(Unit) {
-                knobListenerServiceMain.disableListener()
-            }
-            DisposableEffect(Unit) {
-                onDispose {
-                    if (_sidePaneOverlay.value.ui == null) {
-                        knobListenerServiceMain.enableListener()
-                    }
-                }
-            }
             Keyboard.showKeyboard(
                 type = type,
                 prefilled = prefilled,
@@ -422,18 +436,9 @@ class ModalMenuService @Inject constructor(
         contents : @Composable () -> Unit
     ) {
         _sidePaneOverlay.value = SidePaneOverlay(
-            ui = @Composable {
-                LaunchedEffect(Unit) {
-                    knobListenerServiceMain.disableListener()
-                }
-                DisposableEffect(Unit) {
-                    onDispose {
-                        knobListenerServiceMain.enableListener()
-                    }
-                }
-                contents()
-            },
-            darkenBackground = darkenBackground
+            ui = contents,
+            darkenBackground = darkenBackground,
+            takesKnob = true,
         )
     }
     fun showSidePaneOverlayWithKnobListener(
@@ -441,18 +446,9 @@ class ModalMenuService @Inject constructor(
         contents : @Composable (knobListenerServiceModal : KnobListenerService) -> Unit
     ) {
         _sidePaneOverlay.value = SidePaneOverlay(
-            ui = @Composable {
-                LaunchedEffect(Unit) {
-                    knobListenerServiceMain.disableListener()
-                }
-                DisposableEffect(Unit) {
-                    onDispose {
-                        knobListenerServiceMain.enableListener()
-                    }
-                }
-                contents(knobListenerServiceModal)
-            },
-            darkenBackground = darkenBackground
+            ui = @Composable { contents(knobListenerServiceModal) },
+            darkenBackground = darkenBackground,
+            takesKnob = true,
         )
     }
 
@@ -467,7 +463,7 @@ class ModalMenuService @Inject constructor(
         if (current.ui != null && current.tag != tag) {
             return false
         }
-        _sidePaneOverlay.value = SidePaneOverlay(ui = contents, darkenBackground = false, tag = tag)
+        _sidePaneOverlay.value = SidePaneOverlay(ui = contents, darkenBackground = false, tag = tag, takesKnob = false)
         return true
     }
 
@@ -484,7 +480,8 @@ class ModalMenuService @Inject constructor(
     fun closeSidePaneOverlay(clearDarkening : Boolean = false) {
         _sidePaneOverlay.value = _sidePaneOverlay.value.copy(
             ui = null,
-            darkenBackground = !clearDarkening
+            darkenBackground = !clearDarkening,
+            takesKnob = false,
         )
     }
 
@@ -495,18 +492,6 @@ class ModalMenuService @Inject constructor(
     ) {
         isKeyboardShowing.value = true
         _modalMenuOverlay.value = @Composable {
-
-            LaunchedEffect(Unit) {
-                logger.d("DayPicker", "Disabling main listener.")
-                knobListenerServiceMain.disableListener()
-            }
-            DisposableEffect(Unit) {
-                onDispose {
-                    logger.d("DayPicker", "Re-enabling main listener.")
-                    knobListenerServiceMain.enableListener()
-                }
-            }
-
             KeyboardViews.KeyboardPane {
 
                 val knobState = setupListener(
@@ -728,18 +713,6 @@ class ModalMenuService @Inject constructor(
         onTimeout : () -> Unit = {}
     ) {
         _modalMenuOverlay.value = @Composable {
-
-            LaunchedEffect(Unit) {
-                logger.d("ModalWaitDialog", "Disabling main listener.")
-                knobListenerServiceMain.disableListener()
-            }
-            DisposableEffect(Unit) {
-                onDispose {
-                    logger.d("ModalWaitDialog", "Re-enabling main listener.")
-                    knobListenerServiceMain.enableListener()
-                }
-            }
-
             val scope = rememberCoroutineScope()
             if (autoCloseTimeout != null) {
                 scope.launch {
@@ -960,17 +933,8 @@ class ModalMenuService @Inject constructor(
     ) {
         isKeyboardShowing.value = true
         _modalMenuOverlay.value = @Composable {
-
-            LaunchedEffect(Unit) {
-                logger.d("IntSlider", "Disabling main listener.")
-                knobListenerServiceMain.disableListener()
-            }
             DisposableEffect(Unit) {
                 onDispose {
-                    logger.d("IntSlider", "Re-enabling main listener.")
-                    if (_sidePaneOverlay.value.ui == null) {
-                        knobListenerServiceMain.enableListener()
-                    }
                     onClose()
                 }
             }
@@ -1157,16 +1121,6 @@ class ModalMenuService @Inject constructor(
     ) {
         isKeyboardShowing.value = true
         _modalMenuOverlay.value = @Composable {
-            LaunchedEffect(Unit) {
-                logger.d(tag, "Disabling main listener.")
-                knobListenerServiceMain.disableListener()
-            }
-            DisposableEffect(Unit) {
-                onDispose {
-                    logger.d(tag, "Re-enabling main listener.")
-                    knobListenerServiceMain.enableListener()
-                }
-            }
             contents(
                 knobListenerServiceModal,
                 logger,
