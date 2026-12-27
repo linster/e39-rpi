@@ -1,5 +1,7 @@
 package ca.stefanm.ibus.gui.apps.music.views
 
+import ca.stefanm.ibus.gui.apps.music.repo.FakeMpdRepository
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,26 +11,25 @@ internal class MusicLibraryFilterTest {
     private fun nav(label: String) = LibraryRow.Navigate(label, LibraryLocation.Albums(label))
 
     @Test
-    fun `filterRows matches case-insensitively preserves order and emits placeholder on empty match`() {
-        val rows = listOf(
-            nav("Boards of Canada"),
-            nav("Daft Punk"),
-            nav("Kraftwerk"),
-            nav("Pink Floyd"),
-        )
+    fun `loadLocation delegates Artists and Albums search to MpdRepository searchSongs`() = runBlocking {
+        val repo = FakeMpdRepository()
 
-        assertEquals(rows, MusicLibraryFilter.filterRows(rows, "   "))
+        val artists = MusicLibraryScreen.loadLocation(repo, LibraryLocation.Artists, query = "aft")
+        assertEquals(listOf("Daft Punk", "Kraftwerk"), artists.rows.map { it.label })
 
-        val filtered = MusicLibraryFilter.filterRows(rows, "aft")
-        assertEquals(listOf("Daft Punk", "Kraftwerk"), filtered.map { it.label })
+        val upperArtists = MusicLibraryScreen.loadLocation(repo, LibraryLocation.Artists, query = "KRAFT")
+        assertEquals(listOf("Kraftwerk"), upperArtists.rows.map { it.label })
 
-        val upperFiltered = MusicLibraryFilter.filterRows(rows, "KRAFT")
-        assertEquals(listOf("Kraftwerk"), upperFiltered.map { it.label })
+        val emptyArtists = MusicLibraryScreen.loadLocation(repo, LibraryLocation.Artists, query = "zzzz")
+        assertEquals(1, emptyArtists.rows.size)
+        assertTrue(emptyArtists.rows.single() is LibraryRow.Info)
+        assertTrue(emptyArtists.rows.single().label.contains("zzzz"))
 
-        val empty = MusicLibraryFilter.filterRows(rows, "zzzz")
-        assertEquals(1, empty.size)
-        assertTrue(empty.single() is LibraryRow.Info)
-        assertTrue(empty.single().label.contains("zzzz"))
+        val albums = MusicLibraryScreen.loadLocation(repo, LibraryLocation.Albums(artist = null), query = "auto")
+        assertEquals(listOf("Autobahn"), albums.rows.map { it.label })
+
+        val artistAlbums = MusicLibraryScreen.loadLocation(repo, LibraryLocation.Albums(artist = "Daft Punk"), query = "disc")
+        assertEquals(listOf("Discovery"), artistAlbums.rows.map { it.label })
     }
 
     @Test

@@ -1,4 +1,4 @@
-"""MusicLibraryScreen Search & A-Z alphabet jump toolbar (#216):
+"""MusicLibraryScreen Search & A-Z alphabet jump toolbar (#215):
 - Verifies A-Z toolbar button on Artists & Albums jumps knob selection directly to the chosen letter.
 - Verifies Search... toolbar button filters Artists via HMI keyboard (rotary on E39, physical keyboard
   on CardputerZero), updates header with active query/count, and Clear restores the full list.

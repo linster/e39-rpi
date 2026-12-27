@@ -321,6 +321,41 @@ class MpdClientTest {
     }
 
     @Test
+    fun `searchSongs sends MPD search command with quoted args and parses matching songs`() = runBlocking {
+        assertFailsWith<IllegalArgumentException> {
+            MpdRequests.searchSongs()
+        }
+        assertEquals(
+            "search artist \"daft punk\" album disc",
+            MpdRequests.searchSongs(artist = " daft punk ", album = "disc").command.formatLine(),
+        )
+        FakeMpdServer { _, line, _, sink, _ ->
+            if (line == "search artist daft") {
+                sink.writeUtf8(
+                    "file: Daft Punk/Discovery/01.flac\n" +
+                        "Artist: Daft Punk\n" +
+                        "Album: Discovery\n" +
+                        "Title: One More Time\n" +
+                        "OK\n",
+                )
+                sink.flush()
+            } else {
+                sink.writeUtf8("OK\n")
+                sink.flush()
+            }
+            true
+        }.use { server ->
+            MpdClient(MpdConnectionConfig("127.0.0.1", server.port)).use { client ->
+                val songs = client.searchSongs(artist = "daft")
+                assertEquals(1, songs.size)
+                assertEquals("Daft Punk", songs.single().artist)
+                assertEquals("Discovery", songs.single().album)
+                assertEquals("One More Time", songs.single().title)
+            }
+        }
+    }
+
+    @Test
     fun `idleEvents emits Connected, Changed, Disconnected, reconnects, and cancels cleanly`() = runBlocking {
         val idleEntered = CountDownLatch(1)
         val idleCalls = AtomicInteger(0)

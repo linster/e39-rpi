@@ -2,7 +2,7 @@ package ca.stefanm.ibus.gui.apps.music.views
 
 import java.text.Normalizer
 
-/** One starting-letter jump target for the Music Library `A-Z` toolbar (#216). */
+/** One starting-letter jump target for the Music Library `A-Z` toolbar (#215). */
 internal data class AlphabetJumpBucket(
     val letter: String,
     val firstRowIndex: Int,
@@ -12,26 +12,10 @@ internal data class AlphabetJumpBucket(
 }
 
 /**
- * Pure filtering and `A-Z` alphabet bucketing helpers for `MusicLibraryScreen`
- * (`Artists` and `Albums` views) (#216).
+ * Pure `A-Z` alphabet bucketing and header formatting helpers for `MusicLibraryScreen`
+ * (`Artists` and `Albums` views) (#215). Search filtering is delegated to MPD's `search` command.
  */
 internal object MusicLibraryFilter {
-
-    /**
-     * Case-insensitive substring filter over [rows]. Preserves existing order and returns a
-     * single [LibraryRow.Info] placeholder when no entries match a non-blank [query].
-     */
-    fun filterRows(rows: List<LibraryRow>, query: String): List<LibraryRow> {
-        val trimmed = query.trim()
-        if (trimmed.isEmpty()) return rows
-        val needle = trimmed.lowercase()
-        val matched = rows.filter { row ->
-            row !is LibraryRow.Info && row.label.lowercase().contains(needle)
-        }
-        return matched.ifEmpty {
-            listOf(LibraryRow.Info("No matches for \"$trimmed\""))
-        }
-    }
 
     /** Counts real (non-info) rows in [rows]. */
     fun countMatchRows(rows: List<LibraryRow>): Int =

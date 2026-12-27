@@ -137,41 +137,74 @@ class MusicLibraryScreen @Inject constructor(
         internal suspend fun loadLocation(
             mpdRepository: MpdRepository,
             location: LibraryLocation,
-        ): LibraryLoadResult = when (location) {
-            LibraryLocation.Root -> LibraryLoadResult(
-                rows = listOf(
-                    LibraryRow.Navigate("Artists", LibraryLocation.Artists),
-                    LibraryRow.Navigate("Albums", LibraryLocation.Albums(artist = null)),
-                    LibraryRow.Navigate("Folders", LibraryLocation.Folder("")),
-                    LibraryRow.Navigate("Playlists", LibraryLocation.Playlists),
-                ),
-            )
-            LibraryLocation.Artists -> mpdRepository.listArtists().fold(
-                onSuccess = { artists ->
-                    val rows = if (artists.isEmpty()) {
-                        listOf(LibraryRow.Info("No artists in library"))
+            query: String = "",
+        ): LibraryLoadResult {
+            val trimmedQuery = query.trim()
+            return when (location) {
+                LibraryLocation.Root -> LibraryLoadResult(
+                    rows = listOf(
+                        LibraryRow.Navigate("Artists", LibraryLocation.Artists),
+                        LibraryRow.Navigate("Albums", LibraryLocation.Albums(artist = null)),
+                        LibraryRow.Navigate("Folders", LibraryLocation.Folder("")),
+                        LibraryRow.Navigate("Playlists", LibraryLocation.Playlists),
+                    ),
+                )
+                LibraryLocation.Artists -> {
+                    val artistsResult = if (trimmedQuery.isEmpty()) {
+                        mpdRepository.listArtists()
                     } else {
-                        artists.map { artist ->
-                            LibraryRow.Navigate(artist, LibraryLocation.Albums(artist = artist))
+                        mpdRepository.searchSongs(artist = trimmedQuery).map { songs ->
+                            songs.mapNotNull { it.artist?.takeIf(String::isNotBlank) }.distinct().sorted()
                         }
                     }
-                    LibraryLoadResult(rows = rows)
-                },
-                onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load artists") },
-            )
-            is LibraryLocation.Albums -> mpdRepository.listAlbums(location.artist).fold(
-                onSuccess = { albums ->
-                    val rows = if (albums.isEmpty()) {
-                        listOf(LibraryRow.Info("No albums found"))
+                    artistsResult.fold(
+                        onSuccess = { artists ->
+                            val rows = if (artists.isEmpty()) {
+                                listOf(
+                                    LibraryRow.Info(
+                                        if (trimmedQuery.isEmpty()) "No artists in library" else "No matches for \"$trimmedQuery\"",
+                                    ),
+                                )
+                            } else {
+                                artists.map { artist ->
+                                    LibraryRow.Navigate(artist, LibraryLocation.Albums(artist = artist))
+                                }
+                            }
+                            LibraryLoadResult(rows = rows)
+                        },
+                        onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load artists") },
+                    )
+                }
+                is LibraryLocation.Albums -> {
+                    val albumsResult = if (trimmedQuery.isEmpty()) {
+                        mpdRepository.listAlbums(location.artist)
                     } else {
-                        albums.map { album ->
-                            LibraryRow.Navigate(album, LibraryLocation.AlbumTracks(location.artist, album))
+                        mpdRepository.searchSongs(artist = location.artist, album = trimmedQuery).map { songs ->
+                            songs
+                                .filter { location.artist == null || it.artist == location.artist }
+                                .mapNotNull { it.album?.takeIf(String::isNotBlank) }
+                                .distinct()
+                                .sorted()
                         }
                     }
-                    LibraryLoadResult(rows = rows)
-                },
-                onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load albums") },
-            )
+                    albumsResult.fold(
+                        onSuccess = { albums ->
+                            val rows = if (albums.isEmpty()) {
+                                listOf(
+                                    LibraryRow.Info(
+                                        if (trimmedQuery.isEmpty()) "No albums found" else "No matches for \"$trimmedQuery\"",
+                                    ),
+                                )
+                            } else {
+                                albums.map { album ->
+                                    LibraryRow.Navigate(album, LibraryLocation.AlbumTracks(location.artist, album))
+                                }
+                            }
+                            LibraryLoadResult(rows = rows)
+                        },
+                        onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load albums") },
+                    )
+                }
             is LibraryLocation.AlbumTracks -> mpdRepository.findSongs(location.artist, location.album).fold(
                 onSuccess = { songs ->
                     val rows = if (songs.isEmpty()) {
@@ -254,6 +287,7 @@ class MusicLibraryScreen @Inject constructor(
                 },
                 onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load playlist") },
             )
+            }
         }
     }
 
@@ -290,35 +324,32 @@ class MusicLibraryScreen @Inject constructor(
             )
         }
 
-        LaunchedEffect(currentLocation, reloadNonce, connectionState) {
+        LaunchedEffect(currentLocation, activeQuery, reloadNonce, connectionState) {
             if (currentLocation != LibraryLocation.Root) {
                 loadState = LibraryLoadResult(isLoading = true)
             }
-            loadState = loadLocation(mpdRepository, currentLocation)
+            loadState = loadLocation(
+                mpdRepository = mpdRepository,
+                location = currentLocation,
+                query = if (supportsSearchAndJump) activeQuery else "",
+            )
         }
 
-        val filteredLoadState = remember(loadState, activeQuery, supportsSearchAndJump) {
-            if (!supportsSearchAndJump || activeQuery.isBlank() || loadState.isLoading || loadState.error != null) {
-                loadState
-            } else {
-                loadState.copy(rows = MusicLibraryFilter.filterRows(loadState.rows, activeQuery))
-            }
-        }
         val rawJumpStart = if (supportsSearchAndJump) jumpStartByLocation[currentLocation] ?: 0 else 0
         val effectiveJumpStart = if (
-            !filteredLoadState.isLoading &&
-            filteredLoadState.error == null &&
-            rawJumpStart in 1 until filteredLoadState.rows.size
+            !loadState.isLoading &&
+            loadState.error == null &&
+            rawJumpStart in 1 until loadState.rows.size
         ) {
             rawJumpStart
         } else {
             0
         }
-        val displayedLoadState = remember(filteredLoadState, effectiveJumpStart) {
+        val displayedLoadState = remember(loadState, effectiveJumpStart) {
             if (effectiveJumpStart > 0) {
-                filteredLoadState.copy(rows = filteredLoadState.rows.drop(effectiveJumpStart))
+                loadState.copy(rows = loadState.rows.drop(effectiveJumpStart))
             } else {
-                filteredLoadState
+                loadState
             }
         }
         val activeJumpLetter = remember(displayedLoadState.rows, effectiveJumpStart) {
@@ -382,7 +413,7 @@ class MusicLibraryScreen @Inject constructor(
                 onOpenAlphabetJump = {
                     showAlphabetJumpPane(
                         location = currentLocation,
-                        rows = filteredLoadState.rows,
+                        rows = loadState.rows,
                         canJumpToTop = effectiveJumpStart > 0,
                         onSelectRowIndex = { rowIdx ->
                             jumpStartByLocation = if (rowIdx <= 0) {
@@ -558,7 +589,7 @@ class MusicLibraryScreen @Inject constructor(
 
     @ScreenDoc.SubScreen(
         screenName = "libraryAlphabetJump",
-        paneDescription = "Knob-driven A-Z alphabet jump side pane for Artists and Albums lists (#216)",
+        paneDescription = "Knob-driven A-Z alphabet jump side pane for Artists and Albums lists (#215)",
     )
     private fun showAlphabetJumpPane(
         location: LibraryLocation,
