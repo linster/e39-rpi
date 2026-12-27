@@ -29,6 +29,7 @@ import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.Keyboard
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
@@ -109,6 +110,7 @@ internal data class LibraryLoadResult(
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("libraryTrackActions")
 @ScreenDoc.OpensSubScreen("libraryPlaylistActions")
+@ScreenDoc.OpensSubScreen("libraryAlphabetJump")
 @MusicScreenDocPartition
 @AutoDiscover
 class MusicLibraryScreen @Inject constructor(
@@ -264,7 +266,12 @@ class MusicLibraryScreen @Inject constructor(
 
         var stack by remember { mutableStateOf<List<LibraryLocation>>(listOf(LibraryLocation.Root)) }
         var reloadNonce by remember { mutableStateOf(0) }
+        var searchQueryByLocation by remember { mutableStateOf<Map<LibraryLocation, String>>(emptyMap()) }
+        var jumpStartByLocation by remember { mutableStateOf<Map<LibraryLocation, Int>>(emptyMap()) }
         val currentLocation = stack.last()
+        val activeQuery = searchQueryByLocation[currentLocation].orEmpty()
+        val supportsSearchAndJump = currentLocation is LibraryLocation.Artists ||
+            currentLocation is LibraryLocation.Albums
 
         var loadState by remember(currentLocation, reloadNonce) {
             mutableStateOf(
@@ -290,6 +297,39 @@ class MusicLibraryScreen @Inject constructor(
             loadState = loadLocation(mpdRepository, currentLocation)
         }
 
+        val filteredLoadState = remember(loadState, activeQuery, supportsSearchAndJump) {
+            if (!supportsSearchAndJump || activeQuery.isBlank() || loadState.isLoading || loadState.error != null) {
+                loadState
+            } else {
+                loadState.copy(rows = MusicLibraryFilter.filterRows(loadState.rows, activeQuery))
+            }
+        }
+        val rawJumpStart = if (supportsSearchAndJump) jumpStartByLocation[currentLocation] ?: 0 else 0
+        val effectiveJumpStart = if (
+            !filteredLoadState.isLoading &&
+            filteredLoadState.error == null &&
+            rawJumpStart in 1 until filteredLoadState.rows.size
+        ) {
+            rawJumpStart
+        } else {
+            0
+        }
+        val displayedLoadState = remember(filteredLoadState, effectiveJumpStart) {
+            if (effectiveJumpStart > 0) {
+                filteredLoadState.copy(rows = filteredLoadState.rows.drop(effectiveJumpStart))
+            } else {
+                filteredLoadState
+            }
+        }
+        val activeJumpLetter = remember(displayedLoadState.rows, effectiveJumpStart) {
+            if (effectiveJumpStart > 0) {
+                displayedLoadState.rows.firstOrNull { it !is LibraryRow.Info }
+                    ?.let { MusicLibraryFilter.initialBucket(it.label) }
+            } else {
+                null
+            }
+        }
+
         val navigateBack: () -> Unit = {
             if (stack.size > 1) {
                 stack = stack.dropLast(1)
@@ -298,7 +338,7 @@ class MusicLibraryScreen @Inject constructor(
             }
         }
 
-        key(currentLocation, loadState.rows.size, loadState.isLoading, loadState.error) {
+        key(currentLocation, activeQuery, effectiveJumpStart, displayedLoadState.rows.size, displayedLoadState.isLoading, displayedLoadState.error) {
             val knobState = setupListener(
                 knobListenerService = MenuWindowKnobListener.current,
                 logger = logger,
@@ -310,8 +350,49 @@ class MusicLibraryScreen @Inject constructor(
                 logger = logger,
                 connectionState = connectionState,
                 location = currentLocation,
-                loadState = loadState,
+                loadState = displayedLoadState,
+                activeQuery = activeQuery,
+                activeJumpLetter = activeJumpLetter,
                 onBack = navigateBack,
+                onSearch = {
+                    val promptLabel = when (currentLocation) {
+                        LibraryLocation.Artists -> "Search artists"
+                        is LibraryLocation.Albums -> "Search albums"
+                        else -> "Search library"
+                    }
+                    modalMenuService.showKeyboard(
+                        type = Keyboard.KeyboardType.FULL,
+                        prefilled = activeQuery,
+                        prompt = promptLabel,
+                        onTextEntered = { entered ->
+                            val trimmed = entered.trim()
+                            searchQueryByLocation = if (trimmed.isEmpty()) {
+                                searchQueryByLocation - currentLocation
+                            } else {
+                                searchQueryByLocation + (currentLocation to trimmed)
+                            }
+                            jumpStartByLocation = jumpStartByLocation - currentLocation
+                        },
+                    )
+                },
+                onClearSearch = {
+                    searchQueryByLocation = searchQueryByLocation - currentLocation
+                    jumpStartByLocation = jumpStartByLocation - currentLocation
+                },
+                onOpenAlphabetJump = {
+                    showAlphabetJumpPane(
+                        location = currentLocation,
+                        rows = filteredLoadState.rows,
+                        canJumpToTop = effectiveJumpStart > 0,
+                        onSelectRowIndex = { rowIdx ->
+                            jumpStartByLocation = if (rowIdx <= 0) {
+                                jumpStartByLocation - currentLocation
+                            } else {
+                                jumpStartByLocation + (currentLocation to rowIdx)
+                            }
+                        },
+                    )
+                },
                 onPlayAll = { playAllAtLocation(scope, currentLocation, loadState) },
                 onAddAll = { addAllAtLocation(scope, currentLocation, loadState) },
                 onRefresh = { reloadNonce++ },
@@ -475,6 +556,64 @@ class MusicLibraryScreen @Inject constructor(
         }
     }
 
+    @ScreenDoc.SubScreen(
+        screenName = "libraryAlphabetJump",
+        paneDescription = "Knob-driven A-Z alphabet jump side pane for Artists and Albums lists (#216)",
+    )
+    private fun showAlphabetJumpPane(
+        location: LibraryLocation,
+        rows: List<LibraryRow>,
+        canJumpToTop: Boolean,
+        onSelectRowIndex: (Int) -> Unit,
+    ) {
+        val buckets = MusicLibraryFilter.buildAlphabetBuckets(rows)
+        val buttons = buildList {
+            if (canJumpToTop) {
+                add(
+                    TextMenuItem(
+                        title = "Back to Top",
+                        onClicked = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            onSelectRowIndex(0)
+                        },
+                    ),
+                )
+            }
+            if (buckets.isEmpty()) {
+                add(
+                    TextMenuItem(
+                        title = "No items to jump to",
+                        isSelectable = false,
+                        onClicked = {},
+                    ),
+                )
+            } else {
+                buckets.forEach { bucket ->
+                    add(
+                        TextMenuItem(
+                            title = bucket.menuLabel(),
+                            onClicked = {
+                                modalMenuService.closeSidePaneOverlay(true)
+                                onSelectRowIndex(bucket.firstRowIndex)
+                            },
+                        ),
+                    )
+                }
+            }
+        }
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = "Jump A-Z",
+                tag = "$TAG:AlphabetJump",
+                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                text = @Composable {
+                    InfoLabel(location.headerTitle, FontWeight.Bold)
+                },
+                buttons = buttons,
+            )
+        }
+    }
+
     private fun postNotice(title: String, body: String) {
         notificationHub.postNotificationBackground(
             Notification(Notification.NotificationImage.MUSIC, title, body),
@@ -495,7 +634,12 @@ internal fun MusicLibraryScreenContent(
     connectionState: MpdConnectionState,
     location: LibraryLocation,
     loadState: LibraryLoadResult,
+    activeQuery: String = "",
+    activeJumpLetter: String? = null,
     onBack: () -> Unit,
+    onSearch: () -> Unit = {},
+    onClearSearch: () -> Unit = {},
+    onOpenAlphabetJump: () -> Unit = {},
     onPlayAll: () -> Unit,
     onAddAll: () -> Unit,
     onRefresh: () -> Unit,
@@ -506,13 +650,20 @@ internal fun MusicLibraryScreenContent(
     val supportsPlayAll = location is LibraryLocation.AlbumTracks ||
         location is LibraryLocation.Folder ||
         location is LibraryLocation.PlaylistTracks
+    val supportsSearchAndJump = location is LibraryLocation.Artists ||
+        location is LibraryLocation.Albums
+    val headerText = if (supportsSearchAndJump && !loadState.isLoading && loadState.error == null) {
+        MusicLibraryFilter.formatHeaderTitle(location.headerTitle, activeQuery, loadState.rows, activeJumpLetter)
+    } else {
+        location.headerTitle
+    }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(theme.colors.menuBackground),
     ) {
-        BmwSingleLineHeader(location.headerTitle)
+        BmwSingleLineHeader(headerText)
 
         // Connection / error status banner
         val bannerText = when {
@@ -570,6 +721,40 @@ internal fun MusicLibraryScreenContent(
                         isSelected = allocatedIndex == currentIndex,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) { onAddAll() },
                     )
+                }
+            } else if (supportsSearchAndJump) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1f),
+                        label = "Search...",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSmallSize = true,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onSearch() },
+                    )
+                }
+                if (activeQuery.isNotBlank()) {
+                    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                        MenuItem(
+                            boxModifier = Modifier.weight(1f),
+                            label = "Clear",
+                            chipOrientation = ItemChipOrientation.N,
+                            isSmallSize = true,
+                            isSelected = allocatedIndex == currentIndex,
+                            onClicked = CallWhen(currentIndexIs = allocatedIndex) { onClearSearch() },
+                        )
+                    }
+                } else {
+                    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                        MenuItem(
+                            boxModifier = Modifier.weight(1f),
+                            label = "A-Z",
+                            chipOrientation = ItemChipOrientation.N,
+                            isSmallSize = true,
+                            isSelected = allocatedIndex == currentIndex,
+                            onClicked = CallWhen(currentIndexIs = allocatedIndex) { onOpenAlphabetJump() },
+                        )
+                    }
                 }
             } else {
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
