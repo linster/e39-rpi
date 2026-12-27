@@ -153,6 +153,7 @@ DISPLAY_PRESETS = {
     "cardputer-zero": ("CARDPUTER_ZERO", 2.0),
     "hdmi-720p": ("HDMI_720P", 1.0),
     "hdmi-1080p": ("HDMI_1080P", 0.75),
+    "surface-rt": ("SURFACE_RT", 0.75),
 }
 
 
@@ -160,6 +161,7 @@ MACHINE_TYPES = {
     "e39": "E39",
     "volvo-p2": "VOLVO_P2",
     "cardputer-zero": "CARDPUTER_ZERO",
+    "surface-rt": "SURFACE_RT",
 }
 
 

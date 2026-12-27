@@ -42,10 +42,16 @@ class DripfeedMatrixEventParserTest {
             DripfeedCardDisplayProfile.resolveFor(cardputerMetrics, CarPlatformConfiguration.MachineType.CARDPUTER_ZERO),
         )
 
-        val surfaceRtMetrics = DisplayMetrics.resolve(DisplayProfile.CUSTOM, 1366 to 768)
+        val surfaceRtMetrics = DisplayMetrics.resolve(DisplayProfile.SURFACE_RT, 400 to 234)
         assertEquals(
             DripfeedCardDisplayProfile.SURFACE_RT_1366X768,
-            DripfeedCardDisplayProfile.resolveFor(surfaceRtMetrics, CarPlatformConfiguration.MachineType.E39),
+            DripfeedCardDisplayProfile.resolveFor(surfaceRtMetrics, CarPlatformConfiguration.MachineType.SURFACE_RT),
+        )
+
+        val customWideMetrics = DisplayMetrics.resolve(DisplayProfile.CUSTOM, 1366 to 768)
+        assertEquals(
+            DripfeedCardDisplayProfile.SURFACE_RT_1366X768,
+            DripfeedCardDisplayProfile.resolveFor(customWideMetrics, CarPlatformConfiguration.MachineType.E39),
         )
 
         val hdmiMetrics = DisplayMetrics.resolve(DisplayProfile.HDMI_720P, 1280 to 720)
