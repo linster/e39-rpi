@@ -33,6 +33,28 @@ internal class MusicLibraryFilterTest {
     }
 
     @Test
+    fun `loadLocation SearchResults groups matching artists, albums, and tracks via MPD search any`() = runBlocking {
+        val repo = FakeMpdRepository()
+
+        // Query matching an artist, album, and tracks ("Autobahn" is both an album and track by Kraftwerk).
+        val autobahn = MusicLibraryScreen.loadLocation(repo, LibraryLocation.SearchResults("autobahn"))
+        assertTrue(autobahn.rows.any { it is LibraryRow.Navigate && it.label == "[Album] Autobahn" })
+        assertTrue(autobahn.rows.any { it is LibraryRow.SongRow && it.label.contains("Autobahn") })
+        assertTrue(autobahn.playableUris.isNotEmpty())
+
+        // Query matching an artist ("daft") includes [Artist] Daft Punk + matching songs.
+        val daft = MusicLibraryScreen.loadLocation(repo, LibraryLocation.SearchResults("daft"))
+        assertTrue(daft.rows.any { it is LibraryRow.Navigate && it.label == "[Artist] Daft Punk" })
+        assertTrue(daft.rows.any { it is LibraryRow.SongRow })
+
+        // Query with no matches emits a single Info placeholder and empty playableUris.
+        val empty = MusicLibraryScreen.loadLocation(repo, LibraryLocation.SearchResults("zzzz"))
+        assertEquals(1, empty.rows.size)
+        assertTrue(empty.rows.single() is LibraryRow.Info)
+        assertTrue(empty.playableUris.isEmpty())
+    }
+
+    @Test
     fun `initialBucket normalizes diacritics and groups digits or symbols under hash`() {
         assertEquals("A", MusicLibraryFilter.initialBucket("Aphex Twin"))
         assertEquals("E", MusicLibraryFilter.initialBucket("Édith Piaf"))
