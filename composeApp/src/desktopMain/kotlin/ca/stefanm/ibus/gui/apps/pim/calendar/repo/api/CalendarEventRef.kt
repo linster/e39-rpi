@@ -17,4 +17,5 @@ data class CalendarEventRef(
     val revision: Long,
     val readOnly: Boolean,
     val recurring: Boolean,
+    val hasAttachments: Boolean = false,
 )

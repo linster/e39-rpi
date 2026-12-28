@@ -79,6 +79,20 @@ sealed interface ActionSubject {
         override suspend fun materializeToFile(): Result<File> = downloadToFile(messageId, attachmentIndex)
     }
 
+    /** An inline calendar event attachment downloaded on demand via `CalendarService.GetEventAttachment` (#243). */
+    class CalendarAttachmentFile(
+        val eventId: String,
+        val recurrenceId: Instant? = null,
+        val attachmentIndex: Int,
+        override val displayName: String,
+        override val mimeTypeHint: String? = null,
+        override val sizeBytes: Long? = null,
+        private val downloadToFile: suspend (eventId: String, recurrenceId: Instant?, attachmentIndex: Int) -> Result<File>,
+    ) : ActionFile {
+        override suspend fun materializeToFile(): Result<File> =
+            downloadToFile(eventId, recurrenceId, attachmentIndex)
+    }
+
     /** A collection of images (e.g. photo attachments on an email) for grid viewing or slideshow (#242). */
     data class ImageCollection(
         val title: String,

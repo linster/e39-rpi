@@ -59,12 +59,19 @@ class WeekViewRepo @Inject constructor(
      * [ca.stefanm.ibus.gui.pim.calendar.repo.backend.PimBackendException]
      * (Conflict: it changed meanwhile) or an IllegalArgumentException.
      */
+    val attachmentBackend: CalendarAttachmentBackend get() = remoteCalendarRepository
+
+    suspend fun getEventAttachments(ref: CalendarEventRef): Result<List<EventAttachmentInfo>> =
+        remoteCalendarRepository.getEventAttachments(ref)
+
     suspend fun saveEditedEvent(
         original: AgendaCalendarEventData?,
         edited: AgendaCalendarEventData,
         scope: EventScope = EventScope.THIS_OCCURRENCE,
         location: String = "",
         description: String = "",
+        addAttachments: List<OutgoingEventAttachment> = emptyList(),
+        removeAttachmentIndices: List<Int> = emptyList(),
     ): Result<AgendaCalendarEventData> {
         val ref = original?.eventRef
         if (ref == null) {
@@ -73,6 +80,7 @@ class WeekViewRepo @Inject constructor(
                 times = timesOf(edited),
                 location = location,
                 description = description,
+                attachments = addAttachments,
             )
         }
         val summary = edited.headerText.takeIf { it != original.headerText }
@@ -81,11 +89,19 @@ class WeekViewRepo @Inject constructor(
         } else {
             null
         }
-        if (summary == null && times == null) {
+        val attachmentsChanged = addAttachments.isNotEmpty() || removeAttachmentIndices.isNotEmpty()
+        if (summary == null && times == null && !attachmentsChanged) {
             logger.d(TAG, "Nothing changed in ${original.headerText}")
             return Result.success(original)
         }
-        return remoteCalendarRepository.updateEvent(ref, scope, summary = summary, times = times)
+        return remoteCalendarRepository.updateEvent(
+            ref = ref,
+            scope = scope,
+            summary = summary,
+            times = times,
+            addAttachments = addAttachments,
+            removeAttachmentIndices = removeAttachmentIndices,
+        )
     }
 
     /**

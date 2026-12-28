@@ -1,5 +1,6 @@
 package ca.stefanm.ibus.gui.pim.calendar.repo.backend
 
+import ca.stefanm.e39pim.v1.AttachmentData
 import ca.stefanm.e39pim.v1.BridgeStatus
 import ca.stefanm.e39pim.v1.Calendar
 import ca.stefanm.e39pim.v1.CalendarServiceGrpcKt
@@ -9,6 +10,7 @@ import ca.stefanm.e39pim.v1.EventOccurrence
 import ca.stefanm.e39pim.v1.StatusServiceGrpcKt
 import ca.stefanm.e39pim.v1.createEventRequest
 import ca.stefanm.e39pim.v1.deleteEventRequest
+import ca.stefanm.e39pim.v1.getEventAttachmentRequest
 import ca.stefanm.e39pim.v1.getEventRequest
 import ca.stefanm.e39pim.v1.updateEventRequest
 import com.google.protobuf.fieldMask
@@ -72,11 +74,30 @@ class CalendarGrpcClient @Inject constructor(
         })
     }
 
+    suspend fun getEventAttachment(
+        eventId: String,
+        recurrenceId: Instant?,
+        index: Int,
+        zone: TimeZone,
+    ): AttachmentData = pimCall {
+        calendarStub().withTimeout().getEventAttachment(getEventAttachmentRequest {
+            this.eventId = eventId
+            if (recurrenceId != null) this.recurrenceId = recurrenceId.toTimestamp()
+            this.index = index
+            timeZone = zone.id
+        })
+    }
+
     /** Creates [event] (server-set fields ignored) in calendar [calendarId]. */
-    suspend fun createEvent(calendarId: String, event: Event): Event = pimCall {
+    suspend fun createEvent(
+        calendarId: String,
+        event: Event,
+        attachments: List<AttachmentData> = emptyList(),
+    ): Event = pimCall {
         calendarStub().withTimeout().createEvent(createEventRequest {
             this.calendarId = calendarId
             this.event = event
+            if (attachments.isNotEmpty()) this.attachments.addAll(attachments)
         })
     }
 
@@ -85,10 +106,19 @@ class CalendarGrpcClient @Inject constructor(
      * set) named by event.eventId, based on event.revision. Empty [paths]:
      * all editable fields.
      */
-    suspend fun updateEvent(event: Event, paths: Collection<String>): Event = pimCall {
+    suspend fun updateEvent(
+        event: Event,
+        paths: Collection<String>,
+        zone: TimeZone? = null,
+        addAttachments: List<AttachmentData> = emptyList(),
+        removeAttachmentIndices: List<Int> = emptyList(),
+    ): Event = pimCall {
         calendarStub().withTimeout().updateEvent(updateEventRequest {
             this.event = event
             if (paths.isNotEmpty()) updateMask = fieldMask { this.paths.addAll(paths) }
+            if (zone != null) timeZone = zone.id
+            if (addAttachments.isNotEmpty()) this.addAttachments.addAll(addAttachments)
+            if (removeAttachmentIndices.isNotEmpty()) this.removeAttachmentIndices.addAll(removeAttachmentIndices)
         })
     }
 

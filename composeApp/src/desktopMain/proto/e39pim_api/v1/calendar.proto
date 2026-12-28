@@ -57,6 +57,11 @@ service CalendarService {
   // times. NOT_FOUND for an unknown event or an occurrence that doesn't
   // exist.
   rpc GetEvent(GetEventRequest) returns (Event);
+  // Downloads one inline binary attachment's raw bytes by its 0-based index
+  // from Event.attachments. NOT_FOUND for an unknown event, occurrence or
+  // index; FAILED_PRECONDITION if the attachment is a URI rather than inline
+  // binary data.
+  rpc GetEventAttachment(GetEventAttachmentRequest) returns (AttachmentData);
   // Returns the new event. INVALID_ARGUMENT for a missing summary or
   // inconsistent times; FAILED_PRECONDITION if the calendar is read-only or
   // holds no events.
@@ -94,6 +99,10 @@ message Calendar {
   // What it holds.
   bool has_events = 7;
   bool has_todos = 8;
+  // True when the calendar can store inline binary ATTACH properties
+  // (writable iCal / CalDAV calendars). False for read-only calendars and
+  // Google Calendar (which drops inline binary ATTACH).
+  bool supports_attachments = 9;
 }
 
 // One occurrence of an event, as shown in day/week/month views.
@@ -116,6 +125,8 @@ message EventOccurrence {
   // From the calendar: can't be changed.
   bool read_only = 13;
   int64 revision = 14;
+  // True if the event has one or more exposed attachments.
+  bool has_attachments = 15;
 }
 
 enum EventStatus {
@@ -123,6 +134,24 @@ enum EventStatus {
   EVENT_STATUS_CONFIRMED = 1;
   EVENT_STATUS_TENTATIVE = 2;
   EVENT_STATUS_CANCELLED = 3;
+}
+
+// Lightweight metadata for one RFC 5545 ATTACH on an Event (bytes are
+// fetched on demand via GetEventAttachment when is_inline is true).
+message EventAttachment {
+  // 0-based position among the event's exposed attachments (pass to
+  // GetEventAttachment or UpdateEventRequest.remove_attachment_indices).
+  int32 index = 1;
+  string filename = 2;
+  string mime_type = 3;
+  // Decoded byte length for inline binary attachments; 0 for URI attachments.
+  int64 size_bytes = 4;
+  // True for inline Base64 binary attachments (downloadable via
+  // GetEventAttachment); false for external http(s):// URI attachments.
+  bool is_inline = 5;
+  // External http(s):// URL when is_inline is false; empty for inline binary
+  // attachments. Container/local file:// URIs are never exposed.
+  string uri = 6;
 }
 
 // A whole event (or, from GetEvent with a recurrence_id, one occurrence).
@@ -163,6 +192,8 @@ message Event {
   // Minutes before start of each reminder (alarm), smallest first.
   repeated int32 reminder_minutes_before = 33;
   string url = 34;
+  // Lightweight attachment metadata (use GetEventAttachment for raw bytes).
+  repeated EventAttachment attachments = 35;
 }
 
 message ListCalendarsRequest {}
@@ -194,11 +225,23 @@ message GetEventRequest {
   string time_zone = 3;
 }
 
+message GetEventAttachmentRequest {
+  string event_id = 1;
+  google.protobuf.Timestamp recurrence_id = 2;  // optional
+  // 0-based index from Event.attachments.
+  int32 index = 3;
+  // As in GetEventRequest: where floating times are. Empty = the bridge's zone.
+  string time_zone = 4;
+}
+
 message CreateEventRequest {
   string calendar_id = 1;
   // Server-set fields are ignored. Needs a summary and either start < end
   // (timed) or start_date < end_date (all-day).
   Event event = 2;
+  // Optional inline binary attachments (each <= 5 MiB, total <= 10 MiB;
+  // FAILED_PRECONDITION if the calendar has supports_attachments = false).
+  repeated AttachmentData attachments = 3;
 }
 
 message UpdateEventRequest {
@@ -207,12 +250,25 @@ message UpdateEventRequest {
   // based on.
   Event event = 1;
   // Which editable fields to change: summary, location, description,
-  // all_day, start, end, start_date, end_date, time_zone, rrule, status.
-  // Empty = all of them. The time fields go together: naming any of them
+  // all_day, start, end, start_date, end_date, time_zone, rrule, status,
+  // attachments.
+  // Empty = all of them (preserving unremoved existing attachments).
+  // Naming only "attachments" updates attachments without touching summary,
+  // times, or other fields. The time fields go together: naming any of them
   // sets all_day, start/end (timed) or start_date/end_date (all-day) and
   // time_zone from `event`. With a recurrence_id, rrule can't be changed
   // (INVALID_ARGUMENT if named; left out of an empty mask).
   google.protobuf.FieldMask update_mask = 2;
+  // Optional: the client's IANA zone, for resolving recurrence_id of a
+  // floating repeating event (as in ListEventsRequest/GetEventRequest).
+  // Empty = the bridge's zone.
+  string time_zone = 3;
+  // Inline binary attachments to add (each <= 5 MiB, total inline <= 10 MiB).
+  // FAILED_PRECONDITION if the calendar has supports_attachments = false.
+  repeated AttachmentData add_attachments = 4;
+  // 0-based indices from Event.attachments to remove (checked against
+  // event.revision so concurrent edits fail with ABORTED).
+  repeated int32 remove_attachment_indices = 5;
 }
 
 message DeleteEventRequest {
@@ -222,6 +278,9 @@ message DeleteEventRequest {
   // bridge against its copy, which follows Akonadi closely but not
   // atomically: a change arriving in the same instant can be lost.
   int64 revision = 3;
+  // Optional: the client's IANA zone, for resolving recurrence_id of a
+  // floating repeating event. Empty = the bridge's zone.
+  string time_zone = 4;
 }
 
 message WatchChangesRequest {}

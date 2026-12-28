@@ -12,6 +12,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.PoiSaveActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.matrixChat.MatrixSendFileActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.matrixChat.MatrixSendLocationActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pdfViewer.PdfViewActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.CalendarAttachFileActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.CalendarAttachLocationActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.EmailAttachFileActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.EmailSendLocationActionHandler
@@ -95,6 +96,10 @@ abstract class ActionRouterModule {
     @Binds
     @IntoSet
     abstract fun bindCalendarAttachLocation(handler: CalendarAttachLocationActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindCalendarAttachFile(handler: CalendarAttachFileActionHandler): ActionHandler
 
     @Binds
     @IntoSet
