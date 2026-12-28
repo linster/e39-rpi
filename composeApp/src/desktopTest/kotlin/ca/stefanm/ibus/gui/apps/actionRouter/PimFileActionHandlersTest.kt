@@ -30,8 +30,10 @@ import ca.stefanm.ibus.lib.immich.ImmichAssetSummary
 import ca.stefanm.ibus.lib.logging.SilentLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,7 +116,7 @@ internal class PimFileActionHandlersTest {
         val hub = NotificationHub()
         val menu = createTestModalMenuService(hub)
         val (_, composeRepo) = createMailHarness()
-        val handler = EmailAttachFileActionHandler(composeRepo, menu, traverser, hub)
+        val handler = EmailAttachFileActionHandler(composeRepo, menu, traverser)
         val router = ActionRouter(
             notificationHub = hub,
             coroutineScope = CoroutineScope(Dispatchers.Unconfined),
@@ -177,14 +179,18 @@ internal class PimFileActionHandlersTest {
         assertEquals(listOf("flyer.pdf"), composeRepo.draft.value!!.attachments.map { it.displayName })
         assertNull(menu.sidePaneOverlay.value.ui)
 
-        // 2. With active draft -> opens choice side pane (does not overwrite existing draft)
+        // 2. With active draft -> opens choice side pane and suspends; dismissing returns Cancelled
+        //    without altering the existing draft.
         val secondFile = tempFolder.newFile("second.txt").apply { writeText("second") }
         val secondSubject = ActionSubject.FileManagerFile(secondFile, allowModify = false)
-        assertEquals(
-            ActionResult.Handled,
-            router.dispatch(secondSubject, ActionVerb.ATTACH, ActionRecipient.EMAIL, postNotification = false),
-        )
+        val pendingDispatch = async {
+            router.dispatch(secondSubject, ActionVerb.ATTACH, ActionRecipient.EMAIL, postNotification = false)
+        }
+        yield()
         assertNotNull("Expected Add-to-Current vs Start-New side pane", menu.sidePaneOverlay.value.ui)
+        assertEquals(1, composeRepo.draft.value!!.attachments.size)
+        menu.closeSidePaneOverlay(true)
+        assertTrue("Expected ActionResult.Cancelled on dismiss", pendingDispatch.await() is ActionResult.Cancelled)
         assertEquals(1, composeRepo.draft.value!!.attachments.size)
 
         // 3. Failed materialization returns ActionResult.Failed cleanly
