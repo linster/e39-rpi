@@ -1,17 +1,23 @@
 package ca.stefanm.ibus.gui.pim.calendar.repo.backend
 
 import ca.stefanm.e39pim.v1.AkonadiState
+import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.e39pim.v1.event
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarAttachmentBackend
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarEventRef
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarInfo
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.EventAttachmentInfo
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.EventScope
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.EventTimes
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.OutgoingEventAttachment
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaCalendarEventData
 import ca.stefanm.ibus.lib.logging.Logger
 import ca.stefanm.ibus.lib.system.backends.BackendRunState
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,8 +28,14 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
+import org.apache.commons.io.FileUtils
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
+import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -44,10 +56,56 @@ class RemoteCalendarRepository @Inject constructor(
     private val settingsRepository: PimBackendSettingsRepository,
     private val changeStream: PimChangeStream,
     private val logger: Logger,
-) {
+) : CalendarAttachmentBackend {
     companion object {
         const val TAG = "RemoteCalendarRepository"
         val RETRY_INTERVAL: Duration = 10.seconds
+    }
+
+    private val cacheScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val _cachedCalendars = MutableStateFlow<List<CalendarInfo>>(emptyList())
+    override val cachedCalendars: StateFlow<List<CalendarInfo>> = _cachedCalendars.asStateFlow()
+    private val cacheRefreshInFlight = AtomicBoolean(false)
+    private val cachePrimed = AtomicBoolean(false)
+
+    init {
+        cacheScope.launch {
+            changeStream.changes.collect { notice ->
+                if (notice.hasReady() || notice.hasCalendarsChanged()) {
+                    refreshCalendarsBestEffort()
+                }
+            }
+        }
+        cacheScope.launch {
+            backendChannel.pimBecameRunning.collect {
+                refreshCalendarsBestEffort()
+            }
+        }
+    }
+
+    private fun refreshCalendarsBestEffort() {
+        if (!cacheRefreshInFlight.compareAndSet(false, true)) return
+        cacheScope.launch {
+            try {
+                calendars()
+            } finally {
+                cacheRefreshInFlight.set(false)
+            }
+        }
+    }
+
+    override fun hasWritableAttachmentCalendar(): Boolean {
+        if (!cachePrimed.get() && backendChannel.currentPimBackendState != BackendRunState.UNAVAILABLE) {
+            refreshCalendarsBestEffort()
+        }
+        return _cachedCalendars.value.any { it.canAcceptAttachments }
+    }
+
+    override fun calendarSupportsAttachments(calendarId: String): Boolean {
+        if (!cachePrimed.get() && backendChannel.currentPimBackendState != BackendRunState.UNAVAILABLE) {
+            refreshCalendarsBestEffort()
+        }
+        return _cachedCalendars.value.firstOrNull { it.id == calendarId }?.canAcceptAttachments == true
     }
 
     sealed interface ConnectionState {
@@ -204,8 +262,11 @@ class RemoteCalendarRepository @Inject constructor(
         }.flowOn(Dispatchers.IO)
 
     /** All calendars (with events and/or to-dos), by account then name. */
-    suspend fun calendars(): Result<List<CalendarInfo>> = result {
-        client.listCalendars().map { it.toCalendarInfo() }
+    override suspend fun calendars(): Result<List<CalendarInfo>> = result {
+        client.listCalendars().map { it.toCalendarInfo() }.also { list ->
+            _cachedCalendars.value = list
+            cachePrimed.set(true)
+        }
     }
 
     /**
@@ -217,22 +278,126 @@ class RemoteCalendarRepository @Inject constructor(
             ?: throw PimBackendException.FailedPrecondition("No writable calendar (add an account first)", null)
     }
 
-    /** Creates an event in [calendarId] (null: [defaultEventCalendar]). */
+    override suspend fun defaultAttachmentCalendar(): Result<CalendarInfo> = calendars().mapCatching { list ->
+        list.firstOrNull { it.canAcceptAttachments }
+            ?: throw PimBackendException.FailedPrecondition(
+                "No writable calendar supports attachments (add a CalDAV or local iCal calendar)",
+                null,
+            )
+    }
+
+    override suspend fun upcomingAttachmentEvents(horizonDays: Int): Result<List<AgendaCalendarEventData>> = result {
+        val capableIds = calendars().getOrThrow()
+            .filter { it.canAcceptAttachments }
+            .map { it.id }
+        if (capableIds.isEmpty()) return@result emptyList()
+        val now = Clock.System.now()
+        val zone = TimeZone.currentSystemDefault()
+        client.listEvents(
+            start = now,
+            end = now + horizonDays.coerceAtLeast(1).days,
+            zone = zone,
+            calendarIds = capableIds,
+        ).map { it.toAgendaEvent(zone) }
+            .sortedBy { it.start }
+    }
+
+    override suspend fun getEventAttachments(ref: CalendarEventRef): Result<List<EventAttachmentInfo>> = result {
+        val ev = client.getEvent(ref.eventId, ref.recurrenceId, TimeZone.currentSystemDefault())
+        ev.attachmentsList.map { it.toAttachmentInfo() }
+    }
+
+    override suspend fun downloadEventAttachmentToFile(
+        ref: CalendarEventRef,
+        attachment: EventAttachmentInfo,
+        cacheRoot: File,
+    ): Result<File> = result {
+        require(attachment.isInline) { "External URI attachments cannot be downloaded via GetEventAttachment" }
+        val eventKey = ConfigurationStorage.sha256Hex("${ref.eventId}|${ref.recurrenceId?.epochSeconds ?: "series"}")
+        val eventDir = File(cacheRoot, eventKey)
+        FileUtils.forceMkdir(eventDir)
+        val canonicalDir = eventDir.canonicalFile
+        val safeName = ConfigurationStorage.toLegalFileName(
+            raw = attachment.filename,
+            fallback = "attachment-${attachment.index}",
+        )
+        val cachedFile = File(eventDir, "${attachment.index}_$safeName")
+        if (cachedFile.canonicalFile.parentFile != canonicalDir) {
+            throw IOException("Refusing to read outside calendar attachment cache: ${cachedFile.path}")
+        }
+        if (cachedFile.isFile && attachment.sizeBytes > 0L && cachedFile.length() == attachment.sizeBytes) {
+            return@result cachedFile
+        }
+
+        val downloaded = client.getEventAttachment(
+            eventId = ref.eventId,
+            recurrenceId = ref.recurrenceId,
+            index = attachment.index,
+            zone = TimeZone.currentSystemDefault(),
+        ).toDownloadedEventAttachment()
+
+        val finalName = ConfigurationStorage.toLegalFileName(
+            raw = downloaded.filename.ifBlank { attachment.filename },
+            fallback = "attachment-${attachment.index}",
+        )
+        val outFile = File(eventDir, "${attachment.index}_$finalName")
+        if (outFile.canonicalFile.parentFile != canonicalDir) {
+            throw IOException("Refusing to write outside calendar attachment cache: ${outFile.path}")
+        }
+        val tmpFile = File(eventDir, ".tmp_${attachment.index}_${System.nanoTime()}")
+        try {
+            tmpFile.writeBytes(downloaded.bytes)
+            FileUtils.deleteQuietly(outFile)
+            if (!tmpFile.renameTo(outFile)) {
+                FileUtils.copyFile(tmpFile, outFile)
+                FileUtils.deleteQuietly(tmpFile)
+            }
+            outFile
+        } catch (e: Throwable) {
+            FileUtils.deleteQuietly(tmpFile)
+            throw e
+        }
+    }
+
+    override suspend fun addAttachmentToEvent(
+        ref: CalendarEventRef,
+        scope: EventScope,
+        file: File,
+        displayName: String,
+        mimeTypeHint: String?,
+    ): Result<AgendaCalendarEventData> {
+        val pending = CalendarAttachmentBackend.readLocalAttachment(file, displayName, mimeTypeHint)
+            .getOrElse { return Result.failure(it) }
+        val outgoing = CalendarAttachmentBackend.toOutgoingAttachment(pending)
+            .getOrElse { return Result.failure(it) }
+        return updateEvent(ref, scope = scope, addAttachments = listOf(outgoing))
+    }
+
+    /** Creates an event in [calendarId] (null: [defaultAttachmentCalendar] when attaching, else [defaultEventCalendar]). */
     suspend fun createEvent(
         summary: String,
         times: EventTimes,
         location: String = "",
         description: String = "",
         calendarId: String? = null,
+        attachments: List<OutgoingEventAttachment> = emptyList(),
     ): Result<AgendaCalendarEventData> = result {
-        val calendar = calendarId ?: defaultEventCalendar().getOrThrow().id
-        val created = client.createEvent(calendar, event {
-            this.summary = summary
-            this.location = location
-            this.description = description
-            setTimes(times)
-        })
-        logger.i(TAG, "Created event ${created.eventId} '${created.summary}'")
+        val calendar = calendarId ?: if (attachments.isNotEmpty()) {
+            defaultAttachmentCalendar().getOrThrow().id
+        } else {
+            defaultEventCalendar().getOrThrow().id
+        }
+        val created = client.createEvent(
+            calendarId = calendar,
+            event = event {
+                this.summary = summary
+                this.location = location
+                this.description = description
+                setTimes(times)
+            },
+            attachments = attachments.map { it.toProtoAttachmentData() },
+        )
+        logger.i(TAG, "Created event ${created.eventId} '${created.summary}' (${attachments.size} attachment(s))")
         created.toAgendaEvent(TimeZone.currentSystemDefault())
     }
 
@@ -250,27 +415,38 @@ class RemoteCalendarRepository @Inject constructor(
         location: String? = null,
         description: String? = null,
         times: EventTimes? = null,
+        addAttachments: List<OutgoingEventAttachment> = emptyList(),
+        removeAttachmentIndices: List<Int> = emptyList(),
     ): Result<AgendaCalendarEventData> = result {
         val wholeSeries = scope == EventScope.WHOLE_SERIES && ref.recurring
         require(!(wholeSeries && times != null)) { "Times can only be changed for one occurrence of a repeating event" }
+        val attachmentsChanged = addAttachments.isNotEmpty() || removeAttachmentIndices.isNotEmpty()
         val paths = buildList {
             if (summary != null) add("summary")
             if (location != null) add("location")
             if (description != null) add("description")
             if (times != null) addAll(EVENT_TIME_PATHS)
+            if (attachmentsChanged) add("attachments")
         }
         require(paths.isNotEmpty()) { "Nothing to change" }
-        val updated = client.updateEvent(event {
-            eventId = ref.eventId
-            if (!wholeSeries && ref.recurrenceId != null) recurrenceId = ref.recurrenceId.toTimestamp()
-            revision = if (wholeSeries) seriesRevision(ref) else ref.revision
-            if (summary != null) this.summary = summary
-            if (location != null) this.location = location
-            if (description != null) this.description = description
-            if (times != null) setTimes(times)
-        }, paths)
+        val zone = TimeZone.currentSystemDefault()
+        val updated = client.updateEvent(
+            event = event {
+                eventId = ref.eventId
+                if (!wholeSeries && ref.recurrenceId != null) recurrenceId = ref.recurrenceId.toTimestamp()
+                revision = if (wholeSeries) seriesRevision(ref) else ref.revision
+                if (summary != null) this.summary = summary
+                if (location != null) this.location = location
+                if (description != null) this.description = description
+                if (times != null) setTimes(times)
+            },
+            paths = paths,
+            zone = zone,
+            addAttachments = addAttachments.map { it.toProtoAttachmentData() },
+            removeAttachmentIndices = removeAttachmentIndices,
+        )
         logger.i(TAG, "Updated event ${ref.eventId} ($scope): $paths")
-        updated.toAgendaEvent(TimeZone.currentSystemDefault())
+        updated.toAgendaEvent(zone)
     }
 
     /** Deletes [ref]'s occurrence (THIS_OCCURRENCE) or the whole event/series. */
@@ -316,7 +492,10 @@ class RemoteCalendarRepository @Inject constructor(
         return try {
             val status = client.getStatus()
             val calendars = if (status.akonadiState == AkonadiState.AKONADI_STATE_RUNNING) {
-                client.listCalendars().map { "${it.name} (${it.accountName})" }
+                val infos = client.listCalendars().map { it.toCalendarInfo() }
+                _cachedCalendars.value = infos
+                cachePrimed.set(true)
+                infos.map { "${it.name} (${it.accountName})" }
             } else {
                 emptyList()
             }

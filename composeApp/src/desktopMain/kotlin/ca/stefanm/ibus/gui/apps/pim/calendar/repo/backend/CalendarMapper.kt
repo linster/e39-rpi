@@ -1,19 +1,26 @@
 package ca.stefanm.ibus.gui.pim.calendar.repo.backend
 
 import androidx.compose.ui.graphics.Color
+import ca.stefanm.e39pim.v1.AttachmentData
 import ca.stefanm.e39pim.v1.Calendar
 import ca.stefanm.e39pim.v1.ChangeNotice
 import ca.stefanm.e39pim.v1.Date
 import ca.stefanm.e39pim.v1.Event
+import ca.stefanm.e39pim.v1.EventAttachment
 import ca.stefanm.e39pim.v1.EventKt
 import ca.stefanm.e39pim.v1.EventOccurrence
 import ca.stefanm.e39pim.v1.Todo
+import ca.stefanm.e39pim.v1.attachmentData
 import ca.stefanm.e39pim.v1.date
 import ca.stefanm.e39pim.v1.eventOccurrence
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarEventRef
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarInfo
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.DownloadedEventAttachment
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.EventAttachmentInfo
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.EventTimes
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.OutgoingEventAttachment
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.TodoItem
+import com.google.protobuf.ByteString
 import kotlinx.datetime.number
 import ca.stefanm.ibus.gui.pim.calendar.views.parts.agenda.AgendaCalendarEventData
 import com.google.protobuf.Timestamp
@@ -62,6 +69,7 @@ fun EventOccurrence.toAgendaEvent(zone: TimeZone): AgendaCalendarEventData {
             revision = revision,
             readOnly = readOnly,
             recurring = recurring,
+            hasAttachments = hasAttachments,
         ),
     )
 }
@@ -83,6 +91,7 @@ fun Event.toAgendaEvent(zone: TimeZone): AgendaCalendarEventData =
         recurring = this@toAgendaEvent.hasRecurrenceId() || this@toAgendaEvent.rrule.isNotEmpty()
         readOnly = this@toAgendaEvent.readOnly
         revision = this@toAgendaEvent.revision
+        hasAttachments = this@toAgendaEvent.attachmentsCount > 0
     }.toAgendaEvent(zone)
 
 fun LocalDate.toProtoDate(): Date = date {
@@ -119,6 +128,28 @@ fun Calendar.toCalendarInfo() = CalendarInfo(
     readOnly = readOnly,
     hasEvents = hasEvents,
     hasTodos = hasTodos,
+    supportsAttachments = supportsAttachments,
+)
+
+fun EventAttachment.toAttachmentInfo() = EventAttachmentInfo(
+    index = index,
+    filename = filename,
+    mimeType = mimeType,
+    sizeBytes = sizeBytes,
+    isInline = isInline,
+    uri = uri,
+)
+
+fun OutgoingEventAttachment.toProtoAttachmentData(): AttachmentData = attachmentData {
+    filename = this@toProtoAttachmentData.filename
+    mimeType = this@toProtoAttachmentData.mimeType
+    data = ByteString.copyFrom(this@toProtoAttachmentData.bytes)
+}
+
+fun AttachmentData.toDownloadedEventAttachment() = DownloadedEventAttachment(
+    filename = filename,
+    mimeType = mimeType,
+    bytes = data.toByteArray(),
 )
 
 fun Todo.toTodoItem() = TodoItem(

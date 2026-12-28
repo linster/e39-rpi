@@ -24,6 +24,7 @@ class AppCacheManager @Inject constructor(
         IMMICH("immich", "Immich Cache", "immich"),
         MATRIX("matrix", "Matrix & Newsreader Cache", "matrix"),
         MAIL("mail", "Mail Attachments Cache", "mail"),
+        CALENDAR("calendar", "Calendar Attachments Cache", "calendar"),
     }
 
     data class CacheBucketStats(
