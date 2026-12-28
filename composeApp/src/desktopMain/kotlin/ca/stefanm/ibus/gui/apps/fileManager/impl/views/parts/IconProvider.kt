@@ -72,6 +72,7 @@ class IconProvider @Inject constructor(
                         FileType.Archive -> Res.drawable.application_x_archive
                         FileType.Audio -> Res.drawable.text_xmcd
                         FileType.Movie -> Res.drawable.tool_animator
+                        FileType.Playlist -> Res.drawable.tool_animator
                         FileType.PDF -> Res.drawable.application_pdf
                         FileType.Picture -> Res.drawable.video_x_mng
                         FileType.TextFile -> Res.drawable.text_x_readme

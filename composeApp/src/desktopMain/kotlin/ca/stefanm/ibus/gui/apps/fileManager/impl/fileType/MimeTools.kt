@@ -31,6 +31,25 @@ class MimeTools @Inject constructor(
     companion object {
         const val TAG = "MimeTools"
         private val sharedDetector: MimeTypeDetector by lazy { MimeTypeDetector() }
+        private val PLAYLIST_EXTENSIONS = setOf("m3u", "m3u8")
+        private val PLAYLIST_MIME_TYPES = setOf(
+            "audio/x-mpegurl",
+            "application/x-mpegurl",
+            "application/vnd.apple.mpegurl",
+            "audio/mpegurl",
+        )
+
+        /** True when [fileName] ends with `.m3u` or `.m3u8` (case-insensitive). */
+        fun isPlaylistFileName(fileName: String): Boolean {
+            val ext = FilenameUtils.getExtension(fileName.trim()).lowercase()
+            return ext in PLAYLIST_EXTENSIONS
+        }
+
+        /** True when [mimeType] is a standard M3U/M3U8 playlist MIME type. */
+        fun isPlaylistMimeType(mimeType: String?): Boolean {
+            val normalized = mimeType?.lowercase()?.substringBefore(';')?.trim().orEmpty()
+            return normalized in PLAYLIST_MIME_TYPES
+        }
 
         /**
          * Infers a MIME type from [fileName] alone using the freedesktop shared-mime-info database
@@ -73,6 +92,8 @@ class MimeTools @Inject constructor(
                 "audio/wav", "audio/x-wav" -> "wav"
                 "audio/mp4" -> "m4a"
                 "text/plain" -> "txt"
+                "audio/x-mpegurl", "application/x-mpegurl", "audio/mpegurl" -> "m3u"
+                "application/vnd.apple.mpegurl" -> "m3u8"
                 "application/zip" -> "zip"
                 else -> "bin"
             }
@@ -153,7 +174,13 @@ class MimeTools @Inject constructor(
      * What file type is it, and can we get more metadata out of it?
      */
     private fun matchMimeStringToFileType(file : File, mimeString: String?) : Pair<FileType, Boolean> {
-        if (mimeString == null || !file.isFile || !file.canRead()) {
+        if (!file.isFile || !file.canRead()) {
+            return FileType.Unknown to false
+        }
+        if (isPlaylistFileName(file.name) || isPlaylistMimeType(mimeString)) {
+            return FileType.Playlist to false
+        }
+        if (mimeString == null) {
             return FileType.Unknown to false
         }
 
@@ -288,6 +315,9 @@ class MimeTools @Inject constructor(
 
     private fun guessMimeString(mimeString: String?) : Pair<FileType, Boolean> {
         // Or, what if we just guessed.
+        if (isPlaylistMimeType(mimeString)) {
+            return FileType.Playlist to false
+        }
         if (mimeString?.startsWith("audio/") == true) {
             return FileType.Audio to false
         }

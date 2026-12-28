@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -23,15 +24,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
-import ca.stefanm.ibus.gui.menu.widgets.modalMenu.volume.VolumePaneService
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
-import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonPriority
 import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.gui.apps.videoPlayer.playlist.RepeatMode
+import ca.stefanm.ibus.gui.apps.videoPlayer.playlist.VideoPlaylist
+import ca.stefanm.ibus.gui.apps.videoPlayer.playlist.VideoPlaylistNavigator
+import ca.stefanm.ibus.gui.apps.videoPlayer.playlist.VideoPlaylistResumeStore
+import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -39,11 +42,14 @@ import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.RegisterTrackButtonHandler
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState.Companion.setupListener
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
-import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.volume.VolumePaneService
+import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenBlankInhibitor
 import ca.stefanm.ibus.lib.hardwareDrivers.backlight.ScreenTimeoutController
@@ -54,18 +60,14 @@ import io.github.kdroidfilter.composemediaplayer.VideoPlayerState
 import io.github.kdroidfilter.composemediaplayer.VideoPlayerSurface
 import io.github.kdroidfilter.composemediaplayer.rememberVideoPlayerState
 import io.github.vinceglb.filekit.PlatformFile
-import io.github.vinceglb.filekit.utils.toKotlinxIoPath
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
-import kotlinx.datetime.format.DateTimeFormat
-import kotlinx.datetime.format.DateTimeFormatBuilder
 import kotlinx.datetime.toLocalDateTime
 import java.io.File
-import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Named
 import kotlin.math.abs
@@ -77,7 +79,7 @@ import kotlin.time.toDuration
 
 @ScreenDoc(
     screenName = "VideoPlayerScreen",
-    description = "Full-screen video player with knob seek, volume overlay, and playback controls",
+    description = "Full-screen video player with knob seek, volume overlay, playlist queue, and playback controls",
     navigatesTo = []
 )
 @ScreenDoc.AllowsGoBack
@@ -97,7 +99,7 @@ class VideoPlayerScreen @Inject constructor(
     private val modalVolumePaneService: VolumePaneService,
     private val screenTimeoutController: ScreenTimeoutController,
     private val trackButtonArbiter: TrackButtonArbiter,
-
+    private val resumeStore: VideoPlaylistResumeStore,
 ) : NavigationNode<VideoPlayerScreen.VideoPlayerScreenResult> {
 
     companion object {
@@ -109,7 +111,7 @@ class VideoPlayerScreen @Inject constructor(
 
         /**
          * Relative seek step on the 0..1000 slider scale (10 per-mille = 1% of video duration),
-         * shared by the overlay ⏪/⏩ buttons, the Seek slider, and hidden-overlay Prev/NextTrack.
+         * shared by the overlay ⏪/⏩ buttons, the Seek slider, and single-file Prev/NextTrack.
          */
         const val SEEK_STEP_PER_MILLE = 10f
 
@@ -126,30 +128,57 @@ class VideoPlayerScreen @Inject constructor(
                 params
             )
         }
+
+        fun openWithPlaylist(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            playlist: VideoPlaylist,
+            callOnPlaybackEnd: () -> Unit = { navigationNodeTraverser.goBack() },
+            endButonGoesBack: Boolean = true,
+            playOnOpen: Boolean = true,
+            seekToTimeOnOpen: Duration = Duration.ZERO,
+            initialSliderPos: Float = 0f,
+        ) {
+            if (playlist.items.isEmpty()) return
+            val startIdx = playlist.clampedStartIndex()
+            openWithFile(
+                navigationNodeTraverser,
+                VideoPlayerScreenParams(
+                    file = playlist.items[startIdx],
+                    callOnPlaybackEnd = callOnPlaybackEnd,
+                    endButonGoesBack = endButonGoesBack,
+                    playOnOpen = playOnOpen,
+                    seekToTimeOnOpen = seekToTimeOnOpen,
+                    loopPlaybackByDefault = playlist.repeatMode == RepeatMode.ONE,
+                    playlist = playlist.copy(startIndex = startIdx),
+                    initialSliderPos = initialSliderPos,
+                )
+            )
+        }
     }
 
     data class VideoPlayerScreenParams(
-        val file : File,
-        val callOnPlaybackEnd : () -> Unit = {},
-        val endButonGoesBack : Boolean = true,
-        val playOnOpen : Boolean = true,
-        val pauseOnOpenAfterSeconds : Int = 0,
-        val seekToTimeOnOpen : Duration = Duration.ZERO,
-        val loopPlaybackByDefault : Boolean = false
+        val file: File,
+        val callOnPlaybackEnd: () -> Unit = {},
+        val endButonGoesBack: Boolean = true,
+        val playOnOpen: Boolean = true,
+        val pauseOnOpenAfterSeconds: Int = 0,
+        val seekToTimeOnOpen: Duration = Duration.ZERO,
+        val loopPlaybackByDefault: Boolean = false,
+        val playlist: VideoPlaylist? = null,
+        val initialSliderPos: Float = 0f,
     )
 
     sealed interface VideoPlayerScreenResult {
         object ClosedWithoutPlayback : VideoPlayerScreenResult
         data class PlaybackCompleted(
-            val timeFromStart : Duration
+            val timeFromStart: Duration
         ) : VideoPlayerScreenResult
         data class ClosedDueToParameterError(
-            val error : ParameterError
+            val error: ParameterError
         ) : VideoPlayerScreenResult {
             sealed interface ParameterError {
                 object NoParameterPassed : ParameterError
                 data class FileReadError(val throwable: Throwable) : ParameterError
-
             }
         }
     }
@@ -182,167 +211,405 @@ class VideoPlayerScreen @Inject constructor(
 
         bottomBarController.HideBottomPanelWhileInComposition()
 
-        //https://github.com/kdroidFilter/ComposeMediaPlayer
-
-        val playerState = rememberVideoPlayerState()
-
-        playerState.onPlaybackEnded = inputParams.callOnPlaybackEnd
-
-        LaunchedEffect(inputParams.loopPlaybackByDefault) {
-            playerState.loop = inputParams.loopPlaybackByDefault
-        }
-
-        var hasShownLoadingThrobber by remember { mutableStateOf(false) }
-        DisposableEffect(playerState.isLoading, playerState.sliderPos) {
-            val isLoading = playerState.isLoading
-            val hasStartedPlaying = playerState.sliderPos > 0
-            if (isLoading && hasStartedPlaying && !hasShownLoadingThrobber) {
-                modalMenuService.showModalWaitDialog(
-                    throbber = true,
-                    headerText = "Loading Video...",
-                    autoCloseTimeout = 3.seconds,
-                    isCancellable = true,
-                    onCancel = { navigationNodeTraverser.navigateToRoot() }
-                )
-                hasShownLoadingThrobber = true
-            }
-            onDispose {
-                if (!hasStartedPlaying) {
-                    modalMenuService.closeModalMenu()
-                }
-            }
-        }
-
-        LaunchedEffect(Unit) {
-            playerState.openFile(
-                PlatformFile(inputParams.file),
-                initializeplayerState = if (inputParams.playOnOpen) {
-                    InitialPlayerState.PLAY
-                } else {
-                    InitialPlayerState.PAUSE
-                }
-            )
-        }
-
-        LaunchedEffect(playerState.isLoading) {
-            logger.d(TAG, "isLoading ${playerState.isLoading}, ${
-                Clock.System.now()
-                    .toLocalDateTime(TimeZone.currentSystemDefault())
-                    .format(LocalDateTime.Formats.ISO)
-            }")
-        }
-
-        LaunchedEffect(playerState.isPlaying) {
-            logger.d(TAG, "isPlaying ${playerState.isPlaying}, ${
-                Clock.System.now()
-                    .toLocalDateTime(TimeZone.currentSystemDefault())
-                    .format(LocalDateTime.Formats.ISO)
-            }")
-        }
-
-        LaunchedEffect(playerState.error) {
-            playerState.error?.let { error ->
-                logger.e(TAG, "Player error: $error")
-            }
-        }
-
-
-
+        // Keep the screen awake across all tracks in the playlist.
         DisposableEffect(Unit) {
             val inhibit = screenTimeoutController.acquireInhibit(ScreenBlankInhibitor.VideoPlayback)
             onDispose { inhibit.close() }
         }
 
-        var overlayEnabled by remember { mutableStateOf(false) }
-        val coroutineScope = rememberCoroutineScope()
-
-        // Claim steering-wheel/radio Prev/NextTrack through TrackButtonArbiter while the overlay
-        // is hidden so seeking by 1% of video duration (10 per-mille) preempts background MPD/Bluetooth.
-        RegisterTrackButtonHandler(
-            arbiter = trackButtonArbiter,
-            name = TAG,
-            priority = TrackButtonPriority.FOREGROUND_APP,
-            enabled = !overlayEnabled,
-            onNext = {
-                coroutineScope.launch {
-                    playerState.seekTo(steppedSeekPosition(playerState.sliderPos, steps = 1))
-                }
-            },
-            onPrev = {
-                coroutineScope.launch {
-                    playerState.seekTo(steppedSeekPosition(playerState.sliderPos, steps = -1))
-                }
-            },
-        )
-
-        LaunchedEffect(overlayEnabled) {
-            // While controls overlay is hidden: knob click opens overlay and Menu exits.
-            // filterEvents = false is required so BMBTMenuPressed reaches this collector.
-            if (!overlayEnabled) {
-                knobListenerService.knobTurnEvents(filterEvents = false)
-                    .collect { event ->
-                        when (event) {
-                            is InputEvent.NavKnobPressed -> {
-                                logger.d(TAG, "Nav knob pressed while no overlay")
-                                overlayEnabled = true
-                            }
-                            is InputEvent.BMBTMenuPressed -> {
-                                playerState.stop()
-                                if (inputParams.endButonGoesBack) {
-                                    navigationNodeTraverser.setResultAndGoBack(
-                                        this@VideoPlayerScreen,
-                                        calculateResultFromState(playerState)
-                                    )
-                                } else {
-                                    playerState.onPlaybackEnded?.invoke()
-                                }
-                            }
-                            else -> {}
-                        }
-                    }
-            }
+        val effectivePlaylist = remember(inputParams) {
+            inputParams.playlist?.takeIf { it.items.isNotEmpty() }
+                ?: VideoPlaylist.singleFile(
+                    file = inputParams.file,
+                    loop = inputParams.loopPlaybackByDefault,
+                )
         }
 
-        Box(
-            modifier = Modifier
-                .background(Color.Black)
-                .fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
-
-            VideoPlayerSurface(
-                playerState = playerState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable {
-                        overlayEnabled = true
-                    },
-                contentScale = ContentScale.Fit,
-                overlay = {
-                    if (overlayEnabled) {
-                        Overlay(
-                            inputParams,
-                            playerState,
-                            onRequestOverlayClose = { overlayEnabled = false },
-                            onRequestOverlayOpen = { overlayEnabled = true }
-                        )
-                    }
-                }
+        var currentIndex by remember(effectivePlaylist) { mutableStateOf(effectivePlaylist.clampedStartIndex()) }
+        var repeatMode by remember(effectivePlaylist) { mutableStateOf(effectivePlaylist.repeatMode) }
+        var shuffle by remember(effectivePlaylist) { mutableStateOf(effectivePlaylist.shuffle) }
+        var playOrder by remember(effectivePlaylist) {
+            mutableStateOf(
+                VideoPlaylistNavigator.buildPlayOrder(
+                    size = effectivePlaylist.items.size,
+                    currentIndex = effectivePlaylist.clampedStartIndex(),
+                    shuffle = effectivePlaylist.shuffle,
+                )
             )
         }
+        var trackGeneration by remember(effectivePlaylist) { mutableStateOf(0) }
+        var pendingSliderSeek by remember(effectivePlaylist) {
+            mutableStateOf(inputParams.initialSliderPos.coerceIn(SLIDER_MIN_PER_MILLE, SLIDER_MAX_PER_MILLE))
+        }
+        var pendingSeekMs by remember(effectivePlaylist) {
+            mutableStateOf(inputParams.seekToTimeOnOpen.inWholeMilliseconds.coerceAtLeast(0L))
+        }
+        var completedPlaylist by remember(effectivePlaylist) { mutableStateOf(false) }
 
+        var overlayEnabled by remember { mutableStateOf(false) }
+        var queueOpen by remember { mutableStateOf(false) }
+        val coroutineScope = rememberCoroutineScope()
+
+        val safeIndex = currentIndex.coerceIn(0, effectivePlaylist.items.lastIndex)
+        val currentSourceFile = effectivePlaylist.items[safeIndex]
+        val currentPlayableFile = remember(currentSourceFile, effectivePlaylist.preferShrunkCopy) {
+            VideoPlaylistNavigator.resolvePlayableFile(currentSourceFile, effectivePlaylist.preferShrunkCopy)
+        }
+
+        // Fresh VideoPlayerState per track keeps ComposeMediaPlayer/GStreamer clean on transitions
+        // while staying in-place on a single VideoPlayerScreen NavigationNode (#8).
+        key(currentPlayableFile, trackGeneration) {
+            //https://github.com/kdroidFilter/ComposeMediaPlayer
+            val playerState = rememberVideoPlayerState()
+
+            fun persistResumeState() {
+                if (!completedPlaylist && effectivePlaylist.isMultiItem && effectivePlaylist.sourceKey != null) {
+                    resumeStore.save(
+                        sourceKey = effectivePlaylist.sourceKey,
+                        trackIndex = safeIndex,
+                        positionMs = playerState.currentTime.toLong().coerceAtLeast(0L),
+                        sliderPos = playerState.sliderPos,
+                    )
+                }
+            }
+
+            fun jumpToIndex(targetIndex: Int) {
+                val clamped = targetIndex.coerceIn(0, effectivePlaylist.items.lastIndex)
+                playerState.stop()
+                pendingSliderSeek = 0f
+                pendingSeekMs = 0L
+                currentIndex = clamped
+                trackGeneration++
+                if (effectivePlaylist.isMultiItem && effectivePlaylist.sourceKey != null) {
+                    resumeStore.save(effectivePlaylist.sourceKey, clamped, 0L, 0f)
+                }
+            }
+
+            fun skipNext() {
+                val nextIdx = VideoPlaylistNavigator.nextIndex(
+                    currentIndex = safeIndex,
+                    size = effectivePlaylist.items.size,
+                    repeatMode = repeatMode,
+                    playOrder = playOrder,
+                    manualSkip = true,
+                )
+                if (nextIdx != null) {
+                    jumpToIndex(nextIdx)
+                }
+            }
+
+            fun skipPrev() {
+                when (
+                    val action = VideoPlaylistNavigator.prevAction(
+                        currentIndex = safeIndex,
+                        size = effectivePlaylist.items.size,
+                        repeatMode = repeatMode,
+                        playOrder = playOrder,
+                        currentTimeMs = playerState.currentTime,
+                    )
+                ) {
+                    VideoPlaylistNavigator.PrevAction.RestartCurrent -> {
+                        coroutineScope.launch { playerState.seekTo(SLIDER_MIN_PER_MILLE) }
+                    }
+                    is VideoPlaylistNavigator.PrevAction.GoToIndex -> {
+                        jumpToIndex(action.index)
+                    }
+                }
+            }
+
+            fun openQueueSidePane() {
+                overlayEnabled = false
+                queueOpen = true
+                modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+                    SidePanelMenu.SmoothScrollSidePanelMenu(
+                        title = effectivePlaylist.name,
+                        tag = "$TAG:queue",
+                        onGoBack = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            queueOpen = false
+                            overlayEnabled = true
+                        },
+                        text = {
+                            SidePanelMenu.InfoLabel(
+                                "Track ${safeIndex + 1}/${effectivePlaylist.items.size} · ${repeatMode.displayLabel}"
+                            )
+                        },
+                        buttons = buildList {
+                            add(
+                                TextMenuItem(
+                                    title = if (shuffle) "Shuffle: On" else "Shuffle: Off",
+                                    onClicked = {
+                                        val nextShuffle = !shuffle
+                                        shuffle = nextShuffle
+                                        playOrder = VideoPlaylistNavigator.buildPlayOrder(
+                                            size = effectivePlaylist.items.size,
+                                            currentIndex = safeIndex,
+                                            shuffle = nextShuffle,
+                                        )
+                                        modalMenuService.closeSidePaneOverlay(true)
+                                        queueOpen = false
+                                        overlayEnabled = true
+                                    },
+                                )
+                            )
+                            effectivePlaylist.items.forEachIndexed { idx, _ ->
+                                val marker = if (idx == safeIndex) "▶ " else ""
+                                add(
+                                    TextMenuItem(
+                                        title = "$marker${idx + 1}. ${effectivePlaylist.titleFor(idx)}",
+                                        onClicked = {
+                                            modalMenuService.closeSidePaneOverlay(true)
+                                            queueOpen = false
+                                            if (idx != safeIndex) {
+                                                jumpToIndex(idx)
+                                            }
+                                        },
+                                    )
+                                )
+                            }
+                        },
+                    )
+                }
+            }
+
+            playerState.onPlaybackEnded = {
+                if (repeatMode == RepeatMode.ONE) {
+                    // ComposeMediaPlayer handles loop = true; if callback still fires, restart cleanly.
+                    trackGeneration++
+                } else {
+                    val nextIdx = VideoPlaylistNavigator.nextIndex(
+                        currentIndex = safeIndex,
+                        size = effectivePlaylist.items.size,
+                        repeatMode = repeatMode,
+                        playOrder = playOrder,
+                        manualSkip = false,
+                    )
+                    if (nextIdx != null) {
+                        pendingSliderSeek = 0f
+                        pendingSeekMs = 0L
+                        currentIndex = nextIdx
+                        trackGeneration++
+                        if (effectivePlaylist.sourceKey != null) {
+                            resumeStore.save(effectivePlaylist.sourceKey, nextIdx, 0L, 0f)
+                        }
+                    } else {
+                        completedPlaylist = true
+                        resumeStore.clear(effectivePlaylist.sourceKey)
+                        inputParams.callOnPlaybackEnd()
+                    }
+                }
+            }
+
+            LaunchedEffect(repeatMode) {
+                playerState.loop = (repeatMode == RepeatMode.ONE)
+            }
+
+            var hasShownLoadingThrobber by remember { mutableStateOf(false) }
+            DisposableEffect(playerState.isLoading, playerState.sliderPos) {
+                val isLoading = playerState.isLoading
+                val hasStartedPlaying = playerState.sliderPos > 0
+                if (isLoading && hasStartedPlaying && !hasShownLoadingThrobber) {
+                    modalMenuService.showModalWaitDialog(
+                        throbber = true,
+                        headerText = "Loading Video...",
+                        autoCloseTimeout = 3.seconds,
+                        isCancellable = true,
+                        onCancel = { navigationNodeTraverser.navigateToRoot() }
+                    )
+                    hasShownLoadingThrobber = true
+                }
+                onDispose {
+                    if (!hasStartedPlaying) {
+                        modalMenuService.closeModalMenu()
+                    }
+                }
+            }
+
+            DisposableEffect(Unit) {
+                onDispose {
+                    persistResumeState()
+                }
+            }
+
+            LaunchedEffect(currentPlayableFile, trackGeneration) {
+                logger.d(TAG, "Opening video [${safeIndex + 1}/${effectivePlaylist.items.size}]: ${currentPlayableFile.absolutePath}")
+                playerState.openFile(
+                    PlatformFile(currentPlayableFile),
+                    initializeplayerState = if (inputParams.playOnOpen) {
+                        InitialPlayerState.PLAY
+                    } else {
+                        InitialPlayerState.PAUSE
+                    }
+                )
+            }
+
+            LaunchedEffect(playerState.isLoading, playerState.durationText, pendingSliderSeek, pendingSeekMs) {
+                if (!playerState.isLoading) {
+                    if (pendingSliderSeek > 0f) {
+                        val target = pendingSliderSeek
+                        pendingSliderSeek = 0f
+                        pendingSeekMs = 0L
+                        playerState.seekTo(target)
+                    } else if (pendingSeekMs > 0L) {
+                        val durationMs = VideoPlaylistNavigator.parseDurationTextMs(playerState.durationText)
+                        if (durationMs != null && durationMs > 0L) {
+                            val target = ((pendingSeekMs.toDouble() / durationMs.toDouble()) * SLIDER_MAX_PER_MILLE)
+                                .toFloat()
+                                .coerceIn(SLIDER_MIN_PER_MILLE, SLIDER_MAX_PER_MILLE)
+                            pendingSeekMs = 0L
+                            playerState.seekTo(target)
+                        }
+                    }
+                }
+            }
+
+            LaunchedEffect(playerState.isLoading) {
+                logger.d(TAG, "isLoading ${playerState.isLoading}, ${
+                    Clock.System.now()
+                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                        .format(LocalDateTime.Formats.ISO)
+                }")
+            }
+
+            LaunchedEffect(playerState.isPlaying) {
+                logger.d(TAG, "isPlaying ${playerState.isPlaying}, ${
+                    Clock.System.now()
+                        .toLocalDateTime(TimeZone.currentSystemDefault())
+                        .format(LocalDateTime.Formats.ISO)
+                }")
+            }
+
+            LaunchedEffect(playerState.error) {
+                playerState.error?.let { error ->
+                    logger.e(TAG, "Player error: $error")
+                }
+            }
+
+            // Claim steering-wheel/radio Prev/NextTrack through TrackButtonArbiter while the overlay
+            // is hidden: skips tracks for multi-item playlists, or seeks by 1% for single videos.
+            RegisterTrackButtonHandler(
+                arbiter = trackButtonArbiter,
+                name = TAG,
+                priority = TrackButtonPriority.FOREGROUND_APP,
+                enabled = !overlayEnabled && !queueOpen,
+                onNext = {
+                    if (effectivePlaylist.isMultiItem) {
+                        skipNext()
+                    } else {
+                        coroutineScope.launch {
+                            playerState.seekTo(steppedSeekPosition(playerState.sliderPos, steps = 1))
+                        }
+                    }
+                },
+                onPrev = {
+                    if (effectivePlaylist.isMultiItem) {
+                        skipPrev()
+                    } else {
+                        coroutineScope.launch {
+                            playerState.seekTo(steppedSeekPosition(playerState.sliderPos, steps = -1))
+                        }
+                    }
+                },
+            )
+
+            LaunchedEffect(overlayEnabled, queueOpen) {
+                // While controls overlay is hidden: knob click opens overlay and Menu exits.
+                // filterEvents = false is required so BMBTMenuPressed reaches this collector.
+                if (!overlayEnabled && !queueOpen) {
+                    knobListenerService.knobTurnEvents(filterEvents = false)
+                        .collect { event ->
+                            when (event) {
+                                is InputEvent.NavKnobPressed -> {
+                                    logger.d(TAG, "Nav knob pressed while no overlay")
+                                    overlayEnabled = true
+                                }
+                                is InputEvent.BMBTMenuPressed -> {
+                                    persistResumeState()
+                                    playerState.stop()
+                                    if (inputParams.endButonGoesBack) {
+                                        navigationNodeTraverser.setResultAndGoBack(
+                                            this@VideoPlayerScreen,
+                                            calculateResultFromState(playerState)
+                                        )
+                                    } else {
+                                        inputParams.callOnPlaybackEnd()
+                                    }
+                                }
+                                else -> {}
+                            }
+                        }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .background(Color.Black)
+                    .fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                VideoPlayerSurface(
+                    playerState = playerState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable {
+                            overlayEnabled = true
+                        },
+                    contentScale = ContentScale.Fit,
+                    overlay = {
+                        if (overlayEnabled) {
+                            Overlay(
+                                params = inputParams,
+                                playlist = effectivePlaylist,
+                                currentIndex = safeIndex,
+                                repeatMode = repeatMode,
+                                shuffle = shuffle,
+                                playerState = playerState,
+                                onRequestOverlayClose = { overlayEnabled = false },
+                                onRequestOverlayOpen = { overlayEnabled = true },
+                                onPrevTrack = { skipPrev() },
+                                onNextTrack = { skipNext() },
+                                onCycleRepeatMode = {
+                                    repeatMode = repeatMode.next(effectivePlaylist.isMultiItem)
+                                },
+                                onOpenQueue = { openQueueSidePane() },
+                                onExitPlayback = {
+                                    persistResumeState()
+                                    overlayEnabled = false
+                                    playerState.stop()
+                                    if (inputParams.endButonGoesBack) {
+                                        navigationNodeTraverser.setResultAndGoBack(
+                                            this@VideoPlayerScreen,
+                                            calculateResultFromState(playerState)
+                                        )
+                                    } else {
+                                        inputParams.callOnPlaybackEnd()
+                                    }
+                                },
+                            )
+                        }
+                    }
+                )
+            }
+        }
     }
 
     @Composable
     fun BoxScope.Overlay(
         params: VideoPlayerScreenParams,
+        playlist: VideoPlaylist,
+        currentIndex: Int,
+        repeatMode: RepeatMode,
+        shuffle: Boolean,
         playerState: VideoPlayerState,
-        onRequestOverlayClose : () -> Unit,
-        onRequestOverlayOpen : () -> Unit
+        onRequestOverlayClose: () -> Unit,
+        onRequestOverlayOpen: () -> Unit,
+        onPrevTrack: () -> Unit,
+        onNextTrack: () -> Unit,
+        onCycleRepeatMode: () -> Unit,
+        onOpenQueue: () -> Unit,
+        onExitPlayback: () -> Unit,
     ) {
         //VideoPlayerSurface makes this a full size box.
-
-
         val scope = rememberCoroutineScope()
         val knobState = setupListener(
             knobListenerService,
@@ -353,8 +620,7 @@ class VideoPlayerScreen @Inject constructor(
         Column(
             Modifier.fillMaxHeight()
         ) {
-
-            BmwSingleLineHeader(params.file.name)
+            BmwSingleLineHeader(VideoPlaylistNavigator.formatHeader(playlist, currentIndex, shuffle))
 
             Spacer(Modifier.weight(2F, true))
 
@@ -367,11 +633,10 @@ class VideoPlayerScreen @Inject constructor(
                         )
                     )
             ) {
-
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                     MenuItem(
                         label = "🡄 ",
-                        boxModifier = Modifier.Companion,
+                        boxModifier = Modifier,
                         isSmallSize = true,
                         isSelected = (allocatedIndex == currentIndex),
                         chipOrientation = ItemChipOrientation.S,
@@ -379,6 +644,21 @@ class VideoPlayerScreen @Inject constructor(
                             onRequestOverlayClose()
                         }
                     )
+                }
+
+                if (playlist.isMultiItem) {
+                    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                        MenuItem(
+                            label = "⏮",
+                            boxModifier = Modifier,
+                            isSmallSize = true,
+                            isSelected = (allocatedIndex == currentIndex),
+                            chipOrientation = ItemChipOrientation.S,
+                            onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                onPrevTrack()
+                            }
+                        )
+                    }
                 }
 
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
@@ -397,6 +677,21 @@ class VideoPlayerScreen @Inject constructor(
                             }
                         }
                     )
+                }
+
+                if (playlist.isMultiItem) {
+                    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                        MenuItem(
+                            label = "⏭",
+                            boxModifier = Modifier,
+                            isSmallSize = true,
+                            isSelected = (allocatedIndex == currentIndex),
+                            chipOrientation = ItemChipOrientation.S,
+                            onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                onNextTrack()
+                            }
+                        )
+                    }
                 }
 
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
@@ -429,7 +724,6 @@ class VideoPlayerScreen @Inject constructor(
                     )
                 }
 
-
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                     MenuItem(
                         label = "Seek...",
@@ -457,12 +751,26 @@ class VideoPlayerScreen @Inject constructor(
                                             playerState.pause()
                                             onRequestOverlayOpen()
                                         }
-
                                     }
                                 )
                             }
                         }
                     )
+                }
+
+                if (playlist.isMultiItem) {
+                    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                        MenuItem(
+                            label = "Queue",
+                            boxModifier = Modifier,
+                            isSmallSize = true,
+                            isSelected = (allocatedIndex == currentIndex),
+                            chipOrientation = ItemChipOrientation.S,
+                            onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                onOpenQueue()
+                            }
+                        )
+                    }
                 }
 
                 Spacer(Modifier.weight(2F, true))
@@ -481,7 +789,7 @@ class VideoPlayerScreen @Inject constructor(
                     val validSpeeds = listOf(0.5F, 1.0F, 1.5F, 2.0F)
 
                     //Account for float error
-                    fun matchSpeedToValidSpeedIndex() : Int {
+                    fun matchSpeedToValidSpeedIndex(): Int {
                         val tolerance = 0.001
                         return validSpeeds.indexOfFirst {
                             abs(speed - it) < tolerance
@@ -509,26 +817,22 @@ class VideoPlayerScreen @Inject constructor(
                 }
 
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                    val loop = playerState.loop
                     MenuItem(
-                        label = if (loop) {
-                            "🔁 "
-                        } else { "🔂 "},
+                        label = repeatMode.shortLabel,
                         boxModifier = Modifier,
                         isSmallSize = true,
                         isSelected = (allocatedIndex == currentIndex),
                         chipOrientation = ItemChipOrientation.S,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                            playerState.loop = !playerState.loop
+                            onCycleRepeatMode()
                         }
                     )
                 }
 
-
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                     MenuItem(
                         label = "🔉 ",
-                        boxModifier = Modifier.Companion,
+                        boxModifier = Modifier,
                         isSmallSize = true,
                         isSelected = (allocatedIndex == currentIndex),
                         chipOrientation = ItemChipOrientation.S,
@@ -541,20 +845,12 @@ class VideoPlayerScreen @Inject constructor(
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                     MenuItem(
                         label = " ⏏ ",
-                        boxModifier = Modifier.Companion,
+                        boxModifier = Modifier,
                         isSmallSize = true,
                         isSelected = (allocatedIndex == currentIndex),
                         chipOrientation = ItemChipOrientation.S,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                            onRequestOverlayClose()
-                            playerState.stop()
-                            playerState.onPlaybackEnded?.invoke()
-                            if (params.endButonGoesBack) {
-                                navigationNodeTraverser.setResultAndGoBack(
-                                    this@VideoPlayerScreen,
-                                    calculateResultFromState(playerState)
-                                )
-                            }
+                            onExitPlayback()
                         }
                     )
                 }
@@ -562,14 +858,13 @@ class VideoPlayerScreen @Inject constructor(
         }
     }
 
-    private fun calculateResultFromState(playerState: VideoPlayerState) : VideoPlayerScreenResult {
+    private fun calculateResultFromState(playerState: VideoPlayerState): VideoPlayerScreenResult {
         return if (playerState.currentTime == 0.0) {
             VideoPlayerScreenResult.ClosedWithoutPlayback
         } else {
             VideoPlayerScreenResult.PlaybackCompleted(
                 timeFromStart = playerState.currentTime.toDuration(DurationUnit.MILLISECONDS)
             )
-
         }
     }
 }

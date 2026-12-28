@@ -21,6 +21,7 @@ import ca.stefanm.ibus.gui.apps.music.views.MusicQueueScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicSettingsScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
+import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlaylistEditorScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoTranscodeScreen
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.PromptSecretScreen
 import ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen
@@ -307,6 +308,7 @@ class NavigationModule {
         pdfPageSelectorScreen: PdfPageSelectorScreen,
         videoPlayerScreen: VideoPlayerScreen,
         videoPlayerAppHomeScreen: VideoPlayerAppHomeScreen,
+        videoPlaylistEditorScreen: VideoPlaylistEditorScreen,
         videoTranscodeScreen: VideoTranscodeScreen,
         fileManagerScreen: FileManagerScreen,
         filePaneDebugScreen: FilePaneDebugScreen,
@@ -483,6 +485,7 @@ class NavigationModule {
         pdfPageSelectorScreen,
         videoPlayerScreen,
         videoPlayerAppHomeScreen,
+        videoPlaylistEditorScreen,
         videoTranscodeScreen,
         fileManagerScreen,
         filePaneDebugScreen,

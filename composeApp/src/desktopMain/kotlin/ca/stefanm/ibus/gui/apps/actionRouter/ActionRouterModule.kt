@@ -17,6 +17,8 @@ import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.CalendarAttachLocationActi
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.EmailAttachFileActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.EmailSendLocationActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.TodoCreateFromLocationActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoAddToPlaylistActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoPlaylistViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoTranscodeActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoViewActionHandler
 import dagger.Binds
@@ -56,6 +58,14 @@ abstract class ActionRouterModule {
     @Binds
     @IntoSet
     abstract fun bindVideoTranscode(handler: VideoTranscodeActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindVideoPlaylistView(handler: VideoPlaylistViewActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindVideoAddToPlaylist(handler: VideoAddToPlaylistActionHandler): ActionHandler
 
     @Binds
     @IntoSet
