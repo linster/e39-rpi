@@ -724,6 +724,7 @@ class ChatRoomScreen @Inject constructor(
                     mxcUrl = message.url,
                     mimeTypeHint = message.mimeType ?: "image/jpeg",
                     maxSize = message.imageFileSize,
+                    isEncrypted = message.metadata.isEncrypted,
                 )
             },
         )
@@ -752,6 +753,7 @@ class ChatRoomScreen @Inject constructor(
                     mxcUrl = message.url,
                     mimeTypeHint = message.mimeType,
                     maxSize = message.fileSize,
+                    isEncrypted = message.metadata.isEncrypted,
                 )
             },
         )

@@ -10,6 +10,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.TypedActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.awaitSidePaneSelection
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
@@ -139,6 +140,9 @@ class VideoViewActionHandler internal constructor(
 
     override fun labelTyped(subject: ActionSubject.ActionFile): String = "Open..."
 
+    private enum class ExistingShrunkChoice { PLAY_SHRUNK, PLAY_ORIGINAL }
+    private enum class HeavyVideoChoice { SHRINK_AND_PLAY, PLAY_ORIGINAL }
+
     override suspend fun handleTyped(subject: ActionSubject.ActionFile): ActionResult =
         subject.materializeToFile().fold(
             onSuccess = { file ->
@@ -153,11 +157,13 @@ class VideoViewActionHandler internal constructor(
                         preferCompactDisplay = preferCompactDisplay(),
                     )
                 ) {
-                    is VideoPlaybackOffer.PlayDirectly -> openVideoPlayer(offer.file)
+                    is VideoPlaybackOffer.PlayDirectly -> {
+                        openVideoPlayer(offer.file)
+                        ActionResult.Handled
+                    }
                     is VideoPlaybackOffer.OfferExistingShrunkCopy -> showExistingShrunkCopyPrompt(offer)
                     is VideoPlaybackOffer.OfferShrinkAndPlay -> showHeavyVideoPrompt(offer)
                 }
-                ActionResult.Handled
             },
             onFailure = { err ->
                 ActionResult.Failed(err.message ?: "Could not open video", err)
@@ -174,77 +180,81 @@ class VideoViewActionHandler internal constructor(
         )
     }
 
-    private fun showExistingShrunkCopyPrompt(offer: VideoPlaybackOffer.OfferExistingShrunkCopy) {
+    private suspend fun showExistingShrunkCopyPrompt(offer: VideoPlaybackOffer.OfferExistingShrunkCopy): ActionResult {
         val shrunkSize = VideoTranscodeFormatting.formatBytes(offer.shrunkCopy.length())
-        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-            SidePanelMenu.SmoothScrollSidePanelMenu(
-                title = "Shrunk Copy Found",
-                tag = "VideoViewActionHandler:existingShrunk",
-                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-                text = @Composable {
-                    InfoLabel(offer.original.name)
-                    InfoLabel("Found ${offer.shrunkCopy.name} ($shrunkSize)")
-                },
-                buttons = listOf(
-                    TextMenuItem(
-                        title = "Play Shrunk Copy",
-                        onClicked = {
-                            modalMenuService.closeSidePaneOverlay(true)
-                            openVideoPlayer(offer.shrunkCopy)
-                        },
+        val choice = awaitSidePaneSelection<ExistingShrunkChoice>(modalMenuService) { onSelected, onCancelled ->
+            @Composable {
+                SidePanelMenu.SmoothScrollSidePanelMenu(
+                    title = "Shrunk Copy Found",
+                    tag = "VideoViewActionHandler:existingShrunk",
+                    onGoBack = onCancelled,
+                    text = @Composable {
+                        InfoLabel(offer.original.name)
+                        InfoLabel("Found ${offer.shrunkCopy.name} ($shrunkSize)")
+                    },
+                    buttons = listOf(
+                        TextMenuItem(
+                            title = "Play Shrunk Copy",
+                            onClicked = { onSelected(ExistingShrunkChoice.PLAY_SHRUNK) },
+                        ),
+                        TextMenuItem(
+                            title = "Play Original",
+                            onClicked = { onSelected(ExistingShrunkChoice.PLAY_ORIGINAL) },
+                        ),
                     ),
-                    TextMenuItem(
-                        title = "Play Original",
-                        onClicked = {
-                            modalMenuService.closeSidePaneOverlay(true)
-                            openVideoPlayer(offer.original)
-                        },
-                    ),
-                ),
-            )
+                )
+            }
+        } ?: return ActionResult.Cancelled()
+
+        when (choice) {
+            ExistingShrunkChoice.PLAY_SHRUNK -> openVideoPlayer(offer.shrunkCopy)
+            ExistingShrunkChoice.PLAY_ORIGINAL -> openVideoPlayer(offer.original)
         }
+        return ActionResult.Handled
     }
 
-    private fun showHeavyVideoPrompt(offer: VideoPlaybackOffer.OfferShrinkAndPlay) {
+    private suspend fun showHeavyVideoPrompt(offer: VideoPlaybackOffer.OfferShrinkAndPlay): ActionResult {
         val sourceSummary = VideoTranscodeFormatting.formatSourceSummary(offer.probe)
         val primaryReason = offer.advice.reasons.firstOrNull()
-        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-            SidePanelMenu.SmoothScrollSidePanelMenu(
-                title = "Large Video",
-                tag = "VideoViewActionHandler:heavyVideo",
-                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-                text = @Composable {
-                    InfoLabel(offer.original.name)
-                    InfoLabel(sourceSummary)
-                    if (primaryReason != null) {
-                        InfoLabel(primaryReason)
-                    }
-                },
-                buttons = listOf(
-                    TextMenuItem(
-                        title = "Shrink Copy & Play",
-                        onClicked = {
-                            modalMenuService.closeSidePaneOverlay(true)
-                            VideoTranscodeScreen.openForFile(
-                                navigationNodeTraverser,
-                                VideoTranscodeScreen.VideoTranscodeScreenParams(
-                                    sourceFile = offer.original,
-                                    playOnComplete = true,
-                                    initialPreset = offer.advice.suggestedPreset,
-                                ),
-                            )
-                        },
+        val choice = awaitSidePaneSelection<HeavyVideoChoice>(modalMenuService) { onSelected, onCancelled ->
+            @Composable {
+                SidePanelMenu.SmoothScrollSidePanelMenu(
+                    title = "Large Video",
+                    tag = "VideoViewActionHandler:heavyVideo",
+                    onGoBack = onCancelled,
+                    text = @Composable {
+                        InfoLabel(offer.original.name)
+                        InfoLabel(sourceSummary)
+                        if (primaryReason != null) {
+                            InfoLabel(primaryReason)
+                        }
+                    },
+                    buttons = listOf(
+                        TextMenuItem(
+                            title = "Shrink Copy & Play",
+                            onClicked = { onSelected(HeavyVideoChoice.SHRINK_AND_PLAY) },
+                        ),
+                        TextMenuItem(
+                            title = "Play Original Anyway",
+                            onClicked = { onSelected(HeavyVideoChoice.PLAY_ORIGINAL) },
+                        ),
                     ),
-                    TextMenuItem(
-                        title = "Play Original Anyway",
-                        onClicked = {
-                            modalMenuService.closeSidePaneOverlay(true)
-                            openVideoPlayer(offer.original)
-                        },
-                    ),
+                )
+            }
+        } ?: return ActionResult.Cancelled()
+
+        when (choice) {
+            HeavyVideoChoice.SHRINK_AND_PLAY -> VideoTranscodeScreen.openForFile(
+                navigationNodeTraverser,
+                VideoTranscodeScreen.VideoTranscodeScreenParams(
+                    sourceFile = offer.original,
+                    playOnComplete = true,
+                    initialPreset = offer.advice.suggestedPreset,
                 ),
             )
+            HeavyVideoChoice.PLAY_ORIGINAL -> openVideoPlayer(offer.original)
         }
+        return ActionResult.Handled
     }
 }
 

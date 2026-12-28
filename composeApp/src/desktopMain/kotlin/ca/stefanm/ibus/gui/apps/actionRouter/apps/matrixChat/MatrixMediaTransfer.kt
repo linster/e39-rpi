@@ -228,6 +228,7 @@ class MatrixMediaTransfer @Inject constructor(
         mxcUrl: String?,
         mimeTypeHint: String? = null,
         maxSize: Long? = null,
+        isEncrypted: Boolean = false,
     ): Result<File> {
         val client = matrixService.getMatrixClient(accountId)
             ?: return Result.failure(IllegalStateException("Matrix account '$accountId' is not logged in"))
@@ -241,6 +242,7 @@ class MatrixMediaTransfer @Inject constructor(
             mxcUrl = mxcUrl,
             mimeTypeHint = mimeTypeHint,
             maxSize = maxSize,
+            isEncrypted = isEncrypted,
         )
     }
 
@@ -253,6 +255,7 @@ class MatrixMediaTransfer @Inject constructor(
         mxcUrl: String?,
         mimeTypeHint: String? = null,
         maxSize: Long? = null,
+        isEncrypted: Boolean = false,
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val cacheKey = sha256Hex(eventId.full)
@@ -273,6 +276,7 @@ class MatrixMediaTransfer @Inject constructor(
                     expectedSize = expectedSize,
                     onProgress = null,
                 ).getOrThrow()
+                isEncrypted -> error("Encrypted media attachment is missing encryptedFile metadata")
                 !mxcUrl.isNullOrBlank() -> mediaService.getMedia(
                     uri = mxcUrl,
                     maxSize = effectiveMax,
