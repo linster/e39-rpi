@@ -3,16 +3,28 @@
 package ca.stefanm.ibus.gui.security
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.apps.actionRouter.createTestModalMenuService
 import ca.stefanm.ibus.gui.docs.MailScreenDocPartition
 import ca.stefanm.ibus.gui.docs.MainMenusScreenDocPartition
 import ca.stefanm.ibus.gui.menu.EmptyMenu
+import ca.stefanm.ibus.gui.menu.MenuWindow
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerServiceIdentifier
+import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.gui.menu.widgets.themes.Themes
 import ca.stefanm.ibus.lib.logging.SilentLogger
 import com.uchuhimo.konf.Config
+import kotlinx.coroutines.flow.MutableSharedFlow
+import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -64,6 +76,26 @@ internal class LockCheckNavigationTest {
         assertEquals(
             EmptyMenu.StartupDestination.MAIN_MENU,
             EmptyMenu.resolveStartupDestination(oobeCompleted = true, requiresBootLockCheck = false),
+        )
+    }
+
+    @Test
+    fun lockArtMatchesLockAndErrorState() {
+        assertEquals(
+            LockCheckScreen.LockArtState.LOCKED,
+            LockCheckScreen.resolveLockArt(hasError = false, hasPin = true, isBmw = false),
+        )
+        assertEquals(
+            LockCheckScreen.LockArtState.LOCKED,
+            LockCheckScreen.resolveLockArt(hasError = false, hasPin = false, isBmw = true),
+        )
+        assertEquals(
+            LockCheckScreen.LockArtState.NO_PIN,
+            LockCheckScreen.resolveLockArt(hasError = false, hasPin = false, isBmw = false),
+        )
+        assertEquals(
+            LockCheckScreen.LockArtState.DENIED,
+            LockCheckScreen.resolveLockArt(hasError = true, hasPin = true, isBmw = false),
         )
     }
 
@@ -124,6 +156,68 @@ internal class LockCheckNavigationTest {
             assertTrue(manager.unlockWithPin("2580"))
             LockCheckScreen.completeUnlockNavigation(traverser, pending = null, defaultHome = DummyMainMenu::class.java)
             assertEquals(DummyMainMenu::class.java, navigator.mainContentScreen.value.node.thisClass)
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun lockCheckScreenRendersAtE39AndCardputerResolutions() {
+        val tmpDir = Files.createTempDirectory("lock-check-render").toFile()
+        try {
+            val config = Config { addSpec(E39Config) }.apply {
+                this[E39Config.SecurityConfig.lockEnabled] = true
+            }
+            val root = DummyRoot()
+            val navigator = Navigator(root, SilentLogger)
+            val traverser = NavigationNodeTraverser(
+                Provider { navigator },
+                Provider { setOf(root) },
+                SilentLogger,
+            )
+            lateinit var knob: KnobListenerService
+            val id = KnobListenerServiceIdentifier(Provider { knob }, Provider { knob }, Provider { knob })
+            knob = KnobListenerService(MutableSharedFlow(), id, SilentLogger)
+            val hub = NotificationHub()
+            val modal = createTestModalMenuService(hub)
+            val manager = HmiLockManager(
+                config = config,
+                pinAttemptLogStore = PinAttemptLogStore(File(tmpDir, "attempts.json"), SilentLogger),
+                navigationNodeTraverser = traverser,
+                modalMenuService = modal,
+                logger = SilentLogger,
+            )
+            manager.setPin("1234").getOrThrow()
+
+            val screen = LockCheckScreen(
+                navigationNodeTraverser = traverser,
+                knobListenerServiceMain = knob,
+                modalMenuService = modal,
+                notificationHub = hub,
+                hmiLockManager = manager,
+                logger = SilentLogger,
+            )
+
+            val outDir = (System.getenv("LOCKSCREEN_RENDER_OUT_DIR") ?: System.getProperty("lockscreen.render.outDir"))
+                ?.takeIf { it.isNotBlank() }
+                ?.let { File(it).apply { mkdirs() } }
+            for ((label, dims) in listOf("e39" to (400 to 234), "cardputer" to (320 to 170))) {
+                val (w, h) = dims
+                val bytes = ImageComposeScene(width = w * 2, height = h * 2, density = Density(2f)) {
+                    CompositionLocalProvider(
+                        ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme,
+                        MenuWindow.MenuWindowKnobListener provides knob,
+                    ) {
+                        screen.provideMainContent()(null)
+                    }
+                }.use { scene ->
+                    scene.render()
+                    scene.render().encodeToData(EncodedImageFormat.PNG)?.bytes
+                        ?: error("Failed to encode LockCheckScreen PNG for $label")
+                }
+                assertTrue("PNG for $label should be non-empty", bytes.size > 512)
+                outDir?.resolve("lockcheck-$label.png")?.writeBytes(bytes)
+            }
         } finally {
             tmpDir.deleteRecursively()
         }

@@ -1,5 +1,17 @@
 package ca.stefanm.ibus.gui.security
 
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -8,6 +20,11 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.di.ApplicationModule
@@ -18,15 +35,23 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
+import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.toDynamicLambda
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.Keyboard
-import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreen
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.resources.Res
+import ca.stefanm.ibus.resources.snoot_lock_denied
+import ca.stefanm.ibus.resources.snoot_lock_locked
+import ca.stefanm.ibus.resources.snoot_lock_nopin
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import org.jetbrains.compose.resources.DrawableResource
+import org.jetbrains.compose.resources.painterResource
 import javax.inject.Inject
 import javax.inject.Named
 
@@ -51,8 +76,27 @@ class LockCheckScreen @Inject constructor(
     private val logger: Logger,
 ) : NavigationNode<Nothing> {
 
+    internal enum class LockArtState(
+        val drawable: DrawableResource,
+        val contentDescription: String,
+    ) {
+        LOCKED(Res.drawable.snoot_lock_locked, "Snoot guarding locked padlock"),
+        DENIED(Res.drawable.snoot_lock_denied, "Stern Snoot with denied padlock"),
+        NO_PIN(Res.drawable.snoot_lock_nopin, "Confused Snoot with unconfigured padlock"),
+    }
+
     companion object {
         const val TAG = "LockCheckScreen"
+
+        internal fun resolveLockArt(
+            hasError: Boolean,
+            hasPin: Boolean,
+            isBmw: Boolean,
+        ): LockArtState = when {
+            hasError -> LockArtState.DENIED
+            !hasPin && !isBmw -> LockArtState.NO_PIN
+            else -> LockArtState.LOCKED
+        }
 
         /**
          * Completes navigation once [HmiLockManager.isLocked] becomes `false`.
@@ -91,6 +135,7 @@ class LockCheckScreen @Inject constructor(
         val isBmw = remember { hmiLockManager.isBmwPlatform() }
         var lastError by remember(pending) { mutableStateOf<String?>(null) }
 
+        // Never linger or show a flash screen once unlocked.
         LaunchedEffect(isLocked) {
             if (!isLocked) {
                 completeUnlockNavigation(navigationNodeTraverser, pending)
@@ -98,17 +143,19 @@ class LockCheckScreen @Inject constructor(
         }
 
         val statusLine = when {
-            isBmw && hasPin -> "Unlock car doors or enter PIN to view personal data"
+            isBmw && hasPin -> "Unlock car doors or enter PIN"
             isBmw -> "Unlock car doors to unlock personal data"
             hasPin -> "Enter PIN to unlock personal data"
-            else -> "No PIN configured (set one in Settings -> Security)"
+            else -> "No PIN configured (Settings -> Security)"
         }
 
-        val items = buildList<MenuItem> {
-            add(TextMenuItem(title = statusLine, isSelectable = false, onClicked = {}))
-            lastError?.let { err ->
-                add(TextMenuItem(title = err, isSelectable = false, onClicked = {}))
-            }
+        val artState = resolveLockArt(
+            hasError = lastError != null,
+            hasPin = hasPin,
+            isBmw = isBmw,
+        )
+
+        val actionItems = buildList<MenuItem> {
             if (hasPin) {
                 add(
                     TextMenuItem(
@@ -162,23 +209,70 @@ class LockCheckScreen @Inject constructor(
             }
         }
 
-        val scrollContext = remember(knobListenerServiceMain, logger, navigationNodeTraverser) {
-            object : SmoothScroll.SmoothScrollContext {
-                override fun knobListenerService() = knobListenerServiceMain
-                override fun tag() = TAG
-                override fun logger() = logger
-                override fun navigationNodeTraverser() = navigationNodeTraverser
-            }
-        }
+        val theme = ThemeWrapper.ThemeHandle.current
+        Column(
+            modifier = Modifier
+                .background(theme.colors.menuBackground)
+                .fillMaxSize(),
+        ) {
+            BmwSingleLineHeader("HMI Locked")
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(0.36f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(artState.drawable),
+                        contentDescription = artState.contentDescription,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize(0.92f)
+                            .aspectRatio(1f),
+                    )
+                }
 
-        key(hasPin, lastError, pending) {
-            with(scrollContext) {
-                OneColumnSmoothScreen(
-                    header = "HMI Locked",
-                    logTag = TAG,
-                    prependGoBackEntry = false,
-                    items = items,
-                )
+                Column(
+                    modifier = Modifier
+                        .weight(0.64f)
+                        .fillMaxHeight()
+                        .padding(start = 6.dp),
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = statusLine,
+                        color = theme.colors.TEXT_WHITE,
+                        fontSize = theme.smallItem.fontSize,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                    lastError?.let { err ->
+                        Text(
+                            text = err,
+                            color = theme.colors.selectedColor,
+                            fontSize = theme.smallItem.fontSize,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(bottom = 4.dp),
+                        )
+                    }
+                    key(hasPin, pending) {
+                        SmoothScroll.SmoothScroll(
+                            modifier = Modifier.fillMaxWidth(),
+                            knobListenerService = knobListenerServiceMain,
+                            tag = TAG,
+                            logger = logger,
+                            prependGoBackEntry = false,
+                            navigationNodeTraverser = navigationNodeTraverser,
+                            items = actionItems.map { it.toDynamicLambda() },
+                        )
+                    }
+                }
             }
         }
     }
