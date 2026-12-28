@@ -7,6 +7,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.TypedActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.awaitSidePaneSelection
 import ca.stefanm.ibus.gui.map.guidance.GuidanceService
 import ca.stefanm.ibus.gui.map.guidance.GuidanceSession
 import ca.stefanm.ibus.gui.map.guidance.setupScreens.GuidanceSetupScreen
@@ -21,7 +22,6 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
-import com.javadocmd.simplelatlng.LatLng
 import javax.inject.Inject
 
 /** Shows any [ActionSubject.LocationSubject] on [MapScreen] via 1-entry `PoiBrowser`. */
@@ -96,68 +96,58 @@ class GuidanceNavigateActionHandler @Inject constructor(
 
     override fun labelTyped(subject: ActionSubject.LocationSubject): String = "Navigate Here..."
 
-    override suspend fun handleTyped(subject: ActionSubject.LocationSubject): ActionResult =
-        subject.resolveLocation().fold(
-            onSuccess = { location ->
-                showStartOrEndPrompt(subject.displayName, location)
-                ActionResult.Handled
-            },
-            onFailure = { err ->
-                ActionResult.Failed(err.message ?: "Could not resolve location", err)
-            },
-        )
-
-    private fun showStartOrEndPrompt(label: String, location: LatLng) {
-        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-            SidePanelMenu.SmoothScrollSidePanelMenu(
-                title = "Navigate",
-                tag = "GuidanceNavigateActionHandler:pickPoint",
-                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-                text = @Composable {
-                    InfoLabel(label)
-                    InfoLabel("%.5f, %.5f".format(location.latitude, location.longitude))
-                },
-                buttons = listOf(
-                    TextMenuItem("Use as End", onClicked = {
-                        applyOrConfirm(GuidanceService.RoutePoint.END, label, location)
-                    }),
-                    TextMenuItem("Use as Start", onClicked = {
-                        applyOrConfirm(GuidanceService.RoutePoint.START, label, location)
-                    }),
-                ),
-            )
+    override suspend fun handleTyped(subject: ActionSubject.LocationSubject): ActionResult {
+        val location = subject.resolveLocation().getOrElse { err ->
+            return ActionResult.Failed(err.message ?: "Could not resolve location", err)
         }
-    }
 
-    private fun applyOrConfirm(which: GuidanceService.RoutePoint, label: String, location: LatLng) {
+        val chosenPoint = awaitSidePaneSelection<GuidanceService.RoutePoint>(modalMenuService) { onSelected, onCancelled ->
+            @Composable {
+                SidePanelMenu.SmoothScrollSidePanelMenu(
+                    title = "Navigate",
+                    tag = "GuidanceNavigateActionHandler:pickPoint",
+                    onGoBack = onCancelled,
+                    text = @Composable {
+                        InfoLabel(subject.displayName)
+                        InfoLabel("%.5f, %.5f".format(location.latitude, location.longitude))
+                    },
+                    buttons = listOf(
+                        TextMenuItem("Use as End", onClicked = { onSelected(GuidanceService.RoutePoint.END) }),
+                        TextMenuItem("Use as Start", onClicked = { onSelected(GuidanceService.RoutePoint.START) }),
+                    ),
+                )
+            }
+        } ?: return ActionResult.Cancelled()
+
         val state = guidanceService.getInstantaneousGuidanceSessionState()
-        if (state == GuidanceSession.SessionState.SETTING_UP ||
-            state == GuidanceSession.SessionState.READY_TO_CALCULATE
+        if (state != GuidanceSession.SessionState.SETTING_UP &&
+            state != GuidanceSession.SessionState.READY_TO_CALCULATE
         ) {
-            applyPoint(which, location)
-            return
+            val confirmed = awaitSidePaneSelection<Boolean>(modalMenuService) { onSelected, onCancelled ->
+                @Composable {
+                    SidePanelMenu.SidePanelMenu(
+                        title = "Replace the current route?",
+                        text = @Composable {
+                            if (state == GuidanceSession.SessionState.IN_GUIDANCE) {
+                                InfoLabel("Guidance will end.")
+                            }
+                            InfoLabel("${if (chosenPoint == GuidanceService.RoutePoint.START) "Start" else "End"}: ${subject.displayName}")
+                        },
+                        buttons = listOf(
+                            TextMenuItem("Keep It", onClicked = onCancelled),
+                            TextMenuItem("Replace", onClicked = { onSelected(true) }),
+                        ),
+                    )
+                }
+            } ?: false
+            if (!confirmed) {
+                return ActionResult.Cancelled()
+            }
         }
-        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-            SidePanelMenu.SidePanelMenu(
-                title = "Replace the current route?",
-                text = @Composable {
-                    if (state == GuidanceSession.SessionState.IN_GUIDANCE) {
-                        InfoLabel("Guidance will end.")
-                    }
-                    InfoLabel("${if (which == GuidanceService.RoutePoint.START) "Start" else "End"}: $label")
-                },
-                buttons = listOf(
-                    TextMenuItem("Keep It", onClicked = { modalMenuService.closeSidePaneOverlay(true) }),
-                    TextMenuItem("Replace", onClicked = { applyPoint(which, location) }),
-                ),
-            )
-        }
-    }
 
-    private fun applyPoint(which: GuidanceService.RoutePoint, location: LatLng) {
-        modalMenuService.closeSidePaneOverlay(true)
-        guidanceService.replacePoint(which, location)
+        guidanceService.replacePoint(chosenPoint, location)
         navigationNodeTraverser.navigateToNode(GuidanceSetupScreen::class.java)
+        return ActionResult.Handled
     }
 }
 

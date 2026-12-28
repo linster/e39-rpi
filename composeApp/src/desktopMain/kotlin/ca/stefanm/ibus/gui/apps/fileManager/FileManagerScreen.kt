@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -119,6 +121,25 @@ class FileManagerScreen @Inject constructor(
     override fun provideMainContent(): @Composable ((incomingResult: Navigator.IncomingResult?) -> Unit) = { params ->
 
         val openParams = fileManagerScreenParameterParser.parseOpenParameters(params)
+        val resultDelivered = remember(openParams) { AtomicBoolean(false) }
+
+        DisposableEffect(openParams) {
+            onDispose {
+                val callback = openParams.onResult ?: return@onDispose
+                if (resultDelivered.compareAndSet(false, true)) {
+                    val cancelledResult: FileManagerScreenResult? = when (openParams.openMode) {
+                        OpenMode.SELECT_FILE ->
+                            FileManagerScreenResult.FileManagerScreenResultForSelectFile.NoFileSelected
+                        OpenMode.SELECT_FOLDER_LOCATION ->
+                            FileManagerScreenResult.FileManagerScreenResultForSelectFolder.NoFolderSelected
+                        else -> null
+                    }
+                    if (cancelledResult != null) {
+                        callback(cancelledResult)
+                    }
+                }
+            }
+        }
 
         val folderSelection = folderSelectionResultHelper.parseSelectedFolder(params)
         if (folderSelection != null && multiStepOperationBuilder.operationBuildingStarted()) {
@@ -179,16 +200,26 @@ class FileManagerScreen @Inject constructor(
                             navigationNodeTraverser.navigateToRoot()
                         }
                         OpenMode.SELECT_FILE -> {
-                            navigationNodeTraverser.setResultAndGoBack(
-                                FileManagerScreen::class.java,
-                                FileManagerScreenResult.FileManagerScreenResultForSelectFile.NoFileSelected
-                            )
+                            val cancelResult = FileManagerScreenResult.FileManagerScreenResultForSelectFile.NoFileSelected
+                            if (openParams.onResult != null) {
+                                finishDirectSelection(openParams, resultDelivered, cancelResult)
+                            } else {
+                                navigationNodeTraverser.setResultAndGoBack(
+                                    FileManagerScreen::class.java,
+                                    cancelResult
+                                )
+                            }
                         }
                         OpenMode.SELECT_FOLDER_LOCATION -> {
-                            navigationNodeTraverser.setResultAndGoBack(
-                                FileManagerScreen::class.java,
-                                FileManagerScreenResult.FileManagerScreenResultForSelectFolder.NoFolderSelected
-                            )
+                            val cancelResult = FileManagerScreenResult.FileManagerScreenResultForSelectFolder.NoFolderSelected
+                            if (openParams.onResult != null) {
+                                finishDirectSelection(openParams, resultDelivered, cancelResult)
+                            } else {
+                                navigationNodeTraverser.setResultAndGoBack(
+                                    FileManagerScreen::class.java,
+                                    cancelResult
+                                )
+                            }
                         }
                         OpenMode.SELECT_COPY_TO_FOLDER,
                         OpenMode.SELECT_MOVE_TO_FOLDER -> {
@@ -217,20 +248,20 @@ class FileManagerScreen @Inject constructor(
                     FileManagerViewState.ItemStyle.List -> ListView(
                         knobObserverBuilderState = knobStateMain,
                         entries = entries.value,
-                        onEntrySelected = { entry -> onDirectoryEntrySelected(openParams, entry)}
+                        onEntrySelected = { entry -> onDirectoryEntrySelected(openParams, entry, resultDelivered) }
                     )
                     FileManagerViewState.ItemStyle.Grid -> GridView(
                         knobObserverBuilderState = knobStateMain,
                         havePreview = viewState.showPreview,
                         rowHeightFraction = viewState.getPreviewItemRowHeightFraction(),
                         entries = entries.value,
-                        onEntrySelected = { entry -> onDirectoryEntrySelected(openParams, entry)}
+                        onEntrySelected = { entry -> onDirectoryEntrySelected(openParams, entry, resultDelivered) }
                     )
                     FileManagerViewState.ItemStyle.ListWithPreviews -> ListViewWithPreviews(
                         knobObserverBuilderState = knobStateMain,
                         rowHeightFraction = viewState.getPreviewItemRowHeightFraction(),
                         entries = entries.value,
-                        onEntrySelected = { entry -> onDirectoryEntrySelected(openParams, entry)}
+                        onEntrySelected = { entry -> onDirectoryEntrySelected(openParams, entry, resultDelivered) }
                     )
                 }
             }
@@ -241,9 +272,23 @@ class FileManagerScreen @Inject constructor(
         FileManagerSettingsOverridesRepo.config[FileManagerSettings.allowFilesystemModification] &&
                 (params.openMode !in listOf(OpenMode.SELECT_FILE, OpenMode.SELECT_FOLDER_LOCATION))
 
+    private fun finishDirectSelection(
+        openParams: FileManagerScreenOpenParameters,
+        resultDelivered: AtomicBoolean,
+        result: FileManagerScreenResult,
+    ) {
+        val callback = openParams.onResult ?: return
+        if (!resultDelivered.compareAndSet(false, true)) {
+            return
+        }
+        navigationNodeTraverser.goBack()
+        callback(result)
+    }
+
     fun onDirectoryEntrySelected(
         params : FileManagerScreenOpenParameters,
-        entry : DirectoryRepo.DirectoryEntry
+        entry : DirectoryRepo.DirectoryEntry,
+        resultDelivered: AtomicBoolean = AtomicBoolean(false),
     ) {
         when (entry) {
             is DirectoryRepo.DirectoryEntry.Directory -> {
@@ -309,14 +354,13 @@ class FileManagerScreen @Inject constructor(
                             logger.w(TAG, "The user selected 'Select this file' for $entry when the open mode was ${params.openMode}. Params were $params")
                             return@openSidebarForFile
                         }
-                        val directCallback = params.onFileSelected
-                        if (directCallback != null) {
-                            navigationNodeTraverser.goBack()
-                            directCallback(it)
+                        val selectionResult = FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected(it)
+                        if (params.onResult != null) {
+                            finishDirectSelection(params, resultDelivered, selectionResult)
                         } else {
                             navigationNodeTraverser.setResultAndGoBack(
                                 thisClass,
-                                FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected(it)
+                                selectionResult
                             )
                         }
                     },
@@ -335,14 +379,13 @@ class FileManagerScreen @Inject constructor(
                     logger.w(TAG, "The user selected 'Select this entry' for $entry when the open mode was ${params.openMode}. Params were $params")
                     return
                 }
-                val directCallback = params.onFolderSelected
-                if (directCallback != null && params.openMode == OpenMode.SELECT_FOLDER_LOCATION) {
-                    navigationNodeTraverser.goBack()
-                    directCallback(entry.path)
+                val selectionResult = FileManagerScreenResult.FileManagerScreenResultForSelectFolder.FolderSelected(directory = entry.path)
+                if (params.onResult != null && params.openMode == OpenMode.SELECT_FOLDER_LOCATION) {
+                    finishDirectSelection(params, resultDelivered, selectionResult)
                 } else {
                     navigationNodeTraverser.setResultAndGoBack(
                         thisClass,
-                        FileManagerScreenResult.FileManagerScreenResultForSelectFolder.FolderSelected(directory = entry.path)
+                        selectionResult
                     )
                 }
             }

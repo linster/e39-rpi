@@ -7,6 +7,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ResolvedAction
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.awaitSidePaneSelection
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
@@ -78,7 +79,9 @@ class ActionRouter @Inject constructor(
      * Dispatches `(subject, verb, recipient)` to a matching registered [ActionHandler]:
      * - 0 matches: notifies unsupported (if [postNotification]) and returns [ActionResult.Failed].
      * - 1 match: runs the handler directly.
-     * - >1 matches: opens a chooser side pane via [modalMenuService] and returns [ActionResult.Handled].
+     * - >1 matches: opens a chooser side pane via [modalMenuService], suspends until the user picks
+     *   a handler or cancels, and returns the chosen handler's [ActionResult] (or
+     *   [ActionResult.Cancelled] if dismissed).
      */
     suspend fun dispatch(
         subject: ActionSubject,
@@ -105,10 +108,7 @@ class ActionRouter @Inject constructor(
 
             1 -> executeHandler(matches.single(), subject, postNotification)
 
-            else -> {
-                showHandlerChooser(verb, subject, matches, postNotification)
-                ActionResult.Handled
-            }
+            else -> showHandlerChooser(verb, subject, matches, postNotification)
         }
     }
 
@@ -172,37 +172,36 @@ class ActionRouter @Inject constructor(
         return result
     }
 
-    private fun showHandlerChooser(
+    private suspend fun showHandlerChooser(
         verb: ActionVerb,
         subject: ActionSubject,
         matches: List<ActionHandler>,
         postNotification: Boolean,
-    ) {
+    ): ActionResult {
         val title = "${verb.name.lowercase().replaceFirstChar { it.uppercase() }} with..."
         val subjectLabel = when (subject) {
             is ActionSubject.ActionFile -> subject.displayName
             is ActionSubject.LocationSubject -> subject.displayName
         }
-        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-            SidePanelMenu.SmoothScrollSidePanelMenu(
-                title = title,
-                tag = "$TAG:Chooser:${verb.name}",
-                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-                text = @Composable {
-                    InfoLabel(subjectLabel)
-                },
-                buttons = matches.map { handler ->
-                    TextMenuItem(
-                        title = handler.label(subject),
-                        onClicked = {
-                            modalMenuService.closeSidePaneOverlay(true)
-                            coroutineScope.launch(Dispatchers.IO) {
-                                executeHandler(handler, subject, postNotification)
-                            }
-                        },
-                    )
-                },
-            )
-        }
+        val chosen = awaitSidePaneSelection<ActionHandler>(modalMenuService) { onSelected, onCancelled ->
+            @Composable {
+                SidePanelMenu.SmoothScrollSidePanelMenu(
+                    title = title,
+                    tag = "$TAG:Chooser:${verb.name}",
+                    onGoBack = onCancelled,
+                    text = @Composable {
+                        InfoLabel(subjectLabel)
+                    },
+                    buttons = matches.map { handler ->
+                        TextMenuItem(
+                            title = handler.label(subject),
+                            onClicked = { onSelected(handler) },
+                        )
+                    },
+                )
+            }
+        } ?: return ActionResult.Cancelled()
+
+        return executeHandler(chosen, subject, postNotification)
     }
 }

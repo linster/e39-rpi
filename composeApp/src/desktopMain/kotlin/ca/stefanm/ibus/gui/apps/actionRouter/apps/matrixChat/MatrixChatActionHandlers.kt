@@ -7,6 +7,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.TypedActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.awaitSidePaneSelection
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.menu.Notification
@@ -16,9 +17,8 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import com.javadocmd.simplelatlng.LatLng
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -29,7 +29,6 @@ class MatrixSendFileActionHandler @Inject constructor(
     private val mimeTools: MimeTools,
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
-    private val coroutineScope: CoroutineScope,
 ) : TypedActionHandler<ActionSubject.ActionFile>(ActionSubject.ActionFile::class.java) {
 
     override val id: String = "matrixChat.sendFile"
@@ -52,58 +51,54 @@ class MatrixSendFileActionHandler @Inject constructor(
         if (rooms.isEmpty()) {
             return ActionResult.Cancelled("No Matrix rooms available")
         }
-        showRoomPicker(
+        val room = pickRoom(
             title = "Send to Matrix Room",
             subtitle = subject.displayName,
             tag = "MatrixSendFileActionHandler:pickRoom",
             rooms = rooms,
             modalMenuService = modalMenuService,
-            onRoomChosen = { room ->
-                notificationHub.postNotificationBackground(
-                    Notification(
-                        Notification.NotificationImage.MESSAGE_CIRCLE,
-                        "Matrix Chat",
-                        "Sending ${subject.displayName} to ${room.roomName}...",
-                    )
-                )
-                coroutineScope.launch(Dispatchers.IO) {
-                    val fileResult = subject.materializeToFile()
-                    val sendResult = fileResult.fold(
-                        onSuccess = { file ->
-                            mediaTransfer.sendFileToRoom(
-                                accountId = room.accountId,
-                                roomId = room.roomId,
-                                file = file,
-                                displayName = subject.displayName,
-                                mimeTypeHint = subject.mimeTypeHint,
-                            )
-                        },
-                        onFailure = { Result.failure(it) },
-                    )
-                    sendResult.fold(
-                        onSuccess = {
-                            notificationHub.postNotificationBackground(
-                                Notification(
-                                    Notification.NotificationImage.MESSAGE_CIRCLE,
-                                    "Sent to ${room.roomName}",
-                                    subject.displayName,
-                                )
-                            )
-                        },
-                        onFailure = { err ->
-                            notificationHub.postNotificationBackground(
-                                Notification(
-                                    Notification.NotificationImage.ALERT_TRIANGLE,
-                                    "Matrix Send Failed",
-                                    err.message ?: "Could not send ${subject.displayName}",
-                                )
-                            )
-                        },
-                    )
-                }
-            },
+        ) ?: return ActionResult.Cancelled()
+
+        notificationHub.postNotificationBackground(
+            Notification(
+                Notification.NotificationImage.MESSAGE_CIRCLE,
+                "Matrix Chat",
+                "Sending ${subject.displayName} to ${room.roomName}...",
+            )
         )
-        return ActionResult.Handled
+
+        return withContext(Dispatchers.IO) {
+            val sendResult = subject.materializeToFile().fold(
+                onSuccess = { file ->
+                    mediaTransfer.sendFileToRoom(
+                        accountId = room.accountId,
+                        roomId = room.roomId,
+                        file = file,
+                        displayName = subject.displayName,
+                        mimeTypeHint = subject.mimeTypeHint,
+                    )
+                },
+                onFailure = { Result.failure(it) },
+            )
+            sendResult.fold(
+                onSuccess = {
+                    notificationHub.postNotificationBackground(
+                        Notification(
+                            Notification.NotificationImage.MESSAGE_CIRCLE,
+                            "Sent to ${room.roomName}",
+                            subject.displayName,
+                        )
+                    )
+                    ActionResult.Handled
+                },
+                onFailure = { err ->
+                    ActionResult.Failed(
+                        message = err.message ?: "Could not send ${subject.displayName}",
+                        cause = err,
+                    )
+                },
+            )
+        }
     }
 }
 
@@ -115,7 +110,6 @@ class MatrixSendLocationActionHandler @Inject constructor(
     private val mediaTransfer: MatrixMediaTransfer,
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
-    private val coroutineScope: CoroutineScope,
 ) : TypedActionHandler<ActionSubject.LocationSubject>(ActionSubject.LocationSubject::class.java) {
 
     override val id: String = "matrixChat.sendLocation"
@@ -136,71 +130,64 @@ class MatrixSendLocationActionHandler @Inject constructor(
         if (rooms.isEmpty()) {
             return ActionResult.Cancelled("No Matrix rooms available")
         }
-        showRoomPicker(
+        val room = pickRoom(
             title = "Send Location",
             subtitle = subject.displayName,
             tag = "MatrixSendLocationActionHandler:pickRoom",
             rooms = rooms,
             modalMenuService = modalMenuService,
-            onRoomChosen = { room ->
-                coroutineScope.launch(Dispatchers.IO) {
-                    mediaTransfer.sendLocationToRoom(
-                        accountId = room.accountId,
-                        roomId = room.roomId,
-                        subject = subject,
-                        location = location,
-                    ).fold(
-                        onSuccess = {
-                            notificationHub.postNotificationBackground(
-                                Notification(
-                                    Notification.NotificationImage.MESSAGE_CIRCLE,
-                                    "Sent to ${room.roomName}",
-                                    subject.displayName,
-                                )
-                            )
-                        },
-                        onFailure = { err ->
-                            notificationHub.postNotificationBackground(
-                                Notification(
-                                    Notification.NotificationImage.ALERT_TRIANGLE,
-                                    "Matrix Send Failed",
-                                    err.message ?: "Could not send location",
-                                )
-                            )
-                        },
+        ) ?: return ActionResult.Cancelled()
+
+        return withContext(Dispatchers.IO) {
+            mediaTransfer.sendLocationToRoom(
+                accountId = room.accountId,
+                roomId = room.roomId,
+                subject = subject,
+                location = location,
+            ).fold(
+                onSuccess = {
+                    notificationHub.postNotificationBackground(
+                        Notification(
+                            Notification.NotificationImage.MESSAGE_CIRCLE,
+                            "Sent to ${room.roomName}",
+                            subject.displayName,
+                        )
                     )
-                }
-            },
-        )
-        return ActionResult.Handled
+                    ActionResult.Handled
+                },
+                onFailure = { err ->
+                    ActionResult.Failed(
+                        message = err.message ?: "Could not send location",
+                        cause = err,
+                    )
+                },
+            )
+        }
     }
 }
 
-private fun showRoomPicker(
+private suspend fun pickRoom(
     title: String,
     subtitle: String,
     tag: String,
     rooms: List<MatrixMediaTransfer.MatrixRoomOption>,
     modalMenuService: ModalMenuService,
-    onRoomChosen: (MatrixMediaTransfer.MatrixRoomOption) -> Unit,
-) {
-    modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-        SidePanelMenu.SmoothScrollSidePanelMenu(
-            title = title,
-            tag = tag,
-            onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-            text = @Composable {
-                InfoLabel(subtitle)
-            },
-            buttons = rooms.map { room ->
-                TextMenuItem(
-                    title = room.displayLabel,
-                    onClicked = {
-                        modalMenuService.closeSidePaneOverlay(true)
-                        onRoomChosen(room)
-                    },
-                )
-            },
-        )
+): MatrixMediaTransfer.MatrixRoomOption? =
+    awaitSidePaneSelection(modalMenuService) { onSelected, onCancelled ->
+        @Composable {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = title,
+                tag = tag,
+                onGoBack = onCancelled,
+                text = @Composable {
+                    InfoLabel(subtitle)
+                },
+                buttons = rooms.map { room ->
+                    TextMenuItem(
+                        title = room.displayLabel,
+                        onClicked = { onSelected(room) },
+                    )
+                },
+            )
+        }
     }
-}

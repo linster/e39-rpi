@@ -53,6 +53,51 @@ class MimeTools @Inject constructor(
 
     }
 
+    fun getMimeTypeForFile(file: File): String? = getMimeString(file)
+
+    /**
+     * Infers a MIME type from [fileName] alone using the freedesktop shared-mime-info database
+     * without reading file contents (useful for remote/not-yet-downloaded files).
+     */
+    fun getMimeTypeForFileName(fileName: String): String? {
+        val trimmed = fileName.trim()
+        if (trimmed.isEmpty()) return null
+        return runCatching {
+            mimeTypeDetector.detectMimeType(trimmed) { ByteArray(0) }
+        }.getOrNull()?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
+    }
+
+    /**
+     * Returns a standard lowercase file extension (without leading dot) for a MIME type string,
+     * falling back to `"bin"` when unrecognized.
+     */
+    fun getFileExtensionForMimeType(mimeType: String?): String {
+        val normalized = mimeType?.lowercase()?.substringBefore(';')?.trim().orEmpty()
+        return when (normalized) {
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/gif" -> "gif"
+            "image/webp" -> "webp"
+            "image/bmp" -> "bmp"
+            "image/tiff" -> "tiff"
+            "image/heif", "image/heic" -> "heif"
+            "video/mp4" -> "mp4"
+            "video/x-matroska" -> "mkv"
+            "video/quicktime" -> "mov"
+            "video/webm" -> "webm"
+            "video/x-msvideo" -> "avi"
+            "application/pdf" -> "pdf"
+            "audio/mpeg" -> "mp3"
+            "audio/flac" -> "flac"
+            "audio/ogg" -> "ogg"
+            "audio/wav", "audio/x-wav" -> "wav"
+            "audio/mp4" -> "m4a"
+            "text/plain" -> "txt"
+            "application/zip" -> "zip"
+            else -> "bin"
+        }
+    }
+
     private fun getMimeString(file: File) : String? {
         if (!file.isFile || !file.canRead()) {
             logger.d(TAG, "Cannot read file $file")
