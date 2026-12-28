@@ -158,7 +158,9 @@ class BMWMainMenu @Inject constructor(
                     title = "Settings",
                     onClicked = { navigationNodeTraverser.navigateToNode(SettingsRootMenu::class.java) }
                 ),
-            ) + if (!lockEnabled) emptyList() else listOf(
+            )
+            val scope = rememberCoroutineScope()
+            val lockItem = if (!lockEnabled) emptyList() else listOf(
                 if (isLocked) {
                     TextMenuItem(
                         title = "Unlock HMI...",
@@ -181,8 +183,7 @@ class BMWMainMenu @Inject constructor(
                     )
                 }
             )
-            val scope = rememberCoroutineScope()
-            val seItems = listOf(
+            val seItems = lockItem + listOf(
                 TextMenuItem(
                     title = "Video Player",
                     onClicked = {
@@ -191,14 +192,6 @@ class BMWMainMenu @Inject constructor(
                         )
                     }
                 ),
-//                TextMenuItem(
-//                    title = "Screen Off",
-//                    onClicked = {
-//                        scope.launch {
-//                            screenPowerWriter.turnScreenOff()
-//                        }
-//                    }
-//                ),
             ) + if (!platform.hasPico) emptyList() else listOf(
                 TextMenuItem(
                     title = "Back to BMW",

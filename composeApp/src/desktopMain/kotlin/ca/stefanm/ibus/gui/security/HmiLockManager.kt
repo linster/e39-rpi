@@ -79,6 +79,26 @@ class HmiLockManager internal constructor(
 
     fun isSkipLockCheckEnabled(): Boolean = config[E39Config.SecurityConfig.skipLockCheck]
 
+    internal fun setSkipLockCheck(skip: Boolean) {
+        config[E39Config.SecurityConfig.skipLockCheck] = skip
+        if (skip) {
+            _isLocked.value = false
+        } else if (_lockEnabled.value) {
+            _isLocked.value = true
+        }
+    }
+
+    internal fun resetForTest(skipLockCheck: Boolean = true) {
+        config[E39Config.SecurityConfig.skipLockCheck] = skipLockCheck
+        config[E39Config.SecurityConfig.lockEnabled] = false
+        config[E39Config.SecurityConfig.unlockOnCarUnlock] = false
+        _lockEnabled.value = false
+        _unlockOnCarUnlock.value = false
+        _isLocked.value = false
+        clearPin()
+        pinAttemptLogStore.clear()
+    }
+
     fun machineType(): MachineType = config[E39Config.CarPlatformConfigSpec._machineType]
 
     fun isBmwPlatform(): Boolean = machineType() == MachineType.E39

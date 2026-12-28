@@ -70,6 +70,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "pim_bridge: needs the PIM bridge (--bridge reachable), e.g. for calendar data")
     config.addinivalue_line("markers", "fake_music: needs sample music data (mpdConfig.useFakeData)")
     config.addinivalue_line("markers", "mpd: needs a live MPD daemon (--music mpd / --mpd reachable)")
+    config.addinivalue_line("markers", "security_lock: HMI security lock tests (#70)")
 
 
 @pytest.fixture(scope="session")
@@ -241,6 +242,7 @@ def hmi(request, hmi_session, out_dir):
         except OSError as e:
             pytest.skip(f"needs the maps backend at {host}:{port} ({e}): e39-rpi-maps scripts/run-backend.sh")
     h.close_overlays()
+    h.reset_security_lock(skip_lock_check=True)
     h.clear_debug_status_chips()
     h.set_debug_bottom_bar_center("DATE_TIME")
     if state.fake_external_display:

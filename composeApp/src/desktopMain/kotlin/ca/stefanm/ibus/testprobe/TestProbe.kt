@@ -53,6 +53,10 @@ import ca.stefanm.ibus.gui.apps.weather.impl.repo.WeatherScenarioPreset
 import ca.stefanm.ibus.gui.networkSetup.editConnection.repo.FakeNetworkConnectionsRepository
 import ca.stefanm.ibus.gui.networkSetup.editConnection.repo.NetworkConnectionsRepository
 import ca.stefanm.e39hmi.test.v1.ResetFakeNetworkConnectionsRequest
+import ca.stefanm.e39hmi.test.v1.ResetSecurityLockRequest
+import ca.stefanm.e39hmi.test.v1.SetSecurityLockRequest
+import ca.stefanm.e39hmi.test.v1.securityLockProbeState
+import ca.stefanm.ibus.gui.security.HmiLockManager
 import ca.stefanm.e39hmi.test.v1.networkConnectionSummary
 import ca.stefanm.e39hmi.test.v1.networkConnectionsProbeState
 import ca.stefanm.ibus.lib.audio.AudioOutput
@@ -309,6 +313,7 @@ class TestProbe @Inject constructor(
     private val expansionPortsRepository: ExpansionPortsRepository,
     private val weatherRepository: WeatherRepository,
     private val networkConnectionsRepository: NetworkConnectionsRepository,
+    private val hmiLockManager: Provider<HmiLockManager>,
     private val logger: Logger,
 ) {
     companion object {
@@ -601,6 +606,16 @@ class TestProbe @Inject constructor(
                         }
                     }
                 )
+            }
+            val lock = hmiLockManager.get()
+            securityLock = securityLockProbeState {
+                lockEnabled = lock.lockEnabled.value
+                isLocked = lock.isLocked.value
+                unlockOnCarUnlock = lock.unlockOnCarUnlock.value
+                hasPin = lock.hasPinConfigured.value
+                skipLockCheck = lock.isSkipLockCheckEnabled()
+                invalidAttemptCount = lock.pinAttemptLogStore.attempts.value.size
+                currentPartitions.addAll(nav.currentPartitions.value.sorted())
             }
             fakeMail = mailRepository.get() is FakeMailRepository
             fakeContacts = contactsRepository.get() is FakeContactsRepository
@@ -1632,6 +1647,43 @@ class TestProbe @Inject constructor(
                 ?: throw StatusException(Status.FAILED_PRECONDITION.withDescription(
                     "network connections are not simulated (networkConfig.useFakeData is off)"))
             fake.reset()
+            return state()
+        }
+
+        override suspend fun setSecurityLock(request: SetSecurityLockRequest): HmiState {
+            val lock = hmiLockManager.get()
+            if (request.hasSkipLockCheck) {
+                lock.setSkipLockCheck(request.skipLockCheck)
+            }
+            if (request.setPin) {
+                if (request.pin.isEmpty()) {
+                    lock.clearPin()
+                } else {
+                    lock.setPin(request.pin).getOrElse { err ->
+                        throw StatusException(Status.INVALID_ARGUMENT.withDescription(err.message ?: "Invalid PIN"))
+                    }
+                }
+            }
+            if (request.clearAttempts) {
+                lock.pinAttemptLogStore.clear()
+            }
+            if (request.hasUnlockOnCarUnlock) {
+                lock.setUnlockOnCarUnlock(request.unlockOnCarUnlock)
+            }
+            if (request.hasLockEnabled) {
+                lock.setLockEnabled(request.lockEnabled)
+            }
+            if (request.triggerLockNow) {
+                lock.lockNow()
+            }
+            if (request.triggerCarDoorUnlock) {
+                lock.unlockFromCarDoor()
+            }
+            return state()
+        }
+
+        override suspend fun resetSecurityLock(request: ResetSecurityLockRequest): HmiState {
+            hmiLockManager.get().resetForTest(skipLockCheck = request.skipLockCheck)
             return state()
         }
     }

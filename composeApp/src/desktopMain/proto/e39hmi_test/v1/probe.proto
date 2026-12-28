@@ -158,6 +158,11 @@ service HmiTestProbe {
   // NetworkManager Edit Connection simulator (#166): reset FakeNetworkConnectionsRepository
   // during headless UI tests.
   rpc ResetFakeNetworkConnections(ResetFakeNetworkConnectionsRequest) returns (HmiState);
+
+  // HMI Security Lock (#70): configure lock/PIN/bypass state or simulate car-door unlock
+  // during headless UI tests.
+  rpc SetSecurityLock(SetSecurityLockRequest) returns (HmiState);
+  rpc ResetSecurityLock(ResetSecurityLockRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -275,6 +280,18 @@ message HmiState {
   // NetworkManager Edit Connection repository state (#166).
   bool fake_network_connections = 57;
   NetworkConnectionsProbeState network_connections = 58;
+  // HMI Security Lock state (#70).
+  SecurityLockProbeState security_lock = 59;
+}
+
+message SecurityLockProbeState {
+  bool lock_enabled = 1;
+  bool is_locked = 2;
+  bool unlock_on_car_unlock = 3;
+  bool has_pin = 4;
+  bool skip_lock_check = 5;
+  int32 invalid_attempt_count = 6;
+  repeated string current_partitions = 7;
 }
 
 message KeyboardModifierProbeState {
@@ -859,3 +876,22 @@ message SetFakeWeatherRequest {
 message ResetFakeWeatherRequest {}
 
 message ResetFakeNetworkConnectionsRequest {}
+
+message SetSecurityLockRequest {
+  bool has_lock_enabled = 1;
+  bool lock_enabled = 2;
+  bool has_unlock_on_car_unlock = 3;
+  bool unlock_on_car_unlock = 4;
+  bool has_skip_lock_check = 5;
+  bool skip_lock_check = 6;
+  // Empty string with set_pin=true clears the PIN; non-empty sets a new PIN.
+  bool set_pin = 7;
+  string pin = 8;
+  bool clear_attempts = 9;
+  bool trigger_lock_now = 10;
+  bool trigger_car_door_unlock = 11;
+}
+
+message ResetSecurityLockRequest {
+  bool skip_lock_check = 1;
+}
