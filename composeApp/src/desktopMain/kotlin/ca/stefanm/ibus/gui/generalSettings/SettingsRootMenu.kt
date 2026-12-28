@@ -32,6 +32,7 @@ import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import ca.stefanm.ibus.gui.security.SecuritySettingsScreen
 import ca.stefanm.ibus.lib.logging.Logger
 import javax.inject.Inject
 import javax.inject.Named
@@ -55,6 +56,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(UsbModeSettingsScreen::class, linkDescription = "USB Mode"),
         ScreenDoc.NavigateTo(ExpansionPortsSettingsScreen::class, linkDescription = "Expansion Ports"),
         ScreenDoc.NavigateTo(PowerMenuScreen::class, linkDescription = "Power"),
+        ScreenDoc.NavigateTo(SecuritySettingsScreen::class, linkDescription = "Security"),
         ScreenDoc.NavigateTo(CardputerKeyboardSettingsScreen::class, linkDescription = "Cardputer Keyboard"),
         ScreenDoc.NavigateTo(OnDemandBackendsSettingsScreen::class, linkDescription = "PIM & Maps Backends"),
         ScreenDoc.NavigateTo(GriffinPowermateConfigScreen::class, linkDescription = "Griffin Powermate Sensitivity"),
@@ -116,6 +118,7 @@ class SettingsRootMenu @Inject constructor(
             if (machineType.hasPowerMenu) {
                 add("Power" to { navigateToNode(PowerMenuScreen::class.java) })
             }
+            add("Security" to { navigateToNode(SecuritySettingsScreen::class.java) })
             if (machineType.hasPhysicalKeyboard) {
                 add("Cardputer Keyboard" to { navigateToNode(CardputerKeyboardSettingsScreen::class.java) })
             }

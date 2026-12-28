@@ -153,6 +153,8 @@ import ca.stefanm.ibus.gui.pim.calendar.views.TodoListScreen
 import ca.stefanm.ibus.gui.pim.calendar.views.TwoWeekScreen
 import ca.stefanm.ibus.gui.pim.calendar.views.editor.CalendarEventEditScreen
 import ca.stefanm.ibus.gui.security.LockCheckScreen
+import ca.stefanm.ibus.gui.security.PinAttemptHistoryScreen
+import ca.stefanm.ibus.gui.security.SecuritySettingsScreen
 import ca.stefanm.ibus.lib.logging.Logger
 import dagger.Module
 import dagger.Provides
@@ -360,6 +362,8 @@ class NavigationModule {
         videoEncodingSettingsScreen: VideoEncodingSettingsScreen,
         aspectRatioSettingsScreen: AspectRatioSettingsScreen,
         lockCheckScreen: LockCheckScreen,
+        securitySettingsScreen: SecuritySettingsScreen,
+        pinAttemptHistoryScreen: PinAttemptHistoryScreen,
     ) : Set<NavigationNode<*>> = setOf(
         bluetoothpairingmenu,
         bluetoothPinConfirmationScreen,
@@ -534,6 +538,8 @@ class NavigationModule {
         videoEncodingSettingsScreen,
         aspectRatioSettingsScreen,
         lockCheckScreen,
+        securitySettingsScreen,
+        pinAttemptHistoryScreen,
     )
 }
 
