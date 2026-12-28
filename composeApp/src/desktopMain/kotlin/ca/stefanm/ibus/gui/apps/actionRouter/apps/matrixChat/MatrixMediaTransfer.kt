@@ -12,6 +12,7 @@ import ca.stefanm.ibus.lib.logging.Logger
 import com.javadocmd.simplelatlng.LatLng
 import de.connect2x.trixnity.client.flattenValues
 import de.connect2x.trixnity.client.media
+import de.connect2x.trixnity.client.media.MediaService
 import de.connect2x.trixnity.client.room
 import de.connect2x.trixnity.client.room.message.audio
 import de.connect2x.trixnity.client.room.message.file
@@ -28,9 +29,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+import org.apache.commons.io.FileUtils
+import org.apache.commons.io.FilenameUtils
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.file.Files
+import java.security.MessageDigest
 import javax.inject.Inject
 
 /**
@@ -64,6 +67,8 @@ class MatrixMediaTransfer @Inject constructor(
 
         fun formatGeoUri(location: LatLng): String =
             "geo:%.6f,%.6f".format(location.latitude, location.longitude)
+
+        internal fun sha256Hex(input: String): String = ConfigurationStorage.sha256Hex(input)
     }
 
     data class MatrixRoomOption(
@@ -220,37 +225,65 @@ class MatrixMediaTransfer @Inject constructor(
         mxcUrl: String?,
         mimeTypeHint: String? = null,
         maxSize: Long? = null,
+        isEncrypted: Boolean = false,
+    ): Result<File> {
+        val client = matrixService.getMatrixClient(accountId)
+            ?: return Result.failure(IllegalStateException("Matrix account '$accountId' is not logged in"))
+        val cacheDir = File(ConfigurationStorage.e39CacheFolder, "matrix/chat-media")
+        return downloadMediaToCacheDir(
+            mediaService = client.media,
+            cacheDir = cacheDir,
+            eventId = eventId,
+            displayName = displayName,
+            encryptedFile = encryptedFile,
+            mxcUrl = mxcUrl,
+            mimeTypeHint = mimeTypeHint,
+            maxSize = maxSize,
+            isEncrypted = isEncrypted,
+        )
+    }
+
+    internal suspend fun downloadMediaToCacheDir(
+        mediaService: MediaService,
+        cacheDir: File,
+        eventId: EventId,
+        displayName: String,
+        encryptedFile: EncryptedFile?,
+        mxcUrl: String?,
+        mimeTypeHint: String? = null,
+        maxSize: Long? = null,
+        isEncrypted: Boolean = false,
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            val client = matrixService.getMatrixClient(accountId)
-                ?: error("Matrix account '$accountId' is not logged in")
-
-            val cacheDir = File(ConfigurationStorage.e39CacheFolder, "matrix/chat-media")
-            val safeEvent = eventId.full.replace(Regex("[^a-zA-Z0-9._-]+"), "_")
-            val safeName = sanitizeFilename(displayName, mimeTypeHint)
-            val targetFile = File(cacheDir, "${safeEvent}_$safeName")
+            val cacheKey = sha256Hex(eventId.full)
+            val ext = resolveCacheExtension(displayName, mimeTypeHint)
+            val targetFile = File(cacheDir, "$cacheKey.$ext")
             if (targetFile.isFile && targetFile.length() > 0L) {
                 return@runCatching targetFile
             }
 
-            val effectiveMax = (maxSize?.takeIf { it > 0L } ?: DEFAULT_MAX_DOWNLOAD_BYTES)
+            val expectedSize = maxSize?.takeIf { it > 0L }
+            val effectiveMax = (expectedSize ?: DEFAULT_MAX_DOWNLOAD_BYTES)
                 .coerceAtLeast(DEFAULT_MAX_DOWNLOAD_BYTES)
 
             val mediaFlow: Flow<ByteArray> = when {
-                encryptedFile != null -> client.media.getEncryptedMedia(
+                encryptedFile != null -> mediaService.getEncryptedMedia(
                     encryptedFile = encryptedFile,
                     maxSize = effectiveMax,
+                    expectedSize = expectedSize,
                     onProgress = null,
                 ).getOrThrow()
-                !mxcUrl.isNullOrBlank() -> client.media.getMedia(
+                isEncrypted -> error("Encrypted media attachment is missing encryptedFile metadata")
+                !mxcUrl.isNullOrBlank() -> mediaService.getMedia(
                     uri = mxcUrl,
-                    onProgress = null,
                     maxSize = effectiveMax,
+                    expectedSize = expectedSize,
+                    onProgress = null,
                 ).getOrThrow()
                 else -> error("Media attachment has no URL or encrypted file info")
             }
 
-            cacheDir.mkdirs()
+            FileUtils.forceMkdir(cacheDir)
             val tmp = File(cacheDir, "${targetFile.name}.tmp")
             try {
                 FileOutputStream(tmp).use { out ->
@@ -258,12 +291,12 @@ class MatrixMediaTransfer @Inject constructor(
                 }
                 check(tmp.length() > 0L) { "Downloaded media was empty" }
                 if (!tmp.renameTo(targetFile)) {
-                    tmp.copyTo(targetFile, overwrite = true)
-                    tmp.delete()
+                    FileUtils.copyFile(tmp, targetFile)
+                    FileUtils.deleteQuietly(tmp)
                 }
                 targetFile
             } catch (e: Throwable) {
-                tmp.delete()
+                FileUtils.deleteQuietly(tmp)
                 throw e
             }
         }.onFailure { err ->
@@ -286,29 +319,9 @@ class MatrixMediaTransfer @Inject constructor(
         fileType: FileType,
     ): ContentType {
         val rawMime = mimeTypeHint?.takeIf { it.isNotBlank() }
-            ?: runCatching { Files.probeContentType(file.toPath()) }.getOrNull()?.takeIf { it.isNotBlank() }
-            ?: fallbackMimeFor(displayName, fileType)
-        return runCatching { ContentType.parse(rawMime) }.getOrDefault(ContentType.Application.OctetStream)
-    }
-
-    private fun fallbackMimeFor(displayName: String, fileType: FileType): String {
-        val ext = displayName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
-        return when (ext) {
-            "jpg", "jpeg" -> "image/jpeg"
-            "png" -> "image/png"
-            "gif" -> "image/gif"
-            "webp" -> "image/webp"
-            "mp4", "m4v" -> "video/mp4"
-            "mkv" -> "video/x-matroska"
-            "mov" -> "video/quicktime"
-            "webm" -> "video/webm"
-            "avi" -> "video/x-msvideo"
-            "pdf" -> "application/pdf"
-            "mp3" -> "audio/mpeg"
-            "flac" -> "audio/flac"
-            "ogg", "opus" -> "audio/ogg"
-            "wav" -> "audio/wav"
-            else -> when (fileType) {
+            ?: mimeTools.getMimeTypeForFile(file)?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
+            ?: mimeTools.getMimeTypeForFileName(displayName)
+            ?: when (fileType) {
                 FileType.Picture -> "image/jpeg"
                 FileType.Movie -> "video/mp4"
                 FileType.Audio -> "audio/mpeg"
@@ -316,33 +329,11 @@ class MatrixMediaTransfer @Inject constructor(
                 FileType.TextFile -> "text/plain"
                 else -> "application/octet-stream"
             }
-        }
+        return runCatching { ContentType.parse(rawMime) }.getOrDefault(ContentType.Application.OctetStream)
     }
 
-    private fun sanitizeFilename(displayName: String, mimeTypeHint: String?): String {
-        val cleaned = displayName.trim()
-            .substringAfterLast('/')
-            .substringAfterLast('\\')
-            .replace(Regex("[^a-zA-Z0-9._-]+"), "_")
-            .trim('_')
-            .ifEmpty { "attachment" }
-        if (cleaned.contains('.')) return cleaned
-        val ext = when (mimeTypeHint?.lowercase()?.substringBefore(';')?.trim()) {
-            "image/jpeg" -> "jpg"
-            "image/png" -> "png"
-            "image/gif" -> "gif"
-            "image/webp" -> "webp"
-            "video/mp4" -> "mp4"
-            "video/x-matroska" -> "mkv"
-            "video/quicktime" -> "mov"
-            "video/webm" -> "webm"
-            "application/pdf" -> "pdf"
-            "audio/mpeg" -> "mp3"
-            "audio/ogg" -> "ogg"
-            else -> "bin"
-        }
-        return "$cleaned.$ext"
-    }
+    internal fun resolveCacheExtension(displayName: String, mimeTypeHint: String?): String =
+        MimeTools.resolveCacheExtension(displayName, mimeTypeHint)
 
     private fun fileChunkFlow(file: File): Flow<ByteArray> = flow {
         file.inputStream().use { input ->

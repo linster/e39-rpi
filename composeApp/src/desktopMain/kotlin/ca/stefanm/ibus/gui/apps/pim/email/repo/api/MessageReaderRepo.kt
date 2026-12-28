@@ -3,13 +3,16 @@ package ca.stefanm.ibus.gui.pim.email.repo.api
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.pim.email.repo.MailAttachment
 import ca.stefanm.ibus.gui.pim.email.repo.MailFolder
 import ca.stefanm.ibus.gui.pim.email.repo.MailFolderRole
 import ca.stefanm.ibus.gui.pim.email.repo.MailMessage
 import ca.stefanm.ibus.gui.pim.email.repo.MailRepository
 import ca.stefanm.ibus.gui.pim.email.repo.MailSummary
+import org.apache.commons.io.FileUtils
 import java.io.File
+import java.io.IOException
 import javax.inject.Inject
 
 /** A message as the reader shows it. */
@@ -65,10 +68,14 @@ class MessageReaderRepo @Inject constructor(
         attachment: MailAttachment,
         cacheRoot: File = defaultAttachmentCacheRoot(),
     ): Result<File> = runCatching {
-        val safeMsgDir = File(cacheRoot, sanitizePathSegment(messageId, fallback = "msg"))
-        safeMsgDir.mkdirs()
+        val safeMsgDir = File(cacheRoot, ConfigurationStorage.sha256Hex(messageId))
+        FileUtils.forceMkdir(safeMsgDir)
+        val canonicalMsgDir = safeMsgDir.canonicalFile
         val safeName = sanitizeFilename(attachment.filename, fallback = "attachment-${attachment.index}")
         val target = File(safeMsgDir, "${attachment.index}_$safeName")
+        if (target.canonicalFile.parentFile != canonicalMsgDir) {
+            throw IOException("Refusing to read outside attachment cache dir: ${target.path}")
+        }
         if (target.isFile && attachment.sizeBytes > 0L && target.length() == attachment.sizeBytes) {
             return Result.success(target)
         }
@@ -78,14 +85,22 @@ class MessageReaderRepo @Inject constructor(
             fallback = "attachment-${attachment.index}",
         )
         val outFile = File(safeMsgDir, "${attachment.index}_$finalName")
-        val tmpFile = File(safeMsgDir, ".tmp_${attachment.index}_${System.nanoTime()}")
-        tmpFile.writeBytes(payload.bytes)
-        if (outFile.exists()) outFile.delete()
-        if (!tmpFile.renameTo(outFile)) {
-            outFile.writeBytes(payload.bytes)
-            tmpFile.delete()
+        if (outFile.canonicalFile.parentFile != canonicalMsgDir) {
+            throw IOException("Refusing to write outside attachment cache dir: ${outFile.path}")
         }
-        outFile
+        val tmpFile = File(safeMsgDir, ".tmp_${attachment.index}_${System.nanoTime()}")
+        try {
+            tmpFile.writeBytes(payload.bytes)
+            FileUtils.deleteQuietly(outFile)
+            if (!tmpFile.renameTo(outFile)) {
+                FileUtils.copyFile(tmpFile, outFile)
+                FileUtils.deleteQuietly(tmpFile)
+            }
+            outFile
+        } catch (e: Throwable) {
+            FileUtils.deleteQuietly(tmpFile)
+            throw e
+        }
     }
 
     /** Wraps [attachment] of [messageId] as an [ActionSubject.MailAttachmentFile] for `ActionRouter`. */
@@ -121,13 +136,9 @@ class MessageReaderRepo @Inject constructor(
     }
 
     companion object {
-        private val UNSAFE_SEGMENT = Regex("[^A-Za-z0-9._-]+")
-        private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
-
         fun isImageAttachment(attachment: MailAttachment): Boolean {
             if (attachment.mimeType.trim().lowercase().startsWith("image/")) return true
-            val ext = attachment.filename.substringAfterLast('.', "").lowercase()
-            return ext in IMAGE_EXTENSIONS
+            return MimeTools.mimeTypeForFileName(attachment.filename)?.startsWith("image/") == true
         }
 
         fun imageAttachmentsOf(attachments: List<MailAttachment>): List<MailAttachment> =
@@ -136,14 +147,8 @@ class MessageReaderRepo @Inject constructor(
         fun defaultAttachmentCacheRoot(): File =
             File(ConfigurationStorage.e39CacheFolder, "mail/attachments")
 
-        internal fun sanitizePathSegment(raw: String, fallback: String): String =
-            raw.trim().replace(UNSAFE_SEGMENT, "_").trim('.', '_').ifEmpty { fallback }
-
-        internal fun sanitizeFilename(raw: String, fallback: String): String {
-            val base = raw.substringAfterLast('/').substringAfterLast('\\').trim()
-            val cleaned = base.replace(Regex("[\\r\\n\\u0000]"), "").replace(Regex("[^A-Za-z0-9._ -]"), "_")
-            return cleaned.trimStart('.').trim().ifEmpty { fallback }
-        }
+        internal fun sanitizeFilename(raw: String, fallback: String): String =
+            ConfigurationStorage.toLegalFileName(raw, fallback)
 
         /** Human-readable attachment label: `"policy.pdf (519 B)"`. */
         fun attachmentLabel(attachment: MailAttachment): String =

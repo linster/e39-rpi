@@ -18,6 +18,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoTranscodeActionHand
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoViewActionHandler
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
+import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenResult
 import ca.stefanm.ibus.gui.apps.fileManager.impl.OpenMode
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
@@ -43,7 +44,9 @@ import ca.stefanm.ibus.lib.immich.ImmichUploadQueue
 import ca.stefanm.ibus.lib.logging.SilentLogger
 import com.javadocmd.simplelatlng.LatLng
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -141,18 +144,20 @@ class ActionRouterScaffoldingTest {
             assertEquals(ActionResult.Handled, router.dispatch(pdfSubject, ActionVerb.VIEW, postNotification = false))
             assertEquals(listOf("pdf.view:${tmpPdf.name}"), executed)
 
-            // Two TRANSFORM handlers match writable zip; null recipient opens chooser side pane, explicit recipient disambiguates
+            // Two TRANSFORM handlers match writable zip; null recipient opens chooser side pane,
+            // dismissing it returns ActionResult.Cancelled, and explicit recipient disambiguates
             val zipSubject = ActionSubject.FileManagerFile(tmpZip, allowModify = true)
             assertEquals(
                 listOf("archive.compress", "archive.extract"),
                 router.availableActions(zipSubject, verb = ActionVerb.TRANSFORM).map { it.id },
             )
-            assertEquals(
-                ActionResult.Handled,
-                router.dispatch(zipSubject, ActionVerb.TRANSFORM, recipient = null, postNotification = false),
-            )
+            val chooserDispatch = async(start = CoroutineStart.UNDISPATCHED) {
+                router.dispatch(zipSubject, ActionVerb.TRANSFORM, recipient = null, postNotification = false)
+            }
             assertTrue(menu.sidePaneOverlay.value.ui != null)
             menu.closeSidePaneOverlay(true)
+            assertEquals(ActionResult.Cancelled(), chooserDispatch.await())
+
             assertEquals(
                 ActionResult.Handled,
                 router.dispatch(zipSubject, ActionVerb.TRANSFORM, recipient = ActionRecipient.ARCHIVE_EXTRACTOR, postNotification = false),
@@ -316,7 +321,6 @@ class ActionRouterScaffoldingTest {
         val saveHandler = FileManagerSaveActionHandler(
             navigationNodeTraverser = traverser,
             notificationHub = hub,
-            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
             logger = SilentLogger,
         )
         val router = ActionRouter(
@@ -346,19 +350,39 @@ class ActionRouterScaffoldingTest {
             )
             assertEquals(listOf("fileManager.save"), router.availableActions(remoteFile).map { it.id })
 
-            // Dispatch opens FileManagerScreen in SELECT_FOLDER_LOCATION mode
-            assertEquals(ActionResult.Handled, router.dispatch(remoteFile, ActionVerb.SAVE, postNotification = false))
+            // Dispatch opens FileManagerScreen in SELECT_FOLDER_LOCATION mode; cancelling returns ActionResult.Cancelled
+            val cancelDispatch = async(start = CoroutineStart.UNDISPATCHED) {
+                router.dispatch(remoteFile, ActionVerb.SAVE, postNotification = false)
+            }
             assertEquals(FileManagerScreen::class.java, nav.mainContentScreen.value.node.thisClass)
-            val fmParams = nav.mainContentScreen.value.incomingResult?.requestParameters as FileManagerScreenOpenParameters
-            assertEquals(OpenMode.SELECT_FOLDER_LOCATION, fmParams.openMode)
+            val cancelParams = nav.mainContentScreen.value.incomingResult?.requestParameters as FileManagerScreenOpenParameters
+            assertEquals(OpenMode.SELECT_FOLDER_LOCATION, cancelParams.openMode)
+            traverser.goBack()
+            cancelParams.onResult!!.invoke(
+                FileManagerScreenResult.FileManagerScreenResultForSelectFolder.NoFolderSelected
+            )
+            assertEquals(ActionResult.Cancelled(), cancelDispatch.await())
 
-            // Invoking callback copies file cleanly, and a second save avoids overwriting via "photo (1).jpg"
-            val firstCopy = FileManagerSaveActionHandler.copyIntoFolder(src, destDir, "photo.jpg").getOrThrow()
+            // Selecting a folder copies the file and returns ActionResult.Handled
+            val saveDispatch = async(start = CoroutineStart.UNDISPATCHED) {
+                router.dispatch(remoteFile, ActionVerb.SAVE, postNotification = false)
+            }
+            val saveParams = nav.mainContentScreen.value.incomingResult?.requestParameters as FileManagerScreenOpenParameters
+            traverser.goBack()
+            saveParams.onResult!!.invoke(
+                FileManagerScreenResult.FileManagerScreenResultForSelectFolder.FolderSelected(destDir)
+            )
+            assertEquals(ActionResult.Handled, saveDispatch.await())
+            assertTrue(File(destDir, "photo.jpg").isFile)
+
+            // A second save avoids overwriting via "photo (1).jpg", and traversal names stay inside destDir
             val secondCopy = FileManagerSaveActionHandler.copyIntoFolder(src, destDir, "photo.jpg").getOrThrow()
-            assertEquals("photo.jpg", firstCopy.name)
             assertEquals("photo (1).jpg", secondCopy.name)
-            assertEquals(4L, firstCopy.length())
             assertEquals(4L, secondCopy.length())
+
+            val traversalCopy = FileManagerSaveActionHandler.copyIntoFolder(src, destDir, "../../escape.jpg").getOrThrow()
+            assertEquals(destDir.canonicalFile, traversalCopy.canonicalFile.parentFile)
+            assertEquals("escape.jpg", traversalCopy.name)
         } finally {
             tmpDir.deleteRecursively()
         }
@@ -389,7 +413,6 @@ class ActionRouterScaffoldingTest {
                 mimeTools = mimeTools,
                 modalMenuService = menu,
                 notificationHub = hub,
-                coroutineScope = CoroutineScope(Dispatchers.Unconfined),
                 logger = SilentLogger,
             )
             val router = ActionRouter(
@@ -433,10 +456,13 @@ class ActionRouterScaffoldingTest {
             assertEquals(emptyList<String>(), router.availableActions(localPdf).map { it.id })
             assertEquals(emptyList<String>(), router.availableActions(immichAsset).map { it.id })
 
-            // Dispatch opens the album picker side pane overlay
-            assertEquals(ActionResult.Handled, router.dispatch(matrixVid, ActionVerb.UPLOAD, postNotification = false))
+            // Dispatch opens the album picker side pane overlay; dismissing returns ActionResult.Cancelled
+            val immichDispatch = async(start = CoroutineStart.UNDISPATCHED) {
+                router.dispatch(matrixVid, ActionVerb.UPLOAD, postNotification = false)
+            }
             assertTrue(menu.sidePaneOverlay.value.ui != null)
             menu.closeSidePaneOverlay(true)
+            assertEquals(ActionResult.Cancelled(), immichDispatch.await())
         } finally {
             tmpDir.deleteRecursively()
         }

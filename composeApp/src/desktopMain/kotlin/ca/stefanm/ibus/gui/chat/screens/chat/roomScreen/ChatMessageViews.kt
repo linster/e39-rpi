@@ -16,8 +16,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.widgets.ArbitraryContentsMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.lib.logging.Logger
 import de.connect2x.trixnity.client.MatrixClient
 import de.connect2x.trixnity.client.media
+import de.connect2x.trixnity.client.media.MediaService
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
@@ -25,7 +30,61 @@ import kotlinx.datetime.toLocalDateTime
 import org.apache.commons.io.FileUtils
 import org.jetbrains.compose.resources.ExperimentalResourceApi
 import org.jetbrains.compose.resources.decodeToImageBitmap
-import java.io.ByteArrayOutputStream
+
+private const val IMAGE_VIEW_TAG = "ImageMessageView"
+private const val DEFAULT_MAX_IMAGE_DOWNLOAD_BYTES = 64L * 1024 * 1024
+
+/**
+ * Loads raw image bytes for a [ChatMessage.ImageMessage] on [Dispatchers.IO].
+ *
+ * Uses [MediaService.getEncryptedMedia] whenever [ChatMessage.ImageMessage.image] is present
+ * (encrypted rooms), and never falls back to unencrypted [MediaService.getMedia] if the message
+ * is marked encrypted. Passes a generous `maxSize` ceiling so minor `info.size` mismatches cannot
+ * trigger spurious `MediaTooLargeException`s.
+ */
+internal suspend fun loadChatImageBytes(
+    mediaService: MediaService,
+    imageMessage: ChatMessage.ImageMessage,
+    logger: Logger? = null,
+): ByteArray? = withContext(Dispatchers.IO) {
+    val expectedSize = imageMessage.imageFileSize?.takeIf { it > 0L }
+    val effectiveMaxSize = (expectedSize ?: DEFAULT_MAX_IMAGE_DOWNLOAD_BYTES)
+        .coerceAtLeast(DEFAULT_MAX_IMAGE_DOWNLOAD_BYTES)
+
+    val mediaResult = when {
+        imageMessage.image != null -> mediaService.getEncryptedMedia(
+            encryptedFile = imageMessage.image,
+            maxSize = effectiveMaxSize,
+            expectedSize = expectedSize,
+            onProgress = null,
+        )
+        !imageMessage.metadata.isEncrypted && !imageMessage.url.isNullOrBlank() -> mediaService.getMedia(
+            uri = imageMessage.url,
+            maxSize = effectiveMaxSize,
+            expectedSize = expectedSize,
+            onProgress = null,
+        )
+        else -> null
+    } ?: return@withContext null
+
+    mediaResult.fold(
+        onSuccess = { platformMedia ->
+            try {
+                platformMedia.toByteArray()?.takeIf { it.isNotEmpty() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                logger?.e(IMAGE_VIEW_TAG, "Could not read/decrypt image ${imageMessage.mxcUri}", e)
+                null
+            }
+        },
+        onFailure = { err ->
+            if (err is CancellationException) throw err
+            logger?.e(IMAGE_VIEW_TAG, "Could not load image ${imageMessage.mxcUri}", err)
+            null
+        },
+    )
+}
 
 @Composable
 fun TextMessageView(
@@ -52,32 +111,21 @@ fun ImageMessageView(
     matrixClient: MatrixClient,
     imageMessage: ChatMessage.ImageMessage,
     isSelected: Boolean,
+    logger: Logger? = null,
     onClick: (message: ChatMessage.ImageMessage) -> Unit,
 ) {
     val bitmapState = remember(imageMessage.metadata.eventId) { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(imageMessage.image, imageMessage.url) {
-        val mediaResult = when {
-            imageMessage.image != null -> matrixClient.media.getEncryptedMedia(
-                encryptedFile = imageMessage.image,
-                maxSize = imageMessage.imageFileSize?.takeIf { it > 0L },
-                onProgress = null,
-            )
-            !imageMessage.url.isNullOrBlank() -> matrixClient.media.getMedia(
-                uri = imageMessage.url,
-                onProgress = null,
-                maxSize = imageMessage.imageFileSize?.takeIf { it > 0L },
-            )
-            else -> null
-        }
-        mediaResult?.onSuccess { flow ->
-            runCatching {
-                val out = ByteArrayOutputStream()
-                flow.collect { chunk -> out.write(chunk) }
-                val bytes = out.toByteArray()
-                if (bytes.isNotEmpty()) {
-                    bitmapState.value = bytes.decodeToImageBitmap()
-                }
+    LaunchedEffect(imageMessage.metadata.eventId, imageMessage.image, imageMessage.url) {
+        val bytes = loadChatImageBytes(matrixClient.media, imageMessage, logger)
+        if (bytes != null) {
+            val decoded = withContext(Dispatchers.IO) {
+                runCatching { bytes.decodeToImageBitmap() }.onFailure { err ->
+                    logger?.e(IMAGE_VIEW_TAG, "Could not decode image ${imageMessage.displayName}", err)
+                }.getOrNull()
+            }
+            if (decoded != null) {
+                bitmapState.value = decoded
             }
         }
     }

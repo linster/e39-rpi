@@ -6,6 +6,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.TypedActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.awaitSidePaneSelection
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
@@ -72,6 +73,8 @@ class EmailSendLocationActionHandler @Inject constructor(
 
     override fun labelTyped(subject: ActionSubject.LocationSubject): String = "Send via Email..."
 
+    private enum class DraftChoice { APPEND, NEW_DRAFT }
+
     override suspend fun handleTyped(subject: ActionSubject.LocationSubject): ActionResult =
         subject.resolveLocation().fold(
             onSuccess = { location ->
@@ -81,8 +84,8 @@ class EmailSendLocationActionHandler @Inject constructor(
                     showDraftChoicePrompt(subject.displayName, bodyBlock)
                 } else {
                     startNewDraftAndOpen(subject.displayName, bodyBlock)
+                    ActionResult.Handled
                 }
-                ActionResult.Handled
             },
             onFailure = { err ->
                 ActionResult.Failed(err.message ?: "Could not resolve location", err)
@@ -114,34 +117,36 @@ class EmailSendLocationActionHandler @Inject constructor(
         MailComposeScreen.open(navigationNodeTraverser)
     }
 
-    private fun showDraftChoicePrompt(subjectLine: String, bodyBlock: String) {
-        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-            SidePanelMenu.SmoothScrollSidePanelMenu(
-                title = "Email Location",
-                tag = "EmailSendLocationActionHandler:draftChoice",
-                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-                text = @Composable {
-                    InfoLabel(subjectLine)
-                    InfoLabel("A draft is already open.")
-                },
-                buttons = listOf(
-                    TextMenuItem(
-                        title = "Append to Current Draft",
-                        onClicked = {
-                            modalMenuService.closeSidePaneOverlay(true)
-                            appendToCurrentDraftAndOpen(subjectLine, bodyBlock)
-                        },
+    private suspend fun showDraftChoicePrompt(subjectLine: String, bodyBlock: String): ActionResult {
+        val choice = awaitSidePaneSelection<DraftChoice>(modalMenuService) { onSelected, onCancelled ->
+            @Composable {
+                SidePanelMenu.SmoothScrollSidePanelMenu(
+                    title = "Email Location",
+                    tag = "EmailSendLocationActionHandler:draftChoice",
+                    onGoBack = onCancelled,
+                    text = @Composable {
+                        InfoLabel(subjectLine)
+                        InfoLabel("A draft is already open.")
+                    },
+                    buttons = listOf(
+                        TextMenuItem(
+                            title = "Append to Current Draft",
+                            onClicked = { onSelected(DraftChoice.APPEND) },
+                        ),
+                        TextMenuItem(
+                            title = "Start New Draft",
+                            onClicked = { onSelected(DraftChoice.NEW_DRAFT) },
+                        ),
                     ),
-                    TextMenuItem(
-                        title = "Start New Draft",
-                        onClicked = {
-                            modalMenuService.closeSidePaneOverlay(true)
-                            startNewDraftAndOpen(subjectLine, bodyBlock)
-                        },
-                    ),
-                ),
-            )
+                )
+            }
+        } ?: return ActionResult.Cancelled()
+
+        when (choice) {
+            DraftChoice.APPEND -> appendToCurrentDraftAndOpen(subjectLine, bodyBlock)
+            DraftChoice.NEW_DRAFT -> startNewDraftAndOpen(subjectLine, bodyBlock)
         }
+        return ActionResult.Handled
     }
 }
 

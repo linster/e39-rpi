@@ -13,7 +13,10 @@ import com.uchuhimo.konf.source.hocon.toHocon
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.runBlocking
+import org.apache.commons.io.FileSystem
+import org.apache.commons.io.FilenameUtils
 import java.io.File
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Provider
 
@@ -57,6 +60,32 @@ class ConfigurationStorage @Inject constructor(
             env("XDG_CACHE_HOME")?.trim()?.takeIf { it.isNotEmpty() }?.let { return File(it, "e39") }
             userHome?.trim()?.takeIf { it.isNotEmpty() }?.let { return File(File(it, ".cache"), "e39") }
             return File("/var/cache/e39")
+        }
+
+        /** Deterministic lowercase SHA-256 hex digest for cache keys (no regex filename sanitization). */
+        fun sha256Hex(input: String): String {
+            val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+            return digest.joinToString(separator = "") { "%02x".format(it) }
+        }
+
+        /**
+         * Derives a safe single-segment filename using Apache Commons IO (`FilenameUtils` +
+         * `FileSystem.toLegalFileName`) with zero regexes, falling back to [fallback] for
+         * blank or dot-only names.
+         */
+        fun toLegalFileName(raw: String, fallback: String): String {
+            val candidate = FilenameUtils.getName(raw.trim())
+                .ifBlank { FilenameUtils.getName(fallback.trim()) }
+                .ifBlank { "file" }
+            val legal = FileSystem.getCurrent().toLegalFileName(candidate, '_').trim()
+            return if (legal.isEmpty() || legal.all { it == '.' }) {
+                val safeFallback = FileSystem.getCurrent()
+                    .toLegalFileName(FilenameUtils.getName(fallback.trim()), '_')
+                    .trim()
+                if (safeFallback.isEmpty() || safeFallback.all { it == '.' }) "file" else safeFallback
+            } else {
+                legal
+            }
         }
     }
 

@@ -32,6 +32,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.matrixChat.MatrixMediaTransfer
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
+import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenResult
 import ca.stefanm.ibus.gui.apps.fileManager.impl.OpenMode
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.ChatMessage
 import ca.stefanm.ibus.gui.chat.screens.chat.roomScreen.MessageAuthor
@@ -388,7 +389,7 @@ class ChatRoomScreen @Inject constructor(
                         }
 
                         is ChatMessage.ImageMessage -> {
-                            ImageMessageView(matrixClient, message, isSelected) { openImageMessagePopup(message) }
+                            ImageMessageView(matrixClient, message, isSelected, logger) { openImageMessagePopup(message) }
                         }
 
                         is ChatMessage.MediaMessage -> {
@@ -650,7 +651,9 @@ class ChatRoomScreen @Inject constructor(
             FileManagerScreen::class.java,
             FileManagerScreenOpenParameters(
                 openMode = OpenMode.SELECT_FILE,
-                onFileSelected = { selectedFile ->
+                onResult = { result ->
+                    val selectedFile = (result as? FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected)?.file
+                        ?: return@FileManagerScreenOpenParameters
                     notificationHub.postNotificationBackground(
                         Notification(
                             Notification.NotificationImage.MESSAGE_CIRCLE,
@@ -721,6 +724,7 @@ class ChatRoomScreen @Inject constructor(
                     mxcUrl = message.url,
                     mimeTypeHint = message.mimeType ?: "image/jpeg",
                     maxSize = message.imageFileSize,
+                    isEncrypted = message.metadata.isEncrypted,
                 )
             },
         )
@@ -749,6 +753,7 @@ class ChatRoomScreen @Inject constructor(
                     mxcUrl = message.url,
                     mimeTypeHint = message.mimeType,
                     maxSize = message.fileSize,
+                    isEncrypted = message.metadata.isEncrypted,
                 )
             },
         )

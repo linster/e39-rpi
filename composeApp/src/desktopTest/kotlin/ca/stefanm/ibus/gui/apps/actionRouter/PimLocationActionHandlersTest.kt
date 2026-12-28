@@ -28,8 +28,10 @@ import ca.stefanm.ibus.lib.logging.SilentLogger
 import com.javadocmd.simplelatlng.LatLng
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -128,15 +130,18 @@ internal class PimLocationActionHandlersTest {
         assertNull(menu.sidePaneOverlay.value.ui)
         traverser.goBack()
 
-        // 2. Email when a draft is ALREADY open -> prompts Append vs New instead of silently clobbering
+        // 2. Email when a draft is ALREADY open -> prompts Append vs New and suspends;
+        //    dismissing returns ActionResult.Cancelled without clobbering unsent text.
         mailComposeRepo.setText("Existing unsent message")
-        assertEquals(
-            ActionResult.Handled,
-            router.dispatch(loc, ActionVerb.SEND, ActionRecipient.EMAIL, postNotification = false),
-        )
+        val pendingSend = async {
+            router.dispatch(loc, ActionVerb.SEND, ActionRecipient.EMAIL, postNotification = false)
+        }
+        yield()
         assertEquals("Existing unsent message", mailComposeRepo.draft.value?.text)
         assertNotNull(menu.sidePaneOverlay.value.ui)
         menu.closeSidePaneOverlay(true)
+        assertTrue(pendingSend.await() is ActionResult.Cancelled)
+        assertEquals("Existing unsent message", mailComposeRepo.draft.value?.text)
 
         // 3. Calendar -> opens CalendarEventEditScreen with NewPrefilledEvent(summary, location, description)
         assertEquals(

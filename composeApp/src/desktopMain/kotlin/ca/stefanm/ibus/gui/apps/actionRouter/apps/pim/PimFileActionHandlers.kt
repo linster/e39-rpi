@@ -6,9 +6,8 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.TypedActionHandler
-import ca.stefanm.ibus.gui.menu.Notification
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.awaitSidePaneSelection
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
-import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
@@ -31,8 +30,9 @@ class EmailAttachFileActionHandler @Inject constructor(
     private val mailComposeRepo: MailComposeRepo,
     private val modalMenuService: ModalMenuService,
     private val navigationNodeTraverser: NavigationNodeTraverser,
-    private val notificationHub: NotificationHub,
 ) : TypedActionHandler<ActionSubject.ActionFile>(ActionSubject.ActionFile::class.java) {
+
+    private enum class DraftChoice { ADD_TO_CURRENT, NEW_DRAFT }
 
     override val id: String = "pim.email.attachFile"
     override val verb: ActionVerb = ActionVerb.ATTACH
@@ -58,8 +58,7 @@ class EmailAttachFileActionHandler @Inject constructor(
                 val displayName = subject.displayName.ifBlank { file.name }
                 val mimeHint = subject.mimeTypeHint
                 if (mailComposeRepo.draft.value != null) {
-                    showDraftChoicePrompt(file, displayName, mimeHint)
-                    ActionResult.Handled
+                    promptAndAttach(file, displayName, mimeHint)
                 } else {
                     attachToNewDraftAndOpen(file, displayName, mimeHint)
                 }
@@ -83,56 +82,47 @@ class EmailAttachFileActionHandler @Inject constructor(
         )
     }
 
-    private fun showDraftChoicePrompt(file: File, displayName: String, mimeHint: String?) {
+    private suspend fun promptAndAttach(file: File, displayName: String, mimeHint: String?): ActionResult {
         val existingSubject = mailComposeRepo.draft.value?.subject?.ifBlank { "(no subject)" } ?: "(no subject)"
-        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-            SidePanelMenu.SidePanelMenu(
-                title = "Attach to Email",
-                text = @Composable {
-                    InfoLabel(displayName)
-                    InfoLabel("Open draft: $existingSubject")
-                },
-                buttons = listOf(
-                    TextMenuItem(
-                        title = "Add to Draft",
-                        onClicked = {
-                            modalMenuService.closeSidePaneOverlay(true)
-                            mailComposeRepo.addAttachment(file, displayName = displayName, mimeType = mimeHint).fold(
-                                onSuccess = { MailComposeScreen.open(navigationNodeTraverser) },
-                                onFailure = { err ->
-                                    notificationHub.postNotificationBackground(
-                                        Notification(
-                                            Notification.NotificationImage.ALERT_TRIANGLE,
-                                            "Cannot attach file",
-                                            err.message ?: "Attachment rejected",
-                                        )
-                                    )
-                                },
-                            )
-                        },
+        val choice = awaitSidePaneSelection<DraftChoice>(modalMenuService) { onSelected, onCancelled ->
+            @Composable {
+                SidePanelMenu.SidePanelMenu(
+                    title = "Attach to Email",
+                    text = @Composable {
+                        InfoLabel(displayName)
+                        InfoLabel("Open draft: $existingSubject")
+                    },
+                    buttons = listOf(
+                        TextMenuItem(
+                            title = "Add to Draft",
+                            onClicked = { onSelected(DraftChoice.ADD_TO_CURRENT) },
+                        ),
+                        TextMenuItem(
+                            title = "New Draft",
+                            onClicked = { onSelected(DraftChoice.NEW_DRAFT) },
+                        ),
+                        TextMenuItem(
+                            title = "Cancel",
+                            onClicked = onCancelled,
+                        ),
                     ),
-                    TextMenuItem(
-                        title = "New Draft",
-                        onClicked = {
-                            modalMenuService.closeSidePaneOverlay(true)
-                            val result = attachToNewDraftAndOpen(file, displayName, mimeHint)
-                            if (result is ActionResult.Failed) {
-                                notificationHub.postNotificationBackground(
-                                    Notification(
-                                        Notification.NotificationImage.ALERT_TRIANGLE,
-                                        "Cannot attach file",
-                                        result.message,
-                                    )
-                                )
-                            }
-                        },
-                    ),
-                    TextMenuItem(
-                        title = "Cancel",
-                        onClicked = { modalMenuService.closeSidePaneOverlay(true) },
-                    ),
-                ),
-            )
+                )
+            }
+        } ?: return ActionResult.Cancelled()
+
+        return when (choice) {
+            DraftChoice.ADD_TO_CURRENT ->
+                mailComposeRepo.addAttachment(file, displayName = displayName, mimeType = mimeHint).fold(
+                    onSuccess = {
+                        MailComposeScreen.open(navigationNodeTraverser)
+                        ActionResult.Handled
+                    },
+                    onFailure = { err ->
+                        ActionResult.Failed(err.message ?: "Could not attach $displayName", err)
+                    },
+                )
+
+            DraftChoice.NEW_DRAFT -> attachToNewDraftAndOpen(file, displayName, mimeHint)
         }
     }
 }

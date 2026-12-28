@@ -41,6 +41,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
+import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.docs.ImmichScreenDocPartition
@@ -121,7 +122,6 @@ class ImmichPhotoGridScreen @Inject constructor(
     companion object {
         const val TAG = "ImmichPhotoGridScreen"
         const val DEFAULT_PAGE_SIZE = 24
-        private val UNSAFE_ID_CHARS = Regex("[^A-Za-z0-9._-]+")
 
         fun openAllPhotos(navigationNodeTraverser: NavigationNodeTraverser) {
             navigationNodeTraverser.navigateToNodeWithParameters(
@@ -160,7 +160,7 @@ class ImmichPhotoGridScreen @Inject constructor(
                 items = images.map { asset ->
                     ActionSubject.ImmichAssetFile(
                         asset = asset,
-                        mimeTypeHint = sniffMimeFromFilename(asset.originalFileName),
+                        mimeTypeHint = MimeTools.mimeTypeForFileName(asset.originalFileName) ?: "image/jpeg",
                         downloadToFile = { a ->
                             materializeImmichAssetPreview(a, immichClient, cacheDir)
                         },
@@ -174,16 +174,16 @@ class ImmichPhotoGridScreen @Inject constructor(
             immichClient: ImmichClient,
             cacheDir: File,
         ): Result<File> = withContext(Dispatchers.IO) {
-            val safeId = asset.id.replace(UNSAFE_ID_CHARS, "_").ifBlank { "asset" }
+            val cacheKey = ConfigurationStorage.sha256Hex(asset.id)
             val existing = cacheDir.listFiles()
-                ?.firstOrNull { it.isFile && it.length() > 0L && it.name.startsWith("$safeId.") }
+                ?.firstOrNull { it.isFile && it.length() > 0L && it.name.startsWith("$cacheKey.") }
             if (existing != null) return@withContext Result.success(existing)
 
             immichClient.fetchAssetThumbnail(asset.id, ImmichThumbnailSize.PREVIEW).mapCatching { bytes ->
                 cacheDir.mkdirs()
                 val ext = sniffImageExtension(bytes, fallbackName = asset.originalFileName)
-                val target = File(cacheDir, "$safeId.$ext")
-                val tmp = File(cacheDir, "$safeId.$ext.tmp")
+                val target = File(cacheDir, "$cacheKey.$ext")
+                val tmp = File(cacheDir, "$cacheKey.$ext.tmp")
                 tmp.writeBytes(bytes)
                 if (!tmp.renameTo(target)) {
                     target.writeBytes(bytes)
@@ -212,19 +212,7 @@ class ImmichPhotoGridScreen @Inject constructor(
                 bytes[9] == 'E'.code.toByte() &&
                 bytes[10] == 'B'.code.toByte() &&
                 bytes[11] == 'P'.code.toByte() -> "webp"
-            else -> fallbackName
-                ?.substringAfterLast('.', "")
-                ?.lowercase()
-                ?.takeIf { it in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp") }
-                ?: "jpg"
-        }
-
-        private fun sniffMimeFromFilename(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
-            "png" -> "image/png"
-            "webp" -> "image/webp"
-            "gif" -> "image/gif"
-            "bmp" -> "image/bmp"
-            else -> "image/jpeg"
+            else -> MimeTools.resolveCacheExtension(fallbackName, "image/jpeg")
         }
 
         internal fun buildPhotoMetadata(asset: ImmichAssetSummary): ImageViewerScreen.PhotoItemMetadata {

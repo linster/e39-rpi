@@ -120,8 +120,7 @@ class NewsreaderHomeScreen @Inject constructor(
 
         internal fun mxcRcCacheFile(mxcUri: String): File {
             val cacheDir = File(ConfigurationStorage.e39CacheFolder, "matrix/mxc-rc")
-            val safeName = mxcUri.removePrefix("mxc://").replace(Regex("[^a-zA-Z0-9._-]+"), "_") + ".rc"
-            return File(cacheDir, safeName)
+            return File(cacheDir, "${ConfigurationStorage.sha256Hex(mxcUri)}.rc")
         }
     }
 

@@ -39,8 +39,10 @@ import ca.stefanm.ibus.gui.menu.widgets.themes.Themes
 import ca.stefanm.ibus.lib.logging.SilentLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -212,13 +214,15 @@ internal class VideoViewAutoOfferTest {
                 modalMenuService = menu,
             )
 
-            // 1. Heavy video in writable folder opens "Large Video" side pane even with allowModify = false
+            // 1. Heavy video in writable folder opens "Large Video" side pane and suspends;
+            //    dismissing returns ActionResult.Cancelled
             val subject = ActionSubject.FileManagerFile(
                 file = heavyFile,
                 allowModify = false,
                 explicitMimeTypeHint = "video/mp4",
             )
-            assertEquals(ActionResult.Handled, router.dispatch(subject, ActionVerb.VIEW, postNotification = false))
+            val heavyDispatch = async { router.dispatch(subject, ActionVerb.VIEW, postNotification = false) }
+            yield()
             assertEquals(dummyRoot.thisClass, nav.mainContentScreen.value.node.thisClass)
             val heavyPaneUi = menu.sidePaneOverlay.value.ui
             assertNotNull(heavyPaneUi)
@@ -227,6 +231,7 @@ internal class VideoViewAutoOfferTest {
             val outDir = File("build/ui-screenshots/pr-198")
             renderSidePaneScreenshots(outDir, "01-large-video-prompt", heavyPaneUi!!)
             menu.closeSidePaneOverlay(true)
+            assertTrue(heavyDispatch.await() is ActionResult.Cancelled)
 
             // 2. Remote ActionFile (e.g. MatrixFile) skips local adjacent shrink prompt and plays directly
             val remoteSubject = ActionSubject.MatrixFile(
@@ -241,15 +246,18 @@ internal class VideoViewAutoOfferTest {
             assertEquals(VideoPlayerScreen::class.java, nav.mainContentScreen.value.node.thisClass)
             traverser.goBack()
 
-            // 3. Once dashcam_4k.small.mp4 exists, opening dashcam_4k.mp4 opens "Shrunk Copy Found" side pane
+            // 3. Once dashcam_4k.small.mp4 exists, opening dashcam_4k.mp4 opens "Shrunk Copy Found" side pane;
+            //    dismissing returns ActionResult.Cancelled
             File(tmpDir, "dashcam_4k.small.mp4").writeBytes(ByteArray(18_432))
-            assertEquals(ActionResult.Handled, router.dispatch(subject, ActionVerb.VIEW, postNotification = false))
+            val shrunkDispatch = async { router.dispatch(subject, ActionVerb.VIEW, postNotification = false) }
+            yield()
             assertEquals(dummyRoot.thisClass, nav.mainContentScreen.value.node.thisClass)
             val shrunkPaneUi = menu.sidePaneOverlay.value.ui
             assertNotNull(shrunkPaneUi)
 
             renderSidePaneScreenshots(outDir, "02-shrunk-copy-found-prompt", shrunkPaneUi!!)
             menu.closeSidePaneOverlay(true)
+            assertTrue(shrunkDispatch.await() is ActionResult.Cancelled)
         } finally {
             tmpDir.deleteRecursively()
         }
