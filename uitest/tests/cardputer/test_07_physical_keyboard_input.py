@@ -100,23 +100,36 @@ def test_cardputer_physical_keyboard_modes_and_smart_time_picker(hmi, request):
     hmi.wait_idle(from_now=True)
     assert any("Entered: 9:30 PM" in text for text in _texts(hmi)), _texts(hmi)
 
-    # 5. Multiline FULL mode: Shift+Enter inserts newline, Enter submits
+    # 5. Multiline FULL mode: Shift+Enter inserts newlines, UP/DOWN navigate lines (#81), Enter submits
     hmi.select(r"^Open Keyboard Type FULL \(Multiline\)$")
     hmi.wait_for(lambda state: state.keyboard_open, "MULTILINE open")
     hmi.wait_idle(from_now=True)
-    for key in ("A", "B"):
-        hmi.send_hardware_key(key, wait_for_idle=False)
-    hmi.set_fake_keyboard_modifiers(shift_active=True)
-    hmi.send_hardware_key("ENTER", wait_for_idle=False)
-    hmi.set_fake_keyboard_modifiers(shift_active=False)
-    for key in ("C", "D"):
-        hmi.send_hardware_key(key, wait_for_idle=False)
+    for line_num in ("1", "2", "3", "4", "5", "6"):
+        hmi.send_hardware_key("L", wait_for_idle=False)
+        hmi.send_hardware_key(line_num, wait_for_idle=False)
+        if line_num != "6":
+            hmi.set_fake_keyboard_modifiers(shift_active=True)
+            hmi.send_hardware_key("ENTER", wait_for_idle=False)
+            hmi.set_fake_keyboard_modifiers(shift_active=False)
     hmi.wait_idle(from_now=True)
+    expected_six_lines = "l1\nl2\nl3\nl4\nl5\nl6"
     multi_texts = _texts(hmi)
-    assert any(text == "ab\ncd" for text in multi_texts), multi_texts
-    hmi.shot(f"physical-kbd-multiline-{tag}")
-    hmi.send_hardware_key("ESCAPE")
-    hmi.wait_for(lambda state: not state.keyboard_open, "MULTILINE cancelled")
+    assert any(text == expected_six_lines for text in multi_texts), multi_texts
+    hmi.shot(f"physical-kbd-multiline-bottom-{tag}")
+
+    # Press UP 5 times to return to line 1 (end of "l1"), insert 'x', verify edit & top scroll
+    for _ in range(5):
+        hmi.send_hardware_key("UP", wait_for_idle=False)
+    hmi.send_hardware_key("X")
+    hmi.wait_idle(from_now=True)
+    expected_edited = "l1x\nl2\nl3\nl4\nl5\nl6"
+    assert any(text == expected_edited for text in _texts(hmi)), _texts(hmi)
+    hmi.shot(f"physical-kbd-multiline-top-{tag}")
+
+    hmi.send_hardware_key("ENTER")
+    hmi.wait_for(lambda state: not state.keyboard_open, "MULTILINE submitted")
+    hmi.wait_idle(from_now=True)
+    assert any(f"Entered: {expected_edited}" in text for text in _texts(hmi)), _texts(hmi)
 
 
 def test_e39_keeps_rotary_on_screen_keyboard(hmi):

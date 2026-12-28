@@ -231,7 +231,7 @@ internal fun KeyboardStateManagerScope.RowBasedKeyboard(
     ).value
 
     fun SnapshotStateList<ConjoinedListRecord<QwertyKeyDefinition, Int>>.rePartitionByRow() : List<List<QwertyKeyDefinition>> {
-        val returned : List<MutableList<ConjoinedListRecord<QwertyKeyDefinition, Int>>> = (0..qwertyKeyboardByRow.lastIndex).map { mutableListOf() }
+        val returned : List<MutableList<ConjoinedListRecord<QwertyKeyDefinition, Int>>> = keysByRow.indices.map { mutableListOf() }
 
         for (record in this) {
             returned[record.sourcePlacementEnum].add(record)

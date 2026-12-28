@@ -171,11 +171,22 @@ internal class PhysicalKeyboardInputTest {
         val cancel = applyKey(numericState, "ESCAPE", Keyboard.KeyboardType.NUMERIC)
         assertEquals(PhysicalKeyAction.Cancel, cancel)
 
-        // Multiline: Shift+Enter inserts newline, plain Enter submits
+        // Multiline: Shift+Enter inserts newline, UP/DOWN moves between lines, plain Enter submits
         var multiState = PhysicalKeyboardEditorState("line1")
         multiState = (applyKey(multiState, "ENTER", multiline = true, shift = true) as PhysicalKeyAction.Updated).state
         multiState = (applyKey(multiState, "B", multiline = true) as PhysicalKeyAction.Updated).state
         assertEquals("line1\nb", multiState.text)
+        assertEquals(7, multiState.cursorPosition)
+
+        val movedUp = (applyKey(multiState, "UP", multiline = true) as PhysicalKeyAction.Updated).state
+        assertEquals(1, movedUp.cursorPosition)
+        val movedDown = (applyKey(movedUp, "DOWN", multiline = true) as PhysicalKeyAction.Updated).state
+        assertEquals(7, movedDown.cursorPosition)
+
+        // Single-line UP/DOWN remain ignored
+        assertEquals(PhysicalKeyAction.Ignored, applyKey(PhysicalKeyboardEditorState("abc"), "UP", multiline = false))
+        assertEquals(PhysicalKeyAction.Ignored, applyKey(PhysicalKeyboardEditorState("abc"), "DOWN", multiline = false))
+
         assertEquals(PhysicalKeyAction.Submit("line1\nb"), applyKey(multiState, "ENTER", multiline = true))
 
         // Key release is ignored

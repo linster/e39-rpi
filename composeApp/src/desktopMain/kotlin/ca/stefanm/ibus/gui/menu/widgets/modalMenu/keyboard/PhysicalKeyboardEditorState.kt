@@ -214,6 +214,24 @@ internal fun reducePhysicalKeyEvent(
                 textState.copy(cursorPosition = (textState.cursorPosition + 1).coerceAtMost(textState.text.length))
             )
         }
+        "UP" -> {
+            if (multiline) {
+                PhysicalKeyAction.Updated(
+                    textState.copy(cursorPosition = moveCursorVertically(textState.text, textState.cursorPosition, -1))
+                )
+            } else {
+                PhysicalKeyAction.Ignored
+            }
+        }
+        "DOWN" -> {
+            if (multiline) {
+                PhysicalKeyAction.Updated(
+                    textState.copy(cursorPosition = moveCursorVertically(textState.text, textState.cursorPosition, +1))
+                )
+            } else {
+                PhysicalKeyAction.Ignored
+            }
+        }
         "HOME" -> {
             PhysicalKeyAction.Updated(textState.copy(cursorPosition = 0))
         }

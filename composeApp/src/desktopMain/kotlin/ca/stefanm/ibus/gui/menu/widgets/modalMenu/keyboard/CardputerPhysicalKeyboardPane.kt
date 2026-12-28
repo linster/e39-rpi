@@ -1,5 +1,6 @@
 package ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +35,9 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,6 +72,8 @@ internal fun CardputerPhysicalKeyboardPane(
     hardwareKeyboardRepository: HardwareKeyboardRepository,
     onTextEntered: (String) -> Unit,
     closeWithoutEntry: () -> Unit,
+    horizontalScrollState: ScrollState = rememberScrollState(),
+    verticalScrollState: ScrollState = rememberScrollState(),
 ) {
     val theme = ThemeWrapper.ThemeHandle.current
     val layoutClass = LocalDisplayMetrics.current.layoutClass
@@ -200,20 +206,54 @@ internal fun CardputerPhysicalKeyboardPane(
             // 2. Text input box with caret
             val textBoxFocused = editorState.focus == PhysicalInputFocus.TEXT_BOX
             val boxBorderColor = if (textBoxFocused) theme.colors.selectedColor else theme.colors.chipColor
-            val horizontalScrollState = rememberScrollState()
-            val verticalScrollState = rememberScrollState()
+            val edgeFadeColor = theme.colors.selectedColor.copy(alpha = 0.45f)
+            val edgeBarColor = theme.colors.TEXT_WHITE.copy(alpha = 0.80f)
+            val density = LocalDensity.current
+            val caretWidthPx = with(density) { 2.dp.toPx() }
+            val horizontalMarginPx = with(density) { 16.dp.toPx() }
+            val verticalMarginPx = with(density) { 8.dp.toPx() }
+            var textViewportWidthPx by remember { mutableStateOf(0) }
+            var textViewportHeightPx by remember { mutableStateOf(0) }
             var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
-            LaunchedEffect(editorState.text, editorState.cursorPosition, textLayoutResult) {
+            LaunchedEffect(
+                editorState.text,
+                editorState.cursorPosition,
+                textLayoutResult,
+                textViewportWidthPx,
+                textViewportHeightPx,
+                horizontalScrollState.maxValue,
+                verticalScrollState.maxValue,
+            ) {
                 val layout = textLayoutResult ?: return@LaunchedEffect
                 val safeCursor = editorState.cursorPosition.coerceIn(0, layout.layoutInput.text.length)
                 val cursorRect = layout.getCursorRect(safeCursor)
                 if (effectiveMultiline) {
-                    val targetY = (cursorRect.bottom - 24f).toInt().coerceAtLeast(0)
-                    verticalScrollState.scrollTo(targetY.coerceAtMost(verticalScrollState.maxValue))
+                    if (textViewportHeightPx <= 0) return@LaunchedEffect
+                    val targetY = computeScrollOffsetToKeepVisible(
+                        targetStart = cursorRect.top,
+                        targetEnd = cursorRect.bottom,
+                        currentScroll = verticalScrollState.value,
+                        viewportSize = textViewportHeightPx,
+                        maxScroll = verticalScrollState.maxValue,
+                        margin = verticalMarginPx,
+                    )
+                    if (targetY != verticalScrollState.value) {
+                        verticalScrollState.scrollTo(targetY)
+                    }
                 } else {
-                    val targetX = (cursorRect.left - 80f).toInt().coerceAtLeast(0)
-                    horizontalScrollState.scrollTo(targetX.coerceAtMost(horizontalScrollState.maxValue))
+                    if (textViewportWidthPx <= 0) return@LaunchedEffect
+                    val targetX = computeScrollOffsetToKeepVisible(
+                        targetStart = cursorRect.left,
+                        targetEnd = cursorRect.left + caretWidthPx,
+                        currentScroll = horizontalScrollState.value,
+                        viewportSize = textViewportWidthPx,
+                        maxScroll = horizontalScrollState.maxValue,
+                        margin = horizontalMarginPx,
+                    )
+                    if (targetX != horizontalScrollState.value) {
+                        horizontalScrollState.scrollTo(targetX)
+                    }
                 }
             }
 
@@ -238,10 +278,91 @@ internal fun CardputerPhysicalKeyboardPane(
                     .heightIn(min = inputBoxMinHeight, max = inputBoxMaxHeight)
                     .background(theme.colors.menuBackground, RoundedCornerShape(2.dp))
                     .border(width = 1.dp, color = boxBorderColor, shape = RoundedCornerShape(2.dp))
+                    .drawWithContent {
+                        drawContent()
+                        val borderInset = 1.dp.toPx()
+                        val barThickness = 1.5.dp.toPx()
+                        val fadeSpan = 6.dp.toPx()
+                        val innerWidth = (size.width - borderInset * 2f).coerceAtLeast(0f)
+                        val innerHeight = (size.height - borderInset * 2f).coerceAtLeast(0f)
+                        if (effectiveMultiline) {
+                            if (verticalScrollState.value > 0) {
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(edgeFadeColor, Color.Transparent),
+                                        startY = borderInset,
+                                        endY = borderInset + fadeSpan,
+                                    ),
+                                    topLeft = Offset(borderInset, borderInset),
+                                    size = Size(innerWidth, fadeSpan.coerceAtMost(innerHeight)),
+                                )
+                                drawRect(
+                                    color = edgeBarColor,
+                                    topLeft = Offset(borderInset, borderInset),
+                                    size = Size(innerWidth, barThickness),
+                                )
+                            }
+                            if (verticalScrollState.value < verticalScrollState.maxValue) {
+                                val fadeStartY = (size.height - borderInset - fadeSpan).coerceAtLeast(borderInset)
+                                drawRect(
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, edgeFadeColor),
+                                        startY = fadeStartY,
+                                        endY = size.height - borderInset,
+                                    ),
+                                    topLeft = Offset(borderInset, fadeStartY),
+                                    size = Size(innerWidth, (size.height - borderInset - fadeStartY).coerceAtLeast(0f)),
+                                )
+                                drawRect(
+                                    color = edgeBarColor,
+                                    topLeft = Offset(borderInset, (size.height - borderInset - barThickness).coerceAtLeast(borderInset)),
+                                    size = Size(innerWidth, barThickness),
+                                )
+                            }
+                        } else {
+                            if (horizontalScrollState.value > 0) {
+                                drawRect(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(edgeFadeColor, Color.Transparent),
+                                        startX = borderInset,
+                                        endX = borderInset + fadeSpan,
+                                    ),
+                                    topLeft = Offset(borderInset, borderInset),
+                                    size = Size(fadeSpan.coerceAtMost(innerWidth), innerHeight),
+                                )
+                                drawRect(
+                                    color = edgeBarColor,
+                                    topLeft = Offset(borderInset, borderInset),
+                                    size = Size(barThickness, innerHeight),
+                                )
+                            }
+                            if (horizontalScrollState.value < horizontalScrollState.maxValue) {
+                                val fadeStartX = (size.width - borderInset - fadeSpan).coerceAtLeast(borderInset)
+                                drawRect(
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(Color.Transparent, edgeFadeColor),
+                                        startX = fadeStartX,
+                                        endX = size.width - borderInset,
+                                    ),
+                                    topLeft = Offset(fadeStartX, borderInset),
+                                    size = Size((size.width - borderInset - fadeStartX).coerceAtLeast(0f), innerHeight),
+                                )
+                                drawRect(
+                                    color = edgeBarColor,
+                                    topLeft = Offset((size.width - borderInset - barThickness).coerceAtLeast(borderInset), borderInset),
+                                    size = Size(barThickness, innerHeight),
+                                )
+                            }
+                        }
+                    }
                     .clickable {
                         editorStateFlow.value = editorState.copy(focus = PhysicalInputFocus.TEXT_BOX)
                     }
-                    .padding(horizontal = if (isCompact) 4.dp else 6.dp, vertical = if (isCompact) 3.dp else 5.dp),
+                    .padding(horizontal = if (isCompact) 4.dp else 6.dp, vertical = if (isCompact) 3.dp else 5.dp)
+                    .onSizeChanged {
+                        textViewportWidthPx = it.width
+                        textViewportHeightPx = it.height
+                    },
                 contentAlignment = if (effectiveMultiline) Alignment.TopStart else Alignment.CenterStart,
             ) {
                 val textModifier = Modifier
@@ -258,7 +379,6 @@ internal fun CardputerPhysicalKeyboardPane(
                         drawContent()
                         if (textBoxFocused) {
                             val layout = textLayoutResult
-                            val caretWidthPx = 2.dp.toPx()
                             val caretRect = layout?.let { layoutResult ->
                                 val safeCursor = editorState.cursorPosition.coerceIn(0, layoutResult.layoutInput.text.length)
                                 layoutResult.getCursorRect(safeCursor)
@@ -273,6 +393,7 @@ internal fun CardputerPhysicalKeyboardPane(
                             )
                         }
                     }
+                    .padding(end = 3.dp, bottom = if (effectiveMultiline) 2.dp else 0.dp)
 
                 if (editorState.text.isEmpty()) {
                     val placeholder = placeholderFor(type)
