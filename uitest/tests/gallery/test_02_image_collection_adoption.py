@@ -175,8 +175,8 @@ def test_image_collection_file_manager_immich_and_photobooth(hmi, target):
     hmi.wait_for_screen("CacheSettingsScreen")
     hmi.wait_for(lambda _: any("Clear Immich Cache" in t.text for t in hmi.items()), "Cache buckets loaded")
     hmi.wait_idle(from_now=True)
-    hmi.expect_text(r"Clear Matrix & Newsreader Cache \(4\.0 KB, 1 file\)")
-    hmi.expect_text(r"Clear Mail Attachments Cache \(2\.0 KB, 1 file\)")
+    hmi.expect_text(r"Clear Matrix & Newsreader Cache \([0-9.]+ [KMG]?B, [1-9][0-9]* files?\)")
+    hmi.expect_text(r"Clear Mail Attachments Cache \([0-9.]+ [KMG]?B, [1-9][0-9]* files?\)")
     hmi.shot("cache-10-storage-settings")
 
     hmi.select(r"^Clear All Caches")

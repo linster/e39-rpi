@@ -1,5 +1,6 @@
 package ca.stefanm.ibus.gui.apps.actionRouter.apps.fileManager
 
+import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
@@ -64,13 +65,11 @@ class FileManagerSaveActionHandler @Inject constructor(
             target
         }
 
-        internal fun sanitizeTargetFileName(preferredName: String, fallbackName: String): String {
-            val candidate = FilenameUtils.getName(preferredName.trim())
-                .ifBlank { FilenameUtils.getName(fallbackName.trim()) }
-                .ifBlank { "saved_file" }
-            val legal = FileSystem.getCurrent().toLegalFileName(candidate, '_').trim()
-            return if (legal.isEmpty() || legal == "." || legal == "..") "saved_file" else legal
-        }
+        internal fun sanitizeTargetFileName(preferredName: String, fallbackName: String): String =
+            ConfigurationStorage.toLegalFileName(
+                raw = preferredName,
+                fallback = fallbackName.ifBlank { "saved_file" },
+            ).let { if (it == "file" && preferredName.isBlank() && fallbackName.isBlank()) "saved_file" else it }
 
         internal fun resolveNonCollidingTarget(folder: File, fileName: String): File {
             val initial = File(folder, fileName)

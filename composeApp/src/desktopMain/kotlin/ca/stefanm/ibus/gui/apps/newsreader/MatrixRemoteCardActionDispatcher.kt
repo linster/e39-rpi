@@ -8,6 +8,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.LocationSubjectFactory
+import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.gallery.impl.SlideshowMediaScanner
 import ca.stefanm.ibus.gui.apps.immich.ImmichPhotoGridScreen
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
@@ -408,22 +409,13 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
         cacheDir: File = File(ConfigurationStorage.e39CacheFolder, "matrix/card-images"),
     ): ActionSubject.ImageCollection? {
         if (extracted.isEmpty()) return null
-        val safeEvent = article.eventId.full.replace(Regex("[^a-zA-Z0-9._-]+"), "_")
+        val eventKey = ConfigurationStorage.sha256Hex(article.eventId.full)
         val items: List<ActionSubject.ActionFile> = extracted.mapIndexed { idx, img ->
             when (img) {
                 is ExtractedCardImage.MxcImage -> {
-                    val ext = img.filename
-                        ?.substringAfterLast('.', "")
-                        ?.replace(Regex("[^a-zA-Z0-9]+"), "")
-                        ?.takeIf { it.isNotEmpty() }
-                        ?: when (img.mimeType?.lowercase()) {
-                            "image/png" -> "png"
-                            "image/webp" -> "webp"
-                            "image/gif" -> "gif"
-                            else -> "jpg"
-                        }
-                    val safeMxc = img.mxcUri.removePrefix("mxc://").replace(Regex("[^a-zA-Z0-9._-]+"), "_")
-                    val target = File(cacheDir, "$safeMxc.$ext")
+                    val ext = MimeTools.resolveCacheExtension(img.filename, img.mimeType ?: "image/jpeg")
+                    val mxcKey = ConfigurationStorage.sha256Hex(img.mxcUri)
+                    val target = File(cacheDir, "$mxcKey.$ext")
                     ActionSubject.MatrixFile(
                         accountId = article.accountId,
                         mxcUri = img.mxcUri,
@@ -442,13 +434,9 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
 
                 is ExtractedCardImage.InlineBitmap -> {
                     val ext = ImmichPhotoGridScreen.sniffImageExtension(img.bytes)
-                    val target = File(cacheDir, "${safeEvent}_bmp_${img.bitmapId}.$ext")
+                    val target = File(cacheDir, "${eventKey}_bmp_${img.bitmapId}.$ext")
                     val label = img.label ?: "Image ${idx + 1}.$ext"
-                    val mime = when (ext) {
-                        "png" -> "image/png"
-                        "webp" -> "image/webp"
-                        else -> "image/jpeg"
-                    }
+                    val mime = MimeTools.mimeTypeForFileName("image.$ext") ?: "image/jpeg"
                     object : ActionSubject.ActionFile {
                         override val displayName: String = label
                         override val mimeTypeHint: String = mime
@@ -475,21 +463,11 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
         val parsed = parseMxcPayload(payload) ?: return RemoteCardActionResult.Failed("Invalid mxc:// URI")
         val isExplicitNonPdf = parsed.filename != null || parsed.mimeType != null
         val effectiveMime = parsed.mimeType ?: if (!isExplicitNonPdf) "application/pdf" else null
-        val extension = parsed.filename
-            ?.substringAfterLast('.', missingDelimiterValue = "")
-            ?.replace(Regex("[^a-zA-Z0-9]+"), "")
-            ?.takeIf { it.isNotEmpty() }
-            ?: when {
-                effectiveMime == "application/pdf" -> "pdf"
-                effectiveMime == "image/jpeg" -> "jpg"
-                effectiveMime == "image/png" -> "png"
-                effectiveMime == "video/mp4" -> "mp4"
-                else -> "bin"
-            }
+        val extension = MimeTools.resolveCacheExtension(parsed.filename, effectiveMime)
 
         val cacheDir = File(ConfigurationStorage.e39CacheFolder, "matrix/mxc-pdf")
-        val safeBase = parsed.mxcUri.removePrefix("mxc://").replace(Regex("[^a-zA-Z0-9._-]+"), "_")
-        val targetFile = File(cacheDir, "$safeBase.$extension")
+        val mxcKey = ConfigurationStorage.sha256Hex(parsed.mxcUri)
+        val targetFile = File(cacheDir, "$mxcKey.$extension")
         val displayName = parsed.filename ?: targetFile.name
 
         var materialized: File? = null

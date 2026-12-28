@@ -68,10 +68,7 @@ class MatrixMediaTransfer @Inject constructor(
         fun formatGeoUri(location: LatLng): String =
             "geo:%.6f,%.6f".format(location.latitude, location.longitude)
 
-        internal fun sha256Hex(input: String): String {
-            val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
-            return digest.joinToString(separator = "") { "%02x".format(it) }
-        }
+        internal fun sha256Hex(input: String): String = ConfigurationStorage.sha256Hex(input)
     }
 
     data class MatrixRoomOption(
@@ -335,13 +332,8 @@ class MatrixMediaTransfer @Inject constructor(
         return runCatching { ContentType.parse(rawMime) }.getOrDefault(ContentType.Application.OctetStream)
     }
 
-    internal fun resolveCacheExtension(displayName: String, mimeTypeHint: String?): String {
-        val rawExt = FilenameUtils.getExtension(FilenameUtils.getName(displayName.trim())).lowercase()
-        if (rawExt.isNotEmpty() && rawExt.length <= 16 && rawExt.all { it.isLetterOrDigit() }) {
-            return rawExt
-        }
-        return mimeTools.getFileExtensionForMimeType(mimeTypeHint)
-    }
+    internal fun resolveCacheExtension(displayName: String, mimeTypeHint: String?): String =
+        MimeTools.resolveCacheExtension(displayName, mimeTypeHint)
 
     private fun fileChunkFlow(file: File): Flow<ByteArray> = flow {
         file.inputStream().use { input ->
