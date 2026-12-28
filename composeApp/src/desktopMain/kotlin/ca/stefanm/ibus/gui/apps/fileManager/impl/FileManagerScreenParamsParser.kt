@@ -46,11 +46,15 @@ data class FileManagerScreenOpenParameters(
 
     val fileFilter : Filter = Filter.AllFilesAndFolders,
 
-    /** Optional direct callback invoked after `goBack()` when picking a file in [OpenMode.SELECT_FILE]. */
-    val onFileSelected: ((File) -> Unit)? = null,
-
-    /** Optional direct callback invoked after `goBack()` when picking a folder in [OpenMode.SELECT_FOLDER_LOCATION]. */
-    val onFolderSelected: ((File) -> Unit)? = null,
+    /**
+     * Optional direct [FileManagerScreenResult] callback for callers (e.g. ActionRouter handlers
+     * or side panes) that cannot consume [Navigator.IncomingResult] on the underlying screen.
+     *
+     * When set, [FileManagerScreen] navigates back cleanly via [NavigationNodeTraverser.goBack]
+     * (preserving the underlying screen's `requestParameters`) and delivers the selection or
+     * cancellation result (`NoFileSelected` / `NoFolderSelected`) here at most once.
+     */
+    val onResult: ((FileManagerScreenResult) -> Unit)? = null,
 ) {
     /** Should the view show a "Select this folder" dummy entry? */
     val showSelectThisFolderEntries : Boolean

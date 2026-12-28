@@ -7,6 +7,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.TypedActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.awaitSidePaneSelection
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.menu.Notification
@@ -20,9 +21,8 @@ import ca.stefanm.ibus.lib.immich.ImmichClient
 import ca.stefanm.ibus.lib.immich.ImmichSettingsRepository
 import ca.stefanm.ibus.lib.immich.ImmichUploadQueue
 import ca.stefanm.ibus.lib.logging.Logger
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 /**
@@ -36,13 +36,14 @@ class ImmichUploadActionHandler @Inject constructor(
     private val mimeTools: MimeTools,
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
-    private val coroutineScope: CoroutineScope,
     private val logger: Logger,
 ) : TypedActionHandler<ActionSubject.ActionFile>(ActionSubject.ActionFile::class.java) {
 
     companion object {
         private const val TAG = "ImmichUploadHandler"
     }
+
+    private data class AlbumChoice(val albumName: String?)
 
     override val id: String = "immich.uploadFile"
     override val verb: ActionVerb = ActionVerb.UPLOAD
@@ -69,54 +70,57 @@ class ImmichUploadActionHandler @Inject constructor(
         }
         val defaultAlbum = settingsRepository.settings.value.defaultAlbumName.trim().takeIf { it.isNotEmpty() }
 
-        showAlbumPicker(
+        val choice = pickAlbum(
             subject = subject,
             defaultAlbum = defaultAlbum,
             albums = albums,
-        )
-        return ActionResult.Handled
+        ) ?: return ActionResult.Cancelled()
+
+        return uploadFile(subject, choice.albumName)
     }
 
-    private fun showAlbumPicker(
+    private suspend fun pickAlbum(
         subject: ActionSubject.ActionFile,
         defaultAlbum: String?,
         albums: List<ImmichAlbumSummary>,
-    ) {
-        val choices = buildList<Pair<String, String?>> {
+    ): AlbumChoice? {
+        val choices = buildList<Pair<String, AlbumChoice>> {
             if (defaultAlbum != null) {
-                add("Default Album ($defaultAlbum)" to defaultAlbum)
+                add("Default Album ($defaultAlbum)" to AlbumChoice(defaultAlbum))
             }
-            add("Library Only (No Album)" to null)
+            add("Library Only (No Album)" to AlbumChoice(null))
             albums
                 .filter { it.albumName.isNotBlank() && !it.albumName.equals(defaultAlbum, ignoreCase = true) }
                 .sortedBy { it.albumName.lowercase() }
                 .forEach { album ->
-                    add(album.albumName to album.albumName)
+                    add(album.albumName to AlbumChoice(album.albumName))
                 }
         }
 
-        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-            SidePanelMenu.SmoothScrollSidePanelMenu(
-                title = "Upload to Immich",
-                tag = "ImmichUploadActionHandler:pickAlbum",
-                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-                text = @Composable {
-                    InfoLabel(subject.displayName)
-                },
-                buttons = choices.map { (buttonLabel, albumName) ->
-                    TextMenuItem(
-                        title = buttonLabel,
-                        onClicked = {
-                            modalMenuService.closeSidePaneOverlay(true)
-                            uploadFile(subject, albumName)
-                        },
-                    )
-                },
-            )
+        return awaitSidePaneSelection(modalMenuService) { onSelected, onCancelled ->
+            @Composable {
+                SidePanelMenu.SmoothScrollSidePanelMenu(
+                    title = "Upload to Immich",
+                    tag = "ImmichUploadActionHandler:pickAlbum",
+                    onGoBack = onCancelled,
+                    text = @Composable {
+                        InfoLabel(subject.displayName)
+                    },
+                    buttons = choices.map { (buttonLabel, choice) ->
+                        TextMenuItem(
+                            title = buttonLabel,
+                            onClicked = { onSelected(choice) },
+                        )
+                    },
+                )
+            }
         }
     }
 
-    private fun uploadFile(subject: ActionSubject.ActionFile, albumName: String?) {
+    private suspend fun uploadFile(
+        subject: ActionSubject.ActionFile,
+        albumName: String?,
+    ): ActionResult = withContext(Dispatchers.IO) {
         notificationHub.postNotificationBackground(
             Notification(
                 Notification.NotificationImage.NONE,
@@ -124,37 +128,33 @@ class ImmichUploadActionHandler @Inject constructor(
                 "Uploading ${subject.displayName}...",
             )
         )
-        coroutineScope.launch(Dispatchers.IO) {
-            subject.materializeToFile().fold(
-                onSuccess = { file ->
-                    val summary = uploadQueue.uploadNowOrEnqueue(
-                        files = listOf(file),
-                        albumName = albumName,
+        subject.materializeToFile().fold(
+            onSuccess = { file ->
+                val summary = uploadQueue.uploadNowOrEnqueue(
+                    files = listOf(file),
+                    albumName = albumName,
+                )
+                val icon = if (summary.failed > 0) {
+                    Notification.NotificationImage.ALERT_TRIANGLE
+                } else {
+                    Notification.NotificationImage.NONE
+                }
+                notificationHub.postNotificationBackground(
+                    Notification(
+                        icon,
+                        "Immich",
+                        summary.toStatusMessage(),
                     )
-                    val icon = if (summary.failed > 0) {
-                        Notification.NotificationImage.ALERT_TRIANGLE
-                    } else {
-                        Notification.NotificationImage.NONE
-                    }
-                    notificationHub.postNotificationBackground(
-                        Notification(
-                            icon,
-                            "Immich",
-                            summary.toStatusMessage(),
-                        )
-                    )
-                },
-                onFailure = { err ->
-                    logger.w(TAG, "Failed to materialize '${subject.displayName}' for Immich upload: ${err.message}")
-                    notificationHub.postNotificationBackground(
-                        Notification(
-                            Notification.NotificationImage.ALERT_TRIANGLE,
-                            "Immich Upload Failed",
-                            err.message ?: "Could not prepare ${subject.displayName}",
-                        )
-                    )
-                },
-            )
-        }
+                )
+                ActionResult.Handled
+            },
+            onFailure = { err ->
+                logger.w(TAG, "Failed to materialize '${subject.displayName}' for Immich upload: ${err.message}")
+                ActionResult.Failed(
+                    message = err.message ?: "Could not prepare ${subject.displayName}",
+                    cause = err,
+                )
+            },
+        )
     }
 }

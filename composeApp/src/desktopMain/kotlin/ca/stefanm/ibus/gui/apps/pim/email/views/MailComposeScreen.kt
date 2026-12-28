@@ -16,6 +16,7 @@ import ca.stefanm.ibus.gui.docs.MailScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
+import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenResult
 import ca.stefanm.ibus.gui.apps.fileManager.impl.OpenMode
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -241,9 +242,11 @@ class MailComposeScreen @Inject constructor(
                         FileManagerScreen::class.java,
                         FileManagerScreenOpenParameters(
                             openMode = OpenMode.SELECT_FILE,
-                            onFileSelected = { picked ->
-                                composeRepo.addAttachment(picked).onFailure { err ->
-                                    notifyFailure("Cannot attach file", err)
+                            onResult = { res ->
+                                if (res is FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected) {
+                                    composeRepo.addAttachment(res.file).onFailure { err ->
+                                        notifyFailure("Cannot attach file", err)
+                                    }
                                 }
                             },
                         ),

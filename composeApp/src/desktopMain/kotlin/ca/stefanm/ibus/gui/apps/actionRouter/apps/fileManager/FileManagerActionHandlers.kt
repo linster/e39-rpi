@@ -8,14 +8,18 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.TypedActionHandler
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.apps.fileManager.FilerPickerParameters.Filter
 import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
+import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenResult
 import ca.stefanm.ibus.gui.apps.fileManager.impl.OpenMode
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.lib.logging.Logger
-import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.apache.commons.io.FileSystem
+import org.apache.commons.io.FileUtils
+import org.apache.commons.io.FilenameUtils
 import java.io.File
 import java.io.IOException
 import javax.inject.Inject
@@ -27,7 +31,6 @@ import javax.inject.Inject
 class FileManagerSaveActionHandler @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val notificationHub: NotificationHub,
-    private val coroutineScope: CoroutineScope,
     private val logger: Logger,
 ) : TypedActionHandler<ActionSubject.ActionFile>(ActionSubject.ActionFile::class.java) {
 
@@ -49,28 +52,37 @@ class FileManagerSaveActionHandler @Inject constructor(
             if (!destinationFolder.isDirectory || !destinationFolder.canWrite()) {
                 throw IOException("Destination folder is not writable: ${destinationFolder.path}")
             }
-            val cleanName = preferredName.trim()
-                .substringAfterLast('/')
-                .substringAfterLast('\\')
-                .ifBlank { sourceFile.name }
-                .ifBlank { "saved_file" }
 
+            val cleanName = sanitizeTargetFileName(preferredName, sourceFile.name)
             val target = resolveNonCollidingTarget(destinationFolder, cleanName)
-            sourceFile.copyTo(target, overwrite = false)
+            val canonicalFolder = destinationFolder.canonicalFile
+            if (target.canonicalFile.parentFile != canonicalFolder) {
+                throw IOException("Refusing to write outside destination folder: ${target.path}")
+            }
+
+            FileUtils.copyFile(sourceFile, target)
             target
+        }
+
+        internal fun sanitizeTargetFileName(preferredName: String, fallbackName: String): String {
+            val candidate = FilenameUtils.getName(preferredName.trim())
+                .ifBlank { FilenameUtils.getName(fallbackName.trim()) }
+                .ifBlank { "saved_file" }
+            val legal = FileSystem.getCurrent().toLegalFileName(candidate, '_').trim()
+            return if (legal.isEmpty() || legal == "." || legal == "..") "saved_file" else legal
         }
 
         internal fun resolveNonCollidingTarget(folder: File, fileName: String): File {
             val initial = File(folder, fileName)
             if (!initial.exists()) return initial
 
-            val dot = fileName.lastIndexOf('.')
-            val stem = if (dot > 0) fileName.substring(0, dot) else fileName
-            val ext = if (dot > 0) fileName.substring(dot) else ""
+            val baseName = FilenameUtils.getBaseName(fileName)
+            val extension = FilenameUtils.getExtension(fileName)
+            val extSuffix = if (extension.isNotEmpty()) ".$extension" else ""
 
             var index = 1
             while (true) {
-                val candidate = File(folder, "$stem ($index)$ext")
+                val candidate = File(folder, "$baseName ($index)$extSuffix")
                 if (!candidate.exists()) return candidate
                 index++
             }
@@ -88,22 +100,25 @@ class FileManagerSaveActionHandler @Inject constructor(
     override fun labelTyped(subject: ActionSubject.ActionFile): String = "Save to Folder..."
 
     override suspend fun handleTyped(subject: ActionSubject.ActionFile): ActionResult {
+        val selection = CompletableDeferred<FileManagerScreenResult>()
         navigationNodeTraverser.navigateToNodeWithParameters(
             FileManagerScreen::class.java,
             FileManagerScreenOpenParameters(
                 openMode = OpenMode.SELECT_FOLDER_LOCATION,
                 fileFilter = Filter.FoldersOnly,
-                onFolderSelected = { destinationFolder ->
-                    saveToFolder(subject, destinationFolder)
-                },
+                onResult = { result -> selection.complete(result) },
             ),
         )
-        return ActionResult.Handled
-    }
 
-    private fun saveToFolder(subject: ActionSubject.ActionFile, destinationFolder: File) {
-        coroutineScope.launch(Dispatchers.IO) {
-            val result = subject.materializeToFile().fold(
+        val folderResult = selection.await()
+        val destinationFolder = when (folderResult) {
+            is FileManagerScreenResult.FileManagerScreenResultForSelectFolder.FolderSelected ->
+                folderResult.directory
+            else -> return ActionResult.Cancelled()
+        }
+
+        return withContext(Dispatchers.IO) {
+            val copyResult = subject.materializeToFile().fold(
                 onSuccess = { sourceFile ->
                     copyIntoFolder(
                         sourceFile = sourceFile,
@@ -113,7 +128,7 @@ class FileManagerSaveActionHandler @Inject constructor(
                 },
                 onFailure = { Result.failure(it) },
             )
-            result.fold(
+            copyResult.fold(
                 onSuccess = { saved ->
                     notificationHub.postNotificationBackground(
                         Notification(
@@ -122,15 +137,13 @@ class FileManagerSaveActionHandler @Inject constructor(
                             saved.name,
                         )
                     )
+                    ActionResult.Handled
                 },
                 onFailure = { err ->
                     logger.w(TAG, "Failed to save '${subject.displayName}' to ${destinationFolder.path}: ${err.message}")
-                    notificationHub.postNotificationBackground(
-                        Notification(
-                            Notification.NotificationImage.ALERT_TRIANGLE,
-                            "Save Failed",
-                            err.message ?: "Could not save ${subject.displayName}",
-                        )
+                    ActionResult.Failed(
+                        message = err.message ?: "Could not save ${subject.displayName}",
+                        cause = err,
                     )
                 },
             )
