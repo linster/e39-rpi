@@ -21,7 +21,7 @@ RESTART = "systemctl --user -M hmi@ restart e39rpi-hmi.service"
 
 class RemoteTarget:
     def __init__(self, out_dir, host, ssh_port=22, user="root", probe_port=50199, restart=True,
-                 ibus_socket=None, startup_timeout_s=180):
+                 ibus_socket=None, startup_timeout_s=180, capture="skia"):
         self.out_dir = out_dir
         self.host = host
         self.ssh_port = ssh_port
@@ -30,6 +30,7 @@ class RemoteTarget:
         self.restart = restart
         self.ibus_path = ibus_socket
         self.startup_timeout_s = startup_timeout_s
+        self.capture = capture
         self.tunnel = None
         self.address = None
 
@@ -45,9 +46,13 @@ class RemoteTarget:
 
     def start(self):
         os.makedirs(self.out_dir, exist_ok=True)
-        line = f"E39_TEST_PROBE={self.probe_port}"
-        changed = self.ssh(f"grep -qx '{line}' {ENV_FILE} && echo same || "
-                           f"(sed -i '/^E39_TEST_PROBE=/d' {ENV_FILE}; echo '{line}' >> {ENV_FILE}; echo changed)").strip()
+        probe_line = f"E39_TEST_PROBE={self.probe_port}"
+        capture_line = f"E39_TEST_PROBE_CAPTURE={self.capture}"
+        changed = self.ssh(
+            f"(grep -qx '{probe_line}' {ENV_FILE} && grep -qx '{capture_line}' {ENV_FILE}) && echo same || "
+            f"(sed -i '/^E39_TEST_PROBE=/d; /^E39_TEST_PROBE_CAPTURE=/d' {ENV_FILE}; "
+            f"echo '{probe_line}' >> {ENV_FILE}; echo '{capture_line}' >> {ENV_FILE}; echo changed)"
+        ).strip()
         if self.restart or changed == "changed":
             self.ssh(RESTART)
         local = free_port()

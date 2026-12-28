@@ -243,10 +243,16 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import java.awt.Component
+import java.awt.Container
 import java.awt.Frame
+import java.awt.Point
 import java.awt.Rectangle
+import java.awt.RenderingHints
 import java.awt.Robot
+import java.awt.Toolkit
 import java.awt.Window
+import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicLong
@@ -254,6 +260,9 @@ import javax.imageio.ImageIO
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Provider
+import javax.swing.RootPaneContainer
+import org.jetbrains.skiko.SkiaLayer
+import org.jetbrains.skiko.toBufferedImage
 
 /**
  * The UI test probe (proto/e39hmi_test/v1/probe.proto): a gRPC server on
@@ -316,9 +325,37 @@ class TestProbe @Inject constructor(
     private val hmiLockManager: Provider<HmiLockManager>,
     private val logger: Logger,
 ) {
+    /** How [capture] grabs a window's pixels (selected via `E39_TEST_PROBE_CAPTURE`; #86). */
+    enum class CaptureMode {
+        /**
+         * Capture directly from the window's Compose/Skiko [SkiaLayer] via `layer.paint(g)`
+         * (`checkContentScale()` + `tryRedrawImmediately()`) and `screenshot()`. Bypasses X11
+         * `XGetImage` / GLX DRI3 swapchain staleness on the Pi, skips `toFront()` + `delay(150)`,
+         * and falls back to [X11] if no [SkiaLayer] is present.
+         */
+        SKIA,
+
+        /**
+         * Capture from the X11 display via `java.awt.Robot.createScreenCapture` (useful for
+         * verifying real Xorg/Xvfb/WM presentation and window clipping).
+         */
+        X11;
+
+        companion object {
+            fun parse(raw: String?): CaptureMode = when (raw?.trim()?.lowercase()) {
+                null, "", "skia", "skialayer" -> SKIA
+                "x11", "xvfb", "robot" -> X11
+                else -> error("$CAPTURE_ENV=$raw isn't valid (expected 'skia' or 'x11')")
+            }
+
+            fun fromEnvironment(): CaptureMode = parse(System.getenv(CAPTURE_ENV))
+        }
+    }
+
     companion object {
         const val TAG = "TestProbe"
         const val ENV = "E39_TEST_PROBE"
+        const val CAPTURE_ENV = "E39_TEST_PROBE_CAPTURE"
         const val HMI_WINDOW_TITLE = "E39 Menu"
         const val DEFAULT_QUIET_MS = 300
         const val DEFAULT_TIMEOUT_MS = 10_000
@@ -335,7 +372,92 @@ class TestProbe @Inject constructor(
         fun portFromEnvironment(): Int? = System.getenv(ENV)?.trim()?.takeIf { it.isNotEmpty() }?.let {
             it.toIntOrNull()?.takeIf { p -> p in 1..65535 } ?: error("$ENV=$it isn't a port")
         }
+
+        /**
+         * Finds the first [SkiaLayer] hosted inside [component] (typically a `ComposeWindow`).
+         * Prefers a showing, non-empty layer when multiple exist.
+         */
+        internal fun findSkiaLayer(component: Component): SkiaLayer? {
+            var fallback: SkiaLayer? = null
+            fun walk(c: Component): SkiaLayer? {
+                if (c is SkiaLayer) {
+                    if (c.isShowing && c.width > 0 && c.height > 0) return c
+                    if (fallback == null) fallback = c
+                }
+                if (c is Container) {
+                    for (child in c.components) {
+                        walk(child)?.let { return it }
+                    }
+                }
+                return null
+            }
+            return walk(component) ?: fallback
+        }
+
+        /**
+         * Returns the window's inner content area in AWT screen coordinates (excluding WM frame
+         * insets).
+         *
+         * Prefers Swing's `contentPane` bounds when showing and laid out, falling back to
+         * `window.locationOnScreen` + `window.insets` so KWin's asynchronous `_NET_FRAME_EXTENTS`
+         * delivery cannot cause mismatched crop/coordinate origins between `state()`,
+         * `screenTexts()`, `clickText()`, and `capture()`.
+         */
+        internal fun contentScreenBounds(window: Window): Rectangle {
+            val pane = (window as? RootPaneContainer)?.contentPane
+            if (pane != null && pane.isShowing && pane.width > 0 && pane.height > 0) {
+                val loc = runCatching { pane.locationOnScreen }.getOrNull()
+                if (loc != null) {
+                    return Rectangle(loc.x, loc.y, pane.width, pane.height)
+                }
+            }
+            val origin = runCatching { window.locationOnScreen }.getOrElse { Point(0, 0) }
+            val insets = window.insets
+            return Rectangle(
+                origin.x + insets.left,
+                origin.y + insets.top,
+                (window.width - insets.left - insets.right).coerceAtLeast(0),
+                (window.height - insets.top - insets.bottom).coerceAtLeast(0),
+            )
+        }
+
+        /**
+         * Copies a Skia [org.jetbrains.skia.Bitmap] into an independent JVM-heap `TYPE_INT_ARGB`
+         * [BufferedImage] of logical size ([targetWidth] × [targetHeight]) and closes [bitmap].
+         *
+         * Copying out of `bitmap.toBufferedImage()` before closing is required because Skiko's
+         * `toBufferedImage()` returns a `DirectDataBuffer` backed by native Skia memory (which is
+         * both invalidated on `bitmap.close()` and rejected by `ImageIO`'s PNG writer). Scaling
+         * to ([targetWidth] × [targetHeight]) also normalizes HiDPI `contentScale` (e.g. 1.5x/2x
+         * on a scaled KDE/KWin desktop) back to AWT logical content pixels matching `ScreenText`
+         * coordinates and `Robot.createScreenCapture`.
+         */
+        internal fun bitmapToOwnedBufferedImage(
+            bitmap: org.jetbrains.skia.Bitmap,
+            targetWidth: Int,
+            targetHeight: Int,
+        ): BufferedImage = bitmap.use { bmp ->
+            val raw = bmp.toBufferedImage()
+            val outW = targetWidth.takeIf { it > 0 } ?: raw.width
+            val outH = targetHeight.takeIf { it > 0 } ?: raw.height
+            val owned = BufferedImage(outW, outH, BufferedImage.TYPE_INT_ARGB)
+            val g = owned.createGraphics()
+            try {
+                if (raw.width != outW || raw.height != outH) {
+                    g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+                    g.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY)
+                    g.drawImage(raw, 0, 0, outW, outH, null)
+                } else {
+                    g.drawImage(raw, 0, 0, null)
+                }
+            } finally {
+                g.dispose()
+            }
+            owned
+        }
     }
+
+    private val captureMode: CaptureMode = CaptureMode.fromEnvironment()
 
     private val uiChanges = AtomicLong(0)
     private val lastChangeAt = AtomicLong(System.currentTimeMillis())
@@ -372,7 +494,7 @@ class TestProbe @Inject constructor(
             .addService(Service())
             .build()
             .start()
-        logger.i(TAG, "UI test probe listening on 127.0.0.1:$port")
+        logger.i(TAG, "UI test probe listening on 127.0.0.1:$port (capture=${captureMode.name.lowercase()})")
     }
 
     fun stop() {
@@ -423,9 +545,9 @@ class TestProbe @Inject constructor(
                     windowX = p.x
                     windowY = p.y
                 }
-                val insets = w.insets
-                windowWidth = (w.width - insets.left - insets.right).coerceAtLeast(0)
-                windowHeight = (w.height - insets.top - insets.bottom).coerceAtLeast(0)
+                val content = contentScreenBounds(w)
+                windowWidth = content.width
+                windowHeight = content.height
             }
             displayMetricsRepository.metrics.value.let { m ->
                 displayProfile = m.profile.name
@@ -670,7 +792,8 @@ class TestProbe @Inject constructor(
     private fun screenTexts(window: Window): List<ScreenText> {
         // The content's corner, as capture() takes it: a window manager's
         // frame and title bar (insets; none on Xvfb) aren't in screenshots.
-        val origin = window.locationOnScreen.let { java.awt.Point(it.x + window.insets.left, it.y + window.insets.top) }
+        val content = contentScreenBounds(window)
+        val origin = Point(content.x, content.y)
         val found = mutableListOf<Pair<List<Int>, ScreenText>>()
         fun walk(a: javax.accessibility.Accessible?, path: List<Int>) {
             if (a == null || path.size > 60) return
@@ -733,14 +856,86 @@ class TestProbe @Inject constructor(
         }
 
     /**
-     * The window's ([windowNamed]) contents, without a hovering pointer. It's
-     * raised first: a screenshot is of the screen, and a debug window may be
-     * over the HMI window (or the other way round).
+     * The window's ([windowNamed]) contents.
+     *
+     * - [CaptureMode.SKIA] (default): flushes and grabs directly from the window's Compose/Skiko
+     *   [SkiaLayer] (`flushSkiaLayer` + `screenshot()`), bypassing X11 `XGetImage` / GLX DRI3
+     *   staleness on the Pi (#86). Falls back to [CaptureMode.X11] if the window has no showing
+     *   [SkiaLayer] or `screenshot()` returns `null`.
+     * - [CaptureMode.X11]: raises the window, flushes Skia + X11, moves the pointer off the
+     *   window, waits briefly, and captures via `java.awt.Robot.createScreenCapture`.
      */
-    private suspend fun capture(name: String = ""): java.awt.image.BufferedImage {
+    private suspend fun capture(name: String = ""): BufferedImage {
+        if (captureMode == CaptureMode.SKIA) {
+            val skiaImage = withContext(Dispatchers.Main) {
+                captureViaSkia(windowNamed(name))
+            }
+            if (skiaImage != null) {
+                return skiaImage
+            }
+            logger.w(TAG, "SkiaLayer capture unavailable for window '${name.ifEmpty { HMI_WINDOW_TITLE }}'; falling back to X11 Robot")
+        }
+        return captureViaX11(name)
+    }
+
+    private fun flushSkiaLayer(layer: SkiaLayer) {
+        val g = layer.graphics
+        if (g != null) {
+            try {
+                // Public AWT entry point: calls SkiaLayer.checkContentScale() + tryRedrawImmediately()
+                // synchronously on EDT without re-entering if Skiko is mid-frame.
+                layer.paint(g)
+            } finally {
+                g.dispose()
+            }
+        } else {
+            layer.needRedraw()
+        }
+    }
+
+    /**
+     * Must run on EDT (`Dispatchers.Main`). Validates Swing layout first so delayed WM insets
+     * (e.g. KWin `_NET_FRAME_EXTENTS`) are propagated to `contentPane` and [SkiaLayer] before
+     * rendering and reading the picture.
+     */
+    private fun captureViaSkia(window: Window): BufferedImage? {
+        window.validate()
+        val pane = (window as? RootPaneContainer)?.contentPane
+        val layer = findSkiaLayer(window) ?: return null
+        if (!layer.isShowing) return null
+
+        // If WM insets just changed, make sure contentPane & SkiaLayer are laid out before rendering.
+        if (pane != null && pane.width > 0 && pane.height > 0 &&
+            (layer.width != pane.width || layer.height != pane.height)
+        ) {
+            window.doLayout()
+            pane.doLayout()
+        }
+        if (layer.width <= 0 || layer.height <= 0) return null
+
+        return runCatching {
+            flushSkiaLayer(layer)
+            val bitmap = layer.screenshot() ?: return null
+            val content = contentScreenBounds(window)
+            val targetW = layer.width.takeIf { it > 0 } ?: content.width
+            val targetH = layer.height.takeIf { it > 0 } ?: content.height
+            bitmapToOwnedBufferedImage(bitmap, targetWidth = targetW, targetHeight = targetH)
+        }.onFailure { err ->
+            logger.w(TAG, "SkiaLayer.screenshot() failed: ${err.message}")
+        }.getOrNull()
+    }
+
+    private suspend fun captureViaX11(name: String): BufferedImage {
         withContext(Dispatchers.Main) {
             val window = windowNamed(name)
             window.toFront()
+            window.validate()
+            runCatching {
+                findSkiaLayer(window)
+                    ?.takeIf { it.isShowing && it.width > 0 && it.height > 0 }
+                    ?.let(::flushSkiaLayer)
+            }
+            Toolkit.getDefaultToolkit().sync()
             val origin = window.locationOnScreen
             // A pointer over the window shows as a hovered row.
             java.awt.MouseInfo.getPointerInfo()?.location?.let { p ->
@@ -752,12 +947,14 @@ class TestProbe @Inject constructor(
         delay(150)
         return withContext(Dispatchers.Main) {
             val window = windowNamed(name)
-            val origin = window.locationOnScreen
-            val insets = window.insets
-            Robot().createScreenCapture(Rectangle(
-                origin.x + insets.left, origin.y + insets.top,
-                window.width - insets.left - insets.right, window.height - insets.top - insets.bottom,
-            ))
+            window.validate()
+            runCatching {
+                findSkiaLayer(window)
+                    ?.takeIf { it.isShowing && it.width > 0 && it.height > 0 }
+                    ?.let(::flushSkiaLayer)
+            }
+            Toolkit.getDefaultToolkit().sync()
+            Robot().createScreenCapture(contentScreenBounds(window))
         }
     }
 
@@ -1005,9 +1202,9 @@ class TestProbe @Inject constructor(
                     "${matches.size} item(s) \"${request.text}\" in \"${request.window}\", no #${request.index}"
                 ))
                 // Screen texts are in content pixels, from the content's corner.
-                val origin = window.locationOnScreen
-                val x = origin.x + window.insets.left + target.x + target.width / 2
-                val y = origin.y + window.insets.top + target.y + target.height / 2
+                val content = contentScreenBounds(window)
+                val x = content.x + target.x + target.width / 2
+                val y = content.y + target.y + target.height / 2
                 Robot().apply {
                     mouseMove(x, y)
                     mousePress(java.awt.event.InputEvent.BUTTON1_DOWN_MASK)

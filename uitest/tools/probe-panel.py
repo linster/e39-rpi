@@ -147,10 +147,10 @@ class Panel:
             if a.qemu:
                 state = qemu_state(a.qemu_state)
                 self.target = RemoteTarget(out, "localhost", ssh_port=a.ssh_port or 2222, probe_port=a.probe_port,
-                                           restart=restart, ibus_socket=state.get("IBUS"))
+                                           restart=restart, ibus_socket=state.get("IBUS"), capture=a.probe_capture)
             else:
                 self.target = RemoteTarget(out, a.device, ssh_port=a.ssh_port or 22, probe_port=a.probe_port,
-                                           restart=restart)
+                                           restart=restart, capture=a.probe_capture)
             self.log(f"ssh to {self.where()}: turning the probe on (the HMI restarts if it was off)")
             self.target.start()
             self.hmi = Hmi(self.target.address)
@@ -167,7 +167,7 @@ class Panel:
     def probe_off(self):
         if not self.target:
             return "not over ssh: nothing to turn off"
-        self.target.ssh(f"sed -i '/^E39_TEST_PROBE=/d' {ENV_FILE}")
+        self.target.ssh(f"sed -i '/^E39_TEST_PROBE=/d; /^E39_TEST_PROBE_CAPTURE=/d' {ENV_FILE}")
         self.target.ssh(RESTART)
         return "E39_TEST_PROBE removed; the HMI restarts without the probe (this panel stops working)"
 
@@ -348,6 +348,8 @@ def main():
     p.add_argument("--ssh-port", type=int, default=None, help="default 22, or 2222 for --qemu")
     p.add_argument("--qemu-state", default=None, help="run-qemu.sh's state file (default: the only one)")
     p.add_argument("--probe-port", type=int, default=50199, help="the probe's port on the device")
+    p.add_argument("--probe-capture", choices=["skia", "x11"], default="skia",
+                   help="TestProbe screenshot backend (E39_TEST_PROBE_CAPTURE, default: skia)")
     p.add_argument("--restart", action="store_true", help="restart the HMI even if the probe is already on")
     args = p.parse_args()
 

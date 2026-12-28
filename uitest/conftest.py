@@ -47,6 +47,10 @@ def pytest_addoption(parser):
     g.addoption("--dev-zoom", type=float, default=None,
                 help="local target: desktop dev zoom multiplier (default: preset's defaultDevZoom)")
     g.addoption("--show", action="store_true", help="local target: on this display instead of a hidden one")
+    g.addoption("--probe-capture", choices=["skia", "x11"], default="skia",
+                help="screenshot capture backend in TestProbe (E39_TEST_PROBE_CAPTURE): "
+                     "skia (default, direct SkiaLayer capture — avoids Pi X11/DRI3 staleness #86); "
+                     "x11 (X11/Xvfb Robot.createScreenCapture — checks real display/WM clipping)")
     g.addoption("--qemu-state", default=None, help="qemu target: run-qemu.sh's state file (default: the only one)")
     g.addoption("--device", default=None, help="device target: the Pi's host name or address")
     g.addoption("--ssh-port", type=int, default=None, help="device/qemu: ssh port (default 22 / 2222)")
@@ -104,16 +108,17 @@ def target(pytestconfig, out_dir):
                         show=opt("--show"), maps_backend=opt("--maps-backend"),
                         fake_music=opt("--music") == "fake", mpd=opt("--mpd"),
                         display=opt("--display"), dev_zoom=opt("--dev-zoom"),
-                        machine_type=opt("--machine-type"))
+                        machine_type=opt("--machine-type"), capture=opt("--probe-capture"))
     elif kind == "qemu":
         state = qemu_state(opt("--qemu-state"))
         t = RemoteTarget(out_dir, "localhost", ssh_port=opt("--ssh-port") or 2222, probe_port=opt("--probe-port"),
-                         restart=not opt("--no-restart"), ibus_socket=state.get("IBUS"))
+                         restart=not opt("--no-restart"), ibus_socket=state.get("IBUS"),
+                         capture=opt("--probe-capture"))
     else:
         if not opt("--device"):
             pytest.exit("--target device needs --device HOST")
         t = RemoteTarget(out_dir, opt("--device"), ssh_port=opt("--ssh-port") or 22, probe_port=opt("--probe-port"),
-                         restart=not opt("--no-restart"))
+                         restart=not opt("--no-restart"), capture=opt("--probe-capture"))
     t.start()
     yield t
     t.stop()

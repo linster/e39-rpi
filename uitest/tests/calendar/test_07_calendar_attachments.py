@@ -315,6 +315,7 @@ def test_calendar_attachments_gating_attach_and_view(out_dir, pytestconfig):
         jar=pytestconfig.getoption("--jar"),
         bridge=bridge.address,
         show=pytestconfig.getoption("--show"),
+        capture=pytestconfig.getoption("--probe-capture"),
     )
     try:
         target.start()
