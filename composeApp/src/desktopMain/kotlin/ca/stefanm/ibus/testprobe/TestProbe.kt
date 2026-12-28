@@ -328,9 +328,10 @@ class TestProbe @Inject constructor(
     /** How [capture] grabs a window's pixels (selected via `E39_TEST_PROBE_CAPTURE`; #86). */
     enum class CaptureMode {
         /**
-         * Capture directly from the window's Compose/Skiko [SkiaLayer] via `renderImmediately()`
-         * + `screenshot()`. Bypasses X11 `XGetImage` / GLX DRI3 swapchain staleness on the Pi,
-         * skips `toFront()` + `delay(150)`, and falls back to [X11] if no [SkiaLayer] is present.
+         * Capture directly from the window's Compose/Skiko [SkiaLayer] via `layer.paint(g)`
+         * (`checkContentScale()` + `tryRedrawImmediately()`) and `screenshot()`. Bypasses X11
+         * `XGetImage` / GLX DRI3 swapchain staleness on the Pi, skips `toFront()` + `delay(150)`,
+         * and falls back to [X11] if no [SkiaLayer] is present.
          */
         SKIA,
 
@@ -857,8 +858,8 @@ class TestProbe @Inject constructor(
     /**
      * The window's ([windowNamed]) contents.
      *
-     * - [CaptureMode.SKIA] (default): renders and grabs directly from the window's Compose/Skiko
-     *   [SkiaLayer] (`renderImmediately()` + `screenshot()`), bypassing X11 `XGetImage` / GLX DRI3
+     * - [CaptureMode.SKIA] (default): flushes and grabs directly from the window's Compose/Skiko
+     *   [SkiaLayer] (`flushSkiaLayer` + `screenshot()`), bypassing X11 `XGetImage` / GLX DRI3
      *   staleness on the Pi (#86). Falls back to [CaptureMode.X11] if the window has no showing
      *   [SkiaLayer] or `screenshot()` returns `null`.
      * - [CaptureMode.X11]: raises the window, flushes Skia + X11, moves the pointer off the

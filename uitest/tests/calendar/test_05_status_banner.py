@@ -21,6 +21,7 @@ def offline_hmi(pytestconfig, out_dir):
         os.path.join(out_dir, "offline-calendar-hmi"),
         jar=pytestconfig.getoption("--jar"),
         bridge=f"127.0.0.1:{closed_port}",
+        capture=pytestconfig.getoption("--probe-capture"),
     )
     target.start()
     hmi = Hmi(target.address)

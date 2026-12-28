@@ -27,7 +27,8 @@ def own_hmi(pytestconfig, out_dir):
     if pytestconfig.getoption("--target") != "local":
         pytest.skip("local target only: the test exits the HMI")
     target = LocalTarget(os.path.join(out_dir, "error-screen-hmi"), jar=pytestconfig.getoption("--jar"),
-                         window_manager_config={"errorScreen": "true", "errorScreenSeconds": SECONDS})
+                         window_manager_config={"errorScreen": "true", "errorScreenSeconds": SECONDS},
+                         capture=pytestconfig.getoption("--probe-capture"))
     target.start()
     hmi = Hmi(target.address)
     try:
