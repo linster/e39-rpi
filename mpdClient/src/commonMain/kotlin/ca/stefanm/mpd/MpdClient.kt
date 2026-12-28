@@ -98,6 +98,13 @@ class MpdClient(
     suspend fun listAlbums(artist: String? = null): List<String> = execute(MpdRequests.listAlbums(artist))
     suspend fun findSongs(artist: String? = null, album: String? = null): List<MpdSong> =
         execute(MpdRequests.findSongs(artist, album))
+    suspend fun searchSongs(
+        artist: String? = null,
+        album: String? = null,
+        title: String? = null,
+        any: String? = null,
+    ): List<MpdSong> =
+        execute(MpdRequests.searchSongs(artist, album, title, any))
     suspend fun listDirectory(path: String = ""): List<MpdDirectoryEntry> = execute(MpdRequests.listDirectory(path))
     suspend fun listAllSongs(path: String = ""): List<MpdSong> = execute(MpdRequests.listAllSongs(path))
     suspend fun update(path: String? = null): Int = execute(MpdRequests.update(path))

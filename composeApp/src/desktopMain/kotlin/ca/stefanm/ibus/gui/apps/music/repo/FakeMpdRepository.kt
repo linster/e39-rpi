@@ -417,6 +417,35 @@ class FakeMpdRepository @Inject constructor() : MpdRepository {
         }
     )
 
+    override suspend fun searchSongs(
+        artist: String?,
+        album: String?,
+        title: String?,
+        any: String?,
+    ): Result<List<MpdSong>> {
+        val artistNeedle = artist?.trim()?.takeIf { it.isNotEmpty() }
+        val albumNeedle = album?.trim()?.takeIf { it.isNotEmpty() }
+        val titleNeedle = title?.trim()?.takeIf { it.isNotEmpty() }
+        val anyNeedle = any?.trim()?.takeIf { it.isNotEmpty() }
+        if (artistNeedle == null && albumNeedle == null && titleNeedle == null && anyNeedle == null) {
+            return Result.failure(IllegalArgumentException("searchSongs requires at least one non-blank filter"))
+        }
+        return Result.success(
+            SAMPLE_LIBRARY.filter { song ->
+                (artistNeedle == null || (song.artist?.contains(artistNeedle, ignoreCase = true) == true)) &&
+                    (albumNeedle == null || (song.album?.contains(albumNeedle, ignoreCase = true) == true)) &&
+                    (titleNeedle == null || (song.title?.contains(titleNeedle, ignoreCase = true) == true)) &&
+                    (
+                        anyNeedle == null ||
+                            song.artist?.contains(anyNeedle, ignoreCase = true) == true ||
+                            song.album?.contains(anyNeedle, ignoreCase = true) == true ||
+                            song.title?.contains(anyNeedle, ignoreCase = true) == true ||
+                            song.file.contains(anyNeedle, ignoreCase = true)
+                    )
+            }
+        )
+    }
+
     override suspend fun listDirectory(path: String): Result<List<MpdDirectoryEntry>> {
         val prefix = if (path.isEmpty()) "" else "${path.trimEnd('/')}/"
         val dirs = linkedSetOf<String>()

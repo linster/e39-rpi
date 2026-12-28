@@ -167,6 +167,38 @@ object MpdRequests {
         return MpdRequest(MpdCommand("find", args)) { MpdParsers.parseSongs(it.fields) }
     }
 
+    /**
+     * Case-insensitive substring search in MPD's database (`search <tag> <needle> ...`).
+     * Works across all MPD versions (0.12+, including 0.23.x without PCRE2).
+     */
+    fun searchSongs(
+        artist: String? = null,
+        album: String? = null,
+        title: String? = null,
+        any: String? = null,
+    ): MpdRequest<List<MpdSong>> {
+        val args = buildList {
+            if (!artist.isNullOrBlank()) {
+                add("artist")
+                add(artist.trim())
+            }
+            if (!album.isNullOrBlank()) {
+                add("album")
+                add(album.trim())
+            }
+            if (!title.isNullOrBlank()) {
+                add("title")
+                add(title.trim())
+            }
+            if (!any.isNullOrBlank()) {
+                add("any")
+                add(any.trim())
+            }
+        }
+        require(args.isNotEmpty()) { "searchSongs requires at least one non-blank filter" }
+        return MpdRequest(MpdCommand("search", args)) { MpdParsers.parseSongs(it.fields) }
+    }
+
     fun listDirectory(path: String = ""): MpdRequest<List<MpdDirectoryEntry>> =
         MpdRequest(
             if (path.isEmpty()) MpdCommand("lsinfo") else MpdCommand("lsinfo", path),
@@ -283,6 +315,13 @@ class MpdCommandListOkBuilder internal constructor() {
     fun listAlbums(artist: String? = null): MpdResult<List<String>> = enqueue(MpdRequests.listAlbums(artist))
     fun findSongs(artist: String? = null, album: String? = null): MpdResult<List<MpdSong>> =
         enqueue(MpdRequests.findSongs(artist, album))
+    fun searchSongs(
+        artist: String? = null,
+        album: String? = null,
+        title: String? = null,
+        any: String? = null,
+    ): MpdResult<List<MpdSong>> =
+        enqueue(MpdRequests.searchSongs(artist, album, title, any))
     fun listDirectory(path: String = ""): MpdResult<List<MpdDirectoryEntry>> = enqueue(MpdRequests.listDirectory(path))
     fun listAllSongs(path: String = ""): MpdResult<List<MpdSong>> = enqueue(MpdRequests.listAllSongs(path))
     fun update(path: String? = null): MpdResult<Int> = enqueue(MpdRequests.update(path))

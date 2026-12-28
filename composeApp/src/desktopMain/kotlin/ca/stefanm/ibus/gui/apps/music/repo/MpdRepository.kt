@@ -85,6 +85,12 @@ interface MpdRepository {
     suspend fun listArtists(): Result<List<String>>
     suspend fun listAlbums(artist: String? = null): Result<List<String>>
     suspend fun findSongs(artist: String? = null, album: String? = null): Result<List<MpdSong>>
+    suspend fun searchSongs(
+        artist: String? = null,
+        album: String? = null,
+        title: String? = null,
+        any: String? = null,
+    ): Result<List<MpdSong>>
     suspend fun listDirectory(path: String = ""): Result<List<MpdDirectoryEntry>>
     suspend fun listAllSongs(path: String = ""): Result<List<MpdSong>>
     suspend fun updateDatabase(path: String? = null): Result<Int>

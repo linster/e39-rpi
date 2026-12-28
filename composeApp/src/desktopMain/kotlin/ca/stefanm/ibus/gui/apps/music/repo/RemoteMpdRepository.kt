@@ -301,6 +301,13 @@ class RemoteMpdRepository internal constructor(
     override suspend fun listAlbums(artist: String?): Result<List<String>> = withClient("listAlbums") { it.listAlbums(artist) }
     override suspend fun findSongs(artist: String?, album: String?): Result<List<MpdSong>> =
         withClient("findSongs") { it.findSongs(artist, album) }
+    override suspend fun searchSongs(
+        artist: String?,
+        album: String?,
+        title: String?,
+        any: String?,
+    ): Result<List<MpdSong>> =
+        withClient("searchSongs") { it.searchSongs(artist, album, title, any) }
     override suspend fun listDirectory(path: String): Result<List<MpdDirectoryEntry>> =
         withClient("listDirectory") { it.listDirectory(path) }
     override suspend fun listAllSongs(path: String): Result<List<MpdSong>> =
