@@ -100,6 +100,15 @@ sealed interface ActionSubject {
         val items: List<ActionFile>,
     ) : ActionSubject
 
+    /** A local directory (e.g. selected in File Manager) for generic folder-level actions (#260). */
+    data class FolderSubject(
+        val folder: File,
+        val allowModify: Boolean,
+    ) : ActionSubject {
+        val displayName: String
+            get() = folder.name.ifBlank { folder.absolutePath }
+    }
+
     /** A location we want to view, navigate to, save as a POI, or share. */
     sealed interface LocationSubject : ActionSubject {
         val displayName: String

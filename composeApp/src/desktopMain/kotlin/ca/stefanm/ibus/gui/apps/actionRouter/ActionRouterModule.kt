@@ -1,6 +1,10 @@
 package ca.stefanm.ibus.gui.apps.actionRouter
 
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.archive.ArchiveCompressFileActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.archive.ArchiveCompressFolderActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.archive.ArchiveExtractActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.archive.ArchiveInspectActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.fileManager.FileManagerSaveActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageCollectionGridActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageCollectionSlideshowActionHandler
@@ -114,4 +118,20 @@ abstract class ActionRouterModule {
     @Binds
     @IntoSet
     abstract fun bindTodoCreateFromLocation(handler: TodoCreateFromLocationActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindArchiveInspect(handler: ArchiveInspectActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindArchiveExtract(handler: ArchiveExtractActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindArchiveCompressFile(handler: ArchiveCompressFileActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindArchiveCompressFolder(handler: ArchiveCompressFolderActionHandler): ActionHandler
 }

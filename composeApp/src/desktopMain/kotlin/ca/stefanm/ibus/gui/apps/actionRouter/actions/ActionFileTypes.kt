@@ -15,7 +15,7 @@ object ActionFileTypes {
     private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "bmp", "webp", "heif", "heic", "tif", "tiff")
     private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "mov", "avi", "webm", "m4v", "flv", "wmv", "mpeg", "mpg", "ts")
     private val AUDIO_EXTENSIONS = setOf("mp3", "flac", "ogg", "opus", "wav", "m4a", "aac", "wma")
-    private val ARCHIVE_EXTENSIONS = setOf("zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar")
+    private val ARCHIVE_EXTENSIONS = setOf("zip", "tar", "gz", "tgz", "bz2", "tbz2", "tbz", "xz", "txz", "7z", "rar")
 
     fun resolve(subject: ActionSubject.ActionFile, mimeTools: MimeTools): FileType {
         if (subject is ActionSubject.FileManagerFile && subject.file.isFile) {
@@ -31,21 +31,19 @@ object ActionFileTypes {
         val mime = mimeTypeHint?.trim()?.lowercase().orEmpty()
         when {
             MimeTools.isPlaylistMimeType(mime) -> return FileType.Playlist
+            MimeTools.isArchiveMimeType(mime) -> return FileType.Archive
             mime == "application/pdf" -> return FileType.PDF
             mime.startsWith("image/") -> return FileType.Picture
             mime.startsWith("video/") -> return FileType.Movie
             mime.startsWith("audio/") -> return FileType.Audio
-            mime == "application/zip" ||
-                mime == "application/x-tar" ||
-                mime == "application/gzip" ||
-                mime == "application/x-bzip2" ||
-                mime == "application/x-xz" ||
-                mime == "application/x-7z-compressed" -> return FileType.Archive
             mime.startsWith("text/") -> return FileType.TextFile
         }
 
         if (MimeTools.isPlaylistFileName(displayName)) {
             return FileType.Playlist
+        }
+        if (MimeTools.isArchiveFileName(displayName)) {
+            return FileType.Archive
         }
         val ext = displayName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
         return when (ext) {

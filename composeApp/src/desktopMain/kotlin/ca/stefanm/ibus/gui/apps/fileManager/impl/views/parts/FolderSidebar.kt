@@ -7,6 +7,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ResolvedAction
 import ca.stefanm.ibus.gui.apps.fileManager.impl.views.parts.FileSidebar.Companion.TAG
 import ca.stefanm.ibus.gui.apps.gallery.impl.SlideshowMediaScanner
 import ca.stefanm.ibus.gui.menu.Notification
@@ -36,6 +37,31 @@ class FolderSidebar @Inject constructor(
 ) {
 
     companion object {
+        /**
+         * Resolves all [ActionRouter] actions applicable to [folder]: both
+         * [ActionSubject.ImageCollection] actions (when the folder contains readable images, #255)
+         * and generic [ActionSubject.FolderSubject] actions (#260).
+         */
+        fun resolveActionsForFolder(
+            actionRouter: ActionRouter,
+            folder: File,
+            allowModify: Boolean = false,
+        ): List<ResolvedAction> {
+            if (!folder.isDirectory || !folder.canRead()) return emptyList()
+            val imageActions = imageCollectionForFolder(folder, allowModify)
+                ?.let { actionRouter.availableActions(it) }
+                .orEmpty()
+            val folderActions = actionRouter.availableActions(
+                ActionSubject.FolderSubject(
+                    folder = folder,
+                    allowModify = allowModify,
+                )
+            )
+            return (imageActions + folderActions)
+                .distinctBy { it.id }
+                .sortedBy { it.verb.ordinal }
+        }
+
         /**
          * Builds an [ActionSubject.ImageCollection] for immediate readable image files in [folder],
          * or `null` if the directory has no images (#255).
@@ -85,9 +111,11 @@ class FolderSidebar @Inject constructor(
             logger.w(TAG, "File $folder is not a directory.")
             return
         }
-        val imageActions = imageCollectionForFolder(folder, allowModify)
-            ?.let { actionRouter.availableActions(it) }
-            .orEmpty()
+        val routedActions = resolveActionsForFolder(
+            actionRouter = actionRouter,
+            folder = folder,
+            allowModify = allowModify,
+        )
         modalMenuService.showSidePaneOverlayWithKnobListener(darkenBackground = true) { knobListenerServiceModal ->
             SidePanelMenu.SidePanelMenu(
                 title = folder.name
@@ -124,7 +152,7 @@ class FolderSidebar @Inject constructor(
                                 }
                             ).toDynamicLambda())
 
-                        imageActions.forEach { action ->
+                        routedActions.forEach { action ->
                             add(
                                 TextMenuItem(
                                     title = action.label,

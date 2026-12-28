@@ -62,6 +62,10 @@ sealed interface ScreenBlankInhibitor {
     data object PhotoBooth : ScreenBlankInhibitor {
         override val label: String = "Photo Booth"
     }
+
+    data object ArchiveOperation : ScreenBlankInhibitor {
+        override val label: String = "Archive operation"
+    }
 }
 
 /** Pure scaling and clamping helpers between 5..100% and arbitrary `max_brightness` ranges. */

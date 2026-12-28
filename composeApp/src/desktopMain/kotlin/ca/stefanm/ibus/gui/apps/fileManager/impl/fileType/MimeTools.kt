@@ -38,6 +38,30 @@ class MimeTools @Inject constructor(
             "application/vnd.apple.mpegurl",
             "audio/mpegurl",
         )
+        private val ARCHIVE_SINGLE_EXTENSIONS = setOf(
+            "zip", "tar", "gz", "tgz", "bz2", "tbz2", "tbz", "xz", "txz", "7z", "rar",
+        )
+        private val ARCHIVE_COMPOUND_SUFFIXES = listOf(
+            ".tar.gz", ".tar.bz2", ".tar.xz",
+        )
+        private val ARCHIVE_MIME_TYPES = setOf(
+            "application/zip",
+            "application/x-zip-compressed",
+            "application/x-tar",
+            "application/tar",
+            "application/gzip",
+            "application/x-gzip",
+            "application/x-compressed-tar",
+            "application/x-bzip2",
+            "application/x-bzip",
+            "application/x-bzip-compressed-tar",
+            "application/x-bzip2-compressed-tar",
+            "application/x-xz",
+            "application/x-xz-compressed-tar",
+            "application/x-7z-compressed",
+            "application/vnd.rar",
+            "application/x-rar-compressed",
+        )
 
         /** True when [fileName] ends with `.m3u` or `.m3u8` (case-insensitive). */
         fun isPlaylistFileName(fileName: String): Boolean {
@@ -49,6 +73,22 @@ class MimeTools @Inject constructor(
         fun isPlaylistMimeType(mimeType: String?): Boolean {
             val normalized = mimeType?.lowercase()?.substringBefore(';')?.trim().orEmpty()
             return normalized in PLAYLIST_MIME_TYPES
+        }
+
+        /** True when [fileName] has a recognized archive extension (including `.tar.gz`, `.tar.bz2`, `.tar.xz`). */
+        fun isArchiveFileName(fileName: String): Boolean {
+            val lower = fileName.trim().lowercase()
+            if (ARCHIVE_COMPOUND_SUFFIXES.any { lower.endsWith(it) && lower.length > it.length }) {
+                return true
+            }
+            val ext = FilenameUtils.getExtension(lower)
+            return ext in ARCHIVE_SINGLE_EXTENSIONS
+        }
+
+        /** True when [mimeType] is a recognized archive or compressed-stream MIME type. */
+        fun isArchiveMimeType(mimeType: String?): Boolean {
+            val normalized = mimeType?.lowercase()?.substringBefore(';')?.trim().orEmpty()
+            return normalized in ARCHIVE_MIME_TYPES
         }
 
         /**
@@ -94,7 +134,14 @@ class MimeTools @Inject constructor(
                 "text/plain" -> "txt"
                 "audio/x-mpegurl", "application/x-mpegurl", "audio/mpegurl" -> "m3u"
                 "application/vnd.apple.mpegurl" -> "m3u8"
-                "application/zip" -> "zip"
+                "application/zip", "application/x-zip-compressed" -> "zip"
+                "application/x-tar", "application/tar" -> "tar"
+                "application/gzip", "application/x-gzip" -> "gz"
+                "application/x-compressed-tar" -> "tar.gz"
+                "application/x-bzip2", "application/x-bzip" -> "bz2"
+                "application/x-bzip-compressed-tar", "application/x-bzip2-compressed-tar" -> "tar.bz2"
+                "application/x-xz" -> "xz"
+                "application/x-xz-compressed-tar" -> "tar.xz"
                 else -> "bin"
             }
         }
@@ -179,6 +226,9 @@ class MimeTools @Inject constructor(
         }
         if (isPlaylistFileName(file.name) || isPlaylistMimeType(mimeString)) {
             return FileType.Playlist to false
+        }
+        if (isArchiveFileName(file.name) || isArchiveMimeType(mimeString)) {
+            return FileType.Archive to false
         }
         if (mimeString == null) {
             return FileType.Unknown to false
@@ -317,6 +367,9 @@ class MimeTools @Inject constructor(
         // Or, what if we just guessed.
         if (isPlaylistMimeType(mimeString)) {
             return FileType.Playlist to false
+        }
+        if (isArchiveMimeType(mimeString)) {
+            return FileType.Archive to false
         }
         if (mimeString?.startsWith("audio/") == true) {
             return FileType.Audio to false
