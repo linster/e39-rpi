@@ -12,9 +12,6 @@ import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.apps.gallery.PhotoCollectionGridScreen
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.io.File
 import javax.inject.Inject
 
 class ImageViewActionHandler @Inject constructor(
@@ -66,7 +63,7 @@ class ImageCollectionGridActionHandler @Inject constructor(
     }
 }
 
-/** Materializes all images in an [ActionSubject.ImageCollection] and plays them in [AutoSlideshowScreen] (#242). */
+/** Opens an [ActionSubject.ImageCollection] in [AutoSlideshowScreen] with lazy per-slide materialization (#242, #255). */
 class ImageCollectionSlideshowActionHandler @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
 ) : TypedActionHandler<ActionSubject.ImageCollection>(ActionSubject.ImageCollection::class.java) {
@@ -83,23 +80,7 @@ class ImageCollectionSlideshowActionHandler @Inject constructor(
         "Play Slideshow (${subject.items.size})..."
 
     override suspend fun handleTyped(subject: ActionSubject.ImageCollection): ActionResult {
-        val files = mutableListOf<File>()
-        var firstFailure: Throwable? = null
-        withContext(Dispatchers.IO) {
-            for (item in subject.items) {
-                item.materializeToFile().fold(
-                    onSuccess = { files += it },
-                    onFailure = { if (firstFailure == null) firstFailure = it },
-                )
-            }
-        }
-        if (files.isEmpty()) {
-            return ActionResult.Failed(
-                firstFailure?.message ?: "Could not load pictures for slideshow",
-                firstFailure,
-            )
-        }
-        AutoSlideshowScreen.openWithFiles(navigationNodeTraverser, files, title = subject.title)
+        AutoSlideshowScreen.openWithCollection(navigationNodeTraverser, subject)
         return ActionResult.Handled
     }
 }
