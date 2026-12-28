@@ -405,7 +405,7 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
     fun buildImageCollectionForArticle(
         article: DripfeedMatrixArticle,
         extracted: List<ExtractedCardImage>,
-        cacheDir: File = File(ConfigurationStorage.e39BaseFolder, "matrix/card-image-cache"),
+        cacheDir: File = File(ConfigurationStorage.e39CacheFolder, "matrix/card-images"),
     ): ActionSubject.ImageCollection? {
         if (extracted.isEmpty()) return null
         val safeEvent = article.eventId.full.replace(Regex("[^a-zA-Z0-9._-]+"), "_")
@@ -487,7 +487,7 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
                 else -> "bin"
             }
 
-        val cacheDir = File(ConfigurationStorage.e39BaseFolder, "matrix/mxc-pdf-cache")
+        val cacheDir = File(ConfigurationStorage.e39CacheFolder, "matrix/mxc-pdf")
         val safeBase = parsed.mxcUri.removePrefix("mxc://").replace(Regex("[^a-zA-Z0-9._-]+"), "_")
         val targetFile = File(cacheDir, "$safeBase.$extension")
         val displayName = parsed.filename ?: targetFile.name

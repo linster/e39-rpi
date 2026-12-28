@@ -155,3 +155,42 @@ def test_image_collection_file_manager_immich_and_photobooth(hmi, target):
     time.sleep(0.4)
     hmi.wait_idle(from_now=True)
     hmi.shot("photobooth-09-captures-grid")
+
+    # 4. Storage & Caches settings: verify Immich slideshow populated e39CacheFolder/immich,
+    #    seed matrix/mail cache entries, inspect sizes, confirm Clear All, verify 0 B + disk empty.
+    immich_cache = os.path.join(target.cache_dir, "immich", "slideshow")
+    assert os.path.isdir(immich_cache) and len(os.listdir(immich_cache)) >= 2, (
+        f"Expected Immich slideshow files in {immich_cache}, got {os.listdir(immich_cache) if os.path.isdir(immich_cache) else 'missing'}"
+    )
+    os.makedirs(os.path.join(target.cache_dir, "matrix", "card-images"), exist_ok=True)
+    with open(os.path.join(target.cache_dir, "matrix", "card-images", "sample.png"), "wb") as f:
+        f.write(b"\x89PNG" + b"0" * 4092)
+    os.makedirs(os.path.join(target.cache_dir, "mail", "attachments", "msg1"), exist_ok=True)
+    with open(os.path.join(target.cache_dir, "mail", "attachments", "msg1", "policy.pdf"), "wb") as f:
+        f.write(b"%PDF-1.4" + b"0" * 2040)
+
+    hmi.go("SettingsRootMenu")
+    hmi.wait_for(lambda _: any("Storage & Caches" in t.text for t in hmi.items()), "Storage & Caches in Settings")
+    hmi.select(r"^Storage & Caches$")
+    hmi.wait_for_screen("CacheSettingsScreen")
+    hmi.wait_for(lambda _: any("Clear Immich Cache" in t.text for t in hmi.items()), "Cache buckets loaded")
+    hmi.wait_idle(from_now=True)
+    hmi.expect_text(r"Clear Matrix & Newsreader Cache \(4\.0 KB, 1 file\)")
+    hmi.expect_text(r"Clear Mail Attachments Cache \(2\.0 KB, 1 file\)")
+    hmi.shot("cache-10-storage-settings")
+
+    hmi.select(r"^Clear All Caches")
+    hmi.wait_for(lambda s: s.side_pane_open, "Clear All Caches confirmation side pane")
+    hmi.wait_idle(from_now=True)
+    hmi.shot("cache-11-confirm-clear")
+
+    hmi.select(r"^Clear All$")
+    hmi.wait_for(lambda s: not s.side_pane_open, "Confirmation side pane closed")
+    hmi.wait_for(lambda _: any("Total cached: 0 B (0 files)" in t.text for t in hmi.texts()), "Caches cleared to 0 B")
+    hmi.wait_idle(from_now=True)
+    hmi.shot("cache-12-cleared")
+
+    for sub in ("immich", "matrix", "mail"):
+        p = os.path.join(target.cache_dir, sub)
+        remaining = [name for _, _, files in os.walk(p) for name in files] if os.path.isdir(p) else []
+        assert remaining == [], f"Expected {p} to be empty after Clear All, found {remaining}"

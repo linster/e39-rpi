@@ -225,7 +225,7 @@ class MatrixMediaTransfer @Inject constructor(
             val client = matrixService.getMatrixClient(accountId)
                 ?: error("Matrix account '$accountId' is not logged in")
 
-            val cacheDir = File(ConfigurationStorage.e39BaseFolder, "matrix/chat-media-cache")
+            val cacheDir = File(ConfigurationStorage.e39CacheFolder, "matrix/chat-media")
             val safeEvent = eventId.full.replace(Regex("[^a-zA-Z0-9._-]+"), "_")
             val safeName = sanitizeFilename(displayName, mimeTypeHint)
             val targetFile = File(cacheDir, "${safeEvent}_$safeName")

@@ -21,7 +21,7 @@ class NewsreaderPdfResolver @Inject constructor(
     companion object {
         const val DEFAULT_RPC_TIMEOUT_MS = 30_000L
 
-        fun defaultPdfCacheDir(): File = File(ConfigurationStorage.e39BaseFolder, "matrix/mxc-pdf-cache")
+        fun defaultPdfCacheDir(): File = File(ConfigurationStorage.e39CacheFolder, "matrix/mxc-pdf")
 
         fun localPdfFilename(
             title: String,

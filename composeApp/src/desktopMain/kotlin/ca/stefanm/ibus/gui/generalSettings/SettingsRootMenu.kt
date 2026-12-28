@@ -61,6 +61,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(FileManagerSettingsScreen::class, linkDescription = "File Manager Settings"),
         ScreenDoc.NavigateTo(WeatherAppSettingsScreen::class, linkDescription = "Weather App Settings"),
         ScreenDoc.NavigateTo(ImmichSettingsScreen::class, linkDescription = "Immich Settings"),
+        ScreenDoc.NavigateTo(CacheSettingsScreen::class, linkDescription = "Storage & Caches"),
         ScreenDoc.NavigateTo(DateTimeScreen::class, linkDescription = "Date & Time"),
         ScreenDoc.NavigateTo(TimeZoneScreen::class, linkDescription = "Time Zone"),
         ScreenDoc.NavigateTo(OobeWelcomeScreen::class, linkDescription = "Setup Wizard (OOBE)"),
@@ -125,6 +126,7 @@ class SettingsRootMenu @Inject constructor(
             add("File Manager Settings" to { navigateToNode(FileManagerSettingsScreen::class.java) })
             add("Weather App Settings" to { navigateToNode(WeatherAppSettingsScreen::class.java) })
             add("Immich Settings" to { navigateToNode(ImmichSettingsScreen::class.java) })
+            add("Storage & Caches" to { navigateToNode(CacheSettingsScreen::class.java) })
             add("Date & Time" to { navigateToNode(DateTimeScreen::class.java) })
             add("Time Zone" to { navigateToNode(TimeZoneScreen::class.java) })
             add("Setup Wizard (OOBE)" to { OobeWelcomeScreen.open(this, OobeSession(OobeLaunchMode.RE_RUN)) })

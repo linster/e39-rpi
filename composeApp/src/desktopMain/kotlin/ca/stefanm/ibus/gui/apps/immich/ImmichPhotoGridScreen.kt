@@ -150,7 +150,7 @@ class ImmichPhotoGridScreen @Inject constructor(
             subtitle: String?,
             assets: List<ImmichAssetSummary>,
             immichClient: ImmichClient,
-            cacheDir: File = File(ConfigurationStorage.e39BaseFolder, "immich/slideshow-cache"),
+            cacheDir: File = File(ConfigurationStorage.e39CacheFolder, "immich/slideshow"),
         ): ActionSubject.ImageCollection? {
             val images = assets.filter { it.type == ImmichAssetType.IMAGE }
             if (images.isEmpty()) return null

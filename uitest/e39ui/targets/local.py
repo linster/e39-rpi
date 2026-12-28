@@ -241,6 +241,9 @@ class LocalTarget:
         files_dir = os.path.join(self.workdir, "files")
         os.makedirs(files_dir, exist_ok=True)
         self.files_dir = files_dir
+        cache_dir = os.path.join(self.workdir, "cache")
+        os.makedirs(cache_dir, exist_ok=True)
+        self.cache_dir = cache_dir
         with open(os.path.join(config_dir, "fileMan.conf"), "w") as f:
             f.write(f'fileManagerSettings {{\n  defaultBrowseFolder = "{files_dir}"\n}}\n')
 
@@ -250,6 +253,7 @@ class LocalTarget:
         port = free_port()
         env.update({
             "E39_CONFIG_DIR": config_dir,
+            "E39_CACHE_DIR": cache_dir,
             "E39_TEST_PROBE": str(port),
             "E39_LOG_TARGET": "stdout",
         })

@@ -42,6 +42,22 @@ class ConfigurationStorage @Inject constructor(
 //        val e39BaseFolder = File(homeFolder, ".e39")
         /** /var/lib/e39, or E39_CONFIG_DIR (e.g. a scratch folder for UI tests). */
         val e39BaseFolder = File(System.getenv("E39_CONFIG_DIR")?.takeIf { it.isNotBlank() } ?: "/var/lib/e39")
+
+        /**
+         * Root folder for ephemeral app caches (`{immich, matrix, mail}`):
+         * `$E39_CACHE_DIR` → `$XDG_CACHE_HOME/e39` → `<user.home>/.cache/e39` → `/var/cache/e39`.
+         */
+        val e39CacheFolder: File = resolveCacheFolder()
+
+        internal fun resolveCacheFolder(
+            env: (String) -> String? = System::getenv,
+            userHome: String? = System.getProperty("user.home"),
+        ): File {
+            env("E39_CACHE_DIR")?.trim()?.takeIf { it.isNotEmpty() }?.let { return File(it) }
+            env("XDG_CACHE_HOME")?.trim()?.takeIf { it.isNotEmpty() }?.let { return File(it, "e39") }
+            userHome?.trim()?.takeIf { it.isNotEmpty() }?.let { return File(File(it, ".cache"), "e39") }
+            return File("/var/cache/e39")
+        }
     }
 
     val configFile = File(e39BaseFolder, "config.conf")
