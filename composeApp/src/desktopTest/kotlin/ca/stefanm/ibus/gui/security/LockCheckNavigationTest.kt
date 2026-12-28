@@ -83,19 +83,23 @@ internal class LockCheckNavigationTest {
     fun lockArtMatchesLockAndErrorState() {
         assertEquals(
             LockCheckScreen.LockArtState.LOCKED,
-            LockCheckScreen.resolveLockArt(hasError = false, hasPin = true, isBmw = false),
+            LockCheckScreen.resolveLockArt(isLocked = true, hasError = false, hasPin = true, isBmw = false),
         )
         assertEquals(
             LockCheckScreen.LockArtState.LOCKED,
-            LockCheckScreen.resolveLockArt(hasError = false, hasPin = false, isBmw = true),
+            LockCheckScreen.resolveLockArt(isLocked = true, hasError = false, hasPin = false, isBmw = true),
         )
         assertEquals(
             LockCheckScreen.LockArtState.NO_PIN,
-            LockCheckScreen.resolveLockArt(hasError = false, hasPin = false, isBmw = false),
+            LockCheckScreen.resolveLockArt(isLocked = true, hasError = false, hasPin = false, isBmw = false),
         )
         assertEquals(
             LockCheckScreen.LockArtState.DENIED,
-            LockCheckScreen.resolveLockArt(hasError = true, hasPin = true, isBmw = false),
+            LockCheckScreen.resolveLockArt(isLocked = true, hasError = true, hasPin = true, isBmw = false),
+        )
+        assertEquals(
+            LockCheckScreen.LockArtState.UNLOCKED,
+            LockCheckScreen.resolveLockArt(isLocked = false, hasError = false, hasPin = true, isBmw = false),
         )
     }
 

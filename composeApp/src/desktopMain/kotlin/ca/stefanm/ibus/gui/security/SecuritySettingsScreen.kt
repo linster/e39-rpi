@@ -111,20 +111,17 @@ class SecuritySettingsScreen @Inject constructor(
                     )
                 )
 
-                val carUnlockTitle = if (isBmw) {
-                    "Unlock on Car Door Unlock"
-                } else {
-                    "Unlock on Car Door Unlock (BMW)"
-                }
-                add(
-                    CheckBoxMenuItem(
-                        title = carUnlockTitle,
-                        isChecked = unlockOnCarUnlock,
-                        onCheckChanged = { checked ->
-                            hmiLockManager.setUnlockOnCarUnlock(checked)
-                        },
+                if (isBmw) {
+                    add(
+                        CheckBoxMenuItem(
+                            title = "Unlock on Car Door Unlock",
+                            isChecked = unlockOnCarUnlock,
+                            onCheckChanged = { checked ->
+                                hmiLockManager.setUnlockOnCarUnlock(checked)
+                            },
+                        )
                     )
-                )
+                }
 
                 add(
                     TextMenuItem(

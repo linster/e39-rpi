@@ -6,8 +6,20 @@ partition gating, Lock Now back-stack eviction, and BMW door-unlock transition.
 import pytest
 
 
+def _enter_pin(hmi, pin: str):
+    """Enters a numeric PIN on either CardputerZero physical keyboard or on-screen numeric keyboard."""
+    if hmi.state().machine_type == "CARDPUTER_ZERO":
+        for ch in pin:
+            hmi.send_hardware_key(ch, wait_for_idle=False)
+        hmi.send_hardware_key("ENTER")
+        hmi.wait_for(lambda s: not s.keyboard_open, "the keyboard to close")
+    else:
+        hmi.type_text(pin)
+
+
 @pytest.mark.security_lock
 def test_01_boot_redirect_wrong_pin_and_attempt_history(hmi):
+    is_bmw = hmi.state().machine_type == "E39"
     hmi.set_security_lock(
         lock_enabled=True,
         pin="1234",
@@ -19,12 +31,17 @@ def test_01_boot_redirect_wrong_pin_and_attempt_history(hmi):
     hmi.wait_for_screen("LockCheckScreen")
     hmi.expect_text(r"^HMI LOCKED$")
     hmi.expect_text(r"Enter PIN\.\.\.")
+    if is_bmw:
+        hmi.expect_text(r"Unlock car doors")
+    else:
+        hmi.expect_text(r"Enter PIN to unlock personal data")
+        assert all("car door" not in t.text.lower() for t in hmi.texts())
     hmi.shot("boot-locked")
 
     # Wrong PIN stays locked, switches Snoot to denied art, and logs the attempt
     hmi.select(r"^Enter PIN\.\.\.$")
     hmi.wait_for(lambda s: s.keyboard_open, "numeric PIN keyboard")
-    hmi.type_text("9999")
+    _enter_pin(hmi, "9999")
     hmi.wait_for(lambda s: s.security_lock.invalid_attempt_count == 1, "invalid attempt recorded")
     hmi.clear_notification()
     hmi.expect_text(r"Incorrect PIN")
@@ -35,7 +52,7 @@ def test_01_boot_redirect_wrong_pin_and_attempt_history(hmi):
     # Valid PIN unlocks immediately into BMWMainMenu (no flash screen)
     hmi.select(r"^Enter PIN\.\.\.$")
     hmi.wait_for(lambda s: s.keyboard_open, "numeric PIN keyboard")
-    hmi.type_text("1234")
+    _enter_pin(hmi, "1234")
     hmi.wait_for_screen("BMWMainMenu")
     hmi.clear_notification()
     assert not hmi.state().security_lock.is_locked
@@ -48,6 +65,8 @@ def test_01_boot_redirect_wrong_pin_and_attempt_history(hmi):
     hmi.select(r"^Security$")
     hmi.wait_for_screen("SecuritySettingsScreen")
     hmi.expect_text(r"^Invalid PIN Attempts \(1\)\.\.\.$")
+    if not is_bmw:
+        assert all("car door" not in t.text.lower() for t in hmi.texts())
     hmi.shot("security-settings")
 
     hmi.select(r"^Invalid PIN Attempts \(1\)\.\.\.$")
@@ -105,7 +124,7 @@ def test_02_continue_locked_gates_sensitive_screens_and_resumes_on_unlock(hmi):
     # Entering valid PIN unlocks and resumes straight into ContactsScreen
     hmi.select(r"^Enter PIN\.\.\.$")
     hmi.wait_for(lambda s: s.keyboard_open, "numeric PIN keyboard")
-    hmi.type_text("2468")
+    _enter_pin(hmi, "2468")
     hmi.wait_for_screen("ContactsScreen")
     hmi.clear_notification()
     assert not hmi.state().security_lock.is_locked
@@ -131,7 +150,7 @@ def test_03_lock_now_evicts_sensitive_screen_from_back_stack(hmi):
     # Unlock and enter a sensitive screen (ContactsScreen)
     hmi.select(r"^Enter PIN\.\.\.$")
     hmi.wait_for(lambda s: s.keyboard_open, "numeric PIN keyboard")
-    hmi.type_text("1357")
+    _enter_pin(hmi, "1357")
     hmi.wait_for_screen("BMWMainMenu")
     hmi.clear_notification()
 
