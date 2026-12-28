@@ -132,6 +132,7 @@ class DirectoryRepo @Inject constructor(
                         FilerPickerParameters.Filter.Pdf -> file.isDirectory || (file.isFile && mimeTools.getFileTypeForFile(file) == FileType.PDF)
                         FilerPickerParameters.Filter.Pictures -> file.isDirectory || (file.isFile && mimeTools.getFileTypeForFile(file) == FileType.Picture)
                         FilerPickerParameters.Filter.Videos -> file.isDirectory || (file.isFile && mimeTools.getFileTypeForFile(file) == FileType.Movie)
+                        FilerPickerParameters.Filter.Playlists -> file.isDirectory || (file.isFile && mimeTools.getFileTypeForFile(file) == FileType.Playlist)
                         FilerPickerParameters.Filter.PicturesAndVideos -> {
                             file.isDirectory || (file.isFile && mimeTools.getFileTypeForFile(file).let { it == FileType.Picture || it == FileType.Movie })
                         }

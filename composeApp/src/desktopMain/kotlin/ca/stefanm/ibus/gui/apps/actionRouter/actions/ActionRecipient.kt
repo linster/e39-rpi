@@ -25,6 +25,9 @@ enum class ActionRecipient(
     /** Built-in video player. */
     VIDEO_PLAYER("Video Player"),
 
+    /** Saved video playlists (`.m3u`). */
+    VIDEO_PLAYLIST("Video Playlist"),
+
     /** Video transcoding / shrinking tool. */
     VIDEO_TRANSCODER("Video Shrinker"),
 

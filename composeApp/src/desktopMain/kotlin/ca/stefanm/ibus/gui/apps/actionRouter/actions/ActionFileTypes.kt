@@ -30,6 +30,7 @@ object ActionFileTypes {
     fun fromHintOrName(mimeTypeHint: String?, displayName: String): FileType {
         val mime = mimeTypeHint?.trim()?.lowercase().orEmpty()
         when {
+            MimeTools.isPlaylistMimeType(mime) -> return FileType.Playlist
             mime == "application/pdf" -> return FileType.PDF
             mime.startsWith("image/") -> return FileType.Picture
             mime.startsWith("video/") -> return FileType.Movie
@@ -43,6 +44,9 @@ object ActionFileTypes {
             mime.startsWith("text/") -> return FileType.TextFile
         }
 
+        if (MimeTools.isPlaylistFileName(displayName)) {
+            return FileType.Playlist
+        }
         val ext = displayName.substringAfterLast('.', missingDelimiterValue = "").lowercase()
         return when (ext) {
             "pdf" -> FileType.PDF

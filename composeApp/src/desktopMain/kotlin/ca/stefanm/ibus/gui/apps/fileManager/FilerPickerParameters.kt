@@ -18,6 +18,7 @@ data class FilerPickerParameters(
         object FoldersOnly : Filter
         object AllFilesOnly : Filter
         object Videos : Filter
+        object Playlists : Filter
         object Pictures : Filter
         object PicturesAndVideos : Filter
         object Pdf : Filter

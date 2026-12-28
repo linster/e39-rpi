@@ -15,6 +15,9 @@ import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoTranscodeScreen
+import ca.stefanm.ibus.gui.apps.videoPlayer.playlist.M3uPlaylistCodec
+import ca.stefanm.ibus.gui.apps.videoPlayer.playlist.VideoPlaylistRepository
+import ca.stefanm.ibus.gui.apps.videoPlayer.playlist.VideoPlaylistResumeStore
 import ca.stefanm.ibus.gui.apps.videoPlayer.transcode.PlayabilityAdvice
 import ca.stefanm.ibus.gui.apps.videoPlayer.transcode.PlayabilityVerdict
 import ca.stefanm.ibus.gui.apps.videoPlayer.transcode.VideoPlayabilityAdvisor
@@ -23,11 +26,15 @@ import ca.stefanm.ibus.gui.apps.videoPlayer.transcode.VideoProbeOutcome
 import ca.stefanm.ibus.gui.apps.videoPlayer.transcode.VideoProbeResult
 import ca.stefanm.ibus.gui.apps.videoPlayer.transcode.VideoTranscodeFormatting
 import ca.stefanm.ibus.gui.apps.videoPlayer.transcode.VideoTranscodePaths
+import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
+import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.Keyboard
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import kotlinx.coroutines.CompletableDeferred
 import java.io.File
 import javax.inject.Inject
 
@@ -292,4 +299,158 @@ class VideoTranscodeActionHandler @Inject constructor(
                 ActionResult.Failed(err.message ?: "Could not open video transcoder", err)
             },
         )
+}
+
+/**
+ * Opens local `.m3u` / `.m3u8` playlist files directly in [VideoPlayerScreen] (#8).
+ */
+class VideoPlaylistViewActionHandler @Inject constructor(
+    private val mimeTools: MimeTools,
+    private val navigationNodeTraverser: NavigationNodeTraverser,
+    private val resumeStore: VideoPlaylistResumeStore,
+) : TypedActionHandler<ActionSubject.FileManagerFile>(ActionSubject.FileManagerFile::class.java) {
+
+    override val id: String = "video.playlist.view"
+    override val verb: ActionVerb = ActionVerb.VIEW
+    override val recipient: ActionRecipient = ActionRecipient.VIDEO_PLAYER
+    override val priority: Int = 100
+
+    override fun canHandleTyped(subject: ActionSubject.FileManagerFile): Boolean =
+        ActionFileTypes.resolve(subject, mimeTools) == FileType.Playlist
+
+    override fun labelTyped(subject: ActionSubject.FileManagerFile): String = "Open Playlist..."
+
+    override suspend fun handleTyped(subject: ActionSubject.FileManagerFile): ActionResult =
+        subject.materializeToFile().fold(
+            onSuccess = { file ->
+                val playlist = runCatching {
+                    M3uPlaylistCodec.parseFile(file, skipMissingFiles = true)
+                }.getOrElse { err ->
+                    return ActionResult.Failed(err.message ?: "Could not read playlist", err)
+                }
+                if (playlist.items.isEmpty()) {
+                    return ActionResult.Failed("Playlist contains no playable video files")
+                }
+                val (resumedPlaylist, initialSliderPos) = resumeStore.applyResume(playlist)
+                VideoPlayerScreen.openWithPlaylist(
+                    navigationNodeTraverser = navigationNodeTraverser,
+                    playlist = resumedPlaylist,
+                    initialSliderPos = initialSliderPos,
+                )
+                ActionResult.Handled
+            },
+            onFailure = { err ->
+                ActionResult.Failed(err.message ?: "Could not open playlist", err)
+            },
+        )
+}
+
+/**
+ * Appends a local video file to an existing or newly created saved video playlist (#8).
+ */
+class VideoAddToPlaylistActionHandler @Inject constructor(
+    private val mimeTools: MimeTools,
+    private val playlistRepository: VideoPlaylistRepository,
+    private val modalMenuService: ModalMenuService,
+    private val notificationHub: NotificationHub,
+) : TypedActionHandler<ActionSubject.FileManagerFile>(ActionSubject.FileManagerFile::class.java) {
+
+    override val id: String = "video.playlist.add"
+    override val verb: ActionVerb = ActionVerb.SAVE
+    override val recipient: ActionRecipient = ActionRecipient.VIDEO_PLAYLIST
+    override val priority: Int = 80
+
+    override fun canHandleTyped(subject: ActionSubject.FileManagerFile): Boolean =
+        ActionFileTypes.resolve(subject, mimeTools) == FileType.Movie
+
+    override fun labelTyped(subject: ActionSubject.FileManagerFile): String = "Add to Video Playlist..."
+
+    private sealed interface PlaylistPick {
+        data object NewPlaylist : PlaylistPick
+        data class Existing(val file: File) : PlaylistPick
+    }
+
+    override suspend fun handleTyped(subject: ActionSubject.FileManagerFile): ActionResult =
+        subject.materializeToFile().fold(
+            onSuccess = { videoFile ->
+                val savedPlaylists = playlistRepository.listPlaylists()
+                val choice = awaitSidePaneSelection<PlaylistPick>(modalMenuService) { onSelected, onCancelled ->
+                    @Composable {
+                        SidePanelMenu.SmoothScrollSidePanelMenu(
+                            title = "Add to Playlist",
+                            tag = "VideoAddToPlaylistActionHandler",
+                            onGoBack = onCancelled,
+                            text = {
+                                InfoLabel(videoFile.name)
+                            },
+                            buttons = buildList {
+                                add(
+                                    TextMenuItem(
+                                        title = "New Playlist...",
+                                        onClicked = { onSelected(PlaylistPick.NewPlaylist) },
+                                    )
+                                )
+                                savedPlaylists.forEach { playlistFile ->
+                                    add(
+                                        TextMenuItem(
+                                            title = playlistFile.nameWithoutExtension,
+                                            onClicked = { onSelected(PlaylistPick.Existing(playlistFile)) },
+                                        )
+                                    )
+                                }
+                            },
+                        )
+                    }
+                } ?: return ActionResult.Cancelled()
+
+                when (choice) {
+                    is PlaylistPick.Existing -> {
+                        playlistRepository.appendToPlaylist(choice.file, videoFile)
+                        notificationHub.postNotificationBackground(
+                            Notification(
+                                image = Notification.NotificationImage.NONE,
+                                topText = "Added to Playlist",
+                                contentText = "${videoFile.name} → ${choice.file.nameWithoutExtension}",
+                            )
+                        )
+                        ActionResult.Handled
+                    }
+                    PlaylistPick.NewPlaylist -> {
+                        val enteredName = promptForPlaylistName()
+                            ?: return ActionResult.Cancelled()
+                        val created = playlistRepository.createPlaylist(
+                            name = enteredName,
+                            initialItems = listOf(videoFile),
+                        )
+                        notificationHub.postNotificationBackground(
+                            Notification(
+                                image = Notification.NotificationImage.NONE,
+                                topText = "Playlist Created",
+                                contentText = "${videoFile.name} → ${created.nameWithoutExtension}",
+                            )
+                        )
+                        ActionResult.Handled
+                    }
+                }
+            },
+            onFailure = { err ->
+                ActionResult.Failed(err.message ?: "Could not add video to playlist", err)
+            },
+        )
+
+    private suspend fun promptForPlaylistName(): String? {
+        val deferred = CompletableDeferred<String?>()
+        modalMenuService.showKeyboard(
+            type = Keyboard.KeyboardType.FULL,
+            prompt = "New Playlist Name",
+            onCloseWithoutEntry = {
+                modalMenuService.closeModalMenu()
+                deferred.complete(null)
+            },
+            onTextEntered = { text ->
+                deferred.complete(text.trim().takeIf { it.isNotEmpty() })
+            },
+        )
+        return deferred.await()
+    }
 }

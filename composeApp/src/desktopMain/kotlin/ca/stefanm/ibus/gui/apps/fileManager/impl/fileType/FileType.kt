@@ -23,5 +23,6 @@ sealed interface FileType {
     object Picture : FileType
     object PDF : FileType
     object TextFile : FileType
+    object Playlist : FileType
 }
 

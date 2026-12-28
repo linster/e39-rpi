@@ -75,7 +75,7 @@ class PreviewProvider @Inject constructor(
             when (type) {
                 FileType.PDF -> PdfFilePreview(file)
                 FileType.Picture -> PicturePreview(file)
-                FileType.TextFile -> TextPreview(file)
+                FileType.TextFile, FileType.Playlist -> TextPreview(file)
                 else -> {}
             }
         }
