@@ -833,4 +833,33 @@ object E39Config : ConfigSpec() {
             "Optional Immich album name to add Photo Booth uploads to (empty = no album)."
         )
     }
+
+    /** HMI lock settings for screens displaying personal data (#70). */
+    object SecurityConfig : ConfigSpec() {
+        val lockEnabled by optional(
+            false,
+            "lockEnabled",
+            "Require unlocking before viewing sensitive screens (PIM, Matrix chat, POIs/saved places, guidance)."
+        )
+        val unlockOnCarUnlock by optional(
+            false,
+            "unlockOnCarUnlock",
+            "On BMW (E39), unlock the HMI when the General Module reports a car door unlock."
+        )
+        val pinSalt by optional(
+            "",
+            "pinSalt",
+            "Base64-encoded random salt for the PBKDF2 PIN hash."
+        )
+        val pinHash by optional(
+            "",
+            "pinHash",
+            "Base64-encoded PBKDF2-HMAC-SHA256 hash of the configured PIN (never plaintext)."
+        )
+        val skipLockCheck by optional(
+            false,
+            "skipLockCheck",
+            "Bypass LockCheckScreen and sensitive-screen gating (used by non-security UI tests)."
+        )
+    }
 }
