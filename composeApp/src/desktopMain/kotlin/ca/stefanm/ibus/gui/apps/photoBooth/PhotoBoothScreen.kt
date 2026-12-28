@@ -41,7 +41,12 @@ import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.di.ApplicationModule
-import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
+import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
+import ca.stefanm.ibus.gui.apps.gallery.PhotoCollectionGridScreen
 import ca.stefanm.ibus.gui.apps.immich.ImmichSettingsScreen
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.BurstModeOption
 import ca.stefanm.ibus.gui.apps.photoBooth.repo.CameraDeviceInfo
@@ -95,7 +100,8 @@ import javax.inject.Named
     screenName = "PhotoBoothScreen",
     description = "Knob-controlled camera and photo booth viewfinder with auto-focus, auto-exposure, countdown timer, post-capture review, and Immich upload (#231, #232)",
     navigatesTo = [
-        ScreenDoc.NavigateTo(ImageViewerScreen::class, linkDescription = "Open Photo Booth Gallery"),
+        ScreenDoc.NavigateTo(PhotoCollectionGridScreen::class, linkDescription = "Open Photo Booth Grid"),
+        ScreenDoc.NavigateTo(AutoSlideshowScreen::class, linkDescription = "Play Photo Booth Slideshow"),
         ScreenDoc.NavigateTo(ImmichSettingsScreen::class, linkDescription = "Configure Immich Upload Settings"),
     ]
 )
@@ -113,6 +119,7 @@ class PhotoBoothScreen @Inject constructor(
     private val screenTimeoutController: ScreenTimeoutController,
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
+    private val actionRouter: ActionRouter,
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)
     private val knobListenerService: KnobListenerService,
     private val logger: Logger,
@@ -122,6 +129,31 @@ class PhotoBoothScreen @Inject constructor(
         const val TAG = "PhotoBoothScreen"
         private const val SHUTTER_FLASH_MS = 120L
         private const val BURST_INTER_SHOT_DELAY_MS = 650L
+
+        /**
+         * Builds an [ActionSubject.ImageCollection] of all Photo Booth captures in [saveDir]
+         * (plus any unsaved [reviewBatchFiles]), newest first, or `null` when empty (#255).
+         */
+        fun buildPhotoCollection(
+            saveDir: File,
+            reviewBatchFiles: List<File> = emptyList(),
+        ): ActionSubject.ImageCollection? {
+            val seen = LinkedHashSet<String>()
+            val ordered = buildList {
+                reviewBatchFiles.asReversed().forEach { f ->
+                    if (f.isFile && f.canRead() && seen.add(f.absolutePath)) add(f)
+                }
+                V4l2CameraTools.listPhotosInDirectory(saveDir).forEach { f ->
+                    if (seen.add(f.absolutePath)) add(f)
+                }
+            }
+            if (ordered.isEmpty()) return null
+            return ActionSubject.ImageCollection(
+                title = "Photo Booth",
+                subtitle = saveDir.absolutePath,
+                items = ordered.map { ActionSubject.FileManagerFile(file = it, allowModify = true) },
+            )
+        }
     }
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -303,8 +335,8 @@ class PhotoBoothScreen @Inject constructor(
         }
 
         fun openLatestInGallery() {
-            val latest = reviewBatch?.latest ?: V4l2CameraTools.latestPhotoInDirectory(saveDir)
-            if (latest == null) {
+            val collection = buildPhotoCollection(saveDir, reviewBatch?.files.orEmpty())
+            if (collection == null) {
                 notificationHub.postNotificationBackground(
                     Notification(
                         Notification.NotificationImage.ALERT_CIRCLE,
@@ -316,17 +348,37 @@ class PhotoBoothScreen @Inject constructor(
             }
             scope.launch {
                 cameraRepository.stopPreview()
-                ImageViewerScreen.openForBrowse(navigationNodeTraverser, latest)
+                actionRouter.dispatch(
+                    subject = collection,
+                    verb = ActionVerb.VIEW,
+                    recipient = ActionRecipient.IMAGE_VIEWER,
+                )
             }
         }
 
         @ScreenDoc.SubScreen(
             screenName = "photoBoothOptions",
-            paneDescription = "Options side pane for burst mode, resolution, mirror preview, camera device selection, and AF/AE refocus",
+            paneDescription = "Options side pane for burst mode, resolution, mirror preview, camera device selection, AF/AE refocus, and photo grid/slideshow",
         )
         fun openOptionsSidePane() {
             val devices = cameraRepository.listDevices()
+            val photoCollection = buildPhotoCollection(saveDir, reviewBatch?.files.orEmpty())
+            val collectionActions = photoCollection?.let { actionRouter.availableActions(it) }.orEmpty()
             val buttons = buildList {
+                collectionActions.forEach { action ->
+                    add(
+                        TextMenuItem(
+                            title = action.label,
+                            onClicked = {
+                                modalMenuService.closeSidePaneOverlay(true)
+                                scope.launch {
+                                    cameraRepository.stopPreview()
+                                    action.invoke()
+                                }
+                            },
+                        )
+                    )
+                }
                 add(
                     TextMenuItem(
                         title = "Mode: ${burstOption.label}",
