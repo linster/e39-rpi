@@ -182,13 +182,6 @@ class LockCheckScreen @Inject constructor(
                                     val unlocked = hmiLockManager.unlockWithPin(entered, attemptSource = TAG)
                                     if (unlocked) {
                                         lastError = null
-                                        notificationHub.postNotificationBackground(
-                                            Notification(
-                                                Notification.NotificationImage.NONE,
-                                                "HMI Unlocked",
-                                                "Personal data is now accessible",
-                                            )
-                                        )
                                     } else {
                                         lastError = "Incorrect PIN (attempt logged)"
                                         notificationHub.postNotificationBackground(
@@ -274,15 +267,24 @@ class LockCheckScreen @Inject constructor(
                             modifier = Modifier.padding(bottom = 4.dp),
                         )
                     }
-                    key(hasPin, pending) {
-                        SmoothScroll.SmoothScroll(
-                            modifier = Modifier.fillMaxWidth(),
-                            knobListenerService = knobListenerServiceMain,
-                            tag = TAG,
-                            logger = logger,
-                            prependGoBackEntry = false,
-                            navigationNodeTraverser = navigationNodeTraverser,
-                            items = actionItems.map { it.toDynamicLambda() },
+                    if (isLocked) {
+                        key(hasPin, pending) {
+                            SmoothScroll.SmoothScroll(
+                                modifier = Modifier.fillMaxWidth(),
+                                knobListenerService = knobListenerServiceMain,
+                                tag = TAG,
+                                logger = logger,
+                                prependGoBackEntry = false,
+                                navigationNodeTraverser = navigationNodeTraverser,
+                                items = actionItems.map { it.toDynamicLambda() },
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "Personal data is now accessible",
+                            color = theme.colors.TEXT_WHITE,
+                            fontSize = theme.smallItem.fontSize,
+                            fontWeight = FontWeight.Normal,
                         )
                     }
                 }
