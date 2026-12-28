@@ -36,6 +36,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.configuration.ConfigurationStorage
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
+import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
 import ca.stefanm.ibus.gui.docs.ImmichScreenDocPartition
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
@@ -60,7 +66,10 @@ import ca.stefanm.ibus.lib.immich.ImmichClient
 import ca.stefanm.ibus.lib.immich.ImmichThumbnailCache
 import ca.stefanm.ibus.lib.immich.ImmichThumbnailSize
 import ca.stefanm.ibus.lib.logging.Logger
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import javax.inject.Inject
 
 sealed interface ImmichPhotoGridParams {
@@ -93,6 +102,7 @@ private sealed interface GridLoadState {
     description = "Immich photo thumbnail grid for all photos or a selected album",
     navigatesTo = [
         ScreenDoc.NavigateTo(ImageViewerScreen::class, linkDescription = "Open Photo Viewer"),
+        ScreenDoc.NavigateTo(AutoSlideshowScreen::class, linkDescription = "Play Immich Slideshow"),
     ],
 )
 @ScreenDoc.AllowsGoBack
@@ -104,12 +114,14 @@ class ImmichPhotoGridScreen @Inject constructor(
     private val immichClient: ImmichClient,
     private val thumbnailCache: ImmichThumbnailCache,
     private val modalMenuService: ModalMenuService,
+    private val actionRouter: ActionRouter,
     private val logger: Logger,
 ) : NavigationNode<Nothing> {
 
     companion object {
         const val TAG = "ImmichPhotoGridScreen"
         const val DEFAULT_PAGE_SIZE = 24
+        private val UNSAFE_ID_CHARS = Regex("[^A-Za-z0-9._-]+")
 
         fun openAllPhotos(navigationNodeTraverser: NavigationNodeTraverser) {
             navigationNodeTraverser.navigateToNodeWithParameters(
@@ -127,6 +139,92 @@ class ImmichPhotoGridScreen @Inject constructor(
                 ImmichPhotoGridScreen::class.java,
                 ImmichPhotoGridParams.Album(albumId = albumId, albumName = albumName),
             )
+        }
+
+        /**
+         * Wraps loaded Immich image assets as a lazy [ActionSubject.ImageCollection] of
+         * [ActionSubject.ImmichAssetFile]s cached on disk as each slide is materialized (#255).
+         */
+        fun buildSlideshowCollection(
+            title: String,
+            subtitle: String?,
+            assets: List<ImmichAssetSummary>,
+            immichClient: ImmichClient,
+            cacheDir: File = File(ConfigurationStorage.e39BaseFolder, "immich/slideshow-cache"),
+        ): ActionSubject.ImageCollection? {
+            val images = assets.filter { it.type == ImmichAssetType.IMAGE }
+            if (images.isEmpty()) return null
+            return ActionSubject.ImageCollection(
+                title = title,
+                subtitle = subtitle,
+                items = images.map { asset ->
+                    ActionSubject.ImmichAssetFile(
+                        asset = asset,
+                        mimeTypeHint = sniffMimeFromFilename(asset.originalFileName),
+                        downloadToFile = { a ->
+                            materializeImmichAssetPreview(a, immichClient, cacheDir)
+                        },
+                    )
+                },
+            )
+        }
+
+        internal suspend fun materializeImmichAssetPreview(
+            asset: ImmichAssetSummary,
+            immichClient: ImmichClient,
+            cacheDir: File,
+        ): Result<File> = withContext(Dispatchers.IO) {
+            val safeId = asset.id.replace(UNSAFE_ID_CHARS, "_").ifBlank { "asset" }
+            val existing = cacheDir.listFiles()
+                ?.firstOrNull { it.isFile && it.length() > 0L && it.name.startsWith("$safeId.") }
+            if (existing != null) return@withContext Result.success(existing)
+
+            immichClient.fetchAssetThumbnail(asset.id, ImmichThumbnailSize.PREVIEW).mapCatching { bytes ->
+                cacheDir.mkdirs()
+                val ext = sniffImageExtension(bytes, fallbackName = asset.originalFileName)
+                val target = File(cacheDir, "$safeId.$ext")
+                val tmp = File(cacheDir, "$safeId.$ext.tmp")
+                tmp.writeBytes(bytes)
+                if (!tmp.renameTo(target)) {
+                    target.writeBytes(bytes)
+                    tmp.delete()
+                }
+                target
+            }
+        }
+
+        internal fun sniffImageExtension(bytes: ByteArray, fallbackName: String? = null): String = when {
+            bytes.size >= 4 &&
+                bytes[0] == 0x89.toByte() &&
+                bytes[1] == 0x50.toByte() &&
+                bytes[2] == 0x4E.toByte() &&
+                bytes[3] == 0x47.toByte() -> "png"
+            bytes.size >= 3 &&
+                bytes[0] == 0xFF.toByte() &&
+                bytes[1] == 0xD8.toByte() &&
+                bytes[2] == 0xFF.toByte() -> "jpg"
+            bytes.size >= 12 &&
+                bytes[0] == 'R'.code.toByte() &&
+                bytes[1] == 'I'.code.toByte() &&
+                bytes[2] == 'F'.code.toByte() &&
+                bytes[3] == 'F'.code.toByte() &&
+                bytes[8] == 'W'.code.toByte() &&
+                bytes[9] == 'E'.code.toByte() &&
+                bytes[10] == 'B'.code.toByte() &&
+                bytes[11] == 'P'.code.toByte() -> "webp"
+            else -> fallbackName
+                ?.substringAfterLast('.', "")
+                ?.lowercase()
+                ?.takeIf { it in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp") }
+                ?: "jpg"
+        }
+
+        private fun sniffMimeFromFilename(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
+            "png" -> "image/png"
+            "webp" -> "image/webp"
+            "gif" -> "image/gif"
+            "bmp" -> "image/bmp"
+            else -> "image/jpeg"
         }
 
         internal fun buildPhotoMetadata(asset: ImmichAssetSummary): ImageViewerScreen.PhotoItemMetadata {
@@ -231,9 +329,21 @@ class ImmichPhotoGridScreen @Inject constructor(
 
         @ScreenDoc.SubScreen(
             screenName = "immichGridMenu",
-            paneDescription = "Grid options side pane with Refresh and Go Back",
+            paneDescription = "Grid options side pane with Play Slideshow, Refresh, and Go Back",
         )
         fun openGridMenu() {
+            val slideshowCollection = loaded?.let { state ->
+                val title = when (params) {
+                    ImmichPhotoGridParams.AllPhotos -> "Immich Photos (Page $page)"
+                    is ImmichPhotoGridParams.Album -> params.albumName
+                }
+                buildSlideshowCollection(
+                    title = title,
+                    subtitle = "Immich",
+                    assets = state.assets,
+                    immichClient = immichClient,
+                )
+            }
             modalMenuService.showSidePaneOverlay(darkenBackground = true) {
                 SidePanelMenu.SidePanelMenu(
                     title = "Immich Grid",
@@ -247,28 +357,49 @@ class ImmichPhotoGridScreen @Inject constructor(
                         )
                         loaded?.let { InfoLabel("${it.assets.size} photo(s) shown") }
                     },
-                    buttons = listOf(
-                        TextMenuItem(
-                            title = "Refresh",
-                            onClicked = {
-                                modalMenuService.closeSidePaneOverlay(true)
-                                reloadNonce++
-                            },
-                        ),
-                        TextMenuItem(
-                            title = "Close Menu",
-                            onClicked = {
-                                modalMenuService.closeSidePaneOverlay(true)
-                            },
-                        ),
-                        TextMenuItem(
-                            title = "Go Back",
-                            onClicked = {
-                                modalMenuService.closeSidePaneOverlay(true)
-                                navigationNodeTraverser.goBack()
-                            },
-                        ),
-                    ),
+                    buttons = buildList {
+                        if (slideshowCollection != null) {
+                            add(
+                                TextMenuItem(
+                                    title = "Play Slideshow (${slideshowCollection.items.size})...",
+                                    onClicked = {
+                                        modalMenuService.closeSidePaneOverlay(true)
+                                        actionRouter.launch(
+                                            subject = slideshowCollection,
+                                            verb = ActionVerb.VIEW,
+                                            recipient = ActionRecipient.SLIDESHOW,
+                                        )
+                                    },
+                                )
+                            )
+                        }
+                        add(
+                            TextMenuItem(
+                                title = "Refresh",
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                    reloadNonce++
+                                },
+                            )
+                        )
+                        add(
+                            TextMenuItem(
+                                title = "Close Menu",
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                },
+                            )
+                        )
+                        add(
+                            TextMenuItem(
+                                title = "Go Back",
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                    navigationNodeTraverser.goBack()
+                                },
+                            )
+                        )
+                    },
                 )
             }
         }

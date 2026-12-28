@@ -42,6 +42,8 @@ import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.LocationSubjectFactory
+import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
+import ca.stefanm.ibus.gui.apps.gallery.PhotoCollectionGridScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
@@ -129,6 +131,8 @@ internal class DetailsAutoMarkDoneTracker {
     navigatesTo = [
         ScreenDoc.NavigateTo(PdfViewerScreen::class, linkDescription = "View PDF / View PDF + HN"),
         ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Show on Map"),
+        ScreenDoc.NavigateTo(PhotoCollectionGridScreen::class, linkDescription = "View Card Pictures Grid"),
+        ScreenDoc.NavigateTo(AutoSlideshowScreen::class, linkDescription = "Play Card Pictures Slideshow"),
     ],
 )
 @ScreenDoc.AllowsGoBack
@@ -189,6 +193,31 @@ class DripFeedCardDetailsScreen @Inject constructor(
                 }
             }
             return null
+        }
+
+        /**
+         * Resolves all embedded or `mxc:open_file` images from [article]'s inline or locally
+         * cached RemoteCompose `.rc` card payload (#255).
+         */
+        internal fun resolveImagesForArticle(
+            article: DripfeedMatrixArticle,
+        ): List<MatrixRemoteCardActionDispatcher.ExtractedCardImage> {
+            for (payload in article.remoteCardProfiles.values) {
+                if (payload.bytes.isNotEmpty()) {
+                    val found = MatrixRemoteCardActionDispatcher.extractImagesFromRcBytes(payload.bytes)
+                    if (found.isNotEmpty()) return found
+                }
+            }
+            for (payload in article.remoteCardProfiles.values) {
+                val mxc = payload.payloadMxcUri ?: continue
+                val cached = NewsreaderHomeScreen.mxcRcCacheFile(mxc)
+                if (cached.isFile && cached.length() > 0L) {
+                    val bytes = runCatching { cached.readBytes() }.getOrNull() ?: continue
+                    val found = MatrixRemoteCardActionDispatcher.extractImagesFromRcBytes(bytes)
+                    if (found.isNotEmpty()) return found
+                }
+            }
+            return emptyList()
         }
     }
 
@@ -561,6 +590,24 @@ class DripFeedCardDetailsScreen @Inject constructor(
                             },
                         )
                     )
+                }
+                val imageCollection = actionDispatcher.buildImageCollectionForArticle(
+                    article = article,
+                    extracted = resolveImagesForArticle(article),
+                )
+                if (imageCollection != null) {
+                    actionRouter.availableActions(imageCollection).forEach { action ->
+                        add(
+                            TextMenuItem(
+                                title = action.label,
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                    snapshotDetailsUiState()
+                                    action.invoke()
+                                },
+                            )
+                        )
+                    }
                 }
                 add(
                     TextMenuItem(
