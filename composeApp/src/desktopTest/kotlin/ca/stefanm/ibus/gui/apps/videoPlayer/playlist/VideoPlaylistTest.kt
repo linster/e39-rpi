@@ -448,9 +448,105 @@ internal class VideoPlaylistTest {
             yield()
             val sidePaneUi = menu.sidePaneOverlay.value.ui
             assertNotNull(sidePaneUi)
-            renderSidePaneScreenshots(outDir, "04-add-to-playlist-pane", knob, sidePaneUi!!)
+            renderSidePaneScreenshots(outDir, "04-add-to-playlist-pane", knob, "BROWSE : /USB_VIDEOS", sidePaneUi!!)
             menu.closeSidePaneOverlay(true)
             assertTrue(deferred.await() is ActionResult.Cancelled)
+
+            // 5. Saved Playlists Manager — Playlist Options side pane (Resume / Play from Start / Edit / Delete)
+            renderSidePaneOverContentScreenshots(
+                outDir = outDir,
+                prefix = "05-playlist-manager-options-pane",
+                knob = knob,
+                backgroundContent = {
+                    editorScreen.provideMainContent()(
+                        Navigator.IncomingResult(
+                            requestParameters = VideoPlaylistEditorScreen.VideoPlaylistEditorParams(playlistFile = null),
+                            resultFrom = null,
+                            result = null,
+                        )
+                    )
+                },
+                sidePaneContent = editorScreen.buildPlaylistOptionsSidePane(
+                    playlistName = "Roadtrip Mix",
+                    itemCount = 3,
+                    resumeTrackIndex = 1,
+                    onDismiss = {},
+                    onPlay = {},
+                    onEdit = {},
+                    onDelete = {},
+                ),
+            )
+
+            // 6. Queue Editor — "Playlist Actions..." side pane (Play / Add Video / Remove Video / Rename / Delete)
+            renderSidePaneOverContentScreenshots(
+                outDir = outDir,
+                prefix = "06-playlist-editor-actions-pane",
+                knob = knob,
+                backgroundContent = {
+                    editorScreen.provideMainContent()(
+                        Navigator.IncomingResult(
+                            requestParameters = VideoPlaylistEditorScreen.VideoPlaylistEditorParams(playlistFile = roadtripFile),
+                            resultFrom = null,
+                            result = null,
+                        )
+                    )
+                },
+                sidePaneContent = editorScreen.buildEditorActionsSidePane(
+                    playlistName = "Roadtrip Mix",
+                    itemCount = 3,
+                    onDismiss = {},
+                    onPlay = {},
+                    onAddVideo = {},
+                    onRemoveVideo = {},
+                    onRename = {},
+                    onDelete = {},
+                ),
+            )
+
+            // 7. Queue Editor — "Remove Video..." sub-side pane
+            renderSidePaneOverContentScreenshots(
+                outDir = outDir,
+                prefix = "07-playlist-remove-video-pane",
+                knob = knob,
+                backgroundContent = {
+                    editorScreen.provideMainContent()(
+                        Navigator.IncomingResult(
+                            requestParameters = VideoPlaylistEditorScreen.VideoPlaylistEditorParams(playlistFile = roadtripFile),
+                            resultFrom = null,
+                            result = null,
+                        )
+                    )
+                },
+                sidePaneContent = editorScreen.buildRemoveVideoSidePane(
+                    itemLabels = listOf(ep1.name, ep2.name, ep3.name),
+                    onDismiss = {},
+                    onRemoveAt = {},
+                ),
+            )
+
+            // 8. VideoPlayerScreen — in-playback "Queue" side pane (Shuffle + direct track jump)
+            val roadtripPlaylist = repo.loadPlaylist(roadtripFile)
+            renderSidePaneOverContentScreenshots(
+                outDir = outDir,
+                prefix = "08-player-queue-pane",
+                knob = knob,
+                backgroundContent = {
+                    Column(Modifier.fillMaxSize().background(Color.Black)) {
+                        BmwSingleLineHeader(
+                            VideoPlaylistNavigator.formatHeader(roadtripPlaylist, currentIndex = 1, shuffle = false)
+                        )
+                    }
+                },
+                sidePaneContent = VideoPlayerScreen.buildQueueSidePaneContent(
+                    playlist = roadtripPlaylist,
+                    currentIndex = 1,
+                    repeatMode = RepeatMode.ALL,
+                    shuffle = false,
+                    onGoBack = {},
+                    onToggleShuffle = {},
+                    onSelectTrack = {},
+                ),
+            )
         } finally {
             dir.deleteRecursively()
         }
@@ -493,6 +589,31 @@ internal class VideoPlaylistTest {
         outDir: File,
         prefix: String,
         knob: KnobListenerService,
+        header: String,
+        sidePaneContent: @androidx.compose.runtime.Composable () -> Unit,
+    ) {
+        renderSidePaneOverContentScreenshots(
+            outDir = outDir,
+            prefix = prefix,
+            knob = knob,
+            backgroundContent = {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground),
+                ) {
+                    BmwSingleLineHeader(header)
+                }
+            },
+            sidePaneContent = sidePaneContent,
+        )
+    }
+
+    private fun renderSidePaneOverContentScreenshots(
+        outDir: File,
+        prefix: String,
+        knob: KnobListenerService,
+        backgroundContent: @androidx.compose.runtime.Composable () -> Unit,
         sidePaneContent: @androidx.compose.runtime.Composable () -> Unit,
     ) {
         val resolutions = listOf(
@@ -509,13 +630,7 @@ internal class VideoPlaylistTest {
                     MenuWindow.MenuWindowLogger provides SilentLogger,
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        Column(
-                            Modifier
-                                .fillMaxSize()
-                                .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground),
-                        ) {
-                            BmwSingleLineHeader("BROWSE : /USB_VIDEOS")
-                        }
+                        backgroundContent()
                         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
                         Row(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(0.55f).fillMaxHeight())

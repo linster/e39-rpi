@@ -148,63 +148,29 @@ class VideoPlaylistEditorScreen @Inject constructor(
             val loaded = runCatching { playlistRepository.loadPlaylist(playlistFile) }.getOrNull()
             val count = loaded?.items?.size ?: 0
             val savedResume = loaded?.sourceKey?.let { resumeStore.load(it) }
-            modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-                SidePanelMenu.SmoothScrollSidePanelMenu(
-                    title = playlistFile.nameWithoutExtension,
-                    tag = "$TAG:listOptions",
-                    onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-                    text = {
-                        SidePanelMenu.InfoLabel("$count video(s)")
-                        if (savedResume != null && savedResume.trackIndex in 0 until count) {
-                            SidePanelMenu.InfoLabel("Resume at track ${savedResume.trackIndex + 1}/$count")
-                        }
+            modalMenuService.showSidePaneOverlay(
+                darkenBackground = true,
+                contents = buildPlaylistOptionsSidePane(
+                    playlistName = playlistFile.nameWithoutExtension,
+                    itemCount = count,
+                    resumeTrackIndex = savedResume?.trackIndex?.takeIf { it in 0 until count },
+                    onDismiss = { modalMenuService.closeSidePaneOverlay(true) },
+                    onPlay = { fromStart ->
+                        modalMenuService.closeSidePaneOverlay(true)
+                        playFile(playlistFile, fromStart = fromStart)
                     },
-                    buttons = buildList {
-                        if (count > 0) {
-                            add(
-                                TextMenuItem(
-                                    title = if (savedResume != null) "Resume Playback" else "Play",
-                                    onClicked = {
-                                        modalMenuService.closeSidePaneOverlay(true)
-                                        playFile(playlistFile, fromStart = false)
-                                    },
-                                )
-                            )
-                            if (savedResume != null) {
-                                add(
-                                    TextMenuItem(
-                                        title = "Play from Start",
-                                        onClicked = {
-                                            modalMenuService.closeSidePaneOverlay(true)
-                                            playFile(playlistFile, fromStart = true)
-                                        },
-                                    )
-                                )
-                            }
-                        }
-                        add(
-                            TextMenuItem(
-                                title = "Edit / Reorder...",
-                                onClicked = {
-                                    modalMenuService.closeSidePaneOverlay(true)
-                                    openEditor(navigationNodeTraverser, playlistFile)
-                                },
-                            )
-                        )
-                        add(
-                            TextMenuItem(
-                                title = "Delete Playlist",
-                                onClicked = {
-                                    modalMenuService.closeSidePaneOverlay(true)
-                                    playlistRepository.deletePlaylist(playlistFile)
-                                    loaded?.sourceKey?.let { resumeStore.clear(it) }
-                                    refreshCounter++
-                                },
-                            )
-                        )
+                    onEdit = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        openEditor(navigationNodeTraverser, playlistFile)
                     },
-                )
-            }
+                    onDelete = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        playlistRepository.deletePlaylist(playlistFile)
+                        loaded?.sourceKey?.let { resumeStore.clear(it) }
+                        refreshCounter++
+                    },
+                ),
+            )
         }
 
         val rows: List<@Composable KnobObserverBuilderScope.(Int, Int) -> Unit> = buildList {
@@ -296,133 +262,92 @@ class VideoPlaylistEditorScreen @Inject constructor(
         }
 
         fun openRemoveSidePane() {
-            modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-                SidePanelMenu.SmoothScrollSidePanelMenu(
-                    title = "Remove Video",
-                    tag = "$TAG:removeItem",
-                    onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-                    text = {
-                        SidePanelMenu.InfoLabel("Select an item to remove")
+            modalMenuService.showSidePaneOverlay(
+                darkenBackground = true,
+                contents = buildRemoveVideoSidePane(
+                    itemLabels = entries.map { it.title ?: it.file.name },
+                    onDismiss = { modalMenuService.closeSidePaneOverlay(true) },
+                    onRemoveAt = { idx ->
+                        modalMenuService.closeSidePaneOverlay(true)
+                        persistEntries(entries.filterIndexed { i, _ -> i != idx })
                     },
-                    buttons = entries.mapIndexed { idx, entry ->
-                        TextMenuItem(
-                            title = "${idx + 1}. ${entry.title ?: entry.file.name}",
-                            onClicked = {
-                                modalMenuService.closeSidePaneOverlay(true)
-                                persistEntries(entries.filterIndexed { i, _ -> i != idx })
-                            },
-                        )
-                    },
-                )
-            }
+                ),
+            )
         }
 
         fun openActionsSidePane() {
-            modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-                SidePanelMenu.SmoothScrollSidePanelMenu(
-                    title = currentFile.nameWithoutExtension,
-                    tag = "$TAG:editorActions",
-                    onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
-                    text = {
-                        SidePanelMenu.InfoLabel("${entries.size} video(s) · Select a row to reorder")
-                    },
-                    buttons = buildList {
-                        if (entries.isNotEmpty()) {
-                            add(
-                                TextMenuItem(
-                                    title = "Play Playlist",
-                                    onClicked = {
-                                        modalMenuService.closeSidePaneOverlay(true)
-                                        val playable = playlistRepository.loadPlaylist(currentFile, skipMissingFiles = true)
-                                        if (playable.items.isNotEmpty()) {
-                                            val (resumed, sliderPos) = resumeStore.applyResume(playable)
-                                            VideoPlayerScreen.openWithPlaylist(
-                                                navigationNodeTraverser = navigationNodeTraverser,
-                                                playlist = resumed,
-                                                initialSliderPos = sliderPos,
-                                            )
-                                        } else {
-                                            notificationHub.postNotificationBackground(
-                                                Notification(
-                                                    image = Notification.NotificationImage.ALERT_TRIANGLE,
-                                                    topText = "No Playable Videos",
-                                                    contentText = "Playlist files could not be found on disk",
-                                                )
-                                            )
-                                        }
-                                    },
+            modalMenuService.showSidePaneOverlay(
+                darkenBackground = true,
+                contents = buildEditorActionsSidePane(
+                    playlistName = currentFile.nameWithoutExtension,
+                    itemCount = entries.size,
+                    onDismiss = { modalMenuService.closeSidePaneOverlay(true) },
+                    onPlay = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        val playable = playlistRepository.loadPlaylist(currentFile, skipMissingFiles = true)
+                        if (playable.items.isNotEmpty()) {
+                            val (resumed, sliderPos) = resumeStore.applyResume(playable)
+                            VideoPlayerScreen.openWithPlaylist(
+                                navigationNodeTraverser = navigationNodeTraverser,
+                                playlist = resumed,
+                                initialSliderPos = sliderPos,
+                            )
+                        } else {
+                            notificationHub.postNotificationBackground(
+                                Notification(
+                                    image = Notification.NotificationImage.ALERT_TRIANGLE,
+                                    topText = "No Playable Videos",
+                                    contentText = "Playlist files could not be found on disk",
                                 )
                             )
                         }
-                        add(
-                            TextMenuItem(
-                                title = "Add Video...",
-                                onClicked = {
-                                    modalMenuService.closeSidePaneOverlay(true)
-                                    navigationNodeTraverser.navigateToNodeWithParameters(
-                                        FileManagerScreen::class.java,
-                                        FileManagerScreenOpenParameters(
-                                            openMode = OpenMode.SELECT_FILE,
-                                            fileFilter = Filter.Videos,
-                                            onResult = { result ->
-                                                if (result is FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected) {
-                                                    playlistRepository.appendToPlaylist(currentFile, result.file)
-                                                    reloadToken++
-                                                }
-                                            },
-                                        ),
-                                    )
+                    },
+                    onAddVideo = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        navigationNodeTraverser.navigateToNodeWithParameters(
+                            FileManagerScreen::class.java,
+                            FileManagerScreenOpenParameters(
+                                openMode = OpenMode.SELECT_FILE,
+                                fileFilter = Filter.Videos,
+                                onResult = { result ->
+                                    if (result is FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected) {
+                                        playlistRepository.appendToPlaylist(currentFile, result.file)
+                                        reloadToken++
+                                    }
                                 },
-                            )
-                        )
-                        if (entries.isNotEmpty()) {
-                            add(
-                                TextMenuItem(
-                                    title = "Remove Video...",
-                                    onClicked = {
-                                        modalMenuService.closeSidePaneOverlay(true)
-                                        openRemoveSidePane()
-                                    },
-                                )
-                            )
-                        }
-                        add(
-                            TextMenuItem(
-                                title = "Rename Playlist...",
-                                onClicked = {
-                                    modalMenuService.closeSidePaneOverlay(true)
-                                    modalMenuService.showKeyboard(
-                                        type = Keyboard.KeyboardType.FULL,
-                                        prefilled = currentFile.nameWithoutExtension,
-                                        prompt = "Rename Playlist",
-                                        onTextEntered = { entered ->
-                                            val trimmed = entered.trim()
-                                            if (trimmed.isNotEmpty()) {
-                                                val renamed = playlistRepository.renamePlaylist(currentFile, trimmed)
-                                                if (renamed != null) {
-                                                    currentFile = renamed
-                                                    reloadToken++
-                                                }
-                                            }
-                                        },
-                                    )
-                                },
-                            )
-                        )
-                        add(
-                            TextMenuItem(
-                                title = "Delete Playlist",
-                                onClicked = {
-                                    modalMenuService.closeSidePaneOverlay(true)
-                                    playlistRepository.deletePlaylist(currentFile)
-                                    loadedPlaylist.sourceKey?.let { resumeStore.clear(it) }
-                                    navigationNodeTraverser.goBack()
-                                },
-                            )
+                            ),
                         )
                     },
-                )
-            }
+                    onRemoveVideo = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        openRemoveSidePane()
+                    },
+                    onRename = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        modalMenuService.showKeyboard(
+                            type = Keyboard.KeyboardType.FULL,
+                            prefilled = currentFile.nameWithoutExtension,
+                            prompt = "Rename Playlist",
+                            onTextEntered = { entered ->
+                                val trimmed = entered.trim()
+                                if (trimmed.isNotEmpty()) {
+                                    val renamed = playlistRepository.renamePlaylist(currentFile, trimmed)
+                                    if (renamed != null) {
+                                        currentFile = renamed
+                                        reloadToken++
+                                    }
+                                }
+                            },
+                        )
+                    },
+                    onDelete = {
+                        modalMenuService.closeSidePaneOverlay(true)
+                        playlistRepository.deletePlaylist(currentFile)
+                        loadedPlaylist.sourceKey?.let { resumeStore.clear(it) }
+                        navigationNodeTraverser.goBack()
+                    },
+                ),
+            )
         }
 
         ReorderableListScreen(
@@ -446,6 +371,107 @@ class VideoPlaylistEditorScreen @Inject constructor(
                     title = "Playlist Actions...",
                     onClicked = { openActionsSidePane() },
                 )
+            },
+        )
+    }
+
+    internal fun buildPlaylistOptionsSidePane(
+        playlistName: String,
+        itemCount: Int,
+        resumeTrackIndex: Int?,
+        onDismiss: () -> Unit,
+        onPlay: (fromStart: Boolean) -> Unit,
+        onEdit: () -> Unit,
+        onDelete: () -> Unit,
+    ): @Composable () -> Unit = {
+        SidePanelMenu.SmoothScrollSidePanelMenu(
+            title = playlistName,
+            tag = "$TAG:listOptions",
+            onGoBack = onDismiss,
+            text = {
+                SidePanelMenu.InfoLabel("$itemCount video(s)")
+                if (resumeTrackIndex != null) {
+                    SidePanelMenu.InfoLabel("Resume at track ${resumeTrackIndex + 1}/$itemCount")
+                }
+            },
+            buttons = buildList {
+                if (itemCount > 0) {
+                    add(
+                        TextMenuItem(
+                            title = if (resumeTrackIndex != null) "Resume Playback" else "Play",
+                            onClicked = { onPlay(false) },
+                        )
+                    )
+                    if (resumeTrackIndex != null) {
+                        add(
+                            TextMenuItem(
+                                title = "Play from Start",
+                                onClicked = { onPlay(true) },
+                            )
+                        )
+                    }
+                }
+                add(TextMenuItem(title = "Edit / Reorder...", onClicked = onEdit))
+                add(TextMenuItem(title = "Delete Playlist", onClicked = onDelete))
+            },
+        )
+    }
+
+    internal fun buildEditorActionsSidePane(
+        playlistName: String,
+        itemCount: Int,
+        onDismiss: () -> Unit,
+        onPlay: () -> Unit,
+        onAddVideo: () -> Unit,
+        onRemoveVideo: () -> Unit,
+        onRename: () -> Unit,
+        onDelete: () -> Unit,
+    ): @Composable () -> Unit = {
+        SidePanelMenu.SmoothScrollSidePanelMenu(
+            title = playlistName,
+            tag = "$TAG:editorActions",
+            onGoBack = onDismiss,
+            text = {
+                SidePanelMenu.InfoLabel("$itemCount video(s) · Select a row to reorder")
+            },
+            buttons = buildList {
+                if (itemCount > 0) {
+                    add(TextMenuItem(title = "Play Playlist", onClicked = onPlay))
+                }
+                add(TextMenuItem(title = "Add Video...", onClicked = onAddVideo))
+                if (itemCount > 0) {
+                    add(TextMenuItem(title = "Remove Video...", onClicked = onRemoveVideo))
+                }
+                add(TextMenuItem(title = "Rename Playlist...", onClicked = onRename))
+                add(TextMenuItem(title = "Delete Playlist", onClicked = onDelete))
+            },
+        )
+    }
+
+    internal fun buildRemoveVideoSidePane(
+        itemLabels: List<String>,
+        onDismiss: () -> Unit,
+        onRemoveAt: (Int) -> Unit,
+    ): @Composable () -> Unit = {
+        SidePanelMenu.SmoothScrollSidePanelMenuCustomViews(
+            title = "Remove Video",
+            tag = "$TAG:removeItem",
+            onGoBack = onDismiss,
+            text = {
+                SidePanelMenu.InfoLabel("Select an item to remove")
+            },
+            items = itemLabels.mapIndexed { idx, label ->
+                { allocatedIndex, currentIndex ->
+                    ca.stefanm.ibus.gui.menu.widgets.MenuItem(
+                        label = "${idx + 1}. $label",
+                        isSmallSize = true,
+                        chipOrientation = ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation.W,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                            onRemoveAt(idx)
+                        },
+                    )
+                }
             },
         )
     }

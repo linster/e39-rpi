@@ -129,6 +129,54 @@ class VideoPlayerScreen @Inject constructor(
             )
         }
 
+        internal fun buildQueueSidePaneContent(
+            playlist: VideoPlaylist,
+            currentIndex: Int,
+            repeatMode: RepeatMode,
+            shuffle: Boolean,
+            onGoBack: () -> Unit,
+            onToggleShuffle: () -> Unit,
+            onSelectTrack: (Int) -> Unit,
+        ): @Composable () -> Unit = {
+            SidePanelMenu.SmoothScrollSidePanelMenuCustomViews(
+                title = playlist.name,
+                tag = "$TAG:queue",
+                onGoBack = onGoBack,
+                text = {
+                    SidePanelMenu.InfoLabel(
+                        "Track ${currentIndex + 1}/${playlist.items.size} · ${repeatMode.displayLabel}"
+                    )
+                },
+                items = buildList {
+                    add { allocatedIndex, currentIdx ->
+                        MenuItem(
+                            label = if (shuffle) "Shuffle: On" else "Shuffle: Off",
+                            isSmallSize = true,
+                            chipOrientation = ItemChipOrientation.W,
+                            isSelected = allocatedIndex == currentIdx,
+                            onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                onToggleShuffle()
+                            },
+                        )
+                    }
+                    playlist.items.forEachIndexed { idx, _ ->
+                        val marker = if (idx == currentIndex) "▶ " else ""
+                        add { allocatedIndex, currentIdx ->
+                            MenuItem(
+                                label = "$marker${idx + 1}. ${playlist.titleFor(idx)}",
+                                isSmallSize = true,
+                                chipOrientation = ItemChipOrientation.W,
+                                isSelected = allocatedIndex == currentIdx,
+                                onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                    onSelectTrack(idx)
+                                },
+                            )
+                        }
+                    }
+                },
+            )
+        }
+
         fun openWithPlaylist(
             navigationNodeTraverser: NavigationNodeTraverser,
             playlist: VideoPlaylist,
@@ -320,56 +368,39 @@ class VideoPlayerScreen @Inject constructor(
             fun openQueueSidePane() {
                 overlayEnabled = false
                 queueOpen = true
-                modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-                    SidePanelMenu.SmoothScrollSidePanelMenu(
-                        title = effectivePlaylist.name,
-                        tag = "$TAG:queue",
+                modalMenuService.showSidePaneOverlay(
+                    darkenBackground = true,
+                    contents = buildQueueSidePaneContent(
+                        playlist = effectivePlaylist,
+                        currentIndex = safeIndex,
+                        repeatMode = repeatMode,
+                        shuffle = shuffle,
                         onGoBack = {
                             modalMenuService.closeSidePaneOverlay(true)
                             queueOpen = false
                             overlayEnabled = true
                         },
-                        text = {
-                            SidePanelMenu.InfoLabel(
-                                "Track ${safeIndex + 1}/${effectivePlaylist.items.size} · ${repeatMode.displayLabel}"
+                        onToggleShuffle = {
+                            val nextShuffle = !shuffle
+                            shuffle = nextShuffle
+                            playOrder = VideoPlaylistNavigator.buildPlayOrder(
+                                size = effectivePlaylist.items.size,
+                                currentIndex = safeIndex,
+                                shuffle = nextShuffle,
                             )
+                            modalMenuService.closeSidePaneOverlay(true)
+                            queueOpen = false
+                            overlayEnabled = true
                         },
-                        buttons = buildList {
-                            add(
-                                TextMenuItem(
-                                    title = if (shuffle) "Shuffle: On" else "Shuffle: Off",
-                                    onClicked = {
-                                        val nextShuffle = !shuffle
-                                        shuffle = nextShuffle
-                                        playOrder = VideoPlaylistNavigator.buildPlayOrder(
-                                            size = effectivePlaylist.items.size,
-                                            currentIndex = safeIndex,
-                                            shuffle = nextShuffle,
-                                        )
-                                        modalMenuService.closeSidePaneOverlay(true)
-                                        queueOpen = false
-                                        overlayEnabled = true
-                                    },
-                                )
-                            )
-                            effectivePlaylist.items.forEachIndexed { idx, _ ->
-                                val marker = if (idx == safeIndex) "▶ " else ""
-                                add(
-                                    TextMenuItem(
-                                        title = "$marker${idx + 1}. ${effectivePlaylist.titleFor(idx)}",
-                                        onClicked = {
-                                            modalMenuService.closeSidePaneOverlay(true)
-                                            queueOpen = false
-                                            if (idx != safeIndex) {
-                                                jumpToIndex(idx)
-                                            }
-                                        },
-                                    )
-                                )
+                        onSelectTrack = { idx ->
+                            modalMenuService.closeSidePaneOverlay(true)
+                            queueOpen = false
+                            if (idx != safeIndex) {
+                                jumpToIndex(idx)
                             }
                         },
-                    )
-                }
+                    ),
+                )
             }
 
             playerState.onPlaybackEnded = {
