@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
@@ -205,7 +206,8 @@ internal fun CardputerPhysicalKeyboardPane(
             // 2. Text input box with caret
             val textBoxFocused = editorState.focus == PhysicalInputFocus.TEXT_BOX
             val boxBorderColor = if (textBoxFocused) theme.colors.selectedColor else theme.colors.chipColor
-            val edgeColor = theme.colors.selectedColor.copy(alpha = 0.65f)
+            val edgeFadeColor = theme.colors.selectedColor.copy(alpha = 0.45f)
+            val edgeBarColor = theme.colors.TEXT_WHITE.copy(alpha = 0.80f)
             val density = LocalDensity.current
             val caretWidthPx = with(density) { 2.dp.toPx() }
             val horizontalMarginPx = with(density) { 16.dp.toPx() }
@@ -278,35 +280,77 @@ internal fun CardputerPhysicalKeyboardPane(
                     .border(width = 1.dp, color = boxBorderColor, shape = RoundedCornerShape(2.dp))
                     .drawWithContent {
                         drawContent()
-                        val barThickness = 2.dp.toPx()
+                        val borderInset = 1.dp.toPx()
+                        val barThickness = 1.5.dp.toPx()
+                        val fadeSpan = 6.dp.toPx()
+                        val innerWidth = (size.width - borderInset * 2f).coerceAtLeast(0f)
+                        val innerHeight = (size.height - borderInset * 2f).coerceAtLeast(0f)
                         if (effectiveMultiline) {
                             if (verticalScrollState.value > 0) {
                                 drawRect(
-                                    color = edgeColor,
-                                    topLeft = Offset.Zero,
-                                    size = Size(size.width, barThickness),
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(edgeFadeColor, Color.Transparent),
+                                        startY = borderInset,
+                                        endY = borderInset + fadeSpan,
+                                    ),
+                                    topLeft = Offset(borderInset, borderInset),
+                                    size = Size(innerWidth, fadeSpan.coerceAtMost(innerHeight)),
+                                )
+                                drawRect(
+                                    color = edgeBarColor,
+                                    topLeft = Offset(borderInset, borderInset),
+                                    size = Size(innerWidth, barThickness),
                                 )
                             }
                             if (verticalScrollState.value < verticalScrollState.maxValue) {
+                                val fadeStartY = (size.height - borderInset - fadeSpan).coerceAtLeast(borderInset)
                                 drawRect(
-                                    color = edgeColor,
-                                    topLeft = Offset(0f, (size.height - barThickness).coerceAtLeast(0f)),
-                                    size = Size(size.width, barThickness),
+                                    brush = Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, edgeFadeColor),
+                                        startY = fadeStartY,
+                                        endY = size.height - borderInset,
+                                    ),
+                                    topLeft = Offset(borderInset, fadeStartY),
+                                    size = Size(innerWidth, (size.height - borderInset - fadeStartY).coerceAtLeast(0f)),
+                                )
+                                drawRect(
+                                    color = edgeBarColor,
+                                    topLeft = Offset(borderInset, (size.height - borderInset - barThickness).coerceAtLeast(borderInset)),
+                                    size = Size(innerWidth, barThickness),
                                 )
                             }
                         } else {
                             if (horizontalScrollState.value > 0) {
                                 drawRect(
-                                    color = edgeColor,
-                                    topLeft = Offset.Zero,
-                                    size = Size(barThickness, size.height),
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(edgeFadeColor, Color.Transparent),
+                                        startX = borderInset,
+                                        endX = borderInset + fadeSpan,
+                                    ),
+                                    topLeft = Offset(borderInset, borderInset),
+                                    size = Size(fadeSpan.coerceAtMost(innerWidth), innerHeight),
+                                )
+                                drawRect(
+                                    color = edgeBarColor,
+                                    topLeft = Offset(borderInset, borderInset),
+                                    size = Size(barThickness, innerHeight),
                                 )
                             }
                             if (horizontalScrollState.value < horizontalScrollState.maxValue) {
+                                val fadeStartX = (size.width - borderInset - fadeSpan).coerceAtLeast(borderInset)
                                 drawRect(
-                                    color = edgeColor,
-                                    topLeft = Offset((size.width - barThickness).coerceAtLeast(0f), 0f),
-                                    size = Size(barThickness, size.height),
+                                    brush = Brush.horizontalGradient(
+                                        colors = listOf(Color.Transparent, edgeFadeColor),
+                                        startX = fadeStartX,
+                                        endX = size.width - borderInset,
+                                    ),
+                                    topLeft = Offset(fadeStartX, borderInset),
+                                    size = Size((size.width - borderInset - fadeStartX).coerceAtLeast(0f), innerHeight),
+                                )
+                                drawRect(
+                                    color = edgeBarColor,
+                                    topLeft = Offset((size.width - borderInset - barThickness).coerceAtLeast(borderInset), borderInset),
+                                    size = Size(barThickness, innerHeight),
                                 )
                             }
                         }

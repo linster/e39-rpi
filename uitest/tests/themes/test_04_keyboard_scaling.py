@@ -93,3 +93,30 @@ def test_all_keyboard_types_and_display_profiles(hmi, target):
         hmi.click(DISPLAY_WINDOW, "Revert to saved")
         wait_size(hmi, initial_size)
         hmi.close_debug_window(DISPLAY_WINDOW)
+
+
+def test_rotary_osk_long_text_scrolling(hmi):
+    """Long text on the rotary OSK renders as a single auto-scrolling text box (#81)."""
+    if hmi.state().machine_type != "E39":
+        pytest.skip("E39 rotary OSK test")
+
+    # 48 chars along row 0: fast to enter with the knob and wide enough to overflow 285dp.
+    long_text = "1234567890-1234567890-1234567890-1234567890-1234"
+    open_keyboard(hmi, "FULL")
+    hmi.type_text(long_text, submit=False)
+    texts = [t.text for t in hmi.texts()]
+    assert long_text in texts, f"Expected single CursorTextBoxViewer node with full text; saw {texts}"
+    hmi.shot("kbd-e39-long-text-scrolled")
+
+    # Move cursor left a few times, insert '0', then submit and verify the edited result.
+    for _ in range(4):
+        hmi.select(r"^←$")
+    hmi.select(r"^0$")
+    hmi.select(r"^Return$")
+    hmi.wait_for(lambda s: not s.keyboard_open, "keyboard to close on Return")
+    hmi.wait_idle(from_now=True)
+
+    expected = long_text[:-4] + "0" + long_text[-4:]
+    after = [t.text for t in hmi.texts()]
+    assert any(f"Entered: {expected}" in t for t in after), after
+

@@ -308,6 +308,107 @@ internal class KeyboardScrollingTest {
     }
 
     @Test
+    fun rotaryOskKeyRowsScrollThroughRealKnobEvents() {
+        val inputEvents = MutableSharedFlow<InputEvent>(extraBufferCapacity = 64)
+        lateinit var knob: KnobListenerService
+        val id = KnobListenerServiceIdentifier(Provider { knob }, Provider { knob }, Provider { knob })
+        knob = KnobListenerService(inputEvents, id, SilentLogger)
+
+        val rowsScrollState = ScrollState(0)
+        // Number of keys in rows 0..3 so turning right by that many clicks lands on row 4 (Spacebar)
+        val clicksToRow4 = qwertyKeyboardByRow.take(4).sumOf { it.size }
+        val totalKeys = qwertyKeyboardByRow.sumOf { it.size }
+
+        ImageComposeScene(width = 800, height = 220, density = Density(2f)) {
+            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF0A1428))) {
+                    KeyboardViews.KeyboardPane(scrollable = false) {
+                        StateManagedKeyboard(preFilled = "Knob scroll", onTextEntered = {}, closeWithoutEntry = {}) {
+                            RowBasedKeyboard(knob, qwertyKeyboardByRow) {
+                                KeyboardViews.KeyboardLayout(
+                                    enteredText = enteredText.value,
+                                    cursorPosition = cursorPosition.value,
+                                    rows = scrollableKeysPartitionedByRow,
+                                    isUpperCase = isModifierCapitalized.value,
+                                    centerShortRows = true,
+                                    onKeyClick = { key -> key.onSelected() },
+                                    rowsScrollState = rowsScrollState,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }.use { scene ->
+            repeat(4) { scene.render() }
+            assertTrue("Expected vertical overflow on short viewport", rowsScrollState.maxValue > 0)
+            assertEquals("Initial knob selection on row 0 -> top", 0, rowsScrollState.value)
+
+            // Emit real NavKnobTurned events all the way to row 4
+            assertTrue(inputEvents.tryEmit(InputEvent.NavKnobTurned(clicksToRow4, InputEvent.NavKnobTurned.Direction.RIGHT)))
+            repeat(4) { scene.render() }
+            assertEquals(
+                "Real knob turns to row 4 should scroll key grid to bottom",
+                rowsScrollState.maxValue,
+                rowsScrollState.value,
+            )
+
+            // Turn remaining keys to wrap back to row 0
+            val clicksToWrap = totalKeys - clicksToRow4
+            assertTrue(inputEvents.tryEmit(InputEvent.NavKnobTurned(clicksToWrap, InputEvent.NavKnobTurned.Direction.RIGHT)))
+            repeat(4) { scene.render() }
+            assertEquals("Wrapping around via knob should scroll back to top", 0, rowsScrollState.value)
+        }
+    }
+
+    @Test
+    fun cursorTextBoxHandlesTrailingSpacesAndClear() {
+        val baseText = "https://matrix.home.esquilax.dev/room/e39-bmw-hmi"
+        var text by mutableStateOf(baseText)
+        var cursor by mutableStateOf(baseText.length)
+        val scrollState = ScrollState(0)
+
+        ImageComposeScene(width = 600, height = 100, density = Density(2f)) {
+            CompositionLocalProvider(ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF0A1428))) {
+                    KeyboardViews.CursorTextBoxViewer(
+                        pendingText = text,
+                        cursorAfterIndex = cursor,
+                        scrollState = scrollState,
+                    )
+                }
+            }
+        }.use { scene ->
+            repeat(4) { scene.render() }
+            val scrollBeforeSpaces = scrollState.value
+            val maxBeforeSpaces = scrollState.maxValue
+            assertTrue("Expected base text to overflow 300dp box", maxBeforeSpaces > 0)
+            assertEquals(maxBeforeSpaces, scrollBeforeSpaces)
+
+            // Appending trailing spaces must extend maxValue and advance scroll with the caret
+            val withSpaces = "$baseText      "
+            text = withSpaces
+            cursor = withSpaces.length
+            repeat(4) { scene.render() }
+            assertTrue(
+                "Expected trailing spaces to increase maxValue ($maxBeforeSpaces -> ${scrollState.maxValue})",
+                scrollState.maxValue > maxBeforeSpaces,
+            )
+            assertTrue(
+                "Expected scroll to advance past trailing spaces ($scrollBeforeSpaces -> ${scrollState.value})",
+                scrollState.value > scrollBeforeSpaces,
+            )
+
+            // Clearing text back to empty must reset scroll cleanly to 0 without error
+            text = ""
+            cursor = 0
+            repeat(4) { scene.render() }
+            assertEquals(0, scrollState.maxValue)
+            assertEquals(0, scrollState.value)
+        }
+    }
+
+    @Test
     fun rowBasedKeyboardHandlesMoreThanFiveRowsWithoutCrashing() {
         lateinit var knob: KnobListenerService
         val id = KnobListenerServiceIdentifier(Provider { knob }, Provider { knob }, Provider { knob })
