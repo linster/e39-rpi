@@ -34,7 +34,7 @@ object Keyboard {
                 closeWithoutEntry = closeWithoutEntry,
             )
         } else {
-            KeyboardViews.KeyboardPane {
+            KeyboardViews.KeyboardPane(scrollable = false) {
                 when (type) {
                     KeyboardType.FULL -> QwertyKeyboard.QwertyKeyboard(
                         prefilled,
