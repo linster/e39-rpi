@@ -64,3 +64,38 @@ def load_pico():
     if PICO_GEN not in sys.path:
         sys.path.insert(0, PICO_GEN)
     return tuple(importlib.import_module(p.replace(".proto", "_pb2")) for p in PICO_PROTOS)
+
+
+PIM_PROTOS = [
+    os.path.join("e39pim_api", "v1", "common.proto"),
+    os.path.join("e39pim_api", "v1", "status.proto"),
+    os.path.join("e39pim_api", "v1", "calendar.proto"),
+]
+
+
+def load_pim_calendar():
+    """(common_pb2, status_pb2, status_pb2_grpc, calendar_pb2, calendar_pb2_grpc)."""
+    sources = [os.path.join(PROTO_ROOT, p) for p in PIM_PROTOS]
+    newest_source = max(os.path.getmtime(s) for s in sources)
+    out_cal = os.path.join(GEN, "e39pim_api", "v1", "calendar_pb2_grpc.py")
+    if not os.path.exists(out_cal) or os.path.getmtime(out_cal) < newest_source:
+        from grpc_tools import protoc
+        import grpc_tools
+
+        os.makedirs(GEN, exist_ok=True)
+        well_known = os.path.join(os.path.dirname(grpc_tools.__file__), "_proto")
+        args = ["protoc", f"-I{PROTO_ROOT}", f"-I{well_known}",
+                f"--python_out={GEN}", f"--grpc_python_out={GEN}"] + sources
+        if protoc.main(args) != 0:
+            raise RuntimeError(f"protoc failed for {PIM_PROTOS}")
+        for d in (os.path.join(GEN, "e39pim_api"), os.path.join(GEN, "e39pim_api", "v1")):
+            open(os.path.join(d, "__init__.py"), "a").close()
+    if GEN not in sys.path:
+        sys.path.insert(0, GEN)
+    return (
+        importlib.import_module("e39pim_api.v1.common_pb2"),
+        importlib.import_module("e39pim_api.v1.status_pb2"),
+        importlib.import_module("e39pim_api.v1.status_pb2_grpc"),
+        importlib.import_module("e39pim_api.v1.calendar_pb2"),
+        importlib.import_module("e39pim_api.v1.calendar_pb2_grpc"),
+    )
