@@ -1,5 +1,6 @@
 package ca.stefanm.ibus.gui.pim.email.repo
 
+import ca.stefanm.e39pim.v1.AttachmentData
 import ca.stefanm.e39pim.v1.ListMessagesResponse
 import ca.stefanm.e39pim.v1.MailAddress as ProtoAddress
 import ca.stefanm.e39pim.v1.MailFolder as ProtoFolder
@@ -7,6 +8,7 @@ import ca.stefanm.e39pim.v1.MailMessage as ProtoMessage
 import ca.stefanm.e39pim.v1.MailMessageHtml as ProtoMessageHtml
 import ca.stefanm.e39pim.v1.MailNotice
 import ca.stefanm.e39pim.v1.MailServiceGrpcKt
+import ca.stefanm.e39pim.v1.getAttachmentRequest
 import ca.stefanm.e39pim.v1.getMessageRequest
 import ca.stefanm.e39pim.v1.listMailFoldersRequest
 import ca.stefanm.e39pim.v1.listMessagesRequest
@@ -71,6 +73,13 @@ class MailGrpcClient @Inject constructor(
         })
     }
 
+    suspend fun getAttachment(messageId: String, index: Int): AttachmentData = pimCall {
+        stub(GET_MESSAGE_TIMEOUT_SECONDS).getAttachment(getAttachmentRequest {
+            this.messageId = messageId
+            this.index = index
+        })
+    }
+
     /** Null: unchanged. */
     suspend fun setFlags(messageIds: Collection<String>, seen: Boolean? = null, flagged: Boolean? = null) {
         pimCall {
@@ -106,6 +115,7 @@ class MailGrpcClient @Inject constructor(
             text = mail.text
             inReplyToId = mail.inReplyTo?.id ?: ""
             forwardOfId = mail.forwardOf?.id ?: ""
+            attachments.addAll(mail.attachments.map { it.toProto() })
         }).outboxMessageId
     }
 

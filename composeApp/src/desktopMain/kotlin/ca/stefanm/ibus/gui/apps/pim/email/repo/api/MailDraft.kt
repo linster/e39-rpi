@@ -1,12 +1,22 @@
 package ca.stefanm.ibus.gui.pim.email.repo.api
 
 import ca.stefanm.ibus.gui.pim.email.repo.MailAddress
+import ca.stefanm.ibus.gui.pim.email.repo.MailAttachmentPayload
 import ca.stefanm.ibus.gui.pim.email.repo.MailMessage
 import ca.stefanm.ibus.gui.pim.email.repo.MailSummary
 import ca.stefanm.ibus.gui.pim.email.repo.OutgoingMail
+import java.io.File
 
 /** To or Cc. */
 enum class RecipientField { TO, CC }
+
+/** A local file attached to an outgoing [MailDraft] (#242). */
+data class DraftAttachment(
+    val file: File,
+    val displayName: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+)
 
 /** A message being written. [text] is what the user typed; [quote] is added below it when [includeQuote]. */
 data class MailDraft(
@@ -22,6 +32,8 @@ data class MailDraft(
     val includeQuote: Boolean = true,
     /** Replies and forwards: the message answered or forwarded. */
     val original: MailSummary? = null,
+    /** Outgoing file attachments added from File Manager or ActionRouter (#242). */
+    val attachments: List<DraftAttachment> = emptyList(),
 ) {
     enum class Mode { NEW, REPLY, REPLY_ALL, FORWARD }
 
@@ -32,10 +44,12 @@ data class MailDraft(
 
     val hasRecipients: Boolean get() = to.isNotEmpty() || cc.isNotEmpty()
 
+    val totalAttachmentBytes: Long get() = attachments.sumOf { it.sizeBytes }
+
     /** What's sent as the text. */
     val body: String get() = if (includeQuote && quote.isNotEmpty()) "${text.trimEnd()}\n\n$quote" else text
 
-    fun toOutgoing() = OutgoingMail(
+    fun toOutgoing(readBytes: (File) -> ByteArray = { it.readBytes() }) = OutgoingMail(
         to = to,
         cc = cc,
         subject = subject.trim(),
@@ -43,6 +57,13 @@ data class MailDraft(
         accountId = accountId,
         inReplyTo = original.takeIf { mode == Mode.REPLY || mode == Mode.REPLY_ALL },
         forwardOf = original.takeIf { mode == Mode.FORWARD },
+        attachments = attachments.map { att ->
+            MailAttachmentPayload(
+                filename = att.displayName,
+                mimeType = att.mimeType,
+                bytes = readBytes(att.file),
+            )
+        },
     )
 
     companion object {

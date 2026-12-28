@@ -124,6 +124,10 @@ class RemoteMailRepository @Inject constructor(
         client.getMessageHtml(messageId, markSeen).toMailMessageHtml()
     }
 
+    override suspend fun getAttachment(messageId: String, index: Int): Result<MailAttachmentPayload> = result {
+        client.getAttachment(messageId, index).toMailAttachmentPayload()
+    }
+
     override suspend fun setSeen(messageIds: Collection<String>, seen: Boolean): Result<Unit> = result {
         client.setFlags(messageIds, seen = seen)
     }
@@ -142,6 +146,10 @@ class RemoteMailRepository @Inject constructor(
 
     override suspend fun send(mail: OutgoingMail): Result<String> = result {
         require(mail.to.isNotEmpty() || mail.cc.isNotEmpty() || mail.bcc.isNotEmpty()) { "No recipients" }
+        val totalAttachmentBytes = mail.attachments.sumOf { it.bytes.size.toLong() }
+        require(totalAttachmentBytes <= MailRepository.MAX_TOTAL_ATTACHMENT_BYTES) {
+            "Attachments exceed the 25 MB limit"
+        }
         client.send(mail)
     }
 

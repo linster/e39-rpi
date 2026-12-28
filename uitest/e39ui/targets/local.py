@@ -238,6 +238,11 @@ class LocalTarget:
                                       f"        {k}={v}" for k, v in self.window_manager_config.items())))
         with open(os.path.join(config_dir, "theme.conf"), "w") as f:
             f.write(THEME)
+        files_dir = os.path.join(self.workdir, "files")
+        os.makedirs(files_dir, exist_ok=True)
+        self.files_dir = files_dir
+        with open(os.path.join(config_dir, "fileMan.conf"), "w") as f:
+            f.write(f'fileManagerSettings {{\n  defaultBrowseFolder = "{files_dir}"\n}}\n')
 
         env = dict(os.environ)
         if not self.show:

@@ -35,3 +35,12 @@ message Date {
   int32 month = 2;  // 1 .. 12
   int32 day = 3;    // 1 .. 31
 }
+
+// Raw file payload shared by MailService and CalendarService attachment RPCs
+// (upload and on-demand download). File bytes cross the gRPC boundary
+// directly; never container filesystem paths.
+message AttachmentData {
+  string filename = 1;
+  string mime_type = 2;
+  bytes data = 3;
+}

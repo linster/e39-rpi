@@ -73,6 +73,7 @@ import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
+import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -114,6 +115,9 @@ class AutoSlideshowScreen @Inject constructor(
 
     data class Params(
         val launchReason: AutoSlideshowLaunchReason = AutoSlideshowLaunchReason.MANUAL,
+        /** Optional ad-hoc list of local media files (e.g. email picture attachments via ActionRouter). */
+        val fixedFiles: List<File> = emptyList(),
+        val fixedTitle: String? = null,
     )
 
     companion object {
@@ -130,13 +134,32 @@ class AutoSlideshowScreen @Inject constructor(
                 Params(launchReason = reason),
             )
         }
+
+        fun openWithFiles(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            files: List<File>,
+            title: String? = null,
+        ) {
+            if (files.isEmpty()) return
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                AutoSlideshowScreen::class.java,
+                Params(
+                    launchReason = AutoSlideshowLaunchReason.MANUAL,
+                    fixedFiles = files,
+                    fixedTitle = title,
+                ),
+            )
+        }
     }
 
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = AutoSlideshowScreen::class.java
 
     override fun provideMainContent(): @Composable ((Navigator.IncomingResult?) -> Unit) = { incoming ->
-        val launchReason = (incoming?.requestParameters as? Params)?.launchReason ?: AutoSlideshowLaunchReason.MANUAL
+        val params = incoming?.requestParameters as? Params
+        val launchReason = params?.launchReason ?: AutoSlideshowLaunchReason.MANUAL
+        val fixedFiles = params?.fixedFiles.orEmpty()
+        val fixedTitle = params?.fixedTitle?.takeIf { it.isNotBlank() }
         val isScreensaver = launchReason == AutoSlideshowLaunchReason.IDLE_SCREENSAVER
         val settings by settingsRepository.settings.collectAsState()
         val weatherReports by weatherRepository.reports.collectAsState()
@@ -179,8 +202,24 @@ class AutoSlideshowScreen @Inject constructor(
             slideEpoch += 1
         }
 
-        // Dynamic watch + periodic rescan of configured folders
-        LaunchedEffect(settings, rescanNonce) {
+        // Dynamic watch + periodic rescan of configured folders (or fixed ad-hoc file list)
+        LaunchedEffect(settings, rescanNonce, fixedFiles) {
+            if (fixedFiles.isNotEmpty()) {
+                val fixedItems = fixedFiles.mapNotNull { file ->
+                    if (!file.isFile || !file.canRead()) return@mapNotNull null
+                    val type = SlideshowMediaScanner.classifyFile(file) ?: FileType.Picture
+                    SlideshowMediaItem(file = file, type = type)
+                }
+                val result = SlideshowMediaScanner.ScanResult(
+                    items = fixedItems,
+                    existingFolderCount = 1,
+                    missingFolders = emptyList(),
+                )
+                scanResult = result
+                cursor.updateItems(result.items)
+                syncCurrentSlide(cursor.current())
+                return@LaunchedEffect
+            }
             SlideshowMediaScanner.watchAndScanFlow(
                 settings = settings,
                 dateTakenProvider = { file ->
@@ -387,8 +426,8 @@ class AutoSlideshowScreen @Inject constructor(
                     }
                 }
 
-                // Bottom-left subtle Clock / Date / Filename corner pill
-                if (settings.showClockOverlay || settings.showFilenameOverlay) {
+                // Bottom-left subtle Clock / Date / Filename / Collection corner pill
+                if (settings.showClockOverlay || settings.showFilenameOverlay || fixedTitle != null) {
                     Column(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
@@ -418,10 +457,10 @@ class AutoSlideshowScreen @Inject constructor(
                                 )
                             }
                         }
-                        if (settings.showFilenameOverlay) {
+                        if (settings.showFilenameOverlay || fixedTitle != null) {
                             val label = buildString {
                                 if (slideCounterText.isNotEmpty()) append("$slideCounterText · ")
-                                append(activeSlide.file.name)
+                                append(if (settings.showFilenameOverlay) activeSlide.file.name else fixedTitle)
                                 if (isPaused) append(" [Paused]")
                             }
                             Text(

@@ -62,6 +62,13 @@ class PimBackendChannel internal constructor(
 
         /** Number of fast warm-up retries (~40 s) before backing off to normalInterval. */
         const val WARMUP_FAST_ATTEMPTS = 20
+
+        /**
+         * Unary gRPC inbound message cap (32 MiB), matching `e39-rpi-pim`'s
+         * `GrpcServer::MaxMessageSizeBytes` so mail & calendar attachments up
+         * to 25 MiB transfer cleanly (#242).
+         */
+        const val MAX_MESSAGE_SIZE_BYTES = 32 * 1024 * 1024
     }
 
     /** Current OS-level PIM backend state (RUNNING / STARTING / PAUSED / UNAVAILABLE). */
@@ -117,6 +124,7 @@ class PimBackendChannel internal constructor(
         logger.d(TAG, "Connecting to the PIM bridge at ${settings.target}")
         val channel = ManagedChannelBuilder.forAddress(settings.host, settings.port)
             .usePlaintext()
+            .maxInboundMessageSize(MAX_MESSAGE_SIZE_BYTES)
             // Change streams (WatchChanges) stay open; ping so a bridge that
             // went away is noticed.
             .keepAliveTime(1, TimeUnit.MINUTES)
