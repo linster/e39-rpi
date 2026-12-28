@@ -116,6 +116,7 @@ import ca.stefanm.ibus.di.*
 import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
 import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowSettingsScreen
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
+import ca.stefanm.ibus.gui.apps.gallery.PhotoCollectionGridScreen
 import ca.stefanm.ibus.gui.apps.gallery.SlideShowAppHomeScreen
 import ca.stefanm.ibus.gui.apps.immich.ImmichAlbumsScreen
 import ca.stefanm.ibus.gui.apps.immich.ImmichClientHomeScreen
@@ -311,6 +312,7 @@ class NavigationModule {
         fileManagerSettingsScreen: FileManagerSettingsScreen,
         snootPhoneMainMenu: SnootPhoneMainMenu,
         imageViewerScreen: ImageViewerScreen,
+        photoCollectionGridScreen: PhotoCollectionGridScreen,
         slideShowAppHomeScreen: SlideShowAppHomeScreen,
         photoBoothScreen: PhotoBoothScreen,
         immichClientHomeScreen: ImmichClientHomeScreen,
@@ -482,6 +484,7 @@ class NavigationModule {
         fileManagerSettingsScreen,
         snootPhoneMainMenu,
         imageViewerScreen,
+        photoCollectionGridScreen,
         slideShowAppHomeScreen,
         photoBoothScreen,
         immichClientHomeScreen,

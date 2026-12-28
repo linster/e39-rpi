@@ -101,8 +101,36 @@ class MessageReaderRepo @Inject constructor(
         downloadToFile = { _, _ -> downloadAttachmentToFile(messageId, attachment, cacheRoot) },
     )
 
+    /**
+     * Builds an [ActionSubject.ImageCollection] for all picture attachments on [message],
+     * or `null` if the message has no picture attachments (#242).
+     */
+    fun imageCollectionSubject(
+        message: MailMessage,
+        cacheRoot: File = defaultAttachmentCacheRoot(),
+    ): ActionSubject.ImageCollection? {
+        val images = imageAttachmentsOf(message.attachments)
+        if (images.isEmpty()) return null
+        val title = message.summary.subject.ifBlank { "Email Pictures" }
+        return ActionSubject.ImageCollection(
+            title = title,
+            subtitle = "From: ${message.summary.from.display}",
+            items = images.map { attachmentActionSubject(message.summary.id, it, cacheRoot) },
+        )
+    }
+
     companion object {
         private val UNSAFE_SEGMENT = Regex("[^A-Za-z0-9._-]+")
+        private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif")
+
+        fun isImageAttachment(attachment: MailAttachment): Boolean {
+            if (attachment.mimeType.trim().lowercase().startsWith("image/")) return true
+            val ext = attachment.filename.substringAfterLast('.', "").lowercase()
+            return ext in IMAGE_EXTENSIONS
+        }
+
+        fun imageAttachmentsOf(attachments: List<MailAttachment>): List<MailAttachment> =
+            attachments.filter(::isImageAttachment)
 
         fun defaultAttachmentCacheRoot(): File =
             File(System.getProperty("java.io.tmpdir"), "e39-rpi-mail-attachments")

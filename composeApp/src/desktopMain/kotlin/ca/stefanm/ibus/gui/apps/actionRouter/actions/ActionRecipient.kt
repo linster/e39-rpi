@@ -19,6 +19,9 @@ enum class ActionRecipient(
     /** Built-in image viewer. */
     IMAGE_VIEWER("Image Viewer"),
 
+    /** Built-in photo slideshow player. */
+    SLIDESHOW("Slideshow"),
+
     /** Built-in video player. */
     VIDEO_PLAYER("Video Player"),
 

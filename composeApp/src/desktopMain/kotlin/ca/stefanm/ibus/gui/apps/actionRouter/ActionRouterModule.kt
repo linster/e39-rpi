@@ -2,6 +2,8 @@ package ca.stefanm.ibus.gui.apps.actionRouter
 
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.fileManager.FileManagerSaveActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageCollectionGridActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageCollectionSlideshowActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.immich.ImmichUploadActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.GuidanceNavigateActionHandler
@@ -37,6 +39,14 @@ abstract class ActionRouterModule {
     @Binds
     @IntoSet
     abstract fun bindImageView(handler: ImageViewActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindImageCollectionGrid(handler: ImageCollectionGridActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindImageCollectionSlideshow(handler: ImageCollectionSlideshowActionHandler): ActionHandler
 
     @Binds
     @IntoSet

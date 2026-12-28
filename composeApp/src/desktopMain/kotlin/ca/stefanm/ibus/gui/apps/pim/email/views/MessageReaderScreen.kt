@@ -250,50 +250,64 @@ class MessageReaderScreen @Inject constructor(
     private fun showActions(scope: CoroutineScope, state: ReaderState, content: ReaderContent) {
         val summary = content.summary
         val attachments = content.message.attachments
-        modalMenuService.showMailSidePane(logger, "$TAG actions", content.subject, listOf(summary.from.display), listOfNotNull(
-            SidePaneItem("Attachments (${attachments.size})...") {
-                showAttachmentsPane(content)
-            }.takeIf { attachments.isNotEmpty() },
-            SidePaneItem("Reply All") {
-                write(scope) { composeRepo.startReply(content.message, all = true) }
-            }.takeIf { summary.to.size + content.message.cc.size > 1 },
-            SidePaneItem("Forward") {
-                write(scope) { composeRepo.startForward(content.message) }
-            },
-            SidePaneItem("Save Sender as Contact") {
+        val imageCollection = readerRepo.imageCollectionSubject(content.message)
+        val imageCollectionActions = if (imageCollection != null && imageCollection.items.size >= 2) {
+            actionRouter.availableActions(imageCollection)
+        } else {
+            emptyList()
+        }
+        modalMenuService.showMailSidePane(logger, "$TAG actions", content.subject, listOf(summary.from.display), buildList {
+            if (attachments.isNotEmpty()) {
+                add(SidePaneItem("Attachments (${attachments.size})...") { showAttachmentsPane(content) })
+            }
+            imageCollectionActions.forEach { action ->
+                add(SidePaneItem(action.label) { action.invoke() })
+            }
+            if (summary.to.size + content.message.cc.size > 1) {
+                add(SidePaneItem("Reply All") { write(scope) { composeRepo.startReply(content.message, all = true) } })
+            }
+            add(SidePaneItem("Forward") { write(scope) { composeRepo.startForward(content.message) } })
+            add(SidePaneItem("Save Sender as Contact") {
                 contactEditRepo.startFromMail(summary.from.name, summary.from.email)
                 ContactEditScreen.open(navigationNodeTraverser)
-            },
-            SidePaneItem(if (summary.seen) "Mark Unread" else "Mark Read") {
+            })
+            add(SidePaneItem(if (summary.seen) "Mark Unread" else "Mark Read") {
                 scope.launch { readerRepo.setSeen(summary, !summary.seen).update(state, content, "Not changed") }
-            },
-            SidePaneItem(if (summary.flagged) "Remove Flag" else "Flag") {
+            })
+            add(SidePaneItem(if (summary.flagged) "Remove Flag" else "Flag") {
                 scope.launch { readerRepo.setFlagged(summary, !summary.flagged).update(state, content, "Not changed") }
-            },
-            SidePaneItem("Move to Folder...") {
+            })
+            add(SidePaneItem("Move to Folder...") {
                 scope.launch { showMovePane(scope, state, content, readerRepo.moveTargets(summary)) }
-            },
-            SidePaneItem(if (content.inTrash) "Delete for Good" else "Delete") {
+            })
+            add(SidePaneItem(if (content.inTrash) "Delete for Good" else "Delete") {
                 scope.launch {
                     readerRepo.delete(summary).fold(
                         onSuccess = { gone(state, if (content.inTrash) "Deleted" else "Moved to the trash") },
                         onFailure = { notifyFailure("Not deleted", it) },
                     )
                 }
-            },
-        ))
+            })
+        })
     }
 
     private fun showAttachmentsPane(content: ReaderContent) {
         val attachments = content.message.attachments
+        val imageCollection = readerRepo.imageCollectionSubject(content.message)
+        val imageCollectionActions = imageCollection?.let { actionRouter.availableActions(it) }.orEmpty()
         modalMenuService.showMailSidePane(
             logger = logger,
             tag = "$TAG attachments",
             title = "Attachments (${attachments.size})",
             info = listOf(content.subject),
-            items = attachments.map { attachment ->
-                SidePaneItem(MessageReaderRepo.attachmentLabel(attachment)) {
-                    showAttachmentActionsPane(content, attachment)
+            items = buildList {
+                imageCollectionActions.forEach { action ->
+                    add(SidePaneItem(action.label) { action.invoke() })
+                }
+                attachments.forEach { attachment ->
+                    add(SidePaneItem(MessageReaderRepo.attachmentLabel(attachment)) {
+                        showAttachmentActionsPane(content, attachment)
+                    })
                 }
             },
         )

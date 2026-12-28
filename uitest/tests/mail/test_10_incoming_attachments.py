@@ -88,3 +88,42 @@ def test_incoming_email_attachments_pdf_and_image(hmi):
     hmi.wait_for_screen("ImageViewerScreen", timeout_s=20)
     hmi.wait_idle(from_now=True)
     hmi.shot("incoming-07-image-viewer-opened")
+
+    # 3. Multi-photo email: Picture Grid View + Slideshow via ActionRouter
+    hmi.select(r"^Close$")
+    hmi.wait_for_screen("MessageReaderScreen")
+    hmi.wait_idle(from_now=True)
+    # MessageReaderScreen re-enters in scroll mode; press once for toolbar, then open ☰
+    hmi.press()
+    hmi.wait_idle(from_now=True)
+    hmi.select(r"^☰$")
+    hmi.wait_for(lambda s: s.side_pane_open, "Multi-photo actions menu")
+    hmi.wait_idle(from_now=True)
+    hmi.expect_text(r"^View Pictures \(3\)\.\.\.$")
+    hmi.expect_text(r"^Play Slideshow \(3\)\.\.\.$")
+    hmi.shot("incoming-08-multiphoto-actions-menu")
+
+    # Open Picture Grid View (PhotoCollectionGridScreen)
+    hmi.select(r"^View Pictures \(3\)\.\.\.$")
+    hmi.wait_for_screen("PhotoCollectionGridScreen", timeout_s=20)
+    hmi.wait_for(lambda _: any("e39-lineup.png" in t.text for t in hmi.texts()), "3 photo tiles loaded")
+    time.sleep(0.5)
+    hmi.wait_idle(from_now=True)
+    hmi.shot("incoming-09-photo-grid")
+
+    # Open tile #2 (touring-parked.png) in paged-sequence ImageViewerScreen -> Prev/Next + 2/3 counter
+    hmi.select(r"touring-parked\.png")
+    hmi.wait_for_screen("ImageViewerScreen", timeout_s=20)
+    hmi.wait_for(lambda _: any("2/3" in t.text for t in hmi.texts()), "Paged sequence 2/3")
+    hmi.wait_idle(from_now=True)
+    hmi.shot("incoming-10-grid-paged-viewer")
+
+    # Back to grid -> launch Slideshow of all 3 email pictures in AutoSlideshowScreen!
+    hmi.select(r"^Close$")
+    hmi.wait_for_screen("PhotoCollectionGridScreen")
+    hmi.wait_idle(from_now=True)
+    hmi.select(r"Slideshow")
+    hmi.wait_for_screen("AutoSlideshowScreen", timeout_s=20)
+    time.sleep(0.8)
+    hmi.wait_idle(from_now=True)
+    hmi.shot("incoming-11-email-slideshow")

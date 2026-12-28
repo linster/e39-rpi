@@ -79,6 +79,13 @@ sealed interface ActionSubject {
         override suspend fun materializeToFile(): Result<File> = downloadToFile(messageId, attachmentIndex)
     }
 
+    /** A collection of images (e.g. photo attachments on an email) for grid viewing or slideshow (#242). */
+    data class ImageCollection(
+        val title: String,
+        val subtitle: String? = null,
+        val items: List<ActionFile>,
+    ) : ActionSubject
+
     /** A location we want to view, navigate to, save as a POI, or share. */
     sealed interface LocationSubject : ActionSubject {
         val displayName: String

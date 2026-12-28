@@ -6,7 +6,11 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionRecipient
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageCollectionGridActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.imageViewer.ImageCollectionSlideshowActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.EmailAttachFileActionHandler
+import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
+import ca.stefanm.ibus.gui.apps.gallery.PhotoCollectionGridScreen
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -192,5 +196,72 @@ internal class PimFileActionHandlersTest {
         )
         val failResult = router.dispatch(broken, ActionVerb.ATTACH, ActionRecipient.EMAIL, postNotification = false)
         assertTrue(failResult is ActionResult.Failed)
+    }
+
+    @Test
+    fun imageCollectionHandlersRouteToPhotoGridAndAdHocSlideshow() = runBlocking {
+        val dummyRoot = object : NavigationNode<Nothing> {
+            override val thisClass = this::class.java
+            override fun provideMainContent() = @androidx.compose.runtime.Composable { _: Navigator.IncomingResult? -> }
+        }
+        val nav = Navigator(dummyRoot, SilentLogger)
+        val traverser = NavigationNodeTraverser(
+            Provider { nav },
+            Provider {
+                setOf(
+                    dummyRoot,
+                    dummyScreen(PhotoCollectionGridScreen::class.java),
+                    dummyScreen(AutoSlideshowScreen::class.java),
+                )
+            },
+            SilentLogger,
+        )
+        val hub = NotificationHub()
+        val menu = createTestModalMenuService(hub)
+        val router = ActionRouter(
+            notificationHub = hub,
+            coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+            logger = SilentLogger,
+            handlers = setOf(
+                ImageCollectionGridActionHandler(traverser),
+                ImageCollectionSlideshowActionHandler(traverser),
+            ),
+            modalMenuService = menu,
+        )
+
+        val img1 = tempFolder.newFile("a.png").apply { writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)) }
+        val img2 = tempFolder.newFile("b.png").apply { writeBytes(byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47)) }
+        val collection = ActionSubject.ImageCollection(
+            title = "Spring meet",
+            subtitle = "From: BMW Club",
+            items = listOf(
+                ActionSubject.FileManagerFile(img1, allowModify = false, explicitMimeTypeHint = "image/png"),
+                ActionSubject.FileManagerFile(img2, allowModify = false, explicitMimeTypeHint = "image/png"),
+            ),
+        )
+
+        assertEquals(
+            listOf("View Pictures (2)...", "Play Slideshow (2)..."),
+            router.availableActions(collection).map { it.label },
+        )
+
+        // Dispatch to Grid
+        assertEquals(
+            ActionResult.Handled,
+            router.dispatch(collection, ActionVerb.VIEW, ActionRecipient.IMAGE_VIEWER, postNotification = false),
+        )
+        assertEquals(PhotoCollectionGridScreen::class.java, nav.mainContentScreen.value.node.thisClass)
+        val gridParams = nav.mainContentScreen.value.incomingResult?.requestParameters as? PhotoCollectionGridScreen.Params
+        assertEquals(collection, gridParams?.collection)
+
+        // Dispatch to Slideshow -> materializes both files into AutoSlideshowScreen.Params.fixedFiles
+        assertEquals(
+            ActionResult.Handled,
+            router.dispatch(collection, ActionVerb.VIEW, ActionRecipient.SLIDESHOW, postNotification = false),
+        )
+        assertEquals(AutoSlideshowScreen::class.java, nav.mainContentScreen.value.node.thisClass)
+        val slideParams = nav.mainContentScreen.value.incomingResult?.requestParameters as? AutoSlideshowScreen.Params
+        assertEquals(listOf(img1, img2), slideParams?.fixedFiles)
+        assertEquals("Spring meet", slideParams?.fixedTitle)
     }
 }
