@@ -1,6 +1,8 @@
 package ca.stefanm.ibus.gui.menu
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
@@ -26,8 +28,11 @@ import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
+import ca.stefanm.ibus.gui.security.HmiLockManager
+import ca.stefanm.ibus.gui.security.LockCheckScreen
 import ca.stefanm.ibus.gui.pim.calendar.CalendarScreen
 import ca.stefanm.ibus.gui.pim.contacts.views.ContactsScreen
 import ca.stefanm.ibus.gui.pim.email.views.MailScreen
@@ -55,6 +60,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(WeatherAppHomeScreen::class, linkDescription = "Weather"),
         ScreenDoc.NavigateTo(NewsreaderHomeScreen::class, linkDescription = "Newsreader"),
         ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Settings"),
+        ScreenDoc.NavigateTo(LockCheckScreen::class, linkDescription = "Lock Now / Unlock HMI"),
     ]
 )
 @MainMenusScreenDocPartition
@@ -67,6 +73,8 @@ class SnootPhoneMainMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val configurationStorage: ConfigurationStorage,
     private val cameraRepository: CameraRepository,
+    private val hmiLockManager: HmiLockManager,
+    private val notificationHub: NotificationHub,
 ) : NavigationNode<Nothing> {
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -76,6 +84,8 @@ class SnootPhoneMainMenu @Inject constructor(
         val platform = remember {
             E39Config.CarPlatformConfigSpec.toCarPlatformConfiguration(configurationStorage.config)
         }
+        val lockEnabled = hmiLockManager.lockEnabled.collectAsState().value
+        val isLocked = hmiLockManager.isLocked.collectAsState().value
         val items = buildList<Pair<String, NavigationNodeTraverser.() -> Unit>> {
             add("GPS-Navigation" to { navigateToNode(MapScreen::class.java) })
             add("Matrix Chat" to { navigateToNode(ChatAppHomeScreen::class.java) })
@@ -99,16 +109,35 @@ class SnootPhoneMainMenu @Inject constructor(
             add("Weather" to { navigateToNode(WeatherAppHomeScreen::class.java) })
             add("Newsreader" to { navigateToNode(NewsreaderHomeScreen::class.java) })
             add("Settings" to { navigateToNode(SettingsRootMenu::class.java) })
+            if (lockEnabled) {
+                if (isLocked) {
+                    add("Unlock HMI..." to { navigateToNode(LockCheckScreen::class.java) })
+                } else {
+                    add("Lock Now" to {
+                        hmiLockManager.lockNow()
+                        notificationHub.postNotificationBackground(
+                            Notification(
+                                Notification.NotificationImage.NONE,
+                                "HMI Locked",
+                                "Sensitive screens are now locked",
+                            )
+                        )
+                        navigateToNode(LockCheckScreen::class.java)
+                    })
+                }
+            }
         }
 
-        FullScreenMenu.OneColumnSmoothScreen(
-            header = "Snoot phone main menu",
-            knobListenerService = knobListenerServiceMain,
-            logger = logger,
-            navigationNodeTraverser = navigationNodeTraverser,
-            logTag = "SnootPhoneMainMenu",
-            prependGoBackEntry = false,
-            items = items,
-        )
+        key(lockEnabled, isLocked) {
+            FullScreenMenu.OneColumnSmoothScreen(
+                header = "Snoot phone main menu",
+                knobListenerService = knobListenerServiceMain,
+                logger = logger,
+                navigationNodeTraverser = navigationNodeTraverser,
+                logTag = "SnootPhoneMainMenu",
+                prependGoBackEntry = false,
+                items = items,
+            )
+        }
     }
 }

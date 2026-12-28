@@ -20,15 +20,18 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
+import ca.stefanm.ibus.gui.security.HmiLockManager
+import ca.stefanm.ibus.gui.security.LockCheckScreen
 import javax.inject.Inject
 
 //This is an empty menu that depends on a knob scroll listener so
 //that the root menu that needs one works well.
 @ScreenDoc(
     screenName = "EmptyMenu",
-    description = "The GUI entrypoint. Launches OOBE on first boot, then goes to BMWMainMenu",
+    description = "The GUI entrypoint. Launches OOBE on first boot, then LockCheckScreen (if locked) or BMWMainMenu",
     navigatesTo = [
         ScreenDoc.NavigateTo(OobeWelcomeScreen::class, linkDescription = "First-boot OOBE"),
+        ScreenDoc.NavigateTo(LockCheckScreen::class, linkDescription = "Boot lock check when HMI lock is enabled"),
         ScreenDoc.NavigateTo(BMWMainMenu::class, linkDescription = "Auto-redirect on launch"),
     ]
 )
@@ -37,7 +40,25 @@ import javax.inject.Inject
 class EmptyMenu @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val configurationStorage: ConfigurationStorage,
+    private val hmiLockManager: HmiLockManager,
 ) : NavigationNode<Nothing> {
+
+    enum class StartupDestination {
+        OOBE,
+        LOCK_CHECK,
+        MAIN_MENU,
+    }
+
+    companion object {
+        internal fun resolveStartupDestination(
+            oobeCompleted: Boolean,
+            requiresBootLockCheck: Boolean,
+        ): StartupDestination = when {
+            !oobeCompleted -> StartupDestination.OOBE
+            requiresBootLockCheck -> StartupDestination.LOCK_CHECK
+            else -> StartupDestination.MAIN_MENU
+        }
+    }
 
     override val thisClass: Class<out NavigationNode<Nothing>>
         get() = EmptyMenu::class.java
@@ -49,10 +70,19 @@ class EmptyMenu @Inject constructor(
         )
 
         LaunchedEffect(true) {
-            if (!configurationStorage.config[E39Config.OobeConfig.completed]) {
-                OobeWelcomeScreen.open(navigationNodeTraverser, OobeSession(OobeLaunchMode.FIRST_BOOT))
-            } else {
-                navigationNodeTraverser.navigateToNode(BMWMainMenu::class.java)
+            hmiLockManager.attachNavigationGate(LockCheckScreen::class.java)
+            when (
+                resolveStartupDestination(
+                    oobeCompleted = configurationStorage.config[E39Config.OobeConfig.completed],
+                    requiresBootLockCheck = hmiLockManager.requiresBootLockCheck(),
+                )
+            ) {
+                StartupDestination.OOBE ->
+                    OobeWelcomeScreen.open(navigationNodeTraverser, OobeSession(OobeLaunchMode.FIRST_BOOT))
+                StartupDestination.LOCK_CHECK ->
+                    navigationNodeTraverser.navigateToNode(LockCheckScreen::class.java)
+                StartupDestination.MAIN_MENU ->
+                    navigationNodeTraverser.navigateToNode(BMWMainMenu::class.java)
             }
         }
     }
