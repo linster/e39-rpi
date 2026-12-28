@@ -1,13 +1,17 @@
 package ca.stefanm.ibus.gui.apps.videoPlayer
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
@@ -36,7 +40,10 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.HalfScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.logging.Logger
+import ca.stefanm.ibus.resources.Res
+import ca.stefanm.ibus.resources.snoot_video_banner
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.painterResource
 import java.io.File
 import javax.inject.Inject
 
@@ -123,8 +130,22 @@ class VideoPlayerAppHomeScreen @Inject constructor(
         ) {
             BmwSingleLineHeader("Video Player")
 
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(Res.drawable.snoot_video_banner),
+                    contentDescription = "Snoot and Pudgy watching a projected Starry Night movie",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+
             HalfScreenMenu.BottomHalfTwoColumn(
-                modifier = Modifier.fillMaxHeight(),
+                modifier = Modifier.fillMaxWidth(),
                 leftItems = listOf(
                     TextMenuItem(
                         "Go Back",
