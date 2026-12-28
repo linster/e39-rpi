@@ -1,11 +1,14 @@
 package ca.stefanm.ibus.gui.pim.email.repo.api
 
 import ca.stefanm.ibus.di.ApplicationScope
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
+import ca.stefanm.ibus.gui.pim.email.repo.MailAttachment
 import ca.stefanm.ibus.gui.pim.email.repo.MailFolder
 import ca.stefanm.ibus.gui.pim.email.repo.MailFolderRole
 import ca.stefanm.ibus.gui.pim.email.repo.MailMessage
 import ca.stefanm.ibus.gui.pim.email.repo.MailRepository
 import ca.stefanm.ibus.gui.pim.email.repo.MailSummary
+import java.io.File
 import javax.inject.Inject
 
 /** A message as the reader shows it. */
@@ -52,7 +55,70 @@ class MessageReaderRepo @Inject constructor(
     /** To the trash; for good if it's there already. */
     suspend fun delete(summary: MailSummary): Result<Unit> = mail.trash(listOf(summary.id))
 
+    /**
+     * Downloads [attachment] of [messageId] via `MailService.GetAttachment` into a per-message
+     * local cache file (reusing an existing cached copy when size matches) (#242).
+     */
+    suspend fun downloadAttachmentToFile(
+        messageId: String,
+        attachment: MailAttachment,
+        cacheRoot: File = defaultAttachmentCacheRoot(),
+    ): Result<File> = runCatching {
+        val safeMsgDir = File(cacheRoot, sanitizePathSegment(messageId, fallback = "msg"))
+        safeMsgDir.mkdirs()
+        val safeName = sanitizeFilename(attachment.filename, fallback = "attachment-${attachment.index}")
+        val target = File(safeMsgDir, "${attachment.index}_$safeName")
+        if (target.isFile && attachment.sizeBytes > 0L && target.length() == attachment.sizeBytes) {
+            return Result.success(target)
+        }
+        val payload = mail.getAttachment(messageId, attachment.index).getOrThrow()
+        val finalName = sanitizeFilename(
+            payload.filename.ifBlank { attachment.filename },
+            fallback = "attachment-${attachment.index}",
+        )
+        val outFile = File(safeMsgDir, "${attachment.index}_$finalName")
+        val tmpFile = File(safeMsgDir, ".tmp_${attachment.index}_${System.nanoTime()}")
+        tmpFile.writeBytes(payload.bytes)
+        if (outFile.exists()) outFile.delete()
+        if (!tmpFile.renameTo(outFile)) {
+            outFile.writeBytes(payload.bytes)
+            tmpFile.delete()
+        }
+        outFile
+    }
+
+    /** Wraps [attachment] of [messageId] as an [ActionSubject.MailAttachmentFile] for `ActionRouter`. */
+    fun attachmentActionSubject(
+        messageId: String,
+        attachment: MailAttachment,
+        cacheRoot: File = defaultAttachmentCacheRoot(),
+    ): ActionSubject.MailAttachmentFile = ActionSubject.MailAttachmentFile(
+        messageId = messageId,
+        attachmentIndex = attachment.index,
+        displayName = attachment.filename.ifBlank { "(unnamed ${attachment.mimeType})" },
+        mimeTypeHint = attachment.mimeType.ifBlank { null },
+        sizeBytes = attachment.sizeBytes.takeIf { it > 0L },
+        downloadToFile = { _, _ -> downloadAttachmentToFile(messageId, attachment, cacheRoot) },
+    )
+
     companion object {
+        private val UNSAFE_SEGMENT = Regex("[^A-Za-z0-9._-]+")
+
+        fun defaultAttachmentCacheRoot(): File =
+            File(System.getProperty("java.io.tmpdir"), "e39-rpi-mail-attachments")
+
+        internal fun sanitizePathSegment(raw: String, fallback: String): String =
+            raw.trim().replace(UNSAFE_SEGMENT, "_").trim('.', '_').ifEmpty { fallback }
+
+        internal fun sanitizeFilename(raw: String, fallback: String): String {
+            val base = raw.substringAfterLast('/').substringAfterLast('\\').trim()
+            val cleaned = base.replace(Regex("[\\r\\n\\u0000]"), "").replace(Regex("[^A-Za-z0-9._ -]"), "_")
+            return cleaned.trimStart('.').trim().ifEmpty { fallback }
+        }
+
+        /** Human-readable attachment label: `"policy.pdf (519 B)"`. */
+        fun attachmentLabel(attachment: MailAttachment): String =
+            "${attachment.filename.ifBlank { "(unnamed ${attachment.mimeType})" }} (${MailFormat.size(attachment.sizeBytes)})"
         /** The message after [current] in [ids] (a list page), going [forward] (older) or back (newer); null at the ends. */
         fun neighbour(ids: List<String>, current: String, forward: Boolean): String? {
             val i = ids.indexOf(current)
@@ -68,6 +134,6 @@ class MessageReaderRepo @Inject constructor(
         }
 
         fun attachmentsOf(message: MailMessage): List<String> =
-            message.attachments.map { "${it.filename.ifBlank { "(unnamed ${it.mimeType})" }} (${MailFormat.size(it.sizeBytes)})" }
+            message.attachments.map { attachmentLabel(it) }
     }
 }

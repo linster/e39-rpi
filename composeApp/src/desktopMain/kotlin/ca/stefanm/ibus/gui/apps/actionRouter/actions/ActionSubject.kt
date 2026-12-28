@@ -67,6 +67,18 @@ sealed interface ActionSubject {
         override suspend fun materializeToFile(): Result<File> = downloadToFile(asset)
     }
 
+    /** A received email attachment downloaded on demand via `MailService.GetAttachment` (#242). */
+    class MailAttachmentFile(
+        val messageId: String,
+        val attachmentIndex: Int,
+        override val displayName: String,
+        override val mimeTypeHint: String? = null,
+        override val sizeBytes: Long? = null,
+        private val downloadToFile: suspend (messageId: String, attachmentIndex: Int) -> Result<File>,
+    ) : ActionFile {
+        override suspend fun materializeToFile(): Result<File> = downloadToFile(messageId, attachmentIndex)
+    }
+
     /** A location we want to view, navigate to, save as a POI, or share. */
     sealed interface LocationSubject : ActionSubject {
         val displayName: String

@@ -31,6 +31,7 @@ import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
 import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -47,6 +48,7 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.gui.pim.email.repo.MailAttachment
 import ca.stefanm.ibus.gui.pim.email.repo.MailFolder
 import ca.stefanm.ibus.gui.pim.contacts.repo.api.ContactEditRepo
 import ca.stefanm.ibus.gui.pim.contacts.views.ContactEditScreen
@@ -70,8 +72,8 @@ import javax.inject.Named
  * One message: headers, text, attachment names. It opens with the knob
  * scrolling the text (KNOB_LISTENER_MAIN_AUX, as in the PDF viewer);
  * pressing the knob moves it to the toolbar: back, scroll, newer, older
- * (within the list page it was opened from), and actions (read/unread,
- * flag, move, delete) in a side pane.
+ * (within the list page it was opened from), and actions (attachments,
+ * read/unread, flag, move, delete) in a side pane.
  */
 @ScreenDoc(
     screenName = "MessageReaderScreen",
@@ -96,6 +98,7 @@ class MessageReaderScreen @Inject constructor(
     private val composeRepo: MailComposeRepo,
     private val contactEditRepo: ContactEditRepo,
     private val trackButtonArbiter: TrackButtonArbiter,
+    private val actionRouter: ActionRouter,
 ) : NavigationNode<Nothing> {
     override val thisClass: Class<out NavigationNode<Nothing>> = this::class.java
 
@@ -246,7 +249,11 @@ class MessageReaderScreen @Inject constructor(
 
     private fun showActions(scope: CoroutineScope, state: ReaderState, content: ReaderContent) {
         val summary = content.summary
+        val attachments = content.message.attachments
         modalMenuService.showMailSidePane(logger, "$TAG actions", content.subject, listOf(summary.from.display), listOfNotNull(
+            SidePaneItem("Attachments (${attachments.size})...") {
+                showAttachmentsPane(content)
+            }.takeIf { attachments.isNotEmpty() },
             SidePaneItem("Reply All") {
                 write(scope) { composeRepo.startReply(content.message, all = true) }
             }.takeIf { summary.to.size + content.message.cc.size > 1 },
@@ -275,6 +282,51 @@ class MessageReaderScreen @Inject constructor(
                 }
             },
         ))
+    }
+
+    private fun showAttachmentsPane(content: ReaderContent) {
+        val attachments = content.message.attachments
+        modalMenuService.showMailSidePane(
+            logger = logger,
+            tag = "$TAG attachments",
+            title = "Attachments (${attachments.size})",
+            info = listOf(content.subject),
+            items = attachments.map { attachment ->
+                SidePaneItem(MessageReaderRepo.attachmentLabel(attachment)) {
+                    showAttachmentActionsPane(content, attachment)
+                }
+            },
+        )
+    }
+
+    private fun showAttachmentActionsPane(content: ReaderContent, attachment: MailAttachment) {
+        val subject = readerRepo.attachmentActionSubject(content.summary.id, attachment)
+        val actions = actionRouter.availableActions(subject)
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = "Attachment",
+                tag = "$TAG attachmentActions",
+                onGoBack = { showAttachmentsPane(content) },
+                text = @Composable {
+                    InfoLabel(MessageReaderRepo.attachmentLabel(attachment), FontWeight.Bold)
+                    if (attachment.mimeType.isNotBlank()) {
+                        InfoLabel(attachment.mimeType)
+                    }
+                    if (actions.isEmpty()) {
+                        InfoLabel("No actions available for this file type.")
+                    }
+                },
+                buttons = actions.map { action ->
+                    TextMenuItem(
+                        title = action.label,
+                        onClicked = {
+                            modalMenuService.closeSidePaneOverlay(true)
+                            action.invoke()
+                        },
+                    )
+                },
+            )
+        }
     }
 
     /** Starts a draft, then shows it. */
