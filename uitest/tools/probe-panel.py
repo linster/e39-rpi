@@ -167,7 +167,7 @@ class Panel:
     def probe_off(self):
         if not self.target:
             return "not over ssh: nothing to turn off"
-        self.target.ssh(f"sed -i '/^E39_TEST_PROBE=/d' {ENV_FILE}")
+        self.target.ssh(f"sed -i '/^E39_TEST_PROBE=/d; /^E39_TEST_PROBE_CAPTURE=/d' {ENV_FILE}")
         self.target.ssh(RESTART)
         return "E39_TEST_PROBE removed; the HMI restarts without the probe (this panel stops working)"
 

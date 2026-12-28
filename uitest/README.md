@@ -42,6 +42,7 @@ pytest --input ibus                                          # knob input as rea
 pytest --mail bridge                                         # the PIM bridge's mail (see "Bridge mode")
 pytest --target qemu                                         # a running e39-rpi-yocto scripts/run-qemu.sh
 pytest --target device --device e39-rpi.local                # a Pi
+pytest --probe-capture x11 tests/map/test_06_viewport_sizes.py  # force X11/Xvfb Robot capture (default is skia)
 pytest tests/guidance --maps-backend localhost:50051         # guidance, against this maps backend
 pytest tests/music                                           # music player, sample MPD library (FakeMpdRepository)
 pytest tests/music --music mpd --mpd localhost:6600          # music player against a live MPD daemon (e.g. QEMU)

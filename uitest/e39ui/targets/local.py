@@ -118,12 +118,12 @@ THEME = """themeConfig {
 
 
 def wait_window_settled(hmi, still_s=1.0, timeout_s=20):
-    """Waits until the HMI window has stayed put for still_s (it moves once after opening)."""
+    """Waits until the HMI window position & content size stay put for still_s (handles initial move and late KWin insets)."""
     deadline = time.time() + timeout_s
     last, since = None, time.time()
     while time.time() < deadline:
         s = hmi.state()
-        where = (s.window_x, s.window_y)
+        where = (s.window_x, s.window_y, s.window_width, s.window_height)
         if where != last:
             last, since = where, time.time()
         elif time.time() - since >= still_s:
@@ -178,7 +178,8 @@ class LocalTarget:
 
     def __init__(self, out_dir, jar=None, fake_mail=True, bridge="localhost:50052", ibus=False,
                  show=False, startup_timeout_s=120, maps_backend="localhost:50051", window_manager_config=None,
-                 fake_music=True, mpd="localhost:6600", display="e39", dev_zoom=None, machine_type="e39"):
+                 fake_music=True, mpd="localhost:6600", display="e39", dev_zoom=None, machine_type="e39",
+                 capture="skia"):
         self.out_dir = out_dir
         self.jar = jar or default_jar()
         if not self.jar or not os.path.exists(self.jar):
@@ -200,6 +201,7 @@ class LocalTarget:
         self.machine_type = MACHINE_TYPES[machine_type]
         self.want_ibus = ibus
         self.show = show
+        self.capture = capture
         self.startup_timeout_s = startup_timeout_s
         self.procs = []
         self.ibus_path = None
@@ -261,6 +263,7 @@ class LocalTarget:
             "E39_CONFIG_DIR": config_dir,
             "E39_CACHE_DIR": cache_dir,
             "E39_TEST_PROBE": str(port),
+            "E39_TEST_PROBE_CAPTURE": self.capture,
             "E39_LOG_TARGET": "stdout",
         })
         self._spawn([java_binary(), "-jar", self.jar], "hmi.log", env=env)
