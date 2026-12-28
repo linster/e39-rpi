@@ -57,6 +57,26 @@ data class MailAttachment(
     val sizeBytes: Long,
 )
 
+/** Raw attachment bytes transferred over gRPC for upload or on-demand download (#242). */
+data class MailAttachmentPayload(
+    val filename: String,
+    val mimeType: String,
+    val bytes: ByteArray,
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is MailAttachmentPayload) return false
+        return filename == other.filename && mimeType == other.mimeType && bytes.contentEquals(other.bytes)
+    }
+
+    override fun hashCode(): Int {
+        var result = filename.hashCode()
+        result = 31 * result + mimeType.hashCode()
+        result = 31 * result + bytes.contentHashCode()
+        return result
+    }
+}
+
 /** A whole message: headers, its text (HTML turned into text by the bridge), attachments. */
 data class MailMessage(
     val summary: MailSummary,
@@ -112,6 +132,7 @@ data class OutgoingMail(
     val accountId: String? = null,
     val inReplyTo: MailSummary? = null,
     val forwardOf: MailSummary? = null,
+    val attachments: List<MailAttachmentPayload> = emptyList(),
 )
 
 /** Things that happen without being asked: for notifications. */

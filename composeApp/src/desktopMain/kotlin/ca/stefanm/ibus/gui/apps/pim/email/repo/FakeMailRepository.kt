@@ -10,6 +10,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import java.awt.Color
+import java.awt.Font
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
 import javax.inject.Inject
 import kotlin.time.Clock
 import kotlin.time.Duration
@@ -36,7 +41,13 @@ class FakeMailRepository @Inject constructor() : MailRepository {
 
     private data class Store(val folders: List<MailFolder>, val messages: List<StoredMessage>)
 
-    private data class StoredMessage(val summary: MailSummary, val text: String, val html: String = "", val cc: List<MailAddress> = emptyList())
+    private data class StoredMessage(
+        val summary: MailSummary,
+        val text: String,
+        val html: String = "",
+        val cc: List<MailAddress> = emptyList(),
+        val attachments: List<MailAttachmentPayload> = emptyList(),
+    )
 
     private var nextId = 1000
     private fun newId() = (nextId++).toString()
@@ -91,12 +102,23 @@ class FakeMailRepository @Inject constructor() : MailRepository {
                 messageId = "<fake-${summary.id}@example.com>",
                 text = stored.text,
                 textWasHtml = stored.html.isNotEmpty(),
-                attachments = if (summary.hasAttachments) {
-                    listOf(MailAttachment(1, "document.pdf", "application/pdf", summary.sizeBytes / 2))
-                } else emptyList(),
+                attachments = stored.attachments.mapIndexed { index, payload ->
+                    MailAttachment(
+                        index = index,
+                        filename = payload.filename,
+                        mimeType = payload.mimeType,
+                        sizeBytes = payload.bytes.size.toLong(),
+                    )
+                },
             ),
             html = stored.html,
         )
+    }
+
+    override suspend fun getAttachment(messageId: String, index: Int): Result<MailAttachmentPayload> = attempt {
+        val stored = find(messageId)
+        stored.attachments.getOrNull(index)
+            ?: throw PimBackendException.NotFound("No attachment at index $index", null)
     }
 
     override suspend fun setSeen(messageIds: Collection<String>, seen: Boolean): Result<Unit> = attempt {
@@ -134,20 +156,38 @@ class FakeMailRepository @Inject constructor() : MailRepository {
 
     override suspend fun send(mail: OutgoingMail): Result<String> = attempt {
         require(mail.to.isNotEmpty() || mail.cc.isNotEmpty() || mail.bcc.isNotEmpty()) { "No recipients" }
+        val totalAttachmentBytes = mail.attachments.sumOf { it.bytes.size.toLong() }
+        require(totalAttachmentBytes <= MailRepository.MAX_TOTAL_ATTACHMENT_BYTES) {
+            "Attachments exceed the 25 MB limit"
+        }
         val folders = store.value.folders
         val accountId = mail.accountId ?: folders.first().accountId
         val sent = folders.firstOrNull { it.accountId == accountId && it.role == MailFolderRole.SENT }
             ?: throw PimBackendException.NotFound("No account $accountId", null)
         val outboxId = newId()
+        val storedAttachments = buildList {
+            if (mail.forwardOf != null) {
+                val fwdBytes = "Subject: ${mail.forwardOf.subject}\nFrom: ${mail.forwardOf.from}\n".toByteArray()
+                add(
+                    MailAttachmentPayload(
+                        filename = "${mail.forwardOf.subject.ifBlank { "message" }}.eml",
+                        mimeType = "message/rfc822",
+                        bytes = fwdBytes,
+                    )
+                )
+            }
+            addAll(mail.attachments)
+        }
         val summary = MailSummary(
             id = outboxId, folderId = sent.id, subject = mail.subject,
             from = MailAddress(ME_NAME, if (accountId == "fake_work") WORK_EMAIL else ME_EMAIL), to = mail.to, date = Clock.System.now(),
             seen = true, flagged = false, answered = false, forwarded = false,
-            hasAttachments = mail.forwardOf != null, sizeBytes = mail.text.length.toLong() + 400,
+            hasAttachments = storedAttachments.isNotEmpty(),
+            sizeBytes = mail.text.length.toLong() + 400 + storedAttachments.sumOf { it.bytes.size.toLong() },
         )
         // Like the bridge: it's queued now, and sent a moment later.
         delay(SEND_DELAY)
-        store.update { it.copy(messages = it.messages + StoredMessage(summary, mail.text, cc = mail.cc)) }
+        store.update { it.copy(messages = it.messages + StoredMessage(summary, mail.text, cc = mail.cc, attachments = storedAttachments)) }
         mail.inReplyTo?.let { modify(listOf(it.id)) { s -> s.copy(answered = true) } }
         mail.forwardOf?.let { modify(listOf(it.id)) { s -> s.copy(forwarded = true) } }
         _events.tryEmit(MailEvent.Sent(outboxId, mail.subject))
@@ -241,14 +281,27 @@ class FakeMailRepository @Inject constructor() : MailRepository {
             folderId: String, ago: Duration, from: MailAddress, subject: String, text: String,
             seen: Boolean = true, flagged: Boolean = false, attachment: Boolean = false, html: String = "",
             to: List<MailAddress> = me, answered: Boolean = false,
-        ) = StoredMessage(
-            MailSummary(
-                id = (id++).toString(), folderId = folderId, subject = subject, from = from, to = to,
-                date = now - ago, seen = seen, flagged = flagged, answered = answered, forwarded = false,
-                hasAttachments = attachment, sizeBytes = text.length * 2L + (if (attachment) 180_000 else 1_200),
-            ),
-            text = text, html = html,
-        )
+            attachments: List<MailAttachmentPayload> = emptyList(),
+        ): StoredMessage {
+            val resolvedAttachments = if (attachments.isNotEmpty()) {
+                attachments
+            } else if (attachment) {
+                listOf(MailAttachmentPayload("document.pdf", "application/pdf", buildSamplePdf(subject, text)))
+            } else {
+                emptyList()
+            }
+            return StoredMessage(
+                MailSummary(
+                    id = (id++).toString(), folderId = folderId, subject = subject, from = from, to = to,
+                    date = now - ago, seen = seen, flagged = flagged, answered = answered, forwarded = false,
+                    hasAttachments = resolvedAttachments.isNotEmpty(),
+                    sizeBytes = text.length * 2L + if (resolvedAttachments.isNotEmpty()) {
+                        resolvedAttachments.sumOf { it.bytes.size.toLong() }
+                    } else 1_200L,
+                ),
+                text = text, html = html, attachments = resolvedAttachments,
+            )
+        }
 
         val anna = MailAddress("Anna Kowalski", "anna@example.com")
         val garage = MailAddress("Prairie Euro Garage", "service@prairie-euro.example.com")
@@ -261,14 +314,38 @@ class FakeMailRepository @Inject constructor() : MailRepository {
             msg("1", 3.hours, garage, "Oil change reminder",
                 "Your E39 is due for an oil change (last one: 9 800 km ago).\nBook online or call us.", seen = false),
             msg("1", 1.days + 2.hours, MailAddress("SGI", "noreply@sgi.example.com"), "Insurance documents",
-                "Your renewed registration and insurance are attached.", attachment = true, flagged = true),
+                "Your renewed registration and insurance are attached.", flagged = true,
+                attachments = listOf(
+                    MailAttachmentPayload(
+                        filename = "policy.pdf",
+                        mimeType = "application/pdf",
+                        bytes = buildSamplePdf("SGI Policy Renewal", "BMW E39 540i - Policy #SK-48213-E39"),
+                    ),
+                )),
             msg("1", 2.days, anna, "Re: Dinner on Friday",
                 "Sounds good, see you at 7!\n\n> How about Friday?", answered = true),
             msg("1", 6.days, MailAddress("", "parts@pelican.example.com"), "Your order has shipped",
                 "Order #48213: front control arms (2), tie rod ends (2).\nTracking: 1Z999AA10123456784"),
             msg("2", 4.days, club, "Spring meet in Regina",
                 "Spring meet: May 16, Wascana Centre. Bring your car!", seen = false,
-                html = "<html><body><h1>Spring&nbsp;meet in <b>Regina</b></h1><p>May 16, Wascana Centre.</p></body></html>"),
+                html = "<html><body><h1>Spring&nbsp;meet in <b>Regina</b></h1><p>May 16, Wascana Centre.</p></body></html>",
+                attachments = listOf(
+                    MailAttachmentPayload(
+                        filename = "e39-lineup.png",
+                        mimeType = "image/png",
+                        bytes = buildSamplePng("E39 Spring Meet", "Wascana Centre Lineup", Color(0x1E, 0x4E, 0x8C)),
+                    ),
+                    MailAttachmentPayload(
+                        filename = "touring-parked.png",
+                        mimeType = "image/png",
+                        bytes = buildSamplePng("E39 540i Touring", "Regina Lakefront", Color(0x1F, 0x6E, 0x58)),
+                    ),
+                    MailAttachmentPayload(
+                        filename = "club-flyer.png",
+                        mimeType = "image/png",
+                        bytes = buildSamplePng("SK BMW Club", "May 16 - 10:00 AM", Color(0x6E, 0x2B, 0x4A)),
+                    ),
+                )),
             msg("2", 33.days, club, "Winter storage tips",
                 "Fuel stabiliser, battery tender, and overinflate the tires a little."),
             msg("3", 2.days + 1.hours, MailAddress(ME_NAME, ME_EMAIL), "Dinner on Friday",
@@ -290,5 +367,55 @@ class FakeMailRepository @Inject constructor() : MailRepository {
                 "Message ${251 - n} of the E39 mailing list.", seen = n > 3)
         }
         return Store(folders, messages + listMessages)
+    }
+
+    /** Generates a minimal, valid PDF 1.4 single-page document renderable by PDFBox / PdfViewerScreen. */
+    private fun buildSamplePdf(title: String, body: String): ByteArray {
+        fun esc(s: String) = s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+        val stream = "BT /F1 20 Tf 48 220 Td (${esc(title)}) Tj 0 -32 Td /F1 13 Tf (${esc(body)}) Tj ET"
+        val objects = listOf(
+            "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+            "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+            "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 420 280] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
+            "4 0 obj\n<< /Length ${stream.length} >>\nstream\n$stream\nendstream\nendobj\n",
+            "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+        )
+        val out = ByteArrayOutputStream()
+        out.write("%PDF-1.4\n".toByteArray(Charsets.US_ASCII))
+        val offsets = mutableListOf<Int>()
+        for (obj in objects) {
+            offsets += out.size()
+            out.write(obj.toByteArray(Charsets.US_ASCII))
+        }
+        val xrefPos = out.size()
+        out.write("xref\n0 ${objects.size + 1}\n".toByteArray(Charsets.US_ASCII))
+        out.write("0000000000 65535 f \n".toByteArray(Charsets.US_ASCII))
+        for (off in offsets) {
+            out.write(String.format("%010d 00000 n \n", off).toByteArray(Charsets.US_ASCII))
+        }
+        out.write("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$xrefPos\n%%EOF\n".toByteArray(Charsets.US_ASCII))
+        return out.toByteArray()
+    }
+
+    /** Generates a clean sample PNG image renderable by ImageViewerScreen. */
+    private fun buildSamplePng(title: String, subtitle: String, bg: Color): ByteArray {
+        val img = BufferedImage(320, 200, BufferedImage.TYPE_INT_RGB)
+        val g = img.createGraphics()
+        try {
+            g.color = bg
+            g.fillRect(0, 0, img.width, img.height)
+            g.color = Color(0xFF, 0xFF, 0xFF)
+            g.drawRect(12, 12, img.width - 24, img.height - 24)
+            g.font = Font(Font.SANS_SERIF, Font.BOLD, 22)
+            g.drawString(title, 28, 92)
+            g.font = Font(Font.SANS_SERIF, Font.PLAIN, 15)
+            g.drawString(subtitle, 28, 126)
+        } finally {
+            g.dispose()
+        }
+        return ByteArrayOutputStream().use { baos ->
+            ImageIO.write(img, "png", baos)
+            baos.toByteArray()
+        }
     }
 }

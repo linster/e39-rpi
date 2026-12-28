@@ -18,6 +18,8 @@ interface MailRepository {
         const val MAX_MESSAGES = 500
         /** A page of [messagePage]: what a screen lists at once. */
         const val PAGE_SIZE = 100
+        /** Total outgoing attachment cap (25 MiB), matching `e39-rpi-pim` `MailService`. */
+        const val MAX_TOTAL_ATTACHMENT_BYTES = 25L * 1024 * 1024
     }
 
     /** Every account's folders: per account the inbox first, then the folder tree. */
@@ -47,6 +49,9 @@ interface MailRepository {
 
     /** [getMessage] plus the HTML body, for a web view. */
     suspend fun getMessageHtml(messageId: String, markSeen: Boolean = true): Result<MailMessageHtml>
+
+    /** Downloads one received attachment's raw bytes by its 0-based [MailAttachment.index]. */
+    suspend fun getAttachment(messageId: String, index: Int): Result<MailAttachmentPayload>
 
     suspend fun setSeen(messageIds: Collection<String>, seen: Boolean): Result<Unit>
 

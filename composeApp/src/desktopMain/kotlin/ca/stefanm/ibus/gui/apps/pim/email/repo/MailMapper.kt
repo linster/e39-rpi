@@ -1,7 +1,10 @@
 package ca.stefanm.ibus.gui.pim.email.repo
 
 import ca.stefanm.e39pim.v1.Attachment
+import ca.stefanm.e39pim.v1.AttachmentData
 import ca.stefanm.e39pim.v1.ListMessagesResponse
+import ca.stefanm.e39pim.v1.attachmentData
+import com.google.protobuf.ByteString
 import ca.stefanm.e39pim.v1.MailFolderRole as ProtoRole
 import ca.stefanm.e39pim.v1.MailAddress as ProtoAddress
 import ca.stefanm.e39pim.v1.MailFolder as ProtoFolder
@@ -58,6 +61,18 @@ fun Attachment.toMailAttachment() = MailAttachment(
     mimeType = mimeType,
     sizeBytes = sizeBytes,
 )
+
+fun AttachmentData.toMailAttachmentPayload() = MailAttachmentPayload(
+    filename = filename,
+    mimeType = mimeType.ifBlank { "application/octet-stream" },
+    bytes = data.toByteArray(),
+)
+
+fun MailAttachmentPayload.toProto(): AttachmentData = attachmentData {
+    filename = this@toProto.filename
+    mimeType = this@toProto.mimeType
+    data = ByteString.copyFrom(this@toProto.bytes)
+}
 
 fun ProtoMessage.toMailMessage() = MailMessage(
     summary = summary.toMailSummary(),

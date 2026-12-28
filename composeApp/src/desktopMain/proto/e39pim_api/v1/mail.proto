@@ -21,6 +21,7 @@ syntax = "proto3";
 
 package e39pim.v1;
 
+import "e39pim_api/v1/common.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -41,6 +42,9 @@ service MailService {
   // Like GetMessage (the same message, text and all), plus the message's
   // HTML body for showing it as a web page. See MailMessageHtml.
   rpc GetMessageHtml(GetMessageRequest) returns (MailMessageHtml);
+  // Downloads one attachment's raw bytes by its 0-based index from
+  // GetMessage. NOT_FOUND for an unknown message or out-of-range index.
+  rpc GetAttachment(GetAttachmentRequest) returns (AttachmentData);
   // Read/unread, flagged/unflagged; only the fields that are set change.
   rpc SetMessageFlags(SetMessageFlagsRequest) returns (google.protobuf.Empty);
   // To another folder of the same account. FAILED_PRECONDITION across
@@ -62,6 +66,16 @@ service MailService {
   // is `ready`. Bursts (a sync bringing hundreds of messages) are
   // coalesced.
   rpc WatchMail(WatchMailRequest) returns (stream MailNotice);
+  // Controls which folders Akonadi syncs (per-collection ListSync + enabled).
+  // When account_id is non-empty, enables ONLY folder_ids on that account and
+  // disables all other message-holding folders on that account so Akonadi
+  // never wastes RAM/disk syncing unwanted folders (e.g. [Gmail]/All Mail).
+  // When account_id is empty, toggles folder_ids to `enabled`.
+  // Mutation RPC: refused with FAILED_PRECONDITION in read-only mode.
+  rpc SetFolderSync(SetFolderSyncRequest) returns (SetFolderSyncResponse);
+  // Triggers an immediate Akonadi sync of a single folder (without waiting for
+  // other folders on the account). Allowed in read-only mode (like SyncNow).
+  rpc SyncFolder(SyncFolderRequest) returns (google.protobuf.Empty);
 }
 
 enum MailFolderRole {
@@ -92,6 +106,12 @@ message MailFolder {
   // False for folders that only group others (IMAP \Noselect).
   bool holds_messages = 10;
   bool read_only = 11;
+  // True when Akonadi syncs this folder (Collection::shouldList(ListSync)).
+  bool sync_enabled = 12;
+  // True when the owning account agent is currently syncing this folder.
+  bool syncing = 13;
+  // 0 .. 100 while syncing is true, else 0.
+  int32 sync_progress_percent = 14;
 }
 
 message MailAddress {
@@ -119,7 +139,7 @@ message MessageSummary {
 }
 
 message Attachment {
-  // Position among the message's attachments (for a later download call).
+  // 0-based position among the message's attachments (pass to GetAttachment).
   int32 index = 1;
   string filename = 2;
   string mime_type = 3;
@@ -184,6 +204,12 @@ message GetMessageRequest {
   bool mark_seen = 2;
 }
 
+message GetAttachmentRequest {
+  string message_id = 1;
+  // 0-based index from MailMessage.attachments.
+  int32 index = 2;
+}
+
 message SetMessageFlagsRequest {
   repeated string message_ids = 1;
   optional bool seen = 2;
@@ -214,6 +240,9 @@ message SendMessageRequest {
   // Forwarding this message: attached as a whole, marked forwarded once
   // sent.
   string forward_of_id = 8;
+  // Outgoing file attachments (encoded as multipart/mixed base64 parts).
+  // Total decoded size is capped at 25 MiB (INVALID_ARGUMENT if exceeded).
+  repeated AttachmentData attachments = 9;
 }
 
 message SendMessageResponse {
@@ -230,6 +259,27 @@ message SearchMessagesRequest {
 }
 
 message WatchMailRequest {}
+
+message SetFolderSyncRequest {
+  // Optional: when non-empty, configures the exact sync allowlist for this
+  // account (enables folder_ids, disables all other message-holding folders
+  // of this account). When empty, toggles folder_ids to `enabled`.
+  string account_id = 1;
+  repeated string folder_ids = 2;
+  // Used when account_id is empty.
+  bool enabled = 3;
+  // When true, immediately calls synchronizeCollection on enabled folders.
+  bool sync_now = 4;
+}
+
+message SetFolderSyncResponse {
+  int32 enabled_count = 1;
+  int32 disabled_count = 2;
+}
+
+message SyncFolderRequest {
+  string folder_id = 1;
+}
 
 message MailNotice {
   oneof notice {
