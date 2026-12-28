@@ -8,6 +8,8 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionResult
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.maps.LocationSubjectFactory
+import ca.stefanm.ibus.gui.apps.gallery.impl.SlideshowMediaScanner
+import ca.stefanm.ibus.gui.apps.immich.ImmichPhotoGridScreen
 import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
@@ -189,6 +191,102 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
             val scene = runCatching { RemoteComposeCardDecoder.decode(rcBytes) }.getOrNull() ?: return null
             return extractMapPointFromScene(scene)
         }
+
+        internal data class ParsedMxcPayload(
+            val mxcUri: String,
+            val filename: String?,
+            val mimeType: String?,
+        )
+
+        internal fun parseMxcPayload(payload: String?): ParsedMxcPayload? {
+            val trimmed = payload?.trim().orEmpty()
+            if (trimmed.isEmpty()) return null
+            if (trimmed.startsWith("mxc://")) {
+                return ParsedMxcPayload(mxcUri = trimmed, filename = null, mimeType = null)
+            }
+            if (trimmed.startsWith("{")) {
+                val obj = runCatching { json.parseToJsonElement(trimmed).jsonObject }.getOrNull() ?: return null
+                val mxc = (obj["mxc"] ?: obj["uri"] ?: obj["url"])?.jsonPrimitive?.contentOrNull?.trim()
+                    ?.takeIf { it.startsWith("mxc://") } ?: return null
+                val filename = (obj["filename"] ?: obj["name"])?.jsonPrimitive?.contentOrNull?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                val mimeType = (obj["mimeType"] ?: obj["mime_type"])?.jsonPrimitive?.contentOrNull?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                return ParsedMxcPayload(mxcUri = mxc, filename = filename, mimeType = mimeType)
+            }
+            return null
+        }
+
+        private fun isImageMxcPayload(parsed: ParsedMxcPayload): Boolean {
+            if (parsed.mimeType?.trim()?.lowercase()?.startsWith("image/") == true) return true
+            val ext = parsed.filename?.substringAfterLast('.', "")?.lowercase().orEmpty()
+            return ext in SlideshowMediaScanner.IMAGE_EXTENSIONS
+        }
+
+        /**
+         * Generically extracts all image references from a decoded RemoteCompose [RcSceneDocument]:
+         * both `matrix:open_mxc` image actions and embedded [RcSceneNode.Image] bitmaps (#255).
+         */
+        fun extractImagesFromScene(scene: RcSceneDocument): List<ExtractedCardImage> {
+            val seenMxc = LinkedHashSet<String>()
+            val seenBitmaps = LinkedHashSet<Int>()
+            val out = mutableListOf<ExtractedCardImage>()
+
+            fun walk(node: RcSceneNode) {
+                for (mod in node.modifiers) {
+                    if (mod is RcSceneModifier.ClickHostAction &&
+                        mod.actionName.trim() == DripfeedMatrixActions.MATRIX_OPEN_MXC
+                    ) {
+                        val parsed = parseMxcPayload(mod.payload)
+                        if (parsed != null && isImageMxcPayload(parsed) && seenMxc.add(parsed.mxcUri)) {
+                            out += ExtractedCardImage.MxcImage(
+                                mxcUri = parsed.mxcUri,
+                                filename = parsed.filename,
+                                mimeType = parsed.mimeType,
+                            )
+                        }
+                    }
+                }
+                if (node is RcSceneNode.Image && node.imageBytes.isNotEmpty() && seenBitmaps.add(node.bitmapId)) {
+                    out += ExtractedCardImage.InlineBitmap(
+                        bitmapId = node.bitmapId,
+                        bytes = node.imageBytes,
+                        label = node.contentDescription?.trim()?.takeIf { it.isNotEmpty() },
+                    )
+                }
+                val children = when (node) {
+                    is RcSceneNode.Box -> node.children
+                    is RcSceneNode.Column -> node.children
+                    is RcSceneNode.Row -> node.children
+                    is RcSceneNode.Text, is RcSceneNode.Image, is RcSceneNode.Spacer -> emptyList()
+                }
+                children.forEach(::walk)
+            }
+            walk(scene.root)
+            return out
+        }
+
+        /** Decodes raw `.rc` bytes and extracts all embedded/linked card images (#255). */
+        fun extractImagesFromRcBytes(rcBytes: ByteArray): List<ExtractedCardImage> {
+            if (rcBytes.isEmpty()) return emptyList()
+            val scene = runCatching { RemoteComposeCardDecoder.decode(rcBytes) }.getOrNull() ?: return emptyList()
+            return extractImagesFromScene(scene)
+        }
+    }
+
+    /** Image reference extracted generically from a RemoteCompose card (#255). */
+    sealed interface ExtractedCardImage {
+        data class MxcImage(
+            val mxcUri: String,
+            val filename: String?,
+            val mimeType: String?,
+        ) : ExtractedCardImage
+
+        data class InlineBitmap(
+            val bitmapId: Int,
+            val bytes: ByteArray,
+            val label: String?,
+        ) : ExtractedCardImage
     }
 
     suspend fun dispatch(
@@ -300,29 +398,77 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
         return result
     }
 
-    private data class ParsedMxcPayload(
-        val mxcUri: String,
-        val filename: String?,
-        val mimeType: String?,
-    )
+    /**
+     * Wraps images extracted from a Dripfeed/Matrix card as an [ActionSubject.ImageCollection]
+     * whose items materialize lazily on demand (#255).
+     */
+    fun buildImageCollectionForArticle(
+        article: DripfeedMatrixArticle,
+        extracted: List<ExtractedCardImage>,
+        cacheDir: File = File(ConfigurationStorage.e39CacheFolder, "matrix/card-images"),
+    ): ActionSubject.ImageCollection? {
+        if (extracted.isEmpty()) return null
+        val safeEvent = article.eventId.full.replace(Regex("[^a-zA-Z0-9._-]+"), "_")
+        val items: List<ActionSubject.ActionFile> = extracted.mapIndexed { idx, img ->
+            when (img) {
+                is ExtractedCardImage.MxcImage -> {
+                    val ext = img.filename
+                        ?.substringAfterLast('.', "")
+                        ?.replace(Regex("[^a-zA-Z0-9]+"), "")
+                        ?.takeIf { it.isNotEmpty() }
+                        ?: when (img.mimeType?.lowercase()) {
+                            "image/png" -> "png"
+                            "image/webp" -> "webp"
+                            "image/gif" -> "gif"
+                            else -> "jpg"
+                        }
+                    val safeMxc = img.mxcUri.removePrefix("mxc://").replace(Regex("[^a-zA-Z0-9._-]+"), "_")
+                    val target = File(cacheDir, "$safeMxc.$ext")
+                    ActionSubject.MatrixFile(
+                        accountId = article.accountId,
+                        mxcUri = img.mxcUri,
+                        displayName = img.filename ?: "Image ${idx + 1}.$ext",
+                        mimeTypeHint = img.mimeType,
+                        downloadToFile = { mxc ->
+                            if (target.isFile && target.length() > 0L) {
+                                Result.success(target)
+                            } else {
+                                cacheDir.mkdirs()
+                                repository.downloadMxcToFile(article.accountId, mxc, target)
+                            }
+                        },
+                    )
+                }
 
-    private fun parseMxcPayload(payload: String?): ParsedMxcPayload? {
-        val trimmed = payload?.trim().orEmpty()
-        if (trimmed.isEmpty()) return null
-        if (trimmed.startsWith("mxc://")) {
-            return ParsedMxcPayload(mxcUri = trimmed, filename = null, mimeType = null)
+                is ExtractedCardImage.InlineBitmap -> {
+                    val ext = ImmichPhotoGridScreen.sniffImageExtension(img.bytes)
+                    val target = File(cacheDir, "${safeEvent}_bmp_${img.bitmapId}.$ext")
+                    val label = img.label ?: "Image ${idx + 1}.$ext"
+                    val mime = when (ext) {
+                        "png" -> "image/png"
+                        "webp" -> "image/webp"
+                        else -> "image/jpeg"
+                    }
+                    object : ActionSubject.ActionFile {
+                        override val displayName: String = label
+                        override val mimeTypeHint: String = mime
+                        override val sizeBytes: Long = img.bytes.size.toLong()
+                        override suspend fun materializeToFile(): Result<File> = runCatching {
+                            if (!target.isFile || target.length() != img.bytes.size.toLong()) {
+                                cacheDir.mkdirs()
+                                target.writeBytes(img.bytes)
+                            }
+                            target
+                        }
+                    }
+                }
+            }
         }
-        if (trimmed.startsWith("{")) {
-            val obj = runCatching { json.parseToJsonElement(trimmed).jsonObject }.getOrNull() ?: return null
-            val mxc = (obj["mxc"] ?: obj["uri"] ?: obj["url"])?.jsonPrimitive?.contentOrNull?.trim()
-                ?.takeIf { it.startsWith("mxc://") } ?: return null
-            val filename = (obj["filename"] ?: obj["name"])?.jsonPrimitive?.contentOrNull?.trim()
-                ?.takeIf { it.isNotEmpty() }
-            val mimeType = (obj["mimeType"] ?: obj["mime_type"])?.jsonPrimitive?.contentOrNull?.trim()
-                ?.takeIf { it.isNotEmpty() }
-            return ParsedMxcPayload(mxcUri = mxc, filename = filename, mimeType = mimeType)
-        }
-        return null
+        return ActionSubject.ImageCollection(
+            title = article.title.ifBlank { "Card Pictures" },
+            subtitle = article.source.ifBlank { null },
+            items = items,
+        )
     }
 
     private suspend fun dispatchOpenMxc(accountId: MatrixAccountId, payload: String?): RemoteCardActionResult {
@@ -341,7 +487,7 @@ class MatrixRemoteCardActionDispatcher @Inject constructor(
                 else -> "bin"
             }
 
-        val cacheDir = File(ConfigurationStorage.e39BaseFolder, "matrix/mxc-pdf-cache")
+        val cacheDir = File(ConfigurationStorage.e39CacheFolder, "matrix/mxc-pdf")
         val safeBase = parsed.mxcUri.removePrefix("mxc://").replace(Regex("[^a-zA-Z0-9._-]+"), "_")
         val targetFile = File(cacheDir, "$safeBase.$extension")
         val displayName = parsed.filename ?: targetFile.name

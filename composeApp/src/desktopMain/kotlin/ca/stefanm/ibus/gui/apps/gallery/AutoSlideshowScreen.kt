@@ -38,10 +38,12 @@ import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonPriority
 import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.gallery.impl.AutoSlideshowLaunchReason
 import ca.stefanm.ibus.gui.apps.gallery.impl.GalleryPhotoHelper
+import ca.stefanm.ibus.gui.apps.gallery.impl.ImageCollectionSlideLoader
 import ca.stefanm.ibus.gui.apps.gallery.impl.SlideshowMediaItem
 import ca.stefanm.ibus.gui.apps.gallery.impl.SlideshowMediaScanner
 import ca.stefanm.ibus.gui.apps.gallery.impl.SlideshowPlaylistCursor
@@ -115,9 +117,11 @@ class AutoSlideshowScreen @Inject constructor(
 
     data class Params(
         val launchReason: AutoSlideshowLaunchReason = AutoSlideshowLaunchReason.MANUAL,
-        /** Optional ad-hoc list of local media files (e.g. email picture attachments via ActionRouter). */
+        /** Optional ad-hoc list of local media files. */
         val fixedFiles: List<File> = emptyList(),
         val fixedTitle: String? = null,
+        /** Optional lazy [ActionSubject.ImageCollection] materialized slide-by-slide with prefetch (#255). */
+        val collection: ActionSubject.ImageCollection? = null,
     )
 
     companion object {
@@ -150,6 +154,21 @@ class AutoSlideshowScreen @Inject constructor(
                 ),
             )
         }
+
+        fun openWithCollection(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            collection: ActionSubject.ImageCollection,
+        ) {
+            if (collection.items.isEmpty()) return
+            navigationNodeTraverser.navigateToNodeWithParameters(
+                AutoSlideshowScreen::class.java,
+                Params(
+                    launchReason = AutoSlideshowLaunchReason.MANUAL,
+                    fixedTitle = collection.title,
+                    collection = collection,
+                ),
+            )
+        }
     }
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -158,8 +177,9 @@ class AutoSlideshowScreen @Inject constructor(
     override fun provideMainContent(): @Composable ((Navigator.IncomingResult?) -> Unit) = { incoming ->
         val params = incoming?.requestParameters as? Params
         val launchReason = params?.launchReason ?: AutoSlideshowLaunchReason.MANUAL
+        val collection = params?.collection?.takeIf { it.items.isNotEmpty() }
         val fixedFiles = params?.fixedFiles.orEmpty()
-        val fixedTitle = params?.fixedTitle?.takeIf { it.isNotBlank() }
+        val fixedTitle = (collection?.title ?: params?.fixedTitle)?.takeIf { it.isNotBlank() }
         val isScreensaver = launchReason == AutoSlideshowLaunchReason.IDLE_SCREENSAVER
         val settings by settingsRepository.settings.collectAsState()
         val weatherReports by weatherRepository.reports.collectAsState()
@@ -184,16 +204,24 @@ class AutoSlideshowScreen @Inject constructor(
         }
 
         val cursor = remember { SlideshowPlaylistCursor() }
+        val collectionLoader = remember(collection) { collection?.let { ImageCollectionSlideLoader(it) } }
         var scanResult by remember { mutableStateOf<SlideshowMediaScanner.ScanResult?>(null) }
         var currentSlide by remember { mutableStateOf<SlideshowMediaItem?>(null) }
+        var activeDisplayName by remember { mutableStateOf<String?>(null) }
         var slideCounterText by remember { mutableStateOf("") }
         var isPaused by remember { mutableStateOf(false) }
         var controlsVisible by remember { mutableStateOf(false) }
         var rescanNonce by remember { mutableIntStateOf(0) }
         var slideEpoch by remember { mutableIntStateOf(0) }
+        var collectionCurrentIndex by remember(collection) { mutableIntStateOf(0) }
+        var collectionTargetIndex by remember(collection) { mutableIntStateOf(0) }
+        var collectionStepDir by remember(collection) { mutableIntStateOf(1) }
+        var collectionRequestNonce by remember(collection) { mutableIntStateOf(0) }
+        var collectionLoading by remember(collection) { mutableStateOf(collection != null) }
 
-        fun syncCurrentSlide(slide: SlideshowMediaItem?) {
+        fun syncCurrentSlide(slide: SlideshowMediaItem?, displayName: String? = null) {
             currentSlide = slide
+            activeDisplayName = displayName ?: slide?.file?.name
             slideCounterText = if (slide != null && cursor.size > 0) {
                 "${cursor.index + 1} / ${cursor.size}"
             } else {
@@ -202,8 +230,62 @@ class AutoSlideshowScreen @Inject constructor(
             slideEpoch += 1
         }
 
+        fun stepNext() {
+            if (collectionLoader != null) {
+                collectionTargetIndex = collectionLoader.normalizeIndex(collectionCurrentIndex + 1)
+                collectionStepDir = 1
+                collectionRequestNonce += 1
+            } else {
+                val next = cursor.next()
+                if (next != null) {
+                    syncCurrentSlide(next)
+                } else {
+                    rescanNonce += 1
+                }
+            }
+        }
+
+        fun stepPrev() {
+            if (collectionLoader != null) {
+                collectionTargetIndex = collectionLoader.normalizeIndex(collectionCurrentIndex - 1)
+                collectionStepDir = -1
+                collectionRequestNonce += 1
+            } else {
+                syncCurrentSlide(cursor.previous())
+            }
+        }
+
+        // Lazy slide materialization + next-slide prefetch when playing an ActionSubject.ImageCollection (#255)
+        LaunchedEffect(collectionLoader, collectionTargetIndex, collectionRequestNonce) {
+            if (collectionLoader == null) return@LaunchedEffect
+            if (currentSlide == null) collectionLoading = true
+            val loaded = collectionLoader.resolveFirstAvailable(
+                startIndex = collectionTargetIndex,
+                step = collectionStepDir,
+            )
+            collectionLoading = false
+            if (loaded != null) {
+                collectionCurrentIndex = loaded.index
+                currentSlide = loaded.media
+                activeDisplayName = loaded.displayName
+                slideCounterText = loaded.counterText
+                slideEpoch += 1
+                collectionLoader.prefetch(this, loaded.index + 1)
+            } else {
+                currentSlide = null
+                activeDisplayName = null
+                slideCounterText = ""
+                scanResult = SlideshowMediaScanner.ScanResult(
+                    items = emptyList(),
+                    existingFolderCount = 1,
+                    missingFolders = emptyList(),
+                )
+            }
+        }
+
         // Dynamic watch + periodic rescan of configured folders (or fixed ad-hoc file list)
-        LaunchedEffect(settings, rescanNonce, fixedFiles) {
+        LaunchedEffect(settings, rescanNonce, fixedFiles, collectionLoader) {
+            if (collectionLoader != null) return@LaunchedEffect
             if (fixedFiles.isNotEmpty()) {
                 val fixedItems = fixedFiles.mapNotNull { file ->
                     if (!file.isFile || !file.canRead()) return@mapNotNull null
@@ -254,22 +336,14 @@ class AutoSlideshowScreen @Inject constructor(
             if (activeSlide != null && !isPaused) {
                 if (activeSlide.type == FileType.Picture) {
                     delay(settings.slideDurationSeconds * 1000L)
-                    val next = cursor.next()
-                    if (next != null) {
-                        syncCurrentSlide(next)
-                    } else {
-                        rescanNonce += 1
-                    }
+                    stepNext()
                 } else if (activeSlide.type == FileType.Movie) {
                     VideoPlayerScreen.openWithFile(
                         navigationNodeTraverser,
                         VideoPlayerScreen.VideoPlayerScreenParams(
                             file = activeSlide.file,
                             endButonGoesBack = true,
-                            callOnPlaybackEnd = {
-                                val next = cursor.next()
-                                syncCurrentSlide(next)
-                            },
+                            callOnPlaybackEnd = { stepNext() },
                         ),
                     )
                 }
@@ -282,8 +356,8 @@ class AutoSlideshowScreen @Inject constructor(
             name = TAG,
             priority = TrackButtonPriority.FOREGROUND_APP,
             enabled = activeSlide != null && !controlsVisible && !isScreensaver,
-            onNext = { syncCurrentSlide(cursor.next()) },
-            onPrev = { syncCurrentSlide(cursor.previous()) },
+            onNext = { stepNext() },
+            onPrev = { stepPrev() },
         )
 
         // When showing a photo without the toolbar open:
@@ -299,12 +373,11 @@ class AutoSlideshowScreen @Inject constructor(
                             is InputEvent.NavKnobPressed -> controlsVisible = true
                             is InputEvent.BMBTMenuPressed -> navigationNodeTraverser.goBack()
                             is InputEvent.NavKnobTurned -> {
-                                val next = if (event.direction == InputEvent.NavKnobTurned.Direction.RIGHT) {
-                                    cursor.next()
+                                if (event.direction == InputEvent.NavKnobTurned.Direction.RIGHT) {
+                                    stepNext()
                                 } else {
-                                    cursor.previous()
+                                    stepPrev()
                                 }
-                                syncCurrentSlide(next)
                             }
                             else -> {}
                         }
@@ -313,7 +386,22 @@ class AutoSlideshowScreen @Inject constructor(
             }
         }
 
-        if (activeSlide == null) {
+        if (activeSlide == null && collectionLoading) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "Loading ${fixedTitle ?: "slideshow"}...",
+                    color = Color.White,
+                    fontSize = if (compact) 12.sp else 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else if (activeSlide == null) {
             EmptyOrMissingFolderFallback(
                 scanResult = scanResult,
                 configuredFolders = settings.rootFolders,
@@ -351,7 +439,7 @@ class AutoSlideshowScreen @Inject constructor(
                     modifier = Modifier.fillMaxSize(),
                     model = imageRequest,
                     contentScale = ContentScale.Fit,
-                    contentDescription = activeSlide.file.name,
+                    contentDescription = activeDisplayName ?: activeSlide.file.name,
                 )
 
                 // Top photo-frame controls overlay (shown when user presses knob or taps screen)
@@ -371,7 +459,7 @@ class AutoSlideshowScreen @Inject constructor(
                                 isSelected = allocatedIndex == currentIndex,
                                 isSmallSize = true,
                                 onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                                    syncCurrentSlide(cursor.next())
+                                    stepNext()
                                 },
                             )
                         }
@@ -383,7 +471,7 @@ class AutoSlideshowScreen @Inject constructor(
                                 isSelected = allocatedIndex == currentIndex,
                                 isSmallSize = true,
                                 onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                                    syncCurrentSlide(cursor.previous())
+                                    stepPrev()
                                 },
                             )
                         }
@@ -460,7 +548,13 @@ class AutoSlideshowScreen @Inject constructor(
                         if (settings.showFilenameOverlay || fixedTitle != null) {
                             val label = buildString {
                                 if (slideCounterText.isNotEmpty()) append("$slideCounterText · ")
-                                append(if (settings.showFilenameOverlay) activeSlide.file.name else fixedTitle)
+                                append(
+                                    if (settings.showFilenameOverlay) {
+                                        activeDisplayName ?: activeSlide.file.name
+                                    } else {
+                                        fixedTitle
+                                    }
+                                )
                                 if (isPaused) append(" [Paused]")
                             }
                             Text(

@@ -1,5 +1,6 @@
 package ca.stefanm.ibus.gui.pim.email.repo.api
 
+import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.pim.email.repo.MailAttachment
@@ -133,7 +134,7 @@ class MessageReaderRepo @Inject constructor(
             attachments.filter(::isImageAttachment)
 
         fun defaultAttachmentCacheRoot(): File =
-            File(System.getProperty("java.io.tmpdir"), "e39-rpi-mail-attachments")
+            File(ConfigurationStorage.e39CacheFolder, "mail/attachments")
 
         internal fun sanitizePathSegment(raw: String, fallback: String): String =
             raw.trim().replace(UNSAFE_SEGMENT, "_").trim('.', '_').ifEmpty { fallback }

@@ -5,7 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.fileManager.impl.views.parts.FileSidebar.Companion.TAG
+import ca.stefanm.ibus.gui.apps.gallery.impl.SlideshowMediaScanner
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
@@ -28,8 +31,42 @@ class FolderSidebar @Inject constructor(
     private val logger: Logger,
     private val modalMenuService: ModalMenuService,
     private val navigationNodeTraverser: NavigationNodeTraverser,
-    private val notificationHub: NotificationHub
+    private val notificationHub: NotificationHub,
+    private val actionRouter: ActionRouter,
 ) {
+
+    companion object {
+        /**
+         * Builds an [ActionSubject.ImageCollection] for immediate readable image files in [folder],
+         * or `null` if the directory has no images (#255).
+         */
+        fun imageCollectionForFolder(
+            folder: File,
+            allowModify: Boolean = false,
+        ): ActionSubject.ImageCollection? {
+            if (!folder.isDirectory || !folder.canRead()) return null
+            val images = folder.listFiles()
+                ?.filter { f ->
+                    f.isFile &&
+                        !f.isHidden &&
+                        f.canRead() &&
+                        f.extension.lowercase() in SlideshowMediaScanner.IMAGE_EXTENSIONS
+                }
+                ?.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+                .orEmpty()
+            if (images.isEmpty()) return null
+            return ActionSubject.ImageCollection(
+                title = folder.name.ifBlank { folder.absolutePath },
+                subtitle = folder.absolutePath,
+                items = images.map { file ->
+                    ActionSubject.FileManagerFile(
+                        file = file,
+                        allowModify = allowModify,
+                    )
+                },
+            )
+        }
+    }
 
     fun openSidebarForFolder(
         folder : File,
@@ -48,6 +85,9 @@ class FolderSidebar @Inject constructor(
             logger.w(TAG, "File $folder is not a directory.")
             return
         }
+        val imageActions = imageCollectionForFolder(folder, allowModify)
+            ?.let { actionRouter.availableActions(it) }
+            .orEmpty()
         modalMenuService.showSidePaneOverlayWithKnobListener(darkenBackground = true) { knobListenerServiceModal ->
             SidePanelMenu.SidePanelMenu(
                 title = folder.name
@@ -83,6 +123,18 @@ class FolderSidebar @Inject constructor(
                                     onOpenSelected(folder)
                                 }
                             ).toDynamicLambda())
+
+                        imageActions.forEach { action ->
+                            add(
+                                TextMenuItem(
+                                    title = action.label,
+                                    onClicked = {
+                                        modalMenuService.closeSidePaneOverlay(true)
+                                        action.invoke()
+                                    }
+                                ).toDynamicLambda()
+                            )
+                        }
 
                         if (allowCopy) {
                             add(

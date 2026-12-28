@@ -52,8 +52,12 @@ def _exercise_photo_booth(hmi, suffix: str, compact: bool):
     hmi.wait_for_screen("PhotoBoothScreen")
     hmi.wait_idle(from_now=True)
 
-    # 6. Open Gallery -> launches ImageViewerScreen on the saved photo
+    # 6. Open Gallery -> launches PhotoCollectionGridScreen via ActionRouter ImageCollection,
+    #    then selecting the photo opens ImageViewerScreen
     hmi.select(r"^(Pics|Gallery)$")
+    hmi.wait_for_screen("PhotoCollectionGridScreen")
+    hmi.wait_idle(from_now=True)
+    hmi.select(r"IMG_.*\.jpg")
     hmi.wait_for_screen("ImageViewerScreen")
 
     # Cleanly return back to PhotoBoothScreen -> Back

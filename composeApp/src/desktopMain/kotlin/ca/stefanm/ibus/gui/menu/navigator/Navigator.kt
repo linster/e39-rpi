@@ -29,6 +29,7 @@ import ca.stefanm.ibus.gui.generalSettings.BatteryDiagnosticsScreen
 import ca.stefanm.ibus.gui.generalSettings.CardputerKeyboardSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.ExpansionPortsSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.ExternalDisplaySettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.CacheSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.OnDemandBackendsSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobeBackendsScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobeCompleteScreen
@@ -277,6 +278,7 @@ class NavigationModule {
         powerMenuScreen: PowerMenuScreen,
         cardputerKeyboardSettingsScreen: CardputerKeyboardSettingsScreen,
         onDemandBackendsSettingsScreen: OnDemandBackendsSettingsScreen,
+        cacheSettingsScreen: CacheSettingsScreen,
         oobeWelcomeScreen: OobeWelcomeScreen,
         oobeBackendsScreen: OobeBackendsScreen,
         oobeWifiScreen: OobeWifiScreen,
@@ -449,6 +451,7 @@ class NavigationModule {
         powerMenuScreen,
         cardputerKeyboardSettingsScreen,
         onDemandBackendsSettingsScreen,
+        cacheSettingsScreen,
         oobeWelcomeScreen,
         oobeBackendsScreen,
         oobeWifiScreen,

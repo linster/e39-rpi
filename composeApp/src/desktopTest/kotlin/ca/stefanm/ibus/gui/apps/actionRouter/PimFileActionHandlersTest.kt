@@ -254,14 +254,14 @@ internal class PimFileActionHandlersTest {
         val gridParams = nav.mainContentScreen.value.incomingResult?.requestParameters as? PhotoCollectionGridScreen.Params
         assertEquals(collection, gridParams?.collection)
 
-        // Dispatch to Slideshow -> materializes both files into AutoSlideshowScreen.Params.fixedFiles
+        // Dispatch to Slideshow -> passes ActionSubject.ImageCollection lazily without eager downloads
         assertEquals(
             ActionResult.Handled,
             router.dispatch(collection, ActionVerb.VIEW, ActionRecipient.SLIDESHOW, postNotification = false),
         )
         assertEquals(AutoSlideshowScreen::class.java, nav.mainContentScreen.value.node.thisClass)
         val slideParams = nav.mainContentScreen.value.incomingResult?.requestParameters as? AutoSlideshowScreen.Params
-        assertEquals(listOf(img1, img2), slideParams?.fixedFiles)
+        assertEquals(collection, slideParams?.collection)
         assertEquals("Spring meet", slideParams?.fixedTitle)
     }
 }

@@ -3,9 +3,11 @@ package ca.stefanm.ibus.gui.apps.gallery
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.di.AutoDiscoveredNodesRegistry
+import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.FileType
 import ca.stefanm.ibus.gui.apps.gallery.impl.AutoSlideshowController
 import ca.stefanm.ibus.gui.apps.gallery.impl.AutoSlideshowSettings
+import ca.stefanm.ibus.gui.apps.gallery.impl.ImageCollectionSlideLoader
 import ca.stefanm.ibus.gui.apps.gallery.impl.SlideshowMediaFilter
 import ca.stefanm.ibus.gui.apps.gallery.impl.SlideshowMediaItem
 import ca.stefanm.ibus.gui.apps.gallery.impl.SlideshowMediaScanner
@@ -189,12 +191,97 @@ class AutoSlideshowTest {
     }
 
     @Test
+    fun `ImageCollectionSlideLoader materializes lazily, caches, skips broken slides, and prefetches next`() = runBlocking {
+        val dir = Files.createTempDirectory("e39-lazy-slideshow").toFile()
+        try {
+            val f0 = File(dir, "0_cached.png").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+            val f2 = File(dir, "2_cached.jpg").apply { writeBytes(byteArrayOf(4, 5, 6)) }
+            val calls = mutableMapOf<Int, Int>()
+
+            fun fakeItem(idx: Int, name: String, file: File?): ActionSubject.ActionFile =
+                object : ActionSubject.ActionFile {
+                    override val displayName: String = name
+                    override val mimeTypeHint: String = "image/png"
+                    override val sizeBytes: Long? = file?.length()
+                    override suspend fun materializeToFile(): Result<File> {
+                        calls[idx] = (calls[idx] ?: 0) + 1
+                        return if (file != null) Result.success(file)
+                        else Result.failure(IllegalStateException("offline"))
+                    }
+                }
+
+            val collection = ActionSubject.ImageCollection(
+                title = "Road Trip",
+                items = listOf(
+                    fakeItem(0, "alps.png", f0),
+                    fakeItem(1, "corrupt.png", null),
+                    fakeItem(2, "lake.jpg", f2),
+                ),
+            )
+            val loader = ImageCollectionSlideLoader(collection)
+
+            // Loading slide 0 only materializes slide 0 (not 1 or 2)
+            val s0 = loader.resolveFirstAvailable(0)
+            assertNotNull(s0)
+            assertEquals(0, s0!!.index)
+            assertEquals("1 / 3", s0.counterText)
+            assertEquals("alps.png", s0.displayName)
+            assertEquals(mapOf(0 to 1), calls)
+
+            // Second load hits cache without calling materializeToFile again
+            val s0Cached = loader.loadAt(0).getOrThrow()
+            assertEquals(f0, s0Cached.media.file)
+            assertEquals(1, calls[0])
+
+            // Stepping to broken slide 1 skips gracefully to slide 2
+            val sNext = loader.resolveFirstAvailable(1, step = 1)
+            assertNotNull(sNext)
+            assertEquals(2, sNext!!.index)
+            assertEquals("3 / 3", sNext.counterText)
+            assertEquals("lake.jpg", sNext.displayName)
+
+            // Negative index wraps cleanly to the end
+            assertEquals(2, loader.normalizeIndex(-1))
+
+            // Prefetch warms slide 2 on a fresh loader
+            val freshCalls = mutableMapOf<Int, Int>()
+            val freshLoader = ImageCollectionSlideLoader(
+                ActionSubject.ImageCollection(
+                    title = "Prefetch",
+                    items = listOf(
+                        fakeItem(0, "first.png", f0),
+                        object : ActionSubject.ActionFile {
+                            override val displayName = "second.jpg"
+                            override val mimeTypeHint = "image/jpeg"
+                            override val sizeBytes = f2.length()
+                            override suspend fun materializeToFile(): Result<File> {
+                                freshCalls[1] = (freshCalls[1] ?: 0) + 1
+                                return Result.success(f2)
+                            }
+                        },
+                    ),
+                )
+            )
+            freshLoader.prefetch(this, 1)
+            repeat(40) {
+                if (freshLoader.getCachedFile(1) != null) return@repeat
+                delay(10L)
+            }
+            assertEquals(f2, freshLoader.getCachedFile(1))
+            assertEquals(1, freshCalls[1])
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `all slideshow screens carry ScreenDoc partition and AutoDiscover registration`() {
         val discovered = AutoDiscoveredNodesRegistry().getAllDiscoveredNodeClasses()
         listOf(
             SlideShowAppHomeScreen::class.java,
             AutoSlideshowScreen::class.java,
             AutoSlideshowSettingsScreen::class.java,
+            PhotoCollectionGridScreen::class.java,
         ).forEach { clazz ->
             assertNotNull("Missing @ScreenDoc on ${clazz.simpleName}", clazz.getAnnotation(ScreenDoc::class.java))
             assertNotNull("Missing @AppsScreenDocPartition on ${clazz.simpleName}", clazz.getAnnotation(AppsScreenDocPartition::class.java))

@@ -106,13 +106,17 @@ object V4l2CameraTools {
         return File(directory, "IMG_${stamp}${suffix}_${System.currentTimeMillis()}.jpg")
     }
 
-    /** Returns the most recently modified photo inside [directory], or null if none exist. */
-    fun latestPhotoInDirectory(directory: File): File? {
-        if (!directory.isDirectory) return null
+    /** Lists all captured photos inside [directory], newest first. */
+    fun listPhotosInDirectory(directory: File): List<File> {
+        if (!directory.isDirectory) return emptyList()
         return directory.listFiles()
-            ?.filter { it.isFile && it.extension.lowercase() in IMAGE_EXTENSIONS }
-            ?.maxWithOrNull(compareBy<File> { it.lastModified() }.thenBy { it.name })
+            ?.filter { it.isFile && it.canRead() && it.extension.lowercase() in IMAGE_EXTENSIONS }
+            ?.sortedWith(compareByDescending<File> { it.lastModified() }.thenByDescending { it.name })
+            .orEmpty()
     }
+
+    /** Returns the most recently modified photo inside [directory], or null if none exist. */
+    fun latestPhotoInDirectory(directory: File): File? = listPhotosInDirectory(directory).firstOrNull()
 
     /**
      * Best-effort enables continuous Auto-Focus (AF), Auto-Exposure (AE), and Auto-White-Balance

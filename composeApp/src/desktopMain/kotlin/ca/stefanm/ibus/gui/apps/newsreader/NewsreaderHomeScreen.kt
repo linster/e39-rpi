@@ -119,7 +119,7 @@ class NewsreaderHomeScreen @Inject constructor(
         const val TAG = "NewsreaderHomeScreen"
 
         internal fun mxcRcCacheFile(mxcUri: String): File {
-            val cacheDir = File(ConfigurationStorage.e39BaseFolder, "matrix/mxc-rc-cache")
+            val cacheDir = File(ConfigurationStorage.e39CacheFolder, "matrix/mxc-rc")
             val safeName = mxcUri.removePrefix("mxc://").replace(Regex("[^a-zA-Z0-9._-]+"), "_") + ".rc"
             return File(cacheDir, safeName)
         }
