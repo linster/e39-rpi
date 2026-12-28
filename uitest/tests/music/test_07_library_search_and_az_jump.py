@@ -76,6 +76,27 @@ def _exercise_library_search_and_az(hmi, suffix: str):
     hmi.expect_text(r"^Search\.\.\.$")
     hmi.expect_text(r"^A-Z$")
 
+    # 4. Root-level Search across artists, albums, and tracks via MPD `search any`
+    hmi.select(r"^Back$")
+    hmi.wait_for(lambda _: any(t.text == "MUSIC LIBRARY" for t in hmi.texts()), "back to root for search")
+    hmi.expect_text(r"^Search\.\.\.$")
+    hmi.select(r"^Search\.\.\.$")
+    hmi.wait_idle(from_now=True)
+    if hmi.state().machine_type == "CARDPUTER_ZERO":
+        for ch in ("A", "U", "T", "O"):
+            hmi.send_hardware_key(ch, wait_for_idle=False)
+        hmi.send_hardware_key("ENTER")
+    else:
+        hmi.type_text("auto")
+    hmi.wait_for(lambda _: any('SEARCH: "AUTO"' in t.text for t in hmi.texts()), "Root search results header")
+    hmi.wait_idle(from_now=True)
+    root_search_items = [t.text for t in hmi.items()]
+    assert "[Album] Autobahn" in root_search_items, root_search_items
+    assert "Play All" in root_search_items, root_search_items
+    hmi.shot(f"music-library-root-search-{suffix}")
+    hmi.select(r"^Back$")
+    hmi.wait_for(lambda _: any(t.text == "MUSIC LIBRARY" for t in hmi.texts()), "back to root after search")
+
 
 @pytest.mark.fake_music
 def test_library_search_and_az_e39(hmi):

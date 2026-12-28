@@ -71,6 +71,11 @@ internal sealed interface LibraryLocation {
     data class PlaylistTracks(val name: String) : LibraryLocation {
         override val headerTitle: String = name
     }
+
+    /** Cross-library search results (matching artists, albums, and tracks via MPD `search any`). */
+    data class SearchResults(val query: String) : LibraryLocation {
+        override val headerTitle: String = "Search: \"${query.trim()}\""
+    }
 }
 
 internal sealed interface LibraryRow {
@@ -287,6 +292,53 @@ class MusicLibraryScreen @Inject constructor(
                 },
                 onFailure = { e -> LibraryLoadResult(error = e.message ?: "Failed to load playlist") },
             )
+            is LibraryLocation.SearchResults -> {
+                val needle = location.query.trim()
+                if (needle.isEmpty()) {
+                    LibraryLoadResult(rows = listOf(LibraryRow.Info("Enter a search term")))
+                } else {
+                    mpdRepository.searchSongs(any = needle).fold(
+                        onSuccess = { songs ->
+                            if (songs.isEmpty()) {
+                                LibraryLoadResult(rows = listOf(LibraryRow.Info("No matches for \"$needle\"")))
+                            } else {
+                                val matchingArtists = songs
+                                    .mapNotNull { it.artist?.takeIf { a -> a.isNotBlank() && a.contains(needle, ignoreCase = true) } }
+                                    .distinct()
+                                    .sorted()
+                                val matchingAlbums = songs
+                                    .mapNotNull { song ->
+                                        val album = song.album?.takeIf { it.isNotBlank() && it.contains(needle, ignoreCase = true) }
+                                            ?: return@mapNotNull null
+                                        song.artist to album
+                                    }
+                                    .distinct()
+                                    .sortedWith(compareBy<Pair<String?, String>> { it.second }.thenBy { it.first.orEmpty() })
+                                val rows = buildList<LibraryRow> {
+                                    matchingArtists.forEach { artist ->
+                                        add(LibraryRow.Navigate("[Artist] $artist", LibraryLocation.Albums(artist = artist)))
+                                    }
+                                    matchingAlbums.forEach { (artist, album) ->
+                                        add(LibraryRow.Navigate("[Album] $album", LibraryLocation.AlbumTracks(artist = artist, album = album)))
+                                    }
+                                    songs.forEachIndexed { idx, song ->
+                                        add(
+                                            LibraryRow.SongRow(
+                                                label = formatTrackRow(song, includeArtist = true),
+                                                song = song,
+                                                contextSongs = songs,
+                                                indexInContext = idx,
+                                            ),
+                                        )
+                                    }
+                                }
+                                LibraryLoadResult(rows = rows, playableUris = songs.map { it.file })
+                            }
+                        },
+                        onFailure = { e -> LibraryLoadResult(error = e.message ?: "Search failed") },
+                    )
+                }
+            }
             }
         }
     }
@@ -391,18 +443,38 @@ class MusicLibraryScreen @Inject constructor(
                         is LibraryLocation.Albums -> "Search albums"
                         else -> "Search library"
                     }
+                    val prefilled = when (currentLocation) {
+                        is LibraryLocation.SearchResults -> currentLocation.query
+                        else -> activeQuery
+                    }
                     modalMenuService.showKeyboard(
                         type = Keyboard.KeyboardType.FULL,
-                        prefilled = activeQuery,
+                        prefilled = prefilled,
                         prompt = promptLabel,
                         onTextEntered = { entered ->
                             val trimmed = entered.trim()
-                            searchQueryByLocation = if (trimmed.isEmpty()) {
-                                searchQueryByLocation - currentLocation
-                            } else {
-                                searchQueryByLocation + (currentLocation to trimmed)
+                            when (currentLocation) {
+                                LibraryLocation.Root -> {
+                                    if (trimmed.isNotEmpty()) {
+                                        stack = stack + LibraryLocation.SearchResults(trimmed)
+                                    }
+                                }
+                                is LibraryLocation.SearchResults -> {
+                                    if (trimmed.isEmpty()) {
+                                        stack = stack.dropLast(1).ifEmpty { listOf(LibraryLocation.Root) }
+                                    } else {
+                                        stack = stack.dropLast(1) + LibraryLocation.SearchResults(trimmed)
+                                    }
+                                }
+                                else -> {
+                                    searchQueryByLocation = if (trimmed.isEmpty()) {
+                                        searchQueryByLocation - currentLocation
+                                    } else {
+                                        searchQueryByLocation + (currentLocation to trimmed)
+                                    }
+                                    jumpStartByLocation = jumpStartByLocation - currentLocation
+                                }
                             }
-                            jumpStartByLocation = jumpStartByLocation - currentLocation
                         },
                     )
                 },
@@ -683,10 +755,12 @@ internal fun MusicLibraryScreenContent(
         location is LibraryLocation.PlaylistTracks
     val supportsSearchAndJump = location is LibraryLocation.Artists ||
         location is LibraryLocation.Albums
-    val headerText = if (supportsSearchAndJump && !loadState.isLoading && loadState.error == null) {
-        MusicLibraryFilter.formatHeaderTitle(location.headerTitle, activeQuery, loadState.rows, activeJumpLetter)
-    } else {
-        location.headerTitle
+    val headerText = when {
+        supportsSearchAndJump && !loadState.isLoading && loadState.error == null ->
+            MusicLibraryFilter.formatHeaderTitle(location.headerTitle, activeQuery, loadState.rows, activeJumpLetter)
+        location is LibraryLocation.SearchResults && !loadState.isLoading && loadState.error == null ->
+            "${location.headerTitle} (${MusicLibraryFilter.countMatchRows(loadState.rows)})"
+        else -> location.headerTitle
     }
 
     Column(
@@ -786,6 +860,48 @@ internal fun MusicLibraryScreenContent(
                             onClicked = CallWhen(currentIndexIs = allocatedIndex) { onOpenAlphabetJump() },
                         )
                     }
+                }
+            } else if (location is LibraryLocation.Root) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1f),
+                        label = "Search...",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSmallSize = true,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onSearch() },
+                    )
+                }
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1f),
+                        label = "Rescan",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSmallSize = true,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onRescan() },
+                    )
+                }
+            } else if (location is LibraryLocation.SearchResults) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1f),
+                        label = "Search...",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSmallSize = true,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onSearch() },
+                    )
+                }
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1f),
+                        label = "Play All",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSmallSize = true,
+                        isSelected = allocatedIndex == currentIndex,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) { onPlayAll() },
+                    )
                 }
             } else {
                 KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
