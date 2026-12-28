@@ -19,6 +19,14 @@ import ca.stefanm.ibus.gui.docs.CalendarScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.di.ApplicationComponent
 import ca.stefanm.ibus.di.ApplicationModule
+import ca.stefanm.ibus.gui.apps.actionRouter.ActionRouter
+import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
+import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
+import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenResult
+import ca.stefanm.ibus.gui.apps.fileManager.impl.OpenMode
+import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
+import ca.stefanm.ibus.gui.apps.gallery.PhotoCollectionGridScreen
+import ca.stefanm.ibus.gui.generalSettings.AppCacheManager
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -41,15 +49,23 @@ import com.kizitonwose.calendar.core.minusDays
 import com.kizitonwose.calendar.core.plusDays
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarAttachmentBackend
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarAttachmentLimits
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.CalendarEventRef
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.EventAttachmentInfo
 import ca.stefanm.ibus.gui.pim.calendar.repo.api.EventScope
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.OutgoingEventAttachment
+import ca.stefanm.ibus.gui.pim.calendar.repo.api.PendingCalendarAttachment
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.PimBackendException
 import androidx.compose.ui.text.font.FontWeight
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.*
 import kotlinx.datetime.format.DateTimeFormat
 import kotlinx.datetime.format.DateTimeFormatBuilder
@@ -62,8 +78,12 @@ import kotlin.time.Duration.Companion.seconds
 
 @ScreenDoc(
     screenName = "CalendarEventEditScreen",
-    description = "Create or edit calendar events",
-    navigatesTo = []
+    description = "Create or edit calendar events and manage event attachments",
+    navigatesTo = [
+        ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "Pick File to Attach"),
+        ScreenDoc.NavigateTo(PhotoCollectionGridScreen::class, linkDescription = "View Event Pictures Grid"),
+        ScreenDoc.NavigateTo(AutoSlideshowScreen::class, linkDescription = "Play Event Pictures Slideshow"),
+    ]
 )
 @ScreenDoc.AllowsGoBack
 @CalendarScreenDocPartition
@@ -75,7 +95,8 @@ class CalendarEventEditScreen @Inject constructor(
     private val knobListenerService: KnobListenerService,
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
-    private val weekViewRepo: WeekViewRepo
+    private val weekViewRepo: WeekViewRepo,
+    private val actionRouter: ActionRouter,
 ) : NavigationNode<Nothing>{
 
     companion object {
@@ -92,6 +113,7 @@ class CalendarEventEditScreen @Inject constructor(
             summary: String = "",
             location: String = "",
             description: String = "",
+            initialAttachments: List<PendingCalendarAttachment> = emptyList(),
         ) {
             navigationNodeTraverser.navigateToNodeWithParameters(
                 CalendarEventEditScreen::class.java,
@@ -99,6 +121,7 @@ class CalendarEventEditScreen @Inject constructor(
                     initialSummary = summary,
                     initialLocation = location,
                     initialDescription = description,
+                    initialAttachments = initialAttachments,
                 ),
             )
         }
@@ -156,6 +179,7 @@ class CalendarEventEditScreen @Inject constructor(
             val initialSummary: String = "",
             val initialLocation: String = "",
             val initialDescription: String = "",
+            val initialAttachments: List<PendingCalendarAttachment> = emptyList(),
         ) : CreateCalendarEventEditScreenOpenMode()
         data class EditExisting(val event : AgendaCalendarEventData) : CreateCalendarEventEditScreenOpenMode()
     }
@@ -171,6 +195,35 @@ class CalendarEventEditScreen @Inject constructor(
         // all day until a time is entered.
         val original = (params?.requestParameters as? CreateCalendarEventEditScreenOpenMode.EditExisting)?.event
         val eventToEdit = remember(original) { mutableStateOf(original) }
+
+        val cachedCalendars by weekViewRepo.attachmentBackend.cachedCalendars.collectAsState()
+        var existingAttachments by remember(original?.eventRef) { mutableStateOf<List<EventAttachmentInfo>>(emptyList()) }
+        var removedAttachmentIndices by remember(original?.eventRef) { mutableStateOf<Set<Int>>(emptySet()) }
+        var pendingAttachments by remember(prefilled, original) {
+            mutableStateOf(prefilled?.initialAttachments.orEmpty())
+        }
+
+        LaunchedEffect(Unit) {
+            if (cachedCalendars.isEmpty()) {
+                weekViewRepo.attachmentBackend.calendars()
+            }
+        }
+        LaunchedEffect(original?.eventRef) {
+            val ref = original?.eventRef ?: return@LaunchedEffect
+            weekViewRepo.getEventAttachments(ref).onSuccess { list ->
+                existingAttachments = list
+            }
+        }
+
+        val calendarSupportsAttachments = if (isNewEvent) {
+            cachedCalendars.any { it.canAcceptAttachments }
+        } else {
+            val ref = original?.eventRef
+            ref != null && !ref.readOnly && cachedCalendars.firstOrNull { it.id == ref.calendarId }?.canAcceptAttachments == true
+        }
+        val visibleExistingAttachments = existingAttachments.filter { it.index !in removedAttachmentIndices }
+        val totalAttachmentCount = visibleExistingAttachments.size + pendingAttachments.size
+        val showAttachmentsButton = totalAttachmentCount > 0 || calendarSupportsAttachments
 
 
         val today = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
@@ -325,6 +378,54 @@ class CalendarEventEditScreen @Inject constructor(
             onEndLocalTimePicked = { endLocalTime.value = it},
 
             onGoBackClicked = { navigationNodeTraverser.goBack()},
+            showAttachmentsButton = showAttachmentsButton,
+            attachmentCount = totalAttachmentCount,
+            onAttachmentsClicked = {
+                showAttachmentsPane(
+                    eventTitle = eventName.value,
+                    eventRef = original?.eventRef,
+                    canEditAttachments = calendarSupportsAttachments,
+                    existing = visibleExistingAttachments,
+                    pending = pendingAttachments,
+                    onAddPending = { file ->
+                        CalendarAttachmentBackend.readLocalAttachment(file).fold(
+                            onSuccess = { added ->
+                                val currentTotal = visibleExistingAttachments
+                                    .filter { it.isInline }
+                                    .sumOf { it.sizeBytes.coerceAtLeast(0L) } +
+                                    pendingAttachments.sumOf { it.sizeBytes }
+                                if (currentTotal + added.sizeBytes > CalendarAttachmentLimits.MAX_TOTAL_ATTACHMENT_BYTES) {
+                                    notify(
+                                        Notification.NotificationImage.ALERT_TRIANGLE,
+                                        "Cannot attach file",
+                                        "Total attachments would exceed 10 MB limit",
+                                    )
+                                } else {
+                                    pendingAttachments = pendingAttachments + added
+                                }
+                            },
+                            onFailure = { err ->
+                                notify(
+                                    Notification.NotificationImage.ALERT_TRIANGLE,
+                                    "Cannot attach file",
+                                    err.message ?: "File could not be attached",
+                                )
+                            },
+                        )
+                    },
+                    onRemoveExisting = { index ->
+                        removedAttachmentIndices = removedAttachmentIndices + index
+                        notify(
+                            Notification.NotificationImage.NONE,
+                            "Attachment marked for removal",
+                            "Press Save to apply.",
+                        )
+                    },
+                    onRemovePending = { item ->
+                        pendingAttachments = pendingAttachments.filterNot { it === item }
+                    },
+                )
+            },
             allDayTimes = staysAllDay,
             onSaveClicked = {
                 saveEvent(
@@ -337,6 +438,8 @@ class CalendarEventEditScreen @Inject constructor(
                     endTime = endLocalTime.value,
                     location = prefilled?.initialLocation.orEmpty(),
                     description = prefilled?.initialDescription.orEmpty(),
+                    pendingAttachments = pendingAttachments,
+                    removeAttachmentIndices = removedAttachmentIndices.sorted(),
                 )
             },
             canDelete = original?.eventRef?.let { !it.readOnly } == true,
@@ -451,14 +554,26 @@ class CalendarEventEditScreen @Inject constructor(
         endTime: LocalTime?,
         location: String = "",
         description: String = "",
+        pendingAttachments: List<PendingCalendarAttachment> = emptyList(),
+        removeAttachmentIndices: List<Int> = emptyList(),
     ) {
         val edited = editedEvent(original, name, startDate, endDate, startTime, endTime) ?: return
         val timesChanged = original != null &&
             (edited.start != original.start || edited.end != original.end || edited.allDayEvent != original.allDayEvent)
-        val changed = original == null || timesChanged || edited.headerText != original.headerText
+        val attachmentsChanged = pendingAttachments.isNotEmpty() || removeAttachmentIndices.isNotEmpty()
+        val changed = original == null || timesChanged || edited.headerText != original.headerText || attachmentsChanged
         // Nothing to ask about if it doesn't repeat or nothing changed.
         if (original?.eventRef?.recurring != true || !changed) {
-            save(scope, original, edited, EventScope.THIS_OCCURRENCE, location, description)
+            save(
+                scope = scope,
+                original = original,
+                edited = edited,
+                eventScope = EventScope.THIS_OCCURRENCE,
+                location = location,
+                description = description,
+                pendingAttachments = pendingAttachments,
+                removeAttachmentIndices = removeAttachmentIndices,
+            )
             return
         }
         modalMenuService.showSidePaneOverlay(darkenBackground = true) {
@@ -474,12 +589,30 @@ class CalendarEventEditScreen @Inject constructor(
                 buttons = buildList {
                     add(TextMenuItem("This Occurrence", onClicked = {
                         modalMenuService.closeSidePaneOverlay(true)
-                        save(scope, original, edited, EventScope.THIS_OCCURRENCE, location, description)
+                        save(
+                            scope = scope,
+                            original = original,
+                            edited = edited,
+                            eventScope = EventScope.THIS_OCCURRENCE,
+                            location = location,
+                            description = description,
+                            pendingAttachments = pendingAttachments,
+                            removeAttachmentIndices = removeAttachmentIndices,
+                        )
                     }))
                     if (!timesChanged) {
                         add(TextMenuItem("Whole Series", onClicked = {
                             modalMenuService.closeSidePaneOverlay(true)
-                            save(scope, original, edited, EventScope.WHOLE_SERIES, location, description)
+                            save(
+                                scope = scope,
+                                original = original,
+                                edited = edited,
+                                eventScope = EventScope.WHOLE_SERIES,
+                                location = location,
+                                description = description,
+                                pendingAttachments = pendingAttachments,
+                                removeAttachmentIndices = removeAttachmentIndices,
+                            )
                         }))
                     }
                     add(TextMenuItem("Cancel", onClicked = { modalMenuService.closeSidePaneOverlay(true) }))
@@ -495,14 +628,206 @@ class CalendarEventEditScreen @Inject constructor(
         eventScope: EventScope,
         location: String = "",
         description: String = "",
+        pendingAttachments: List<PendingCalendarAttachment> = emptyList(),
+        removeAttachmentIndices: List<Int> = emptyList(),
     ) {
         scope.launch {
-            weekViewRepo.saveEditedEvent(original, edited, eventScope, location = location, description = description).fold(
+            val outgoing = withContext(Dispatchers.IO) {
+                val list = mutableListOf<OutgoingEventAttachment>()
+                for (pending in pendingAttachments) {
+                    val converted = CalendarAttachmentBackend.toOutgoingAttachment(pending)
+                    if (converted.isFailure) {
+                        return@withContext Result.failure<List<OutgoingEventAttachment>>(converted.exceptionOrNull()!!)
+                    }
+                    list += converted.getOrThrow()
+                }
+                Result.success(list)
+            }.getOrElse { err ->
+                notifyFailure("Not saved", edited.headerText, err)
+                return@launch
+            }
+
+            weekViewRepo.saveEditedEvent(
+                original = original,
+                edited = edited,
+                scope = eventScope,
+                location = location,
+                description = description,
+                addAttachments = outgoing,
+                removeAttachmentIndices = removeAttachmentIndices,
+            ).fold(
                 onSuccess = { saved ->
                     notify(Notification.NotificationImage.MESSAGE_CIRCLE, "Event saved", saved.headerText)
                     navigationNodeTraverser.goBack()
                 },
                 onFailure = { e -> notifyFailure("Not saved", edited.headerText, e) }
+            )
+        }
+    }
+
+    private fun showAttachmentsPane(
+        eventTitle: String,
+        eventRef: CalendarEventRef?,
+        canEditAttachments: Boolean,
+        existing: List<EventAttachmentInfo>,
+        pending: List<PendingCalendarAttachment>,
+        onAddPending: (java.io.File) -> Unit,
+        onRemoveExisting: (Int) -> Unit,
+        onRemovePending: (PendingCalendarAttachment) -> Unit,
+    ) {
+        val totalCount = existing.size + pending.size
+        val totalInlineBytes = existing.filter { it.isInline }.sumOf { it.sizeBytes.coerceAtLeast(0L) } +
+            pending.sumOf { it.sizeBytes }
+        val imageCollection = CalendarAttachmentBackend.imageCollectionForEvent(
+            backend = weekViewRepo.attachmentBackend,
+            eventTitle = eventTitle,
+            ref = eventRef,
+            existing = existing,
+            pendingAdditions = pending,
+        )
+        val imageCollectionActions = if (imageCollection != null && imageCollection.items.size >= 2) {
+            actionRouter.availableActions(imageCollection)
+        } else {
+            emptyList()
+        }
+
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = "Attachments ($totalCount)",
+                tag = "CalendarEventEditScreen:attachments",
+                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                text = @Composable {
+                    InfoLabel(eventTitle.ifBlank { "Calendar Event" }, FontWeight.Bold)
+                    if (totalCount == 0) {
+                        InfoLabel("Max 5 MB/file, 10 MB total.")
+                    } else {
+                        InfoLabel("Inline: ${AppCacheManager.formatBytes(totalInlineBytes)} / 10 MB")
+                    }
+                },
+                buttons = buildList {
+                    if (canEditAttachments) {
+                        add(
+                            TextMenuItem(
+                                title = "Add File...",
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                    navigationNodeTraverser.navigateToNodeWithParameters(
+                                        FileManagerScreen::class.java,
+                                        FileManagerScreenOpenParameters(
+                                            openMode = OpenMode.SELECT_FILE,
+                                            onResult = { res ->
+                                                if (res is FileManagerScreenResult.FileManagerScreenResultForSelectFile.FileSelected) {
+                                                    onAddPending(res.file)
+                                                }
+                                            },
+                                        ),
+                                    )
+                                },
+                            )
+                        )
+                    }
+                    imageCollectionActions.forEach { action ->
+                        add(
+                            TextMenuItem(
+                                title = action.label,
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                    action.invoke()
+                                },
+                            )
+                        )
+                    }
+                    existing.forEach { att ->
+                        val name = att.filename.ifBlank { att.uri.ifBlank { "(attachment)" } }
+                        val suffix = if (att.isInline) AppCacheManager.formatBytes(att.sizeBytes) else "Link"
+                        add(
+                            TextMenuItem(
+                                title = "$name ($suffix)",
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                    if (eventRef != null) {
+                                        showExistingAttachmentActionsPane(
+                                            eventRef = eventRef,
+                                            attachment = att,
+                                            canRemove = canEditAttachments,
+                                            onRemove = { onRemoveExisting(att.index) },
+                                        )
+                                    }
+                                },
+                            )
+                        )
+                    }
+                    pending.forEach { item ->
+                        add(
+                            TextMenuItem(
+                                title = "✕ ${item.displayName} (${AppCacheManager.formatBytes(item.sizeBytes)})",
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                    onRemovePending(item)
+                                },
+                            )
+                        )
+                    }
+                },
+            )
+        }
+    }
+
+    private fun showExistingAttachmentActionsPane(
+        eventRef: CalendarEventRef,
+        attachment: EventAttachmentInfo,
+        canRemove: Boolean,
+        onRemove: () -> Unit,
+    ) {
+        val displayName = attachment.filename.ifBlank { attachment.uri.ifBlank { "(attachment)" } }
+        val routerActions = if (attachment.isInline) {
+            val subject = CalendarAttachmentBackend.attachmentActionSubject(
+                backend = weekViewRepo.attachmentBackend,
+                ref = eventRef,
+                attachment = attachment,
+            )
+            actionRouter.availableActions(subject)
+        } else {
+            emptyList()
+        }
+
+        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+            SidePanelMenu.SmoothScrollSidePanelMenu(
+                title = displayName,
+                tag = "CalendarEventEditScreen:attachmentActions",
+                onGoBack = { modalMenuService.closeSidePaneOverlay(true) },
+                text = @Composable {
+                    if (attachment.isInline) {
+                        InfoLabel("${attachment.mimeType.ifBlank { "application/octet-stream" }} · ${AppCacheManager.formatBytes(attachment.sizeBytes)}")
+                    } else {
+                        InfoLabel("External URL attachment:")
+                        InfoLabel(attachment.uri)
+                    }
+                },
+                buttons = buildList {
+                    routerActions.forEach { action ->
+                        add(
+                            TextMenuItem(
+                                title = action.label,
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                    action.invoke()
+                                },
+                            )
+                        )
+                    }
+                    if (canRemove) {
+                        add(
+                            TextMenuItem(
+                                title = "Remove Attachment",
+                                onClicked = {
+                                    modalMenuService.closeSidePaneOverlay(true)
+                                    onRemove()
+                                },
+                            )
+                        )
+                    }
+                },
             )
         }
     }
@@ -581,6 +906,9 @@ class CalendarEventEditScreen @Inject constructor(
         onEndLocalTimePicked : (LocalTime) -> Unit,
 
         onGoBackClicked : () -> Unit,
+        showAttachmentsButton : Boolean = false,
+        attachmentCount : Int = 0,
+        onAttachmentsClicked : () -> Unit = {},
         /** The time fields show "all day" instead of times. */
         allDayTimes : Boolean,
         onSaveClicked : () -> Unit,
@@ -726,17 +1054,33 @@ class CalendarEventEditScreen @Inject constructor(
                             }
                         }
                     }
-                    KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                        MenuItem(
-                            boxModifier = Modifier.fillMaxWidth(),
-                            label = "Go back",
-                            chipOrientation = ItemChipOrientation.E,
-                            isSelected = currentIndex == allocatedIndex,
-                            isSmallSize = true,
-                            onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                                onGoBackClicked()
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                            MenuItem(
+                                boxModifier = if (showAttachmentsButton) Modifier.weight(0.45F, true) else Modifier.fillMaxWidth(),
+                                label = "Go back",
+                                chipOrientation = ItemChipOrientation.E,
+                                isSelected = currentIndex == allocatedIndex,
+                                isSmallSize = true,
+                                onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                    onGoBackClicked()
+                                }
+                            )
+                        }
+                        if (showAttachmentsButton) {
+                            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                                MenuItem(
+                                    boxModifier = Modifier.weight(0.55F, true),
+                                    label = "📎 Files ($attachmentCount)",
+                                    chipOrientation = ItemChipOrientation.E,
+                                    isSelected = currentIndex == allocatedIndex,
+                                    isSmallSize = true,
+                                    onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                                        onAttachmentsClicked()
+                                    }
+                                )
                             }
-                        )
+                        }
                     }
 
                     KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
