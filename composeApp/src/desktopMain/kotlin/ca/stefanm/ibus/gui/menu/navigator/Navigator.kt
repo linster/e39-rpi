@@ -562,44 +562,120 @@ class Navigator @Inject constructor(
         val result : Any?
     )
 
+    sealed interface NavigationDecision {
+        object Allow : NavigationDecision
+        data class Redirect(
+            val targetNode: NavigationNode<*>,
+            val parameters: Any? = null,
+        ) : NavigationDecision
+    }
+
+    fun interface NavigationGate {
+        fun evaluate(
+            targetNode: NavigationNode<*>,
+            parameters: Any?,
+            targetPartitions: Set<String>,
+        ): NavigationDecision
+    }
+
     private val _mainContentScreen = MutableStateFlow(BackStackRecord(rootNode, null))
     val mainContentScreen : StateFlow<BackStackRecord<*>>
         get() = _mainContentScreen
+
+    private val _currentPartitions = MutableStateFlow(ScreenPartitionResolver.partitionsOf(rootNode.thisClass))
+    /** All `@ScreenDoc.GraphPartition` names of the currently displayed screen (including ancestor partitions). */
+    val currentPartitions: StateFlow<Set<String>> = _currentPartitions.asStateFlow()
+
+    @Volatile
+    private var navigationGate: NavigationGate? = null
 
     private val backStack : ArrayDeque<BackStackRecord<*>> = ArrayDeque()
     init {
         backStack.addLast(BackStackRecord(rootNode, null))
     }
 
-    fun navigateToNode(newNode : NavigationNode<*>) {
+    fun setNavigationGate(gate: NavigationGate?) {
+        navigationGate = gate
+    }
+
+    private fun setCurrentScreen(record: BackStackRecord<*>) {
+        _mainContentScreen.value = record
+        _currentPartitions.value = ScreenPartitionResolver.partitionsOf(record.node.thisClass)
+    }
+
+    private fun navigateApplyingGate(newNode: NavigationNode<*>, parameters: Any?) {
+        val gate = navigationGate
+        val decision = gate?.evaluate(
+            targetNode = newNode,
+            parameters = parameters,
+            targetPartitions = ScreenPartitionResolver.partitionsOf(newNode.thisClass),
+        ) ?: NavigationDecision.Allow
+
+        val (effectiveNode, effectiveParams) = when (decision) {
+            NavigationDecision.Allow -> newNode to parameters
+            is NavigationDecision.Redirect -> decision.targetNode to decision.parameters
+        }
+
         backStack.addLast(mainContentScreen.value)
-        _mainContentScreen.value = BackStackRecord(newNode, null)
+        val incoming = effectiveParams?.let {
+            IncomingResult(
+                requestParameters = it, //Intent.putExtra()
+                resultFrom = null, //Use instead of requestCode
+                result = null,
+            )
+        }
+        setCurrentScreen(BackStackRecord(effectiveNode, incoming))
+    }
+
+    fun navigateToNode(newNode : NavigationNode<*>) {
+        navigateApplyingGate(newNode, parameters = null)
     }
 
     fun navigateToNodeWithParameters(newNode: NavigationNode<*>, parameters : Any) {
         //Think of this as an Intent.putExtra()
         //This could be something like a prompt...
-
-        //TODO put an entry on top of the back stack, and set it's incomingResult before displaying it.
-        backStack.addLast(mainContentScreen.value)
-        _mainContentScreen.value = BackStackRecord(newNode, IncomingResult(
-            requestParameters = parameters, //Intent.putExtra()
-            resultFrom = null, //Use instead of requestCode
-            result = null
-        ))
+        navigateApplyingGate(newNode, parameters = parameters)
     }
 
     fun navigateToRoot() {
         backStack.clear()
         backStack.addLast(BackStackRecord(rootNode, null))
-        _mainContentScreen.value = backStack.last()
+        setCurrentScreen(backStack.last())
     }
 
     fun goBack() {
-        _mainContentScreen.value = backStack.removeLast()
+        setCurrentScreen(backStack.removeLast())
         if (backStack.isEmpty()) {
             backStack.addLast(BackStackRecord(rootNode, null))
         }
+    }
+
+    /**
+     * Removes every screen belonging to [partitionName] from the back stack. If the currently
+     * displayed screen belongs to [partitionName], pops down to the nearest surviving screen not
+     * in [partitionName] (or [rootNode] if none remain).
+     *
+     * Returns `true` if the current screen or any back-stack entry was removed.
+     */
+    fun evictPartition(partitionName: String): Boolean {
+        val removedFromStack = backStack.removeAll {
+            ScreenPartitionResolver.isInPartition(it.node.thisClass, partitionName)
+        }
+        val currentMatches = ScreenPartitionResolver.isInPartition(
+            _mainContentScreen.value.node.thisClass,
+            partitionName,
+        )
+        if (backStack.isEmpty()) {
+            backStack.addLast(BackStackRecord(rootNode, null))
+        }
+        if (currentMatches) {
+            val target = backStack.removeLast()
+            if (backStack.isEmpty()) {
+                backStack.addLast(BackStackRecord(rootNode, null))
+            }
+            setCurrentScreen(target)
+        }
+        return removedFromStack || currentMatches
     }
 
     /**
@@ -616,7 +692,7 @@ class Navigator @Inject constructor(
         val preserved = incoming.requestParameters?.let {
             IncomingResult(requestParameters = it, resultFrom = null, result = null)
         }
-        _mainContentScreen.value = current.copy(incomingResult = preserved)
+        setCurrentScreen(current.copy(incomingResult = preserved))
     }
 
     fun <R> setResultForNodeAndGoBack(node: NavigationNode<R>, result : R) {
@@ -636,7 +712,7 @@ class Navigator @Inject constructor(
             requestParameters = null
         )
 
-        _mainContentScreen.value = backStack.removeLast() //TODO removeLast()?
+        setCurrentScreen(backStack.removeLast()) //TODO removeLast()?
     }
 
     fun <R> cleanupBackStackDescendentsOf(node: Class<out NavigationNode<R>>) {
@@ -652,7 +728,7 @@ class Navigator @Inject constructor(
             navigateToRoot()
             return
         }
-        _mainContentScreen.value = backStack.last()
+        setCurrentScreen(backStack.last())
     }
 
     suspend fun <R> navigateToNodeAndAwaitResult(node: NavigationNode<R>, parameters: Any?) : R {
@@ -752,6 +828,18 @@ class NavigationNodeTraverser @Inject constructor(
     fun consumeIncomingResult() {
         navigator.get().consumeIncomingResult()
     }
+
+    val currentPartitions: StateFlow<Set<String>>
+        get() = navigator.get().currentPartitions
+
+    fun setNavigationGate(gate: Navigator.NavigationGate?) {
+        navigator.get().setNavigationGate(gate)
+    }
+
+    fun evictPartition(partitionName: String): Boolean =
+        navigator.get().evictPartition(partitionName)
+
+    fun resolveNode(node: Class<out NavigationNode<*>>): NavigationNode<*>? = findNode(node)
 
     //Remove all items in the backstack below the most recent one that
     //has the given class. This can be used to implement a sort of task

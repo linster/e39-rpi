@@ -4,11 +4,20 @@ import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 
 
 
+const val SENSITIVE_SCREEN_PARTITION = "Sensitive"
+
 @ScreenDoc.GraphPartition(
     partitionName = "allPartitions",
     description = "A graph partition that contains all others."
 )
 annotation class BaseScreenDocPartition
+
+@ScreenDoc.GraphPartition(
+    partitionName = SENSITIVE_SCREEN_PARTITION,
+    description = "Screens that display personal data (PIM, Matrix chat, saved places/POIs, guidance destinations) and are gated by the HMI lock."
+)
+@BaseScreenDocPartition
+annotation class SensitiveScreenDocPartition
 
 @ScreenDoc.GraphPartition(
     partitionName = "Bluetooth",
@@ -33,6 +42,7 @@ annotation class NavigationScreenDocPartition
     description = "Points of Interest management screens"
 )
 @NavigationScreenDocPartition
+@SensitiveScreenDocPartition
 annotation class PoiScreenDocPartition
 
 @ScreenDoc.GraphPartition(
@@ -47,6 +57,7 @@ annotation class MapScreenDocPartition
     description = "Screens shown when setting up or in a route guidance"
 )
 @NavigationScreenDocPartition
+@SensitiveScreenDocPartition
 annotation class GuidanceScreenDocPartition
 
 @ScreenDoc.GraphPartition(
@@ -96,6 +107,7 @@ annotation class NetworkScreenDocPartition
     description = "Matrix chat client screens (rooms, messaging, members, setup, login)"
 )
 @BaseScreenDocPartition
+@SensitiveScreenDocPartition
 annotation class MatrixChatScreenDocPartition
 
 @ScreenDoc.GraphPartition(
@@ -103,6 +115,7 @@ annotation class MatrixChatScreenDocPartition
     description = "Personal Information Manager screens (Mail, Calendar, Contacts, Accounts)"
 )
 @BaseScreenDocPartition
+@SensitiveScreenDocPartition
 annotation class PimScreenDocPartition
 
 @ScreenDoc.GraphPartition(

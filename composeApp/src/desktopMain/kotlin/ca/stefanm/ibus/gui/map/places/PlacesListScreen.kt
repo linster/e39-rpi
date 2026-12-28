@@ -11,6 +11,7 @@ import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.gui.docs.MapScreenDocPartition
+import ca.stefanm.ibus.gui.docs.SensitiveScreenDocPartition
 import ca.stefanm.ibus.di.ApplicationScope
 import ca.stefanm.ibus.gui.map.guidance.setupScreens.SetupRouteSubScreen
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
@@ -55,6 +56,7 @@ import javax.inject.Inject
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("placePane")
 @MapScreenDocPartition
+@SensitiveScreenDocPartition
 @AutoDiscover
 @ApplicationScope
 class PlacesListScreen @Inject constructor(
