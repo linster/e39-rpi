@@ -14,6 +14,9 @@ import androidx.compose.ui.text.font.FontWeight
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.gui.docs.MailScreenDocPartition
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
+import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
+import ca.stefanm.ibus.gui.apps.fileManager.impl.FileManagerScreenOpenParameters
+import ca.stefanm.ibus.gui.apps.fileManager.impl.OpenMode
 import ca.stefanm.ibus.gui.menu.Notification
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
@@ -30,6 +33,7 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.pim.calendar.repo.backend.PimBackendException
 import ca.stefanm.ibus.gui.pim.contacts.picker.ContactPickerScreen
 import ca.stefanm.ibus.gui.pim.email.repo.MailAddress
+import ca.stefanm.ibus.gui.pim.email.repo.api.DraftAttachment
 import ca.stefanm.ibus.gui.pim.email.repo.api.MailAddresses
 import ca.stefanm.ibus.gui.pim.email.repo.api.MailComposeRepo
 import ca.stefanm.ibus.gui.pim.email.repo.api.MailDraft
@@ -48,15 +52,17 @@ import javax.inject.Inject
 /**
  * Writing a message: MailComposeRepo's draft as a form. Each row opens what
  * changes it: recipients (the contact picker, or typed), subject and text
- * (the keyboard), quick replies, the quoted original. Leaving with Cancel
- * asks before throwing away what was written. Start a draft
- * (MailComposeRepo.startNew/startReply/startForward), then [open] this.
+ * (the keyboard), attachments (File Manager picker), quick replies, the
+ * quoted original. Leaving with Cancel asks before throwing away what was
+ * written. Start a draft (MailComposeRepo.startNew/startReply/startForward),
+ * then [open] this.
  */
 @ScreenDoc(
     screenName = "MailComposeScreen",
     description = "Mail: writing a new message, reply or forward",
     navigatesTo = [
         ScreenDoc.NavigateTo(ContactPickerScreen::class),
+        ScreenDoc.NavigateTo(FileManagerScreen::class),
     ]
 )
 @ScreenDoc.AllowsGoBack
@@ -122,6 +128,13 @@ class MailComposeScreen @Inject constructor(
                     multiline = true,
                 ) { composeRepo.setText(it) }
             })
+            add(
+                row(
+                    label = if (draft.attachments.isEmpty()) "Attachments" else "Attachments (${draft.attachments.size})",
+                    value = attachmentsText(draft),
+                    dim = draft.attachments.isEmpty(),
+                ) { showAttachmentsPane(draft) }
+            )
             if (quickReplies.isNotEmpty()) {
                 add(row("Quick Reply...", "") { showQuickReplies(quickReplies) })
             }
@@ -157,6 +170,15 @@ class MailComposeScreen @Inject constructor(
     }
 
     private fun recipientsText(list: List<MailAddress>) = if (list.isEmpty()) "Add..." else MailFormat.addresses(list, max = 3)
+
+    private fun attachmentsText(draft: MailDraft): String = when (draft.attachments.size) {
+        0 -> "Add file..."
+        1 -> {
+            val only = draft.attachments.single()
+            "${only.displayName} (${MailFormat.size(only.sizeBytes)})"
+        }
+        else -> "${draft.attachments.size} files (${MailFormat.size(draft.totalAttachmentBytes)})"
+    }
 
     private fun row(label: String, value: String, lines: Int = 1, dim: Boolean = false, onClicked: () -> Unit): MailListItem =
         { allocatedIndex, currentIndex ->
@@ -200,6 +222,40 @@ class MailComposeScreen @Inject constructor(
                 )
             )
         }
+    }
+
+    private fun showAttachmentsPane(draft: MailDraft) {
+        val info = if (draft.attachments.isEmpty()) {
+            listOf("Max 25 MB total per message.")
+        } else {
+            listOf("Total: ${MailFormat.size(draft.totalAttachmentBytes)} / 25 MB")
+        }
+        modalMenuService.showMailSidePane(
+            logger = logger,
+            tag = "$TAG attachments",
+            title = "Attachments (${draft.attachments.size})",
+            info = info,
+            items = buildList {
+                add(SidePaneItem("Add File...") {
+                    navigationNodeTraverser.navigateToNodeWithParameters(
+                        FileManagerScreen::class.java,
+                        FileManagerScreenOpenParameters(
+                            openMode = OpenMode.SELECT_FILE,
+                            onFileSelected = { picked ->
+                                composeRepo.addAttachment(picked).onFailure { err ->
+                                    notifyFailure("Cannot attach file", err)
+                                }
+                            },
+                        ),
+                    )
+                })
+                draft.attachments.forEach { att: DraftAttachment ->
+                    add(SidePaneItem("✕ ${att.displayName} (${MailFormat.size(att.sizeBytes)})") {
+                        composeRepo.removeAttachment(att)
+                    })
+                }
+            },
+        )
     }
 
     private fun showRecipientsPane(field: RecipientField, current: List<MailAddress>) {

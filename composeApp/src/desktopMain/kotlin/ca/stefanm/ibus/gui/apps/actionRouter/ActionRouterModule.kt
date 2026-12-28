@@ -11,6 +11,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.apps.matrixChat.MatrixSendFileActio
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.matrixChat.MatrixSendLocationActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pdfViewer.PdfViewActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.CalendarAttachLocationActionHandler
+import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.EmailAttachFileActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.EmailSendLocationActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.pim.TodoCreateFromLocationActionHandler
 import ca.stefanm.ibus.gui.apps.actionRouter.apps.video.VideoTranscodeActionHandler
@@ -76,6 +77,10 @@ abstract class ActionRouterModule {
     @Binds
     @IntoSet
     abstract fun bindEmailSendLocation(handler: EmailSendLocationActionHandler): ActionHandler
+
+    @Binds
+    @IntoSet
+    abstract fun bindEmailAttachFile(handler: EmailAttachFileActionHandler): ActionHandler
 
     @Binds
     @IntoSet
