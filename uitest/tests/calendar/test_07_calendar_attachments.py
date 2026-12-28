@@ -325,10 +325,13 @@ def test_calendar_attachments_gating_attach_and_view(out_dir, pytestconfig):
             hmi.go("BMWMainMenu")
             hmi.wait_idle(from_now=True)
 
-        # Put a sample PNG in File Manager's isolated browse dir
+        # Put sample files in File Manager's isolated browse dir
         flyer_path = os.path.join(target.files_dir, "meet-flyer.png")
         with open(flyer_path, "wb") as f:
             f.write(_make_png_bytes((28, 76, 138)))
+        schedule_path = os.path.join(target.files_dir, "schedule.txt")
+        with open(schedule_path, "w") as f:
+            f.write("10:00 Arrival\n11:00 Group photo\n")
 
         # 1. With ONLY Google Calendar (supports_attachments=False):
         #    Open WeekScreen so status/calendars warm the cache, then check File Manager sidebar.
@@ -420,6 +423,42 @@ def test_calendar_attachments_gating_attach_and_view(out_dir, pytestconfig):
         time.sleep(0.4)
         hmi.wait_idle(from_now=True)
         hmi.shot("cal-08-image-viewer")
+
+        # 7. Return to editor -> mark venue-map.png (index 0) for removal -> Add File... (schedule.txt)
+        #    via FileManagerScreen -> verify BOTH staged edits survive the round-trip -> Save!
+        hmi.select(r"^Close$")
+        hmi.wait_for_screen("CalendarEventEditScreen")
+        hmi.wait_for(lambda _: any("Files (2)" in t.text for t in hmi.items()), "Files (2) back on editor")
+        hmi.select(r"Files \(2\)")
+        hmi.wait_for(lambda s: s.side_pane_open, "Attachments pane for removal")
+        hmi.select(r"venue-map\.png")
+        hmi.wait_for(lambda _: any("Remove Attachment" in t.text for t in hmi.items()), "venue-map actions")
+        hmi.select(r"^Remove Attachment$")
+        hmi.wait_for(lambda s: not s.side_pane_open, "Remove closed side pane")
+        hmi.clear_notification()
+        hmi.wait_for(lambda _: any("Files (1)" in t.text for t in hmi.items()), "Files (1) after marking removal")
+
+        hmi.select(r"Files \(1\)")
+        hmi.wait_for(lambda s: s.side_pane_open, "Attachments pane for Add File")
+        hmi.select(r"^Add File\.\.\.$")
+        hmi.wait_for_screen("FileManagerScreen", timeout_s=15)
+        hmi.wait_for(lambda _: any("schedule.txt" in t.text for t in hmi.items()), "schedule.txt visible")
+        hmi.wait_idle(from_now=True)
+        if not any(t.selected for t in hmi.items()):
+            hmi.right(1)
+            hmi.wait_idle(from_now=True)
+        hmi.select(r"schedule\.txt")
+        hmi.wait_for(lambda s: s.side_pane_open, "FileSidebar for schedule.txt")
+        hmi.select(r"^Select this file$")
+        hmi.wait_for_screen("CalendarEventEditScreen", timeout_s=15)
+        hmi.wait_for(lambda _: any("Files (2)" in t.text for t in hmi.items()), "Files (2) after FileManager round-trip")
+        hmi.wait_idle(from_now=True)
+
+        hmi.select(r"^Save$")
+        hmi.wait_for(lambda _: len(bridge.update_calls) == 2, "Second UpdateEvent RPC received")
+        _, added_names, removed_indices = bridge.update_calls[1]
+        assert added_names == ["schedule.txt"], bridge.update_calls
+        assert removed_indices == [0], bridge.update_calls
     finally:
         target.stop()
         bridge.stop()

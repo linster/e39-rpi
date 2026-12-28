@@ -63,7 +63,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.*
@@ -184,24 +186,75 @@ class CalendarEventEditScreen @Inject constructor(
         data class EditExisting(val event : AgendaCalendarEventData) : CreateCalendarEventEditScreenOpenMode()
     }
 
+    private data class EditorSessionState(
+        val openMode: Any?,
+        val eventName: String,
+        val startDate: LocalDate? = null,
+        val endDate: LocalDate? = null,
+        val startTime: LocalTime? = null,
+        val endTime: LocalTime? = null,
+        val pendingAttachments: List<PendingCalendarAttachment> = emptyList(),
+        val removedAttachmentIndices: Set<Int> = emptySet(),
+    )
+
+    private val activeSession = MutableStateFlow<EditorSessionState?>(null)
+    private var navigatingToChild = false
+
     override val thisClass: Class<out NavigationNode<Nothing>> = this::class.java
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = @Composable { params ->
 
-        val prefilled = params?.requestParameters as? CreateCalendarEventEditScreenOpenMode.NewPrefilledEvent
-        val isNewEvent = params?.requestParameters is CreateCalendarEventEditScreenOpenMode.NewEvent || prefilled != null
+        val openMode = params?.requestParameters
+        val prefilled = openMode as? CreateCalendarEventEditScreenOpenMode.NewPrefilledEvent
+        val isNewEvent = openMode is CreateCalendarEventEditScreenOpenMode.NewEvent || prefilled != null
         // The event as opened (null for a new one). Fields that weren't
         // entered show (and keep, on Save) its values; an all-day event stays
         // all day until a time is entered.
-        val original = (params?.requestParameters as? CreateCalendarEventEditScreenOpenMode.EditExisting)?.event
+        val original = (openMode as? CreateCalendarEventEditScreenOpenMode.EditExisting)?.event
         val eventToEdit = remember(original) { mutableStateOf(original) }
+
+        val defaultEventName = when {
+            prefilled != null -> prefilled.initialSummary.ifBlank { "Event Name" }
+            isNewEvent -> "Event Name"
+            else -> original?.headerText ?: "null Event"
+        }
+
+        // Preserve staged edits (including pending/removed attachments) when navigating out to a
+        // child screen like FileManagerScreen (Add File...) or ImageViewerScreen / PhotoCollectionGridScreen.
+        remember(openMode) {
+            navigatingToChild = false
+            val existing = activeSession.value
+            if (existing == null || existing.openMode != openMode) {
+                activeSession.value = EditorSessionState(
+                    openMode = openMode,
+                    eventName = defaultEventName,
+                    pendingAttachments = prefilled?.initialAttachments.orEmpty(),
+                )
+            }
+            Unit
+        }
+
+        DisposableEffect(openMode) {
+            onDispose {
+                if (!navigatingToChild) {
+                    activeSession.value = null
+                }
+            }
+        }
+
+        val session = activeSession.collectAsState().value ?: EditorSessionState(
+            openMode = openMode,
+            eventName = defaultEventName,
+            pendingAttachments = prefilled?.initialAttachments.orEmpty(),
+        )
+        fun updateSession(transform: (EditorSessionState) -> EditorSessionState) {
+            activeSession.update { cur -> transform(cur ?: session) }
+        }
 
         val cachedCalendars by weekViewRepo.attachmentBackend.cachedCalendars.collectAsState()
         var existingAttachments by remember(original?.eventRef) { mutableStateOf<List<EventAttachmentInfo>>(emptyList()) }
-        var removedAttachmentIndices by remember(original?.eventRef) { mutableStateOf<Set<Int>>(emptySet()) }
-        var pendingAttachments by remember(prefilled, original) {
-            mutableStateOf(prefilled?.initialAttachments.orEmpty())
-        }
+        val removedAttachmentIndices = session.removedAttachmentIndices
+        val pendingAttachments = session.pendingAttachments
 
         LaunchedEffect(Unit) {
             if (cachedCalendars.isEmpty()) {
@@ -240,38 +293,28 @@ class CalendarEventEditScreen @Inject constructor(
 
         val isNewEventComplete = remember { mutableStateOf(!isNewEvent) }
 
-        val eventName = remember(prefilled, original) {
-            mutableStateOf(
-                when {
-                    prefilled != null -> prefilled.initialSummary.ifBlank { "Event Name" }
-                    isNewEvent -> "Event Name"
-                    else -> eventToEdit.value?.headerText ?: "null Event"
-                }
-            )
-        }
-
-        val startDateEntered = remember { mutableStateOf<LocalDate?>(null) }
-        val endDateEntered = remember { mutableStateOf<LocalDate?>(null) }
-
-        val startLocalTime = remember { mutableStateOf<LocalTime?>(null) }
-        val endLocalTime = remember { mutableStateOf<LocalTime?>(null) }
+        val eventName = session.eventName
+        val startDateEntered = session.startDate
+        val endDateEntered = session.endDate
+        val startLocalTime = session.startTime
+        val endLocalTime = session.endTime
 
         val originalStart = original?.start?.toLocalDateTime(TimeZone.currentSystemDefault())
         val originalEnd = original?.end?.toLocalDateTime(TimeZone.currentSystemDefault())
-        val staysAllDay = original?.allDayEvent == true && startLocalTime.value == null && endLocalTime.value == null
+        val staysAllDay = original?.allDayEvent == true && startLocalTime == null && endLocalTime == null
 
         LaunchedEffect(
-            eventName.value,
-            startDateEntered.value,
-            endDateEntered.value,
-            startLocalTime.value,
-            endLocalTime.value
+            eventName,
+            startDateEntered,
+            endDateEntered,
+            startLocalTime,
+            endLocalTime
         ) effect@ {
-            val newEventName = eventName.value
-            val newStartDate = startDateEntered.value ?: return@effect
-            val newEndDate = endDateEntered.value ?: return@effect
-            val newStartLocalTime = startLocalTime.value ?: return@effect
-            val newEndLocalTime = endLocalTime.value ?: return@effect
+            val newEventName = eventName
+            val newStartDate = startDateEntered ?: return@effect
+            val newEndDate = endDateEntered ?: return@effect
+            val newStartLocalTime = startLocalTime ?: return@effect
+            val newEndLocalTime = endLocalTime ?: return@effect
 
             logger.d("CalendarEventEditScreen", "Updating eventToEdit")
             isNewEventComplete.value = true
@@ -328,15 +371,15 @@ class CalendarEventEditScreen @Inject constructor(
             today = today,
             calendarStartDate = calendarStartDate.value,
             eventToEdit = eventToEdit.value,
-            eventName = eventName.value,
+            eventName = eventName,
 
-            onNewEventName = { eventName.value = it},
+            onNewEventName = { newName -> updateSession { it.copy(eventName = newName) } },
 
-            startDate = startDateEntered.value ?: originalStart?.date ?: today,
+            startDate = startDateEntered ?: originalStart?.date ?: today,
             onStartDateEntered = startDateEntered@ { start ->
-                endDateEntered.value.let { end ->
+                endDateEntered.let { end ->
                     if (end == null) {
-                        startDateEntered.value = start
+                        updateSession { it.copy(startDate = start) }
                         return@startDateEntered
                     }
                     if (start > end) {
@@ -348,14 +391,14 @@ class CalendarEventEditScreen @Inject constructor(
                         ))
                         return@startDateEntered
                     }
-                    startDateEntered.value = start
+                    updateSession { it.copy(startDate = start) }
                 } },
-            endDate = endDateEntered.value ?: originalEnd?.date ?: today,
+            endDate = endDateEntered ?: originalEnd?.date ?: today,
             onEndDateEntered = endDateEntered@ { end ->
-                startDateEntered.value.let { start ->
+                startDateEntered.let { start ->
                     if (start == null) {
                         //Quickly enter
-                        endDateEntered.value = end
+                        updateSession { it.copy(endDate = end) }
                         return@endDateEntered
                     }
                     if (end < start) {
@@ -367,22 +410,26 @@ class CalendarEventEditScreen @Inject constructor(
                             ))
                         return@endDateEntered
                     }
-                    endDateEntered.value = end
+                    updateSession { it.copy(endDate = end) }
                 }
             },
 
-            startLocalTime = startLocalTime.value ?: originalStart?.time?.takeIf { original?.allDayEvent == false } ?: DEFAULT_START_TIME,
-            onStartLocalTimePicked = { startLocalTime.value = it},
+            startLocalTime = startLocalTime ?: originalStart?.time?.takeIf { original?.allDayEvent == false } ?: DEFAULT_START_TIME,
+            onStartLocalTimePicked = { picked -> updateSession { it.copy(startTime = picked) } },
 
-            endLocalTime = endLocalTime.value ?: originalEnd?.time?.takeIf { original?.allDayEvent == false } ?: DEFAULT_END_TIME,
-            onEndLocalTimePicked = { endLocalTime.value = it},
+            endLocalTime = endLocalTime ?: originalEnd?.time?.takeIf { original?.allDayEvent == false } ?: DEFAULT_END_TIME,
+            onEndLocalTimePicked = { picked -> updateSession { it.copy(endTime = picked) } },
 
-            onGoBackClicked = { navigationNodeTraverser.goBack()},
+            onGoBackClicked = {
+                navigatingToChild = false
+                activeSession.value = null
+                navigationNodeTraverser.goBack()
+            },
             showAttachmentsButton = showAttachmentsButton,
             attachmentCount = totalAttachmentCount,
             onAttachmentsClicked = {
                 showAttachmentsPane(
-                    eventTitle = eventName.value,
+                    eventTitle = eventName,
                     eventRef = original?.eventRef,
                     canEditAttachments = calendarSupportsAttachments,
                     existing = visibleExistingAttachments,
@@ -390,10 +437,12 @@ class CalendarEventEditScreen @Inject constructor(
                     onAddPending = { file ->
                         CalendarAttachmentBackend.readLocalAttachment(file).fold(
                             onSuccess = { added ->
-                                val currentTotal = visibleExistingAttachments
+                                val latestSession = activeSession.value ?: session
+                                val latestVisible = existingAttachments.filter { it.index !in latestSession.removedAttachmentIndices }
+                                val currentTotal = latestVisible
                                     .filter { it.isInline }
                                     .sumOf { it.sizeBytes.coerceAtLeast(0L) } +
-                                    pendingAttachments.sumOf { it.sizeBytes }
+                                    latestSession.pendingAttachments.sumOf { it.sizeBytes }
                                 if (currentTotal + added.sizeBytes > CalendarAttachmentLimits.MAX_TOTAL_ATTACHMENT_BYTES) {
                                     notify(
                                         Notification.NotificationImage.ALERT_TRIANGLE,
@@ -401,7 +450,9 @@ class CalendarEventEditScreen @Inject constructor(
                                         "Total attachments would exceed 10 MB limit",
                                     )
                                 } else {
-                                    pendingAttachments = pendingAttachments + added
+                                    updateSession { cur ->
+                                        cur.copy(pendingAttachments = cur.pendingAttachments + added)
+                                    }
                                 }
                             },
                             onFailure = { err ->
@@ -414,7 +465,9 @@ class CalendarEventEditScreen @Inject constructor(
                         )
                     },
                     onRemoveExisting = { index ->
-                        removedAttachmentIndices = removedAttachmentIndices + index
+                        updateSession { cur ->
+                            cur.copy(removedAttachmentIndices = cur.removedAttachmentIndices + index)
+                        }
                         notify(
                             Notification.NotificationImage.NONE,
                             "Attachment marked for removal",
@@ -422,7 +475,9 @@ class CalendarEventEditScreen @Inject constructor(
                         )
                     },
                     onRemovePending = { item ->
-                        pendingAttachments = pendingAttachments.filterNot { it === item }
+                        updateSession { cur ->
+                            cur.copy(pendingAttachments = cur.pendingAttachments.filterNot { it === item })
+                        }
                     },
                 )
             },
@@ -431,11 +486,11 @@ class CalendarEventEditScreen @Inject constructor(
                 saveEvent(
                     scope = saveScope,
                     original = original,
-                    name = eventName.value,
-                    startDate = startDateEntered.value,
-                    endDate = endDateEntered.value,
-                    startTime = startLocalTime.value,
-                    endTime = endLocalTime.value,
+                    name = eventName,
+                    startDate = startDateEntered,
+                    endDate = endDateEntered,
+                    startTime = startLocalTime,
+                    endTime = endLocalTime,
                     location = prefilled?.initialLocation.orEmpty(),
                     description = prefilled?.initialDescription.orEmpty(),
                     pendingAttachments = pendingAttachments,
@@ -657,6 +712,8 @@ class CalendarEventEditScreen @Inject constructor(
                 removeAttachmentIndices = removeAttachmentIndices,
             ).fold(
                 onSuccess = { saved ->
+                    navigatingToChild = false
+                    activeSession.value = null
                     notify(Notification.NotificationImage.MESSAGE_CIRCLE, "Event saved", saved.headerText)
                     navigationNodeTraverser.goBack()
                 },
@@ -710,6 +767,7 @@ class CalendarEventEditScreen @Inject constructor(
                             TextMenuItem(
                                 title = "Add File...",
                                 onClicked = {
+                                    navigatingToChild = true
                                     modalMenuService.closeSidePaneOverlay(true)
                                     navigationNodeTraverser.navigateToNodeWithParameters(
                                         FileManagerScreen::class.java,
@@ -731,6 +789,7 @@ class CalendarEventEditScreen @Inject constructor(
                             TextMenuItem(
                                 title = action.label,
                                 onClicked = {
+                                    navigatingToChild = true
                                     modalMenuService.closeSidePaneOverlay(true)
                                     action.invoke()
                                 },
@@ -810,6 +869,7 @@ class CalendarEventEditScreen @Inject constructor(
                             TextMenuItem(
                                 title = action.label,
                                 onClicked = {
+                                    navigatingToChild = true
                                     modalMenuService.closeSidePaneOverlay(true)
                                     action.invoke()
                                 },
@@ -840,6 +900,8 @@ class CalendarEventEditScreen @Inject constructor(
             scope.launch {
                 weekViewRepo.deleteEvent(event, eventScope).fold(
                     onSuccess = {
+                        navigatingToChild = false
+                        activeSession.value = null
                         notify(Notification.NotificationImage.MESSAGE_CIRCLE, "Event deleted", event.headerText)
                         navigationNodeTraverser.goBack()
                     },
