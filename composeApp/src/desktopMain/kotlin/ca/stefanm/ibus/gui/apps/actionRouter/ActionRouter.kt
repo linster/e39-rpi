@@ -182,6 +182,7 @@ class ActionRouter @Inject constructor(
         val subjectLabel = when (subject) {
             is ActionSubject.ActionFile -> subject.displayName
             is ActionSubject.ImageCollection -> "${subject.title} (${subject.items.size})"
+            is ActionSubject.FolderSubject -> subject.displayName
             is ActionSubject.LocationSubject -> subject.displayName
         }
         val chosen = awaitSidePaneSelection<ActionHandler>(modalMenuService) { onSelected, onCancelled ->

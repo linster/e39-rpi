@@ -6,6 +6,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
+import ca.stefanm.ibus.gui.apps.archiver.ArchiverHomeScreen
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
@@ -53,6 +54,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(MusicPlayerScreen::class, linkDescription = "Music Player"),
         ScreenDoc.NavigateTo(PdfViewerScreen::class, linkDescription = "PDF Viewer"),
         ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "File Manager"),
+        ScreenDoc.NavigateTo(ArchiverHomeScreen::class, linkDescription = "File Archiver"),
         ScreenDoc.NavigateTo(VideoPlayerAppHomeScreen::class, linkDescription = "Video Player"),
         ScreenDoc.NavigateTo(SlideShowAppHomeScreen::class, linkDescription = "Slideshow"),
         ScreenDoc.NavigateTo(PhotoBoothScreen::class, linkDescription = "Photo Booth"),
@@ -98,6 +100,7 @@ class SnootPhoneMainMenu @Inject constructor(
             add("Music Player" to { navigateToNode(MusicPlayerScreen::class.java) })
             add("PDF Viewer" to { navigateToNode(PdfViewerScreen::class.java) })
             add("File Manager" to { FileManagerScreen.openForBrowsing(navigationNodeTraverser) })
+            add("File Archiver" to { navigateToNode(ArchiverHomeScreen::class.java) })
             add("Video Player" to { navigateToNode(VideoPlayerAppHomeScreen::class.java) })
             add("Slideshow" to { navigateToNode(SlideShowAppHomeScreen::class.java) })
             if (platform.machineType == ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType.CARDPUTER_ZERO ||

@@ -110,6 +110,9 @@ kotlin {
 //            implementation( "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.5.0")
 
             implementation("commons-io:commons-io:2.14.0")
+            // Archive compression & extraction (ZIP, TAR, GZIP, BZIP2, XZ; #260).
+            implementation("org.apache.commons:commons-compress:1.27.1")
+            implementation("org.tukaani:xz:1.10")
 
             implementation("com.squareup.okio:okio:3.4.0")
             implementation( "com.github.hypfvieh:dbus-java-core:5.2.0")

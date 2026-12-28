@@ -11,7 +11,7 @@ Before `ActionRouter`, screens like `FileSidebar` hardcoded `when` branches for 
 Every action is described by three values and implemented by a fourth:
 
 1. **`ActionSubject`** (`actions/ActionSubject.kt`) — *the thing being acted on.*
-   There are three families:
+   There are four families:
    - **`ActionFile`** — any single file, local or remote. It exposes cheap metadata (`displayName`, `mimeTypeHint`, `sizeBytes`) and a suspending `materializeToFile(): Result<File>` that only downloads the file when a handler actually runs.
      - `FileManagerFile` — already on disk; `materializeToFile()` just checks it is readable.
      - `MatrixFile` — a Matrix `mxc://` or encrypted attachment downloaded on demand.
@@ -19,6 +19,7 @@ Every action is described by three values and implemented by a fourth:
      - `MailAttachmentFile` — an email attachment fetched via `MailService.GetAttachment`.
      - `CalendarAttachmentFile` — an inline RFC 5545 `ATTACH` fetched via `CalendarService.GetEventAttachment`.
    - **`ImageCollection(title, subtitle, items: List<ActionFile>)`** — a group of pictures (e.g., all photos in an email, a photo folder, an Immich album, a Photo Booth directory, a RemoteCompose card, or a calendar event). Items stay lazy `ActionFile`s so large collections don't download up front.
+   - **`FolderSubject(folder: File, allowModify: Boolean)`** — a local directory (e.g., selected in File Manager's `FolderSidebar`) for generic folder-level actions such as compressing/archiving or bulk directory sync (#260).
    - **`LocationSubject`** — a geographic place with `displayName`, optional `subtitle` / `address`, optional `knownLocation: LatLng?`, and a suspending `resolveLocation(): Result<LatLng>`:
      - `CurrentGpsLocation` — live GPS fix + timestamp.
      - `LocationWithName` — known coordinates plus a label/address (POIs, EXIF photo GPS, Matrix `m.location`, RemoteCompose map cards).
@@ -140,6 +141,10 @@ For `ActionSubject.ImageCollection`, `PhotoCollectionGridScreen` materializes th
 | `pim` | `CalendarAttachLocationActionHandler` | `LocationSubject` | `ATTACH` | `CALENDAR` | Opens `CalendarEventEditScreen` prefilled |
 | `pim` | `CalendarAttachFileActionHandler` | `ActionFile` | `ATTACH` | `CALENDAR` | Gated on `Calendar.supports_attachments && !readOnly` and `<= 5 MiB`; prompts New vs Existing Event |
 | `pim` | `TodoCreateFromLocationActionHandler` | `LocationSubject` | `ATTACH` | `TODO` | Opens `TodoItemEditorScreen` prefilled |
+| `archive` | `ArchiveInspectActionHandler` | `ActionFile` | `VIEW` | `ARCHIVE_EXTRACTOR` | Supported `FileType.Archive`; opens `ArchiveInspectScreen` |
+| `archive` | `ArchiveExtractActionHandler` | `ActionFile` | `TRANSFORM` | `ARCHIVE_EXTRACTOR` | Supported `FileType.Archive`; opens `ArchiveExtractScreen` |
+| `archive` | `ArchiveCompressFileActionHandler` | `FileManagerFile` | `TRANSFORM` | `ARCHIVE_COMPRESSOR` | Non-archive readable local file; opens `ArchiveCompressScreen` |
+| `archive` | `ArchiveCompressFolderActionHandler` | `FolderSubject` | `TRANSFORM` | `ARCHIVE_COMPRESSOR` | Readable local folder; opens `ArchiveCompressScreen` |
 
 ---
 
