@@ -34,10 +34,13 @@ import ca.stefanm.ibus.gui.docs.MainMenusScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.BmwSingleLineHeader
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import ca.stefanm.ibus.gui.security.HmiLockManager
+import ca.stefanm.ibus.gui.security.LockCheckScreen
 import kotlinx.coroutines.launch
 import java.io.File
 import javax.inject.Inject
@@ -57,6 +60,7 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "File manager"),
         ScreenDoc.NavigateTo(SnootPhoneMainMenu::class, linkDescription = "More Apps..."),
         ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Settings"),
+        ScreenDoc.NavigateTo(LockCheckScreen::class, linkDescription = "Lock Now / Unlock HMI"),
         ScreenDoc.NavigateTo(VideoPlayerAppHomeScreen::class, linkDescription = "Video Player"),
     ]
 )
@@ -69,6 +73,8 @@ class BMWMainMenu @Inject constructor(
     private val screenPowerWriter: ScreenPowerWriter,
     private val mailboxListRepo: MailboxListRepo,
     private val configurationStorage: ConfigurationStorage,
+    private val hmiLockManager: HmiLockManager,
+    private val notificationHub: NotificationHub,
 ) : NavigationNode<Nothing> {
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -80,6 +86,8 @@ class BMWMainMenu @Inject constructor(
             BmwSingleLineHeader("Main Menu")
 
             val unreadMail = remember { mailboxListRepo.unreadInboxCount() }.collectAsState(0L).value
+            val lockEnabled = hmiLockManager.lockEnabled.collectAsState().value
+            val isLocked = hmiLockManager.isLocked.collectAsState().value
 
             // What this machine type has (MachineType): no PIM items without the
             // PIM bridge, no "Back to BMW" without a Pico.
@@ -150,14 +158,32 @@ class BMWMainMenu @Inject constructor(
                     title = "Settings",
                     onClicked = { navigationNodeTraverser.navigateToNode(SettingsRootMenu::class.java) }
                 ),
-//                TextMenuItem(
-//                    title = "Debug",
-//                    labelColor = Color.Red,
-//                    onClicked = {}
-//                )
             )
             val scope = rememberCoroutineScope()
-            val seItems = listOf(
+            val lockItem = if (!lockEnabled) emptyList() else listOf(
+                if (isLocked) {
+                    TextMenuItem(
+                        title = "Unlock HMI...",
+                        onClicked = { navigationNodeTraverser.navigateToNode(LockCheckScreen::class.java) }
+                    )
+                } else {
+                    TextMenuItem(
+                        title = "Lock Now",
+                        onClicked = {
+                            hmiLockManager.lockNow()
+                            notificationHub.postNotificationBackground(
+                                Notification(
+                                    Notification.NotificationImage.NONE,
+                                    "HMI Locked",
+                                    "Sensitive screens are now locked",
+                                )
+                            )
+                            navigationNodeTraverser.navigateToNode(LockCheckScreen::class.java)
+                        }
+                    )
+                }
+            )
+            val seItems = lockItem + listOf(
                 TextMenuItem(
                     title = "Video Player",
                     onClicked = {
@@ -166,14 +192,6 @@ class BMWMainMenu @Inject constructor(
                         )
                     }
                 ),
-//                TextMenuItem(
-//                    title = "Screen Off",
-//                    onClicked = {
-//                        scope.launch {
-//                            screenPowerWriter.turnScreenOff()
-//                        }
-//                    }
-//                ),
             ) + if (!platform.hasPico) emptyList() else listOf(
                 TextMenuItem(
                     title = "Back to BMW",
@@ -186,8 +204,8 @@ class BMWMainMenu @Inject constructor(
             )
 
             // The knob's menu keeps the labels it started with (listenForKnob):
-            // rebuild it when the unread count changes.
-            key(unreadMail) {
+            // rebuild it when the unread count or lock state changes.
+            key(unreadMail, lockEnabled, isLocked) {
                 Box(Modifier.wrapContentWidth().fillMaxSize()) {
                     FullScreenMenu.TwoColumnFillFromCorners(
                         nw = nwItems,

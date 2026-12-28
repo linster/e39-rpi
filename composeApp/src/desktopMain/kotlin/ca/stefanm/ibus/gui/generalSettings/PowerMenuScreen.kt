@@ -21,6 +21,8 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
+import ca.stefanm.ibus.gui.security.HmiLockManager
+import ca.stefanm.ibus.gui.security.LockCheckScreen
 import ca.stefanm.ibus.lib.logging.Logger
 import ca.stefanm.ibus.lib.system.PowerAction
 import ca.stefanm.ibus.lib.system.SystemPowerController
@@ -43,6 +45,7 @@ class PowerMenuScreen @Inject constructor(
     private val modalMenuService: ModalMenuService,
     private val notificationHub: NotificationHub,
     private val systemPowerController: SystemPowerController,
+    private val hmiLockManager: HmiLockManager,
     private val logger: Logger,
 ) : NavigationNode<Nothing> {
 
@@ -55,6 +58,8 @@ class PowerMenuScreen @Inject constructor(
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = {
         val capabilities by systemPowerController.capabilities.collectAsState()
+        val lockEnabled by hmiLockManager.lockEnabled.collectAsState()
+        val isLocked by hmiLockManager.isLocked.collectAsState()
         val scope = rememberCoroutineScope()
 
         LaunchedEffect(Unit) {
@@ -62,6 +67,19 @@ class PowerMenuScreen @Inject constructor(
         }
 
         val items = buildList<Pair<String, NavigationNodeTraverser.() -> Unit>> {
+            if (lockEnabled && !isLocked) {
+                add("Lock Now" to {
+                    hmiLockManager.lockNow()
+                    notificationHub.postNotificationBackground(
+                        Notification(
+                            Notification.NotificationImage.NONE,
+                            "HMI Locked",
+                            "Sensitive screens are now locked",
+                        )
+                    )
+                    navigateToNode(LockCheckScreen::class.java)
+                })
+            }
             if (capabilities.canPowerControl) {
                 add("Power Off" to {
                     openConfirmationPane(
@@ -111,7 +129,7 @@ class PowerMenuScreen @Inject constructor(
             }
         }
 
-        key(capabilities) {
+        key(capabilities, lockEnabled, isLocked) {
             FullScreenMenu.OneColumnSmoothScreen(
                 header = "Power",
                 knobListenerService = knobListenerServiceMain,

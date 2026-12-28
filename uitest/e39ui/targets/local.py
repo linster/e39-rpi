@@ -102,6 +102,12 @@ CONFIG = """e39Config {{
         apiKey="demo-immich-key-9876"
         defaultAlbumName="Cardputer Booth"
     }}
+    oobeConfig {{
+        completed=true
+    }}
+    securityConfig {{
+        skipLockCheck=true
+    }}
 }}
 """
 

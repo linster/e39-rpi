@@ -546,6 +546,36 @@ class Hmi:
     def reset_fake_network_connections(self):
         return self.stub.ResetFakeNetworkConnections(pb2.ResetFakeNetworkConnectionsRequest(), timeout=self.timeout_s)
 
+    def set_security_lock(
+        self,
+        lock_enabled=None,
+        unlock_on_car_unlock=None,
+        skip_lock_check=None,
+        pin=None,
+        clear_attempts=False,
+        trigger_lock_now=False,
+        trigger_car_door_unlock=False,
+    ):
+        return self.stub.SetSecurityLock(pb2.SetSecurityLockRequest(
+            has_lock_enabled=lock_enabled is not None,
+            lock_enabled=bool(lock_enabled) if lock_enabled is not None else False,
+            has_unlock_on_car_unlock=unlock_on_car_unlock is not None,
+            unlock_on_car_unlock=bool(unlock_on_car_unlock) if unlock_on_car_unlock is not None else False,
+            has_skip_lock_check=skip_lock_check is not None,
+            skip_lock_check=bool(skip_lock_check) if skip_lock_check is not None else False,
+            set_pin=pin is not None,
+            pin=pin or "",
+            clear_attempts=clear_attempts,
+            trigger_lock_now=trigger_lock_now,
+            trigger_car_door_unlock=trigger_car_door_unlock,
+        ), timeout=self.timeout_s)
+
+    def reset_security_lock(self, skip_lock_check=True):
+        return self.stub.ResetSecurityLock(
+            pb2.ResetSecurityLockRequest(skip_lock_check=skip_lock_check),
+            timeout=self.timeout_s,
+        )
+
     # --- screenshots -------------------------------------------------------
 
     def screenshot_png(self, window=""):
