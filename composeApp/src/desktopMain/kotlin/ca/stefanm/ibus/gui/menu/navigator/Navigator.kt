@@ -13,6 +13,10 @@ import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.DeleteFileScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.MultiStepOperationProgressScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.PermissionsModifierScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.RenameFileScreen
+import ca.stefanm.ibus.gui.apps.archiver.ArchiveCompressScreen
+import ca.stefanm.ibus.gui.apps.archiver.ArchiveExtractScreen
+import ca.stefanm.ibus.gui.apps.archiver.ArchiveInspectScreen
+import ca.stefanm.ibus.gui.apps.archiver.ArchiverHomeScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.PdfPageSelectorScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.hyperTextExplorer.HyperTextExplorerScreen
@@ -368,6 +372,10 @@ class NavigationModule {
         securitySettingsScreen: SecuritySettingsScreen,
         pinAttemptHistoryScreen: PinAttemptHistoryScreen,
         hyperTextExplorerScreen: HyperTextExplorerScreen,
+        archiverHomeScreen: ArchiverHomeScreen,
+        archiveCompressScreen: ArchiveCompressScreen,
+        archiveExtractScreen: ArchiveExtractScreen,
+        archiveInspectScreen: ArchiveInspectScreen,
     ) : Set<NavigationNode<*>> = setOf(
         bluetoothpairingmenu,
         bluetoothPinConfirmationScreen,
@@ -546,6 +554,10 @@ class NavigationModule {
         securitySettingsScreen,
         pinAttemptHistoryScreen,
         hyperTextExplorerScreen,
+        archiverHomeScreen,
+        archiveCompressScreen,
+        archiveExtractScreen,
+        archiveInspectScreen,
     )
 }
 

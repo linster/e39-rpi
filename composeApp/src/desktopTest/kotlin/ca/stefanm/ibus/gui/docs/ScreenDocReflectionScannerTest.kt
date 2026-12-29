@@ -247,6 +247,16 @@ class ScreenDocReflectionScannerTest {
             val result = ScreenDocRuntimeGraphGenerator.generate(outputDir = outDir, showAllEdges = false)
 
             assertTrue("Expected > 100 registered screens in NavigationModule", result.registrationDiff.registeredScreens.size > 100)
+            assertEquals(
+                "All @AutoDiscover screens must be registered in NavigationModule.provideAllNodes",
+                emptyList<String>(),
+                result.registrationDiff.declaredButUnregistered,
+            )
+            assertEquals(
+                "All registered NavigationModule screens must have @ScreenDoc",
+                emptyList<String>(),
+                result.registrationDiff.registeredButUndocumented,
+            )
             assertTrue(
                 "Expected annotated required-parameter screens to be discovered",
                 result.graph.validation.requiredParameterScreenCount >= 20,
