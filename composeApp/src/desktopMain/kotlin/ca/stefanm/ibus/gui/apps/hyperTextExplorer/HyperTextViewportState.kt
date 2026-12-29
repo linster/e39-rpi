@@ -81,6 +81,17 @@ class HyperTextViewportState(
             val targetY = (centerY * ratio - viewportHeightPx / 2f).roundToInt().coerceAtLeast(0)
             return IntOffset(targetX, targetY)
         }
+
+        internal fun rectsIntersect(
+            aLeft: Float,
+            aTop: Float,
+            aRight: Float,
+            aBottom: Float,
+            bLeft: Float,
+            bTop: Float,
+            bRight: Float,
+            bBottom: Float,
+        ): Boolean = aRight > bLeft && aLeft < bRight && aBottom > bTop && aTop < bBottom
     }
 
     var contentSizeDp: DpSize by mutableStateOf(initialContentSizeDp)
@@ -174,6 +185,31 @@ class HyperTextViewportState(
             horizontalScrollState.scrollTo(targetX.coerceIn(0, horizontalScrollState.maxValue))
             verticalScrollState.scrollTo(targetY.coerceIn(0, verticalScrollState.maxValue))
         }
+    }
+
+    /**
+     * Returns true if the unscaled canvas rect ([xDp], [yDp], [widthDp], [heightDp])
+     * intersects the currently visible scrolled viewport at [zoomScale].
+     */
+    fun isRectVisible(
+        xDp: Dp,
+        yDp: Dp,
+        widthDp: Dp,
+        heightDp: Dp,
+        density: Density,
+    ): Boolean {
+        if (viewportSizePx.width <= 0 || viewportSizePx.height <= 0) return false
+        val left = with(density) { (xDp * zoomScale).toPx() }
+        val top = with(density) { (yDp * zoomScale).toPx() }
+        val right = left + with(density) { (widthDp * zoomScale).toPx() }.coerceAtLeast(1f)
+        val bottom = top + with(density) { (heightDp * zoomScale).toPx() }.coerceAtLeast(1f)
+
+        val vpLeft = horizontalScrollState.value.toFloat()
+        val vpTop = verticalScrollState.value.toFloat()
+        val vpRight = vpLeft + viewportSizePx.width.toFloat()
+        val vpBottom = vpTop + viewportSizePx.height.toFloat()
+
+        return rectsIntersect(left, top, right, bottom, vpLeft, vpTop, vpRight, vpBottom)
     }
 
     fun fitWidth(density: Density) {

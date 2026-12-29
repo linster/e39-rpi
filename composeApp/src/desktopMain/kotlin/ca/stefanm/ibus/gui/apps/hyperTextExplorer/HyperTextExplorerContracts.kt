@@ -1,10 +1,25 @@
 package ca.stefanm.ibus.gui.apps.hyperTextExplorer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 
 /**
  * A selectable spatial region ("hot target") placed on the unscaled XY plane of a
@@ -40,6 +55,9 @@ interface HyperTextExplorerActions<T> {
     /** Dismisses whichever side pane overlay is currently open. */
     fun closeSidePane()
 
+    /** Dismisses any open side pane and returns knob control to the north button toolbar (`SELECT` mode). */
+    fun returnToToolbar()
+
     /** Centers the viewport on the target with [targetId] if present in the active target list. */
     fun panToTarget(targetId: String)
 
@@ -56,6 +74,7 @@ interface HyperTextExplorerActions<T> {
  * Concrete explorer apps (e.g., `ScreenDocPartitionExplorerScreen`, future mind-map
  * explorers, etc.) provide an implementation supplying:
  * - an arbitrary [CanvasSurface] composable and its spatial [HyperTextTarget] list,
+ * - an overridable [TargetOverlayItem] composable placed over the canvas at each visible target's XY bounds,
  * - a custom [TargetSidePane] opened when a canvas item is selected,
  * - an optional custom [FilterSidePane] opened from the north row Filter button, and
  * - a customizable [formatTargetFooter] label for `TARGETS` mode.
@@ -93,6 +112,57 @@ interface HyperTextExplorerSnapIn<T> {
         focusedTargetId: String?,
         actions: HyperTextExplorerActions<T>,
     )
+
+    /**
+     * Composable overlay placed on top of [CanvasSurface] at each visible target's scaled XY bounds
+     * and wired to the base explorer's `knobStateTargets` (`KnobObserverBuilder`).
+     *
+     * Subclasses/snap-ins can override this to draw any visual style (custom node cards,
+     * map-style pins + callouts, glow rings, etc.).
+     */
+    @Composable
+    fun TargetOverlayItem(
+        target: HyperTextTarget<T>,
+        zoomScale: Float,
+        isFocused: Boolean,
+        isTargetsModeActive: Boolean,
+        visibleIndex1Based: Int,
+        onActivated: () -> Unit,
+    ) {
+        val colors = ThemeWrapper.ThemeHandle.current.colors
+        val smallItem = ThemeWrapper.ThemeHandle.current.smallItem
+        val highlighted = isFocused && isTargetsModeActive
+        val borderColor = if (highlighted) {
+            colors.selectedColor
+        } else {
+            colors.textMenuColorAccent.copy(alpha = 0.7f)
+        }
+        val fillColor = if (highlighted) {
+            colors.selectedColor.copy(alpha = 0.22f)
+        } else {
+            colors.menuBackground.copy(alpha = 0.65f)
+        }
+        val borderWidth = if (highlighted) 2.5.dp else 1.dp
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(fillColor, RoundedCornerShape(4.dp))
+                .border(borderWidth, borderColor, RoundedCornerShape(4.dp))
+                .clickable { onActivated() }
+                .semantics { selected = highlighted }
+                .padding(horizontal = 4.dp, vertical = 2.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = target.label,
+                color = colors.TEXT_WHITE,
+                fontSize = smallItem.fontSize,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 
     /** Custom side pane rendered via `ModalMenuService.showSidePaneOverlay` when [target] is activated. */
     @Composable

@@ -9,7 +9,9 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,7 +19,11 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +46,7 @@ import ca.stefanm.ibus.gui.menu.widgets.CenterGradientWithEdgeHighlight
 import ca.stefanm.ibus.gui.menu.widgets.ItemChipOrientation
 import ca.stefanm.ibus.gui.menu.widgets.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.RegisterTrackButtonHandler
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilder
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.dynamic.KnobObserverBuilderState
@@ -47,6 +54,7 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenu
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.logging.Logger
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
@@ -56,9 +64,11 @@ import kotlinx.coroutines.launch
  * explorers) subclasses this as its own standalone [NavigationNode] app and supplies a
  * [HyperTextExplorerSnapIn] providing:
  * - an arbitrary canvas surface composable and spatial [HyperTextTarget] list,
+ * - an overridable [HyperTextExplorerSnapIn.TargetOverlayItem] placed on top of the canvas
+ *   and wired to the base explorer's enableable target knob listener (`KnobObserverBuilder`),
  * - a custom target detail side pane opened on target selection,
  * - an optional custom filter side pane opened from the north row Filter button, and
- * - a customizable target-selection footer formatter.
+ * - a customizable target-selection `i/N of Total` footer formatter.
  */
 abstract class HyperTextExplorerBaseScreen<T>(
     protected val knobListenerServiceMain: KnobListenerService,
@@ -67,11 +77,13 @@ abstract class HyperTextExplorerBaseScreen<T>(
     protected val logger: Logger,
     protected val navigationNodeTraverser: NavigationNodeTraverser,
     protected val trackButtonArbiter: TrackButtonArbiter,
+    protected val bottomBarController: BottomBarController,
 ) : NavigationNode<Nothing> {
 
     enum class ScrollMode {
         SCROLL_LEFT_RIGHT,
         SCROLL_UP_DOWN,
+        TARGETS,
         SELECT,
     }
 
@@ -91,13 +103,9 @@ abstract class HyperTextExplorerBaseScreen<T>(
     fun HyperTextExplorerHost(
         snapIn: HyperTextExplorerSnapIn<T>,
         viewportState: HyperTextViewportState = rememberHyperTextViewportState(),
+        initialScrollMode: ScrollMode = ScrollMode.SELECT,
     ) {
-        val knobStateMain = KnobObserverBuilderState.setupListener(
-            knobListenerService = knobListenerServiceMain,
-            logger = logger,
-            tag = logTag,
-        )
-        val scrollMode = remember { mutableStateOf(ScrollMode.SELECT) }
+        val scrollMode = remember { mutableStateOf(initialScrollMode) }
         val density = LocalDensity.current
 
         val canvasSizeDp = snapIn.canvasSizeDp()
@@ -106,6 +114,49 @@ abstract class HyperTextExplorerBaseScreen<T>(
         }
 
         val targets = snapIn.rememberTargets()
+
+        // Read reactive scroll / viewport / zoom values so visibleTargets recomputes live on pan/zoom.
+        @Suppress("UNUSED_VARIABLE")
+        val scrollXSnapshot = viewportState.horizontalScrollState.value
+        @Suppress("UNUSED_VARIABLE")
+        val scrollYSnapshot = viewportState.verticalScrollState.value
+        @Suppress("UNUSED_VARIABLE")
+        val viewportSnapshot = viewportState.viewportSizePx
+        @Suppress("UNUSED_VARIABLE")
+        val zoomSnapshot = viewportState.zoomScale
+
+        val visibleTargets = targets.filter { target ->
+            viewportState.isRectVisible(
+                xDp = target.xDp,
+                yDp = target.yDp,
+                widthDp = target.widthDp,
+                heightDp = target.heightDp,
+                density = density,
+            )
+        }
+
+        val knobStateToolbar = KnobObserverBuilderState.setupEnableableListener(
+            knobListenerService = knobListenerServiceMain,
+            isEnabled = scrollMode.value == ScrollMode.SELECT,
+            logger = logger,
+            tag = "$logTag:toolbar",
+        )
+        val knobStateTargets = KnobObserverBuilderState.setupEnableableListener(
+            knobListenerService = knobListenerServiceMain,
+            isEnabled = scrollMode.value == ScrollMode.TARGETS && visibleTargets.isNotEmpty(),
+            logger = logger,
+            tag = "$logTag:targets",
+        )
+
+        val currentTargetKnobIndex by knobStateTargets.getCurrentSelectedItem().collectAsState(0)
+        val allocatedIndexByTargetId = remember { mutableStateMapOf<String, Int>() }
+
+        val focusedVisibleIndex0Based = visibleTargets.indexOfFirst { target ->
+            allocatedIndexByTargetId[target.id] == currentTargetKnobIndex
+        }
+        val focusedTarget = visibleTargets.getOrNull(focusedVisibleIndex0Based)
+        val focusedVisibleIndex1Based = if (focusedVisibleIndex0Based >= 0) focusedVisibleIndex0Based + 1 else 0
+
         val latestTargets by rememberUpdatedState(targets)
         val latestSnapIn by rememberUpdatedState(snapIn)
         val latestDensity by rememberUpdatedState(density)
@@ -133,6 +184,11 @@ abstract class HyperTextExplorerBaseScreen<T>(
                     modalMenuService.closeSidePaneOverlay(true)
                 }
 
+                override fun returnToToolbar() {
+                    modalMenuService.closeSidePaneOverlay(true)
+                    scrollMode.value = ScrollMode.SELECT
+                }
+
                 override fun panToTarget(targetId: String) {
                     val target = latestTargets.firstOrNull { it.id == targetId } ?: return
                     panToCanvasPoint(target.centerXDp, target.centerYDp)
@@ -152,48 +208,90 @@ abstract class HyperTextExplorerBaseScreen<T>(
             }
         }
 
+        val footerTextFlow = remember { MutableStateFlow("") }
+        val activeScrollMode = scrollMode.value
+        val formattedFooter = if (activeScrollMode == ScrollMode.TARGETS) {
+            snapIn.formatTargetFooter(
+                currentVisibleIndex1Based = focusedVisibleIndex1Based,
+                visibleCount = visibleTargets.size,
+                totalCount = targets.size,
+                focusedTarget = focusedTarget,
+            )
+        } else {
+            ""
+        }
+        SideEffect {
+            if (activeScrollMode == ScrollMode.TARGETS && footerTextFlow.value != formattedFooter) {
+                footerTextFlow.value = formattedFooter
+            }
+        }
+
+        DisposableEffect(activeScrollMode) {
+            if (activeScrollMode == ScrollMode.TARGETS) {
+                bottomBarController.bottomBarViewState.value =
+                    BottomBarController.BottomBarViewState.CustomStatus(footerTextFlow)
+            }
+            onDispose {
+                if (activeScrollMode == ScrollMode.TARGETS) {
+                    bottomBarController.bottomBarViewState.value = BottomBarController.BottomBarViewState.DateTime
+                }
+            }
+        }
+
         DisposableEffect(Unit) {
             onDispose {
                 knobListenerServiceMainAux.disableListener()
                 knobListenerServiceMain.enableListener()
+                bottomBarController.bottomBarViewState.value = BottomBarController.BottomBarViewState.DateTime
+            }
+        }
+
+        LaunchedEffect(scrollMode.value) {
+            if (scrollMode.value == ScrollMode.TARGETS) {
+                knobStateTargets.resetIndexToStart()
             }
         }
 
         RegisterTrackButtonHandler(
             arbiter = trackButtonArbiter,
             name = logTag,
-            enabled = scrollMode.value != ScrollMode.SELECT,
+            enabled = scrollMode.value == ScrollMode.SCROLL_LEFT_RIGHT ||
+                scrollMode.value == ScrollMode.SCROLL_UP_DOWN,
             onNext = {
                 when (scrollMode.value) {
                     ScrollMode.SCROLL_LEFT_RIGHT -> viewportState.panToHorizontalEnd()
                     ScrollMode.SCROLL_UP_DOWN -> viewportState.panToVerticalEnd()
-                    ScrollMode.SELECT -> {}
+                    else -> {}
                 }
             },
             onPrev = {
                 when (scrollMode.value) {
                     ScrollMode.SCROLL_LEFT_RIGHT -> viewportState.panToHorizontalStart()
                     ScrollMode.SCROLL_UP_DOWN -> viewportState.panToVerticalStart()
-                    ScrollMode.SELECT -> {}
+                    else -> {}
                 }
             },
         )
 
-        LaunchedEffect(scrollMode.value) {
-            logger.d(logTag, "ScrollMode changing ${scrollMode.value}")
-            when (scrollMode.value) {
-                ScrollMode.SCROLL_LEFT_RIGHT,
-                ScrollMode.SCROLL_UP_DOWN -> {
-                    knobListenerServiceMain.disableListener()
-                    knobListenerServiceMainAux.enableListener()
-                }
-                ScrollMode.SELECT -> {
-                    knobListenerServiceMainAux.disableListener()
-                    knobListenerServiceMain.enableListener()
-                }
+        val useAuxListener = when (scrollMode.value) {
+            ScrollMode.SCROLL_LEFT_RIGHT,
+            ScrollMode.SCROLL_UP_DOWN -> true
+            // Never trap a knob-only user in TARGETS mode when 0 targets are visible in the viewport.
+            ScrollMode.TARGETS -> visibleTargets.isEmpty()
+            ScrollMode.SELECT -> false
+        }
+
+        LaunchedEffect(scrollMode.value, useAuxListener) {
+            logger.d(logTag, "ScrollMode=${scrollMode.value} useAux=$useAuxListener")
+            if (useAuxListener) {
+                knobListenerServiceMain.disableListener()
+                knobListenerServiceMainAux.enableListener()
+            } else {
+                knobListenerServiceMainAux.disableListener()
+                knobListenerServiceMain.enableListener()
             }
 
-            if (scrollMode.value == ScrollMode.SELECT) return@LaunchedEffect
+            if (!useAuxListener) return@LaunchedEffect
 
             knobListenerServiceMainAux.knobTurnEvents(true).collect { event ->
                 when (event) {
@@ -205,7 +303,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
                         when (scrollMode.value) {
                             ScrollMode.SCROLL_LEFT_RIGHT -> viewportState.panByImmediate(dxPx = delta, dyPx = 0f)
                             ScrollMode.SCROLL_UP_DOWN -> viewportState.panByImmediate(dxPx = 0f, dyPx = delta)
-                            ScrollMode.SELECT -> {}
+                            else -> {}
                         }
                     }
                     else -> {}
@@ -231,7 +329,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
             )
 
             TopMenuBar(
-                knobState = knobStateMain,
+                knobState = knobStateToolbar,
                 scrollMode = scrollMode.value,
                 zoomPercent = viewportState.zoomPercent,
                 supportsFiltering = snapIn.supportsFiltering,
@@ -268,9 +366,53 @@ abstract class HyperTextExplorerBaseScreen<T>(
                 with(snapIn) {
                     CanvasSurface(
                         zoomScale = zoomScale,
-                        focusedTargetId = null,
+                        focusedTargetId = if (scrollMode.value == ScrollMode.TARGETS) focusedTarget?.id else null,
                         actions = actions,
                     )
+                }
+
+                // Arbitrary XY target overlay layer driven by enableable knobStateTargets (like MapWidget.PoiOverlayLayer).
+                visibleTargets.forEachIndexed { idx, target ->
+                    key(target.id) {
+                        KnobObserverBuilder(knobStateTargets) { allocatedIndex, currentIndex ->
+                            DisposableEffect(target.id, allocatedIndex) {
+                                allocatedIndexByTargetId[target.id] = allocatedIndex
+                                onDispose {
+                                    if (allocatedIndexByTargetId[target.id] == allocatedIndex) {
+                                        allocatedIndexByTargetId.remove(target.id)
+                                    }
+                                }
+                            }
+
+                            val onKnobActivate = CallWhen(currentIndexIs = allocatedIndex) {
+                                actions.openTargetSidePane(target)
+                            }
+                            // Keep CallWhen registered for knob presses, while pointer clicks open immediately.
+                            @Suppress("UNUSED_VARIABLE")
+                            val knobRegistration = onKnobActivate
+
+                            Box(
+                                modifier = Modifier
+                                    .offset(
+                                        x = target.xDp * zoomScale,
+                                        y = target.yDp * zoomScale,
+                                    )
+                                    .size(
+                                        width = (target.widthDp * zoomScale).coerceAtLeast(20.dp),
+                                        height = (target.heightDp * zoomScale).coerceAtLeast(16.dp),
+                                    )
+                            ) {
+                                snapIn.TargetOverlayItem(
+                                    target = target,
+                                    zoomScale = zoomScale,
+                                    isFocused = allocatedIndex == currentIndex,
+                                    isTargetsModeActive = scrollMode.value == ScrollMode.TARGETS,
+                                    visibleIndex1Based = idx + 1,
+                                    onActivated = { actions.openTargetSidePane(target) },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -320,6 +462,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
         requestZoomFitAll: () -> Unit,
     ) {
         val menuScope = rememberCoroutineScope()
+        val isToolbarActive = scrollMode == ScrollMode.SELECT
         Row(
             modifier = Modifier
                 .background(ThemeWrapper.ThemeHandle.current.colors.menuBackground)
@@ -332,6 +475,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
                 val isCompact = LocalDisplayMetrics.current.layoutClass == DisplayLayoutClass.COMPACT
                 val scrollUpDownLabel = if (isCompact) "\uD83E\uDC59" else "\uD83D\uDCDC\uD83E\uDC59"
                 val scrollLeftRightLabel = if (isCompact) "\uD83E\uDC58" else "\uD83D\uDCDC\uD83E\uDC58"
+                val pillHPad = if (isCompact) 2.dp else 3.dp
 
                 Row(
                     modifier = Modifier
@@ -358,7 +502,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
                             fontSize = measurements.fontSize,
                             modifier = Modifier
                                 .clickable { requestUiModeScroll(ScrollMode.SCROLL_UP_DOWN) }
-                                .padding(horizontal = 3.dp),
+                                .padding(horizontal = pillHPad),
                         )
                     }
 
@@ -378,7 +522,27 @@ abstract class HyperTextExplorerBaseScreen<T>(
                             fontSize = measurements.fontSize,
                             modifier = Modifier
                                 .clickable { requestUiModeScroll(ScrollMode.SCROLL_LEFT_RIGHT) }
-                                .padding(horizontal = 3.dp),
+                                .padding(horizontal = pillHPad),
+                        )
+                    }
+
+                    Box(
+                        Modifier.background(
+                            color = if (scrollMode == ScrollMode.TARGETS) {
+                                colors.selectedColor
+                            } else {
+                                colors.textMenuColorAccent
+                            },
+                            shape = RoundedCornerShape(50),
+                        )
+                    ) {
+                        // Targets selection mode (dartboard U+1F3AF)
+                        Text(
+                            "\uD83C\uDFAF",
+                            fontSize = measurements.fontSize,
+                            modifier = Modifier
+                                .clickable { requestUiModeScroll(ScrollMode.TARGETS) }
+                                .padding(horizontal = pillHPad),
                         )
                     }
 
@@ -392,13 +556,13 @@ abstract class HyperTextExplorerBaseScreen<T>(
                             shape = RoundedCornerShape(50),
                         )
                     ) {
-                        // Select / pointer
+                        // Toolbar / Select mode (mouse U+1F5B0, consistent with PdfViewerScreen)
                         Text(
                             "\uD83D\uDDB0",
                             fontSize = measurements.fontSize,
                             modifier = Modifier
                                 .clickable { requestUiModeScroll(ScrollMode.SELECT) }
-                                .padding(horizontal = 5.dp),
+                                .padding(horizontal = if (isCompact) 3.dp else 5.dp),
                         )
                     }
                 }
@@ -413,12 +577,12 @@ abstract class HyperTextExplorerBaseScreen<T>(
                         label = "\uD83D\uDCDC",
                         isSmallSize = true,
                         chipOrientation = ItemChipOrientation.N,
-                        isSelected = currentIndex == allocatedIndex,
+                        isSelected = isToolbarActive && currentIndex == allocatedIndex,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                             modalMenuService.showModalMenu(
                                 dimensions = ModalMenuService.PixelDoubledModalMenuDimensions(
                                     menuTopLeft = IntOffset(320, 50),
-                                    menuWidth = 210,
+                                    menuWidth = 220,
                                 ).toNormalModalMenuDimensions(),
                                 autoCloseOnSelect = false,
                                 menuData = ModalMenu(
@@ -442,6 +606,15 @@ abstract class HyperTextExplorerBaseScreen<T>(
                                                 }
                                             },
                                         ),
+                                        ModalMenu.ModalMenuItem(
+                                            title = "\uD83C\uDFAF Targets",
+                                            onClicked = {
+                                                menuScope.launch {
+                                                    modalMenuService.closeModalMenu()
+                                                    requestUiModeScroll(ScrollMode.TARGETS)
+                                                }
+                                            },
+                                        ),
                                     ),
                                 ),
                             )
@@ -456,7 +629,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
                             label = if (hasActiveFilter) "\uD83C\uDFF7*" else "\uD83C\uDFF7",
                             isSmallSize = true,
                             chipOrientation = ItemChipOrientation.N,
-                            isSelected = currentIndex == allocatedIndex,
+                            isSelected = isToolbarActive && currentIndex == allocatedIndex,
                             onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                                 requestOpenFilter()
                             },
@@ -470,7 +643,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
                         label = "⏻",
                         isSmallSize = true,
                         chipOrientation = ItemChipOrientation.N,
-                        isSelected = currentIndex == allocatedIndex,
+                        isSelected = isToolbarActive && currentIndex == allocatedIndex,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                             modalMenuService.showModalMenu(
                                 dimensions = ModalMenuService.PixelDoubledModalMenuDimensions(
@@ -511,7 +684,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
                         label = "\uD83D\uDD0D$zoomPercent%",
                         isSmallSize = true,
                         chipOrientation = ItemChipOrientation.N,
-                        isSelected = currentIndex == allocatedIndex,
+                        isSelected = isToolbarActive && currentIndex == allocatedIndex,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                             requestZoomPercentSlider()
                         },
@@ -524,7 +697,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
                         label = "\uD83D\uDD0D\uD83E\uDC58",
                         isSmallSize = true,
                         chipOrientation = ItemChipOrientation.N,
-                        isSelected = currentIndex == allocatedIndex,
+                        isSelected = isToolbarActive && currentIndex == allocatedIndex,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                             requestZoomFitWidth()
                         },
@@ -537,7 +710,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
                         label = "\uD83D\uDD0D\uD83E\uDC59",
                         isSmallSize = true,
                         chipOrientation = ItemChipOrientation.N,
-                        isSelected = currentIndex == allocatedIndex,
+                        isSelected = isToolbarActive && currentIndex == allocatedIndex,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                             requestZoomFitHeight()
                         },
@@ -550,7 +723,7 @@ abstract class HyperTextExplorerBaseScreen<T>(
                         label = "\uD83D\uDD0D\uD83D\uDDCE",
                         isSmallSize = true,
                         chipOrientation = ItemChipOrientation.N,
-                        isSelected = currentIndex == allocatedIndex,
+                        isSelected = isToolbarActive && currentIndex == allocatedIndex,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                             requestZoomFitAll()
                         },

@@ -5,9 +5,11 @@ package ca.stefanm.ibus.gui.apps.hyperTextExplorer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -24,12 +26,14 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.use
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
+import ca.stefanm.ibus.configuration.CarPlatformConfiguration
 import ca.stefanm.ibus.di.AutoDiscoveredNodesRegistry
 import ca.stefanm.ibus.gui.apps.actionRouter.createTestModalMenuService
 import ca.stefanm.ibus.gui.menu.MenuWindow
@@ -39,6 +43,9 @@ import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarClock
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.chips.BottomBarStatusChipRegistry
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerServiceIdentifier
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
@@ -47,9 +54,13 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.gui.menu.widgets.themes.Themes
 import ca.stefanm.ibus.lib.logging.SilentLogger
+import ca.stefanm.ibus.lib.system.TimeZoneSettings
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -65,6 +76,7 @@ class HyperTextExplorerUiTest {
         val mainKnob: KnobListenerService,
         val auxKnob: KnobListenerService,
         val modalMenuService: ModalMenuService,
+        val bottomBarController: BottomBarController,
         val screen: HyperTextExplorerScreen,
     )
 
@@ -83,7 +95,7 @@ class HyperTextExplorerUiTest {
         val navigator = Navigator(
             rootNode = object : NavigationNode<Nothing> {
                 override val thisClass = this::class.java
-                override fun provideMainContent() = @androidx.compose.runtime.Composable { _: Navigator.IncomingResult? -> }
+                override fun provideMainContent() = @Composable { _: Navigator.IncomingResult? -> }
             },
             logger = SilentLogger,
         )
@@ -93,6 +105,12 @@ class HyperTextExplorerUiTest {
             logger = SilentLogger,
         )
         val modalMenuService = createTestModalMenuService()
+        val chipRegistry = BottomBarStatusChipRegistry(emptySet(), { CarPlatformConfiguration.MachineType.E39 })
+        val bottomBarController = BottomBarController(
+            bottomBarClock = BottomBarClock(TimeZoneSettings(SilentLogger)),
+            statusChipRegistry = chipRegistry,
+            logger = SilentLogger,
+        )
         val screen = HyperTextExplorerScreen(
             knobListenerServiceMain = main,
             knobListenerServiceMainAux = aux,
@@ -100,8 +118,9 @@ class HyperTextExplorerUiTest {
             logger = SilentLogger,
             navigationNodeTraverser = traverser,
             trackButtonArbiter = TrackButtonArbiter(inputFlow, SilentLogger),
+            bottomBarController = bottomBarController,
         )
-        return TestHarness(inputFlow, main, aux, modalMenuService, screen)
+        return TestHarness(inputFlow, main, aux, modalMenuService, bottomBarController, screen)
     }
 
     @Test
@@ -114,7 +133,7 @@ class HyperTextExplorerUiTest {
     }
 
     @Test
-    fun zoomClampAndFitScaleMath() {
+    fun zoomClampFitScaleAndRectIntersectionMath() {
         assertEquals(HyperTextViewportState.ZOOM_MIN, HyperTextViewportState.clampZoom(0.01f), 0.0001f)
         assertEquals(HyperTextViewportState.ZOOM_MAX, HyperTextViewportState.clampZoom(99f), 0.0001f)
         assertEquals(1.5f, HyperTextViewportState.clampZoom(1.5f), 0.0001f)
@@ -122,6 +141,15 @@ class HyperTextExplorerUiTest {
         assertEquals(0.5f, HyperTextViewportState.computeFitWidthScale(400, 800f)!!, 0.0001f)
         assertEquals(0.25f, HyperTextViewportState.computeFitHeightScale(200, 800f)!!, 0.0001f)
         assertEquals(0.25f, HyperTextViewportState.computeFitAllScale(400, 200, 800f, 800f)!!, 0.0001f)
+
+        // Intersecting rect
+        assertTrue(HyperTextViewportState.rectsIntersect(10f, 10f, 50f, 50f, 0f, 0f, 100f, 100f))
+        // Partially overlapping left edge
+        assertTrue(HyperTextViewportState.rectsIntersect(-20f, 10f, 5f, 40f, 0f, 0f, 100f, 100f))
+        // Completely off-screen to the right
+        assertFalse(HyperTextViewportState.rectsIntersect(120f, 10f, 180f, 50f, 0f, 0f, 100f, 100f))
+        // Completely off-screen below
+        assertFalse(HyperTextViewportState.rectsIntersect(10f, 120f, 50f, 180f, 0f, 0f, 100f, 100f))
     }
 
     @Test
@@ -196,9 +224,9 @@ class HyperTextExplorerUiTest {
             id = "node-1",
             label = "Sample Concept",
             xDp = 120.dp,
-            yDp = 80.dp,
+            yDp = 40.dp,
             widthDp = 100.dp,
-            heightDp = 50.dp,
+            heightDp = 36.dp,
             payload = "Concept details",
         )
         val snapIn = object : HyperTextExplorerSnapIn<String> {
@@ -231,7 +259,7 @@ class HyperTextExplorerUiTest {
                     tag = "test:target",
                     onGoBack = { actions.closeSidePane() },
                     text = { SidePanelMenu.InfoLabel(target.payload) },
-                    buttons = listOf(TextMenuItem("Inspect") {}),
+                    buttons = listOf(TextMenuItem("Return to Toolbar") { actions.returnToToolbar() }),
                 )
             }
 
@@ -306,12 +334,119 @@ class HyperTextExplorerUiTest {
     }
 
     @Test
-    fun headlessRenderAllCommit3SurfacesAtBothResolutions() {
+    fun targetsModeCyclesOnlyVisibleTargetsUpdatesFooterAndReturnsToToolbar() = runComposeUiTest {
+        val harness = createHarness()
+        var capturedActions: HyperTextExplorerActions<String>? = null
+        val visibleAlpha = HyperTextTarget("alpha", "Alpha", 16.dp, 24.dp, 80.dp, 30.dp, "Alpha screen")
+        val visibleBeta = HyperTextTarget("beta", "Beta", 130.dp, 48.dp, 80.dp, 30.dp, "Beta screen")
+        val offscreenGamma = HyperTextTarget("gamma", "Gamma", 900.dp, 600.dp, 80.dp, 30.dp, "Off-screen gamma")
+
+        val snapIn = object : HyperTextExplorerSnapIn<String> {
+            override val title: String = "ScreenDoc Explorer"
+
+            @Composable
+            override fun rememberTargets(): List<HyperTextTarget<String>> =
+                listOf(visibleAlpha, visibleBeta, offscreenGamma)
+
+            @Composable
+            override fun BoxScope.CanvasSurface(
+                zoomScale: Float,
+                focusedTargetId: String?,
+                actions: HyperTextExplorerActions<String>,
+            ) {
+                capturedActions = actions
+                FramedXYGridBackdrop(zoomScale = zoomScale)
+            }
+
+            @Composable
+            override fun TargetSidePane(
+                target: HyperTextTarget<String>,
+                actions: HyperTextExplorerActions<String>,
+            ) {
+                SidePanelMenu.SmoothScrollSidePanelMenu(
+                    title = target.label,
+                    tag = "targetsTest:pane",
+                    onGoBack = { actions.closeSidePane() },
+                    text = { SidePanelMenu.InfoLabel(target.payload) },
+                    buttons = listOf(TextMenuItem("Return to Toolbar") { actions.returnToToolbar() }),
+                )
+            }
+
+            override fun formatTargetFooter(
+                currentVisibleIndex1Based: Int,
+                visibleCount: Int,
+                totalCount: Int,
+                focusedTarget: HyperTextTarget<String>?,
+            ): String = "Screen Nodes ($currentVisibleIndex1Based/$visibleCount of $totalCount)" +
+                (focusedTarget?.let { " — ${it.label}" } ?: "")
+        }
+
+        setContent {
+            CompositionLocalProvider(
+                ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme,
+                LocalDisplayMetrics provides DisplayMetrics.resolve(DisplayProfile.E39, 400 to 234),
+                MenuWindow.MenuWindowKnobListener provides harness.mainKnob,
+                MenuWindow.MenuWindowLogger provides SilentLogger,
+            ) {
+                Box(Modifier.size(400.dp, 234.dp)) {
+                    harness.screen.HyperTextExplorerHost(snapIn = snapIn)
+                    val overlay = harness.modalMenuService.sidePaneOverlay.collectAsState().value
+                    overlay.ui?.let { sidePaneUi ->
+                        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(0.55f).fillMaxHeight())
+                            Box(Modifier.weight(0.45f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
+                                sidePaneUi()
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        waitForIdle()
+        // Initially in SELECT mode -> BottomBarController is DateTime
+        assertEquals(BottomBarController.BottomBarViewState.DateTime, harness.bottomBarController.bottomBarViewState.value)
+
+        // Click the dartboard pill to enter TARGETS mode
+        onNodeWithText("\uD83C\uDFAF").performClick()
+        waitForIdle()
+
+        val statusState = harness.bottomBarController.bottomBarViewState.value as BottomBarController.BottomBarViewState.CustomStatus
+        assertEquals("Screen Nodes (1/2 of 3) — Alpha", runBlocking { statusState.statusText.first() })
+
+        // Turn knob right once -> moves to Beta (2/2 of 3), skipping off-screen Gamma
+        harness.inputFlow.tryEmit(InputEvent.NavKnobTurned(1, InputEvent.NavKnobTurned.Direction.RIGHT))
+        waitForIdle()
+        assertEquals("Screen Nodes (2/2 of 3) — Beta", runBlocking { statusState.statusText.first() })
+
+        // Turn knob right again -> wraps back to Alpha (1/2 of 3), never hitting off-screen Gamma
+        harness.inputFlow.tryEmit(InputEvent.NavKnobTurned(1, InputEvent.NavKnobTurned.Direction.RIGHT))
+        waitForIdle()
+        assertEquals("Screen Nodes (1/2 of 3) — Alpha", runBlocking { statusState.statusText.first() })
+
+        // Press knob in TARGETS mode -> opens TargetSidePane for Alpha
+        harness.inputFlow.tryEmit(InputEvent.NavKnobPressed)
+        waitForIdle()
+        assertNotNull(harness.modalMenuService.sidePaneOverlay.value.ui)
+        onNodeWithText("ALPHA").assertIsDisplayed()
+        onNodeWithText("Return to Toolbar").assertIsDisplayed()
+
+        // Invoke Return to Toolbar (Option C) -> closes side pane and restores DateTime footer
+        capturedActions!!.returnToToolbar()
+        waitForIdle()
+        assertNull(harness.modalMenuService.sidePaneOverlay.value.ui)
+        assertEquals(BottomBarController.BottomBarViewState.DateTime, harness.bottomBarController.bottomBarViewState.value)
+    }
+
+    @Test
+    fun headlessRenderAllCommit4SurfacesAtBothResolutions() {
         val outDir = System.getenv("HYPERTEXT_RENDER_OUT_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
 
         fun renderBothResolutions(
             filePrefix: String,
-            content: @androidx.compose.runtime.Composable (TestHarness) -> Unit,
+            includeBottomBar: Boolean = false,
+            content: @Composable (TestHarness) -> Unit,
         ) {
             for ((w, h, profile, suffix) in listOf(
                 Quad(400, 234, DisplayProfile.E39, "e39-400x234"),
@@ -326,7 +461,14 @@ class HyperTextExplorerUiTest {
                         MenuWindow.MenuWindowLogger provides SilentLogger,
                     ) {
                         Box(Modifier.fillMaxSize()) {
-                            content(harness)
+                            Column(Modifier.fillMaxSize()) {
+                                Box(Modifier.weight(1f).fillMaxWidth()) {
+                                    content(harness)
+                                }
+                                if (includeBottomBar) {
+                                    harness.bottomBarController.BottomPanelView()
+                                }
+                            }
                             val overlay = harness.modalMenuService.sidePaneOverlay.collectAsState().value
                             overlay.ui?.let { sidePaneUi ->
                                 if (overlay.darkenBackground) {
@@ -342,7 +484,7 @@ class HyperTextExplorerUiTest {
                         }
                     }
                 }.use { scene ->
-                    scene.render()
+                    repeat(4) { scene.render() }
                     scene.render().encodeToData(EncodedImageFormat.PNG)?.bytes
                         ?: error("Failed to encode PNG for $filePrefix-$suffix")
                 }
@@ -354,89 +496,30 @@ class HyperTextExplorerUiTest {
             }
         }
 
-        // 1. Default framed base explorer UI with north row (including Filter button) + XY canvas
-        renderBothResolutions("01-explorer-base-ui") { harness ->
+        // 1. Default base UI with 4 knob-state pills + visible targets on canvas
+        renderBothResolutions("01-explorer-4-pills-toolbar", includeBottomBar = true) { harness ->
             harness.screen.provideMainContent().invoke(null)
         }
 
-        // 2. Filter side pane opened via the north row Filter snap-in hook
-        renderBothResolutions("02-filter-side-pane") { harness ->
-            val snapIn = object : HyperTextExplorerSnapIn<String> {
-                override val title: String = "HyperText Explorer"
-                @Composable override fun BoxScope.CanvasSurface(
-                    zoomScale: Float,
-                    focusedTargetId: String?,
-                    actions: HyperTextExplorerActions<String>,
-                ) = FramedXYGridBackdrop(zoomScale = zoomScale)
-                @Composable override fun TargetSidePane(target: HyperTextTarget<String>, actions: HyperTextExplorerActions<String>) {}
-                @Composable override fun FilterSidePane(actions: HyperTextExplorerActions<String>) {
-                    SidePanelMenu.SmoothScrollSidePanelMenu(
-                        title = "Filter Canvas",
-                        tag = "render:filter",
-                        onGoBack = { actions.closeSidePane() },
-                        text = {
-                            SidePanelMenu.InfoLabel("Grid density:")
-                            SidePanelMenu.InfoLabel("Current: Normal (100 dp)")
-                        },
-                        buttons = HyperTextExplorerScreen.GridDensityFilter.entries.map { opt ->
-                            TextMenuItem(if (opt == HyperTextExplorerScreen.GridDensityFilter.NORMAL) "✓ ${opt.label}" else opt.label) {}
-                        },
-                    )
-                }
-            }
-            val vp = rememberHyperTextViewportState()
-            harness.screen.HyperTextExplorerHost(snapIn = snapIn, viewportState = vp)
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                harness.modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-                    snapIn.FilterSidePane(
-                        actions = object : HyperTextExplorerActions<String> {
-                            override val viewportState = vp
-                            override fun openTargetSidePane(target: HyperTextTarget<String>) {}
-                            override fun openFilterSidePane() {}
-                            override fun closeSidePane() {}
-                            override fun panToTarget(targetId: String) {}
-                            override fun panToCanvasPoint(xDp: androidx.compose.ui.unit.Dp, yDp: androidx.compose.ui.unit.Dp) {}
-                            override fun goBack() {}
-                            override fun navigateToRoot() {}
-                        },
-                    )
-                }
-            }
+        // 2. TARGETS mode active: dartboard pill highlighted, focused target highlighted, customizable i/N of Total footer
+        renderBothResolutions("02-targets-mode-active", includeBottomBar = true) { harness ->
+            val snapIn = harness.screen.rememberDemoSnapInForTest()
+            harness.screen.HyperTextExplorerHost(
+                snapIn = snapIn,
+                initialScrollMode = HyperTextExplorerBaseScreen.ScrollMode.TARGETS,
+            )
         }
 
-        // 3. Target detail side pane opened via the snap-in TargetSidePane hook
-        renderBothResolutions("03-target-side-pane") { harness ->
-            val sampleTarget = HyperTextTarget(
-                id = "center",
-                label = "Canvas Center",
-                xDp = 540.dp,
-                yDp = 370.dp,
-                widthDp = 120.dp,
-                heightDp = 60.dp,
-                payload = "Center point of the 1200×800 dp canvas",
-            )
-            val snapIn = object : HyperTextExplorerSnapIn<String> {
-                override val title: String = "HyperText Explorer"
-                @Composable override fun BoxScope.CanvasSurface(
-                    zoomScale: Float,
-                    focusedTargetId: String?,
-                    actions: HyperTextExplorerActions<String>,
-                ) = FramedXYGridBackdrop(zoomScale = zoomScale)
-                @Composable override fun TargetSidePane(target: HyperTextTarget<String>, actions: HyperTextExplorerActions<String>) {
-                    SidePanelMenu.SmoothScrollSidePanelMenu(
-                        title = target.label,
-                        tag = "render:target",
-                        onGoBack = { actions.closeSidePane() },
-                        text = {
-                            SidePanelMenu.InfoLabel(target.payload)
-                            SidePanelMenu.InfoLabel("Bounds: (540, 370) 120×60 dp")
-                        },
-                        buttons = listOf(TextMenuItem("Center on Target") {}),
-                    )
-                }
-            }
+        // 3. Target side pane opened from TARGETS mode showing "Return to Toolbar" (Option C)
+        renderBothResolutions("03-target-side-pane-return", includeBottomBar = true) { harness ->
+            val snapIn = harness.screen.rememberDemoSnapInForTest()
             val vp = rememberHyperTextViewportState()
-            harness.screen.HyperTextExplorerHost(snapIn = snapIn, viewportState = vp)
+            val sampleTarget = snapIn.rememberTargets().first()
+            harness.screen.HyperTextExplorerHost(
+                snapIn = snapIn,
+                viewportState = vp,
+                initialScrollMode = HyperTextExplorerBaseScreen.ScrollMode.TARGETS,
+            )
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 harness.modalMenuService.showSidePaneOverlay(darkenBackground = true) {
                     snapIn.TargetSidePane(
@@ -446,8 +529,9 @@ class HyperTextExplorerUiTest {
                             override fun openTargetSidePane(target: HyperTextTarget<String>) {}
                             override fun openFilterSidePane() {}
                             override fun closeSidePane() {}
+                            override fun returnToToolbar() {}
                             override fun panToTarget(targetId: String) {}
-                            override fun panToCanvasPoint(xDp: androidx.compose.ui.unit.Dp, yDp: androidx.compose.ui.unit.Dp) {}
+                            override fun panToCanvasPoint(xDp: Dp, yDp: Dp) {}
                             override fun goBack() {}
                             override fun navigateToRoot() {}
                         },
@@ -455,23 +539,56 @@ class HyperTextExplorerUiTest {
                 }
             }
         }
-
-        // 4. Active filter ("FINE") + zoomed canvas ("150%") showing header status & filter badge
-        renderBothResolutions("04-filtered-and-zoomed") { harness ->
-            val snapIn = object : HyperTextExplorerSnapIn<String> {
-                override val title: String = "HyperText Explorer"
-                @Composable override fun activeFilterSummary(): String = "Fine"
-                @Composable override fun BoxScope.CanvasSurface(
-                    zoomScale: Float,
-                    focusedTargetId: String?,
-                    actions: HyperTextExplorerActions<String>,
-                ) = FramedXYGridBackdrop(zoomScale = zoomScale, majorStepDp = 50.dp, minorStepDp = 25.dp)
-                @Composable override fun TargetSidePane(target: HyperTextTarget<String>, actions: HyperTextExplorerActions<String>) {}
-            }
-            val vp = rememberHyperTextViewportState(initialZoom = 1.5f)
-            harness.screen.HyperTextExplorerHost(snapIn = snapIn, viewportState = vp)
-        }
     }
+
+    @Composable
+    private fun HyperTextExplorerScreen.rememberDemoSnapInForTest(): HyperTextExplorerSnapIn<String> =
+        object : HyperTextExplorerSnapIn<String> {
+            override val title: String = "HyperText Explorer"
+
+            @Composable
+            override fun rememberTargets(): List<HyperTextTarget<String>> = listOf(
+                HyperTextTarget("origin", "Origin", 16.dp, 32.dp, 84.dp, 32.dp, "Logical origin of the XY plane"),
+                HyperTextTarget("node-a", "Node A", 130.dp, 50.dp, 88.dp, 32.dp, "Sample spatial node A"),
+                HyperTextTarget("node-b", "Node B", 240.dp, 92.dp, 88.dp, 32.dp, "Sample spatial node B"),
+                HyperTextTarget("center", "Canvas Center", 540.dp, 370.dp, 120.dp, 40.dp, "Center point of the 1200×800 dp canvas"),
+            )
+
+            @Composable
+            override fun BoxScope.CanvasSurface(
+                zoomScale: Float,
+                focusedTargetId: String?,
+                actions: HyperTextExplorerActions<String>,
+            ) = FramedXYGridBackdrop(zoomScale = zoomScale)
+
+            @Composable
+            override fun TargetSidePane(
+                target: HyperTextTarget<String>,
+                actions: HyperTextExplorerActions<String>,
+            ) {
+                SidePanelMenu.SmoothScrollSidePanelMenu(
+                    title = target.label,
+                    tag = "render:target",
+                    onGoBack = { actions.closeSidePane() },
+                    text = {
+                        SidePanelMenu.InfoLabel(target.payload)
+                        SidePanelMenu.InfoLabel("Bounds: (16, 32) 84×32 dp")
+                    },
+                    buttons = listOf(
+                        TextMenuItem("Center on Target") {},
+                        TextMenuItem("Return to Toolbar") {},
+                    ),
+                )
+            }
+
+            override fun formatTargetFooter(
+                currentVisibleIndex1Based: Int,
+                visibleCount: Int,
+                totalCount: Int,
+                focusedTarget: HyperTextTarget<String>?,
+            ): String = "Markers ($currentVisibleIndex1Based/$visibleCount of $totalCount)" +
+                (focusedTarget?.let { " — ${it.label}" } ?: "")
+        }
 
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 }

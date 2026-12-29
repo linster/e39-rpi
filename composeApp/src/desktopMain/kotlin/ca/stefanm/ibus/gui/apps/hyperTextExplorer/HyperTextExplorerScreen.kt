@@ -17,6 +17,7 @@ import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
+import ca.stefanm.ibus.gui.menu.widgets.bottombar.BottomBarController
 import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
@@ -28,8 +29,9 @@ import javax.inject.Named
 /**
  * Default / sandbox concrete [HyperTextExplorerBaseScreen] app (#104).
  *
- * Exercises the base explorer's snap-in hooks (arbitrary XY canvas surface, custom filter
- * side pane, and custom target detail side pane) with a configurable XY coordinate grid.
+ * Exercises the base explorer's snap-in hooks (arbitrary XY canvas surface, visible-only
+ * XY target overlays, custom filter side pane, and custom target detail side pane) with a
+ * configurable XY coordinate grid.
  */
 @ScreenDoc(
     screenName = "HyperTextExplorerScreen",
@@ -50,6 +52,7 @@ class HyperTextExplorerScreen @Inject constructor(
     logger: Logger,
     navigationNodeTraverser: NavigationNodeTraverser,
     trackButtonArbiter: TrackButtonArbiter,
+    bottomBarController: BottomBarController,
 ) : HyperTextExplorerBaseScreen<String>(
     knobListenerServiceMain = knobListenerServiceMain,
     knobListenerServiceMainAux = knobListenerServiceMainAux,
@@ -57,6 +60,7 @@ class HyperTextExplorerScreen @Inject constructor(
     logger = logger,
     navigationNodeTraverser = navigationNodeTraverser,
     trackButtonArbiter = trackButtonArbiter,
+    bottomBarController = bottomBarController,
 ) {
 
     companion object {
@@ -96,12 +100,30 @@ class HyperTextExplorerScreen @Inject constructor(
                     listOf(
                         HyperTextTarget(
                             id = "origin",
-                            label = "Origin (0, 0)",
-                            xDp = 0.dp,
-                            yDp = 0.dp,
-                            widthDp = 80.dp,
-                            heightDp = 40.dp,
+                            label = "Origin",
+                            xDp = 16.dp,
+                            yDp = 32.dp,
+                            widthDp = 84.dp,
+                            heightDp = 32.dp,
                             payload = "Logical origin of the XY plane",
+                        ),
+                        HyperTextTarget(
+                            id = "node-a",
+                            label = "Node A",
+                            xDp = 130.dp,
+                            yDp = 50.dp,
+                            widthDp = 88.dp,
+                            heightDp = 32.dp,
+                            payload = "Sample spatial node A",
+                        ),
+                        HyperTextTarget(
+                            id = "node-b",
+                            label = "Node B",
+                            xDp = 240.dp,
+                            yDp = 92.dp,
+                            widthDp = 88.dp,
+                            heightDp = 32.dp,
+                            payload = "Sample spatial node B",
                         ),
                         HyperTextTarget(
                             id = "center",
@@ -109,7 +131,7 @@ class HyperTextExplorerScreen @Inject constructor(
                             xDp = 540.dp,
                             yDp = 370.dp,
                             widthDp = 120.dp,
-                            heightDp = 60.dp,
+                            heightDp = 40.dp,
                             payload = "Center point of the 1200×800 dp canvas",
                         ),
                     )
@@ -152,6 +174,10 @@ class HyperTextExplorerScreen @Inject constructor(
                                     actions.panToTarget(target.id)
                                     actions.closeSidePane()
                                 },
+                            ),
+                            TextMenuItem(
+                                title = "Return to Toolbar",
+                                onClicked = { actions.returnToToolbar() },
                             ),
                         ),
                     )
