@@ -8,6 +8,7 @@ import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.apps.archiver.ArchiverHomeScreen
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
+import ca.stefanm.ibus.gui.apps.hyperTextExplorer.HyperTextExplorerScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen
@@ -53,6 +54,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(NowPlayingMenu::class, linkDescription = "Now Playing"),
         ScreenDoc.NavigateTo(MusicPlayerScreen::class, linkDescription = "Music Player"),
         ScreenDoc.NavigateTo(PdfViewerScreen::class, linkDescription = "PDF Viewer"),
+        ScreenDoc.NavigateTo(HyperTextExplorerScreen::class, linkDescription = "HyperText Explorer"),
         ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "File Manager"),
         ScreenDoc.NavigateTo(ArchiverHomeScreen::class, linkDescription = "File Archiver"),
         ScreenDoc.NavigateTo(VideoPlayerAppHomeScreen::class, linkDescription = "Video Player"),
@@ -99,6 +101,7 @@ class SnootPhoneMainMenu @Inject constructor(
             add("Now Playing" to { navigateToNode(NowPlayingMenu::class.java) })
             add("Music Player" to { navigateToNode(MusicPlayerScreen::class.java) })
             add("PDF Viewer" to { navigateToNode(PdfViewerScreen::class.java) })
+            add("HyperText Explorer" to { navigateToNode(HyperTextExplorerScreen::class.java) })
             add("File Manager" to { FileManagerScreen.openForBrowsing(navigationNodeTraverser) })
             add("File Archiver" to { navigateToNode(ArchiverHomeScreen::class.java) })
             add("Video Player" to { navigateToNode(VideoPlayerAppHomeScreen::class.java) })

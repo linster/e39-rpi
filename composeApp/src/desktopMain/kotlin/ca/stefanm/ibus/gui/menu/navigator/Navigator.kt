@@ -15,6 +15,7 @@ import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.PermissionsModifierSc
 import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.RenameFileScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.PdfPageSelectorScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
+import ca.stefanm.ibus.gui.apps.hyperTextExplorer.HyperTextExplorerScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicLibraryScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicQueueScreen
@@ -366,6 +367,7 @@ class NavigationModule {
         lockCheckScreen: LockCheckScreen,
         securitySettingsScreen: SecuritySettingsScreen,
         pinAttemptHistoryScreen: PinAttemptHistoryScreen,
+        hyperTextExplorerScreen: HyperTextExplorerScreen,
     ) : Set<NavigationNode<*>> = setOf(
         bluetoothpairingmenu,
         bluetoothPinConfirmationScreen,
@@ -543,6 +545,7 @@ class NavigationModule {
         lockCheckScreen,
         securitySettingsScreen,
         pinAttemptHistoryScreen,
+        hyperTextExplorerScreen,
     )
 }
 
