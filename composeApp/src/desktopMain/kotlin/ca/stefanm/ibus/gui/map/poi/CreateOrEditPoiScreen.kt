@@ -41,6 +41,10 @@ import ca.stefanm.ibus.resources.*
         ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Pick location on map")
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = CreateOrEditPoiScreen.OpenMode::class,
+    reason = "Edits an existing POI when EditExistingPoi is passed; creates a new POI when omitted",
+)
 @ScreenDoc.AllowsGoBack
 @PoiScreenDocPartition
 @AutoDiscover

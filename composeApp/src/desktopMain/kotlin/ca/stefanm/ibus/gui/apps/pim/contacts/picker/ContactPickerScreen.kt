@@ -44,6 +44,10 @@ import javax.inject.Inject
     description = "Choose a recipient: recent mail and the address book",
     navigatesTo = []
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = ContactPickerScreen.Request::class,
+    reason = "Customizes the picker header title; defaults to Choose Recipient",
+)
 @ScreenDoc.AllowsGoBack
 @ContactsScreenDocPartition
 @AutoDiscover

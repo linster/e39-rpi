@@ -51,6 +51,10 @@ fun NavigationNodeTraverser.showPairableDevices(
         ScreenDoc.NavigateTo(BluetoothPinConfirmationScreen::class, linkDescription = "Confirm pairing PIN")
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = PairableDeviceChooser.PairableDeviceChooserParameters::class,
+    reason = "Needs the live Flow of discovered pairable Bluetooth devices from BluetoothPairingManager",
+)
 @ScreenDoc.AllowsGoBack
 @BluetoothScreenDocPartition
 @AutoDiscover

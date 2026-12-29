@@ -43,6 +43,10 @@ import javax.inject.Inject
     screenName = "ConnectionStaticRoutesScreen",
     description = "Dedicated IPv4/IPv6 static routes editor (Destination/Prefix, Next Hop, Metric) for NetworkManager connections (#166).",
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = ConnectionStaticRoutesScreen.Params::class,
+    reason = "Selects IPv4 vs IPv6 static routes family; defaults to IpFamily.IPV4",
+)
 @ScreenDoc.AllowsGoBack
 @NetworkScreenDocPartition
 @AutoDiscover

@@ -63,6 +63,10 @@ import kotlin.time.Clock
     description = "Create or edit a to-do",
     navigatesTo = []
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = TodoItemEditorScreen.OpenMode::class,
+    reason = "Edits an existing todo item when EditExisting is supplied; defaults to creating a NewTodo",
+)
 @ScreenDoc.AllowsGoBack
 @CalendarScreenDocPartition
 @AutoDiscover

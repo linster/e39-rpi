@@ -33,6 +33,10 @@ import javax.inject.Inject
     description = "Shows detailed info about a particular room",
     navigatesTo = []
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = RoomInfoScreen.RoomInfoScreenParameters::class,
+    reason = "Needs the Matrix roomId to inspect room settings and metadata",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
 @MatrixChatScreenDocPartition

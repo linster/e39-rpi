@@ -42,6 +42,10 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "After rename")
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = RenameFileScreen.RenameFileScreenParameters::class,
+    reason = "Needs the target File and optional silent-rename parameters",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
 @AppsScreenDocPartition

@@ -76,6 +76,10 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(PlacesNearbyScreen::class, linkDescription = "Places Nearby"),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = MapScreenParameters::class,
+    reason = "Controls map open mode (browse, POI browser, guidance, pick center); defaults to browsing mode at configured home center",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
 @ScreenDoc.OpensSubScreen("modifyViewMenu")

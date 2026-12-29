@@ -38,6 +38,10 @@ import javax.inject.Inject
     description = "Set the time zone: automatic (from the map), or pick one by country or region.",
     navigatesTo = []
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = TimeZoneScreen.Level::class,
+    reason = "Selects a nested timezone region/zone picker sub-level; defaults to Level.Top",
+)
 @ScreenDoc.AllowsGoBack
 @SettingsScreenDocPartition
 @AutoDiscover

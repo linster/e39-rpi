@@ -24,6 +24,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(OobeThemeScreen::class, linkDescription = "Continue / Skip"),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = OobeSession::class,
+    reason = "Carries active OOBE wizard session state across steps; defaults to a fresh FIRST_BOOT session",
+)
 @ScreenDoc.AllowsGoBack
 @SettingsScreenDocPartition
 @OobeScreenDocPartition

@@ -135,6 +135,10 @@ internal class DetailsAutoMarkDoneTracker {
         ScreenDoc.NavigateTo(AutoSlideshowScreen::class, linkDescription = "Play Card Pictures Slideshow"),
     ],
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = DripFeedCardDetailsScreen.DripFeedCardDetailsParams::class,
+    reason = "Opens a specific DripFeed article eventId; falls back to the unread articles queue when omitted",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("cardDetailsMenu")
 @AppsScreenDocPartition

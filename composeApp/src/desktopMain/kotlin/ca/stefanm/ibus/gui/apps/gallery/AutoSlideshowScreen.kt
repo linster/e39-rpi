@@ -98,6 +98,10 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(VideoPlayerScreen::class, linkDescription = "Play Video Slide"),
     ],
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = AutoSlideshowScreen.Params::class,
+    reason = "Configures launch reason or explicit photo collection/files; defaults to manual slideshow from configured folder",
+)
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover

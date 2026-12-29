@@ -48,6 +48,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(ChatSetupMenuRoot::class, linkDescription = "Login failed -> Matrix Settings")
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = LoginScreen.LoginScreenParameters::class,
+    reason = "Switches directly to add-account credential entry when addAccountMode is true; checks stored credentials otherwise",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
 @MatrixChatScreenDocPartition

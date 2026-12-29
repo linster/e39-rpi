@@ -22,6 +22,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(MainBtMenu::class, linkDescription = "PairingManager init")
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = BtEmptyMenu.EmptyMenuParameters::class,
+    reason = "Indicates whether this is the initial Bluetooth pairing flow load; defaults to false",
+)
 @BluetoothScreenDocPartition
 @AutoDiscover
 class BtEmptyMenu @Inject constructor(

@@ -64,6 +64,10 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(BMWMainMenu::class, linkDescription = "Continue to Main Menu (unlocked or locked)"),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = PendingLockedNavigation::class,
+    reason = "Resumes a gated navigation target after PIN unlock; opens standalone HMI unlock prompt when omitted",
+)
 @ScreenDoc.AllowsGoBack
 @MainMenusScreenDocPartition
 @AutoDiscover

@@ -61,6 +61,10 @@ import javax.inject.Inject
     screenName = "WeatherSevenDayForecastScreen",
     description = "Full 7-day Environment Canada forecast screen with paired day/night icons, High/Low temperatures, POP%, and expandable period details (#212)",
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = WeatherSevenDayForecastScreen.Params::class,
+    reason = "Displays the 7-day forecast for a specific city siteId; falls back to the favourite or first configured city",
+)
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover

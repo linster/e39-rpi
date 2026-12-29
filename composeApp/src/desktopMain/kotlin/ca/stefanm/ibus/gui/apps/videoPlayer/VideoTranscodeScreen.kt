@@ -61,6 +61,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(VideoPlayerScreen::class, linkDescription = "Play Shrunk Video"),
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = VideoTranscodeScreen.VideoTranscodeScreenParams::class,
+    reason = "Needs the source video File to transcode/shrink for the HMI",
+)
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover

@@ -99,6 +99,10 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(PdfPageSelectorScreen::class, linkDescription = "Jump to page"),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = PdfViewerScreen.OpenParameters::class,
+    reason = "Opens a PDF file or byte array directly; prompts with File Manager when omitted",
+)
 @ScreenDoc.AllowsGoRoot
 @AppsScreenDocPartition
 class PdfViewerScreen @Inject constructor(

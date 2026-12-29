@@ -58,6 +58,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(ContactEditScreen::class),
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = ContactDetailsScreen.Params::class,
+    reason = "Needs the contact ID to load and display contact details",
+)
 @ScreenDoc.AllowsGoBack
 @ContactsScreenDocPartition
 @AutoDiscover

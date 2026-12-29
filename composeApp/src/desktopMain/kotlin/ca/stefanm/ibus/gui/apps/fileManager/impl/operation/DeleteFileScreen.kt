@@ -30,6 +30,10 @@ import javax.inject.Named
     description = "Confirms and deletes a selected file or directory from the filesystem",
     navigatesTo = []
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = File::class,
+    reason = "Needs the target File or directory to confirm and delete",
+)
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover

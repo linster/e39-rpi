@@ -82,6 +82,10 @@ import kotlin.time.toDuration
     description = "Full-screen video player with knob seek, volume overlay, playlist queue, and playback controls",
     navigatesTo = []
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = VideoPlayerScreen.VideoPlayerScreenParams::class,
+    reason = "Needs the video File or playlist queue to play",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
 @AppsScreenDocPartition

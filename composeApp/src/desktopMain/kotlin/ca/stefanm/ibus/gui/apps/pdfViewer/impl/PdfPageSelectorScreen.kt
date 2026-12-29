@@ -51,6 +51,10 @@ import javax.inject.Named
     screenName = "PdfPageSelectorScreen",
     description = "A multi-up screen that allows users to select a page in a pdf to quickly scroll to"
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = PdfPageSelectorScreen.ScreenParameters::class,
+    reason = "Needs the open PDF bytes and filename to render page thumbnails and jump to a page",
+)
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover

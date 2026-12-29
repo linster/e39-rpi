@@ -42,6 +42,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(TimeZoneScreen::class),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = DateTimeScreen.Level::class,
+    reason = "Selects a nested date/time picker sub-level; defaults to Level.Top",
+)
 @ScreenDoc.AllowsGoBack
 @SettingsScreenDocPartition
 @AutoDiscover

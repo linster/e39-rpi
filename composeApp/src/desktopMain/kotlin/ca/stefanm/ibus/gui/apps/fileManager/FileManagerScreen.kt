@@ -85,6 +85,10 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(VideoPlayerScreen::class, linkDescription = "Open video"),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = FileManagerScreenOpenParameters::class,
+    reason = "Configures browse vs file/folder picker mode, starting directory, and filter; defaults to browsing home",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
 @AppsScreenDocPartition

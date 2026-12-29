@@ -61,6 +61,10 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(MessageReaderScreen::class),
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = MessageListScreen.Params::class,
+    reason = "Needs the mailbox folderId to load messages in that folder",
+)
 @ScreenDoc.AllowsGoBack
 @MailScreenDocPartition
 @AutoDiscover

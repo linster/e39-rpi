@@ -47,6 +47,10 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "Add video to playlist"),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = VideoPlaylistEditorScreen.VideoPlaylistEditorParams::class,
+    reason = "Opens a specific saved .m3u playlist for editing; lists all saved playlists when omitted",
+)
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover

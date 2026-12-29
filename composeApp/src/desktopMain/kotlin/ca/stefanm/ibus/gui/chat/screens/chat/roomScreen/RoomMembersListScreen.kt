@@ -43,6 +43,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(ContactInfoScreen::class, linkDescription = "More info...")
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = RoomMembersListScreen.RoomMembersListScreenParameters::class,
+    reason = "Needs the Matrix roomId to list room members",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("userInfoMenu")
 @MatrixChatScreenDocPartition

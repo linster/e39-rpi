@@ -22,6 +22,10 @@ import javax.inject.Inject
     description = "Displays a full-screen picture loaded from a file (e.g. a room upload)",
     navigatesTo = []
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = PictureViewerScreen.PictureViewerScreenParameters::class,
+    reason = "Needs the downloaded chat image File to display",
+)
 @ScreenDoc.AllowsGoBack
 @MatrixChatScreenDocPartition
 @AutoDiscover

@@ -75,6 +75,10 @@ import kotlin.time.Duration
         ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Show on Map"),
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = ImageViewerScreen.ImageViewerScreenOpenParameters::class,
+    reason = "Needs the image File, bytes, slideshow entry, or paged photo sequence to display",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("imageViewerPhotoInfo")
 @AppsScreenDocPartition

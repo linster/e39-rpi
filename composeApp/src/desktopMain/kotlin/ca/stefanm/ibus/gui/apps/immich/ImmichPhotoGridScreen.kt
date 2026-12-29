@@ -106,6 +106,10 @@ private sealed interface GridLoadState {
         ScreenDoc.NavigateTo(AutoSlideshowScreen::class, linkDescription = "Play Immich Slideshow"),
     ],
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = ImmichPhotoGridParams::class,
+    reason = "Selects AllPhotos vs a specific Immich Album; defaults to ImmichPhotoGridParams.AllPhotos",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("immichGridMenu")
 @ImmichScreenDocPartition

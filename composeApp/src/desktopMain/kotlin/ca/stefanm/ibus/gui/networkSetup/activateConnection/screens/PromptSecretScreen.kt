@@ -31,6 +31,10 @@ fun NavigationNodeTraverser.promptForWifiSecret(params : PromptSecretScreen.Prom
     screenName = "PromptSecretScreen",
     description = "Asks for the password of a wifi network before connecting to it."
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = PromptSecretScreen.PromptSecretParameters::class,
+    reason = "Needs the target Wi-Fi SSID/connection metadata and secret submission callback",
+)
 @ScreenDoc.AllowsGoBack
 @NetworkScreenDocPartition
 @AutoDiscover
