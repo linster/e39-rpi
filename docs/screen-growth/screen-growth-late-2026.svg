@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 480" width="1060" height="480" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <defs>
+    <linearGradient id="areaGrad2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d97706" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#d97706" stop-opacity="0.02"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1060" height="480" rx="12" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5"/>
+  <text x="36" y="38" font-size="20" font-weight="700" fill="#0f172a">Zoom-In: The Late-2026 Surge (Nov 1 – Dec 28, 2026)</text>
+  <text x="36" y="60" font-size="12.5" fill="#475569">Screen count doubled in 58 days: 91 → 183 screens (+92 net across 50 commits — half of the entire app)</text>
+  <line x1="74" y1="418.0" x2="1012" y2="418.0" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="64" y="422.0" font-size="11.5" fill="#64748b" text-anchor="end">80</text>
+  <line x1="74" y1="362.7" x2="1012" y2="362.7" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="64" y="366.7" font-size="11.5" fill="#64748b" text-anchor="end">100</text>
+  <line x1="74" y1="307.3" x2="1012" y2="307.3" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="64" y="311.3" font-size="11.5" fill="#64748b" text-anchor="end">120</text>
+  <line x1="74" y1="252.0" x2="1012" y2="252.0" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="64" y="256.0" font-size="11.5" fill="#64748b" text-anchor="end">140</text>
+  <line x1="74" y1="196.7" x2="1012" y2="196.7" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="64" y="200.7" font-size="11.5" fill="#64748b" text-anchor="end">160</text>
+  <line x1="74" y1="141.3" x2="1012" y2="141.3" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="64" y="145.3" font-size="11.5" fill="#64748b" text-anchor="end">180</text>
+  <line x1="74" y1="86.0" x2="1012" y2="86.0" stroke="#f1f5f9" stroke-width="1"/>
+  <text x="64" y="90.0" font-size="11.5" fill="#64748b" text-anchor="end">200</text>
+  <text x="20" y="252.0" font-size="12" font-weight="600" fill="#475569" text-anchor="middle" transform="rotate(-90 20 252.0)">Registered Screens</text>
+  <line x1="74.0" y1="86" x2="74.0" y2="418" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="74.0" y="440" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">Nov 1</text>
+  <line x1="179.9" y1="86" x2="179.9" y2="418" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="179.9" y="440" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">Nov 8</text>
+  <line x1="285.8" y1="86" x2="285.8" y2="418" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="285.8" y="440" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">Nov 15</text>
+  <line x1="391.7" y1="86" x2="391.7" y2="418" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="391.7" y="440" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">Nov 22</text>
+  <line x1="527.9" y1="86" x2="527.9" y2="418" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="527.9" y="440" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">Dec 1</text>
+  <line x1="633.8" y1="86" x2="633.8" y2="418" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="633.8" y="440" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">Dec 8</text>
+  <line x1="739.7" y1="86" x2="739.7" y2="418" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="739.7" y="440" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">Dec 15</text>
+  <line x1="845.6" y1="86" x2="845.6" y2="418" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="845.6" y="440" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">Dec 22</text>
+  <line x1="951.5" y1="86" x2="951.5" y2="418" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3,4"/>
+  <text x="951.5" y="440" font-size="11.5" font-weight="600" fill="#475569" text-anchor="middle">Dec 29</text>
+  <line x1="74" y1="86" x2="74" y2="418" stroke="#cbd5e1" stroke-width="1.2"/>
+  <path d="M 74.00 387.57 L 211.30 387.57 L 211.30 384.80 L 264.84 384.80 L 264.84 382.03 L 264.91 382.03 L 264.91 379.27 L 267.97 379.27 L 267.97 373.73 L 268.17 373.73 L 268.17 365.43 L 271.90 365.43 L 271.90 362.67 L 299.71 362.67 L 299.71 357.13 L 299.75 357.13 L 299.75 354.37 L 299.80 354.37 L 299.80 346.07 L 299.83 346.07 L 299.83 340.53 L 299.83 340.53 L 299.83 332.23 L 300.00 332.23 L 300.00 329.47 L 300.01 329.47 L 300.01 323.93 L 300.01 323.93 L 300.01 321.17 L 300.14 321.17 L 300.14 315.63 L 423.02 315.63 L 423.02 312.87 L 460.33 312.87 L 460.33 310.10 L 602.99 310.10 L 602.99 279.67 L 618.67 279.67 L 618.67 276.90 L 643.28 276.90 L 643.28 271.37 L 643.29 271.37 L 643.29 265.83 L 661.86 265.83 L 661.86 263.07 L 662.33 263.07 L 662.33 260.30 L 678.78 260.30 L 678.78 257.53 L 680.18 257.53 L 680.18 254.77 L 680.49 254.77 L 680.49 252.00 L 680.83 252.00 L 680.83 249.23 L 681.13 249.23 L 681.13 246.47 L 681.22 246.47 L 681.22 243.70 L 689.63 243.70 L 689.63 240.93 L 695.99 240.93 L 695.99 238.17 L 710.28 238.17 L 710.28 235.40 L 719.22 235.40 L 719.22 224.33 L 823.96 224.33 L 823.96 221.57 L 824.17 221.57 L 824.17 213.27 L 825.51 213.27 L 825.51 210.50 L 826.74 210.50 L 826.74 207.73 L 830.79 207.73 L 830.79 202.20 L 830.79 202.20 L 830.79 199.43 L 832.01 199.43 L 832.01 196.67 L 832.55 196.67 L 832.55 188.37 L 847.28 188.37 L 847.28 182.83 L 901.35 182.83 L 901.35 180.07 L 901.35 180.07 L 901.35 174.53 L 901.35 174.53 L 901.35 169.00 L 946.28 169.00 L 946.28 166.23 L 946.73 166.23 L 946.73 163.47 L 947.66 163.47 L 947.66 155.17 L 948.65 155.17 L 948.65 152.40 L 953.87 152.40 L 953.87 133.03 L 953.87 418.00 L 74.00 418.00 Z" fill="url(#areaGrad2)"/>
+  <path d="M 74.00 387.57 L 211.30 387.57 L 211.30 384.80 L 264.84 384.80 L 264.84 382.03 L 264.91 382.03 L 264.91 379.27 L 267.97 379.27 L 267.97 373.73 L 268.17 373.73 L 268.17 365.43 L 271.90 365.43 L 271.90 362.67 L 299.71 362.67 L 299.71 357.13 L 299.75 357.13 L 299.75 354.37 L 299.80 354.37 L 299.80 346.07 L 299.83 346.07 L 299.83 340.53 L 299.83 340.53 L 299.83 332.23 L 300.00 332.23 L 300.00 329.47 L 300.01 329.47 L 300.01 323.93 L 300.01 323.93 L 300.01 321.17 L 300.14 321.17 L 300.14 315.63 L 423.02 315.63 L 423.02 312.87 L 460.33 312.87 L 460.33 310.10 L 602.99 310.10 L 602.99 279.67 L 618.67 279.67 L 618.67 276.90 L 643.28 276.90 L 643.28 271.37 L 643.29 271.37 L 643.29 265.83 L 661.86 265.83 L 661.86 263.07 L 662.33 263.07 L 662.33 260.30 L 678.78 260.30 L 678.78 257.53 L 680.18 257.53 L 680.18 254.77 L 680.49 254.77 L 680.49 252.00 L 680.83 252.00 L 680.83 249.23 L 681.13 249.23 L 681.13 246.47 L 681.22 246.47 L 681.22 243.70 L 689.63 243.70 L 689.63 240.93 L 695.99 240.93 L 695.99 238.17 L 710.28 238.17 L 710.28 235.40 L 719.22 235.40 L 719.22 224.33 L 823.96 224.33 L 823.96 221.57 L 824.17 221.57 L 824.17 213.27 L 825.51 213.27 L 825.51 210.50 L 826.74 210.50 L 826.74 207.73 L 830.79 207.73 L 830.79 202.20 L 830.79 202.20 L 830.79 199.43 L 832.01 199.43 L 832.01 196.67 L 832.55 196.67 L 832.55 188.37 L 847.28 188.37 L 847.28 182.83 L 901.35 182.83 L 901.35 180.07 L 901.35 180.07 L 901.35 174.53 L 901.35 174.53 L 901.35 169.00 L 946.28 169.00 L 946.28 166.23 L 946.73 166.23 L 946.73 163.47 L 947.66 163.47 L 947.66 155.17 L 948.65 155.17 L 948.65 152.40 L 953.87 152.40 L 953.87 133.03" fill="none" stroke="#d97706" stroke-width="2.5" stroke-linejoin="round"/>
+  <line x1="74.0" y1="387.6" x2="84.0" y2="363.6" stroke="#64748b" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2"/>
+  <circle cx="74.0" cy="387.6" r="4.2" fill="#ffffff" stroke="#64748b" stroke-width="2.2"/>
+  <text x="88.0" y="359.6" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start">Nov 1 · 91</text>
+  <text x="88.0" y="373.6" font-size="10.5" fill="#475569" text-anchor="start">Baseline after Weather</text>
+  <line x1="271.9" y1="362.7" x2="257.9" y2="320.7" stroke="#d97706" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2"/>
+  <circle cx="271.9" cy="362.7" r="4.2" fill="#ffffff" stroke="#d97706" stroke-width="2.2"/>
+  <text x="253.9" y="316.7" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="end">Nov 13 · 100</text>
+  <text x="253.9" y="330.7" font-size="10.5" fill="#475569" text-anchor="end">Routing, Places, TimeZone (+8)</text>
+  <line x1="300.1" y1="315.6" x2="314.1" y2="275.6" stroke="#d97706" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2"/>
+  <circle cx="300.1" cy="315.6" r="4.2" fill="#ffffff" stroke="#d97706" stroke-width="2.2"/>
+  <text x="318.1" y="271.6" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start">Nov 15 · 117</text>
+  <text x="318.1" y="285.6" font-size="10.5" fill="#475569" text-anchor="start">Mail, Contacts, Audio, Date/Time (+17)</text>
+  <line x1="603.0" y1="279.7" x2="587.0" y2="239.7" stroke="#b45309" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2"/>
+  <circle cx="603.0" cy="279.7" r="4.2" fill="#ffffff" stroke="#b45309" stroke-width="2.2"/>
+  <text x="583.0" y="235.7" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="end">Dec 5 · 130</text>
+  <text x="583.0" y="249.7" font-size="10.5" fill="#475569" text-anchor="end">Pico Settings (+11)</text>
+  <line x1="681.2" y1="243.7" x2="663.2" y2="201.7" stroke="#b45309" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2"/>
+  <circle cx="681.2" cy="243.7" r="4.2" fill="#ffffff" stroke="#b45309" stroke-width="2.2"/>
+  <text x="659.2" y="197.7" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="end">Dec 8–10 · 143</text>
+  <text x="659.2" y="211.7" font-size="10.5" fill="#475569" text-anchor="end">Music (+4) &amp; CardputerZero (+8)</text>
+  <line x1="719.2" y1="224.3" x2="729.2" y2="242.3" stroke="#b45309" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2"/>
+  <circle cx="719.2" cy="224.3" r="4.2" fill="#ffffff" stroke="#b45309" stroke-width="2.2"/>
+  <text x="733.2" y="254.3" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="start">Dec 13 · 150</text>
+  <text x="733.2" y="268.3" font-size="10.5" fill="#475569" text-anchor="start">OOBE Wizard (+4)</text>
+  <line x1="832.5" y1="188.4" x2="810.5" y2="154.4" stroke="#b45309" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2"/>
+  <circle cx="832.5" cy="188.4" r="4.2" fill="#ffffff" stroke="#b45309" stroke-width="2.2"/>
+  <text x="806.5" y="150.4" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="end">Dec 20 · 163</text>
+  <text x="806.5" y="164.4" font-size="10.5" fill="#475569" text-anchor="end">OOBE+, Newsreader, Weather, NM (+13)</text>
+  <line x1="901.3" y1="169.0" x2="901.3" y2="213.0" stroke="#b45309" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2"/>
+  <circle cx="901.3" cy="169.0" r="4.2" fill="#ffffff" stroke="#b45309" stroke-width="2.2"/>
+  <text x="901.3" y="225.0" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="middle">Dec 25 · 170</text>
+  <text x="901.3" y="239.0" font-size="10.5" fill="#475569" text-anchor="middle">Photo Booth &amp; Immich (+5)</text>
+  <line x1="953.9" y1="133.0" x2="935.9" y2="113.0" stroke="#92400e" stroke-width="1" stroke-opacity="0.55" stroke-dasharray="2,2"/>
+  <circle cx="953.9" cy="133.0" r="4.2" fill="#ffffff" stroke="#92400e" stroke-width="2.2"/>
+  <text x="931.9" y="109.0" font-size="11.5" font-weight="700" fill="#0f172a" text-anchor="end">Dec 28 · 183</text>
+  <text x="931.9" y="123.0" font-size="10.5" fill="#475569" text-anchor="end">Security, Explorer, Archiver (+13)</text>
+  <text x="36" y="464" font-size="10.5" fill="#94a3b8">Step-post line showing every screen-changing first-parent commit on master between November 1 and December 28, 2026.</text>
+</svg>
