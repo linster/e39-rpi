@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -158,6 +159,21 @@ class HyperTextViewportState(
     fun panToVerticalEnd() {
         pendingScrollTarget = null
         scope.launch { verticalScrollState.scrollTo(verticalScrollState.maxValue) }
+    }
+
+    /**
+     * Centers the viewport on the unscaled canvas point ([xDp], [yDp]) at the current [zoomScale].
+     */
+    fun panToCanvasPoint(xDp: Dp, yDp: Dp, density: Density) {
+        val scaledXPx = with(density) { (xDp * zoomScale).toPx() }
+        val scaledYPx = with(density) { (yDp * zoomScale).toPx() }
+        val targetX = (scaledXPx - viewportSizePx.width / 2f).roundToInt().coerceAtLeast(0)
+        val targetY = (scaledYPx - viewportSizePx.height / 2f).roundToInt().coerceAtLeast(0)
+        pendingScrollTarget = null
+        scope.launch {
+            horizontalScrollState.scrollTo(targetX.coerceIn(0, horizontalScrollState.maxValue))
+            verticalScrollState.scrollTo(targetY.coerceIn(0, verticalScrollState.maxValue))
+        }
     }
 
     fun fitWidth(density: Density) {
