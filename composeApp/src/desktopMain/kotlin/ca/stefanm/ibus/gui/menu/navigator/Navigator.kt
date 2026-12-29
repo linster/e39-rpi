@@ -20,6 +20,8 @@ import ca.stefanm.ibus.gui.apps.archiver.ArchiverHomeScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.PdfPageSelectorScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.hyperTextExplorer.HyperTextExplorerScreen
+import ca.stefanm.ibus.gui.docs.explorer.ScreenDocPartitionExplorerScreen
+import ca.stefanm.ibus.gui.generalSettings.HelpScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicLibraryScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicQueueScreen
@@ -372,6 +374,8 @@ class NavigationModule {
         securitySettingsScreen: SecuritySettingsScreen,
         pinAttemptHistoryScreen: PinAttemptHistoryScreen,
         hyperTextExplorerScreen: HyperTextExplorerScreen,
+        screenDocPartitionExplorerScreen: ScreenDocPartitionExplorerScreen,
+        helpScreen: HelpScreen,
         archiverHomeScreen: ArchiverHomeScreen,
         archiveCompressScreen: ArchiveCompressScreen,
         archiveExtractScreen: ArchiveExtractScreen,
@@ -554,6 +558,8 @@ class NavigationModule {
         securitySettingsScreen,
         pinAttemptHistoryScreen,
         hyperTextExplorerScreen,
+        screenDocPartitionExplorerScreen,
+        helpScreen,
         archiverHomeScreen,
         archiveCompressScreen,
         archiveExtractScreen,

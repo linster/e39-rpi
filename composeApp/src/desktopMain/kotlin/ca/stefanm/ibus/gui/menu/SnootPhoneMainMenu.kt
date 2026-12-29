@@ -8,8 +8,8 @@ import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.apps.archiver.ArchiverHomeScreen
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
-import ca.stefanm.ibus.gui.apps.hyperTextExplorer.HyperTextExplorerScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
+import ca.stefanm.ibus.gui.generalSettings.HelpScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
@@ -54,7 +54,6 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(NowPlayingMenu::class, linkDescription = "Now Playing"),
         ScreenDoc.NavigateTo(MusicPlayerScreen::class, linkDescription = "Music Player"),
         ScreenDoc.NavigateTo(PdfViewerScreen::class, linkDescription = "PDF Viewer"),
-        ScreenDoc.NavigateTo(HyperTextExplorerScreen::class, linkDescription = "HyperText Explorer"),
         ScreenDoc.NavigateTo(FileManagerScreen::class, linkDescription = "File Manager"),
         ScreenDoc.NavigateTo(ArchiverHomeScreen::class, linkDescription = "File Archiver"),
         ScreenDoc.NavigateTo(VideoPlayerAppHomeScreen::class, linkDescription = "Video Player"),
@@ -64,6 +63,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(WeatherAppHomeScreen::class, linkDescription = "Weather"),
         ScreenDoc.NavigateTo(NewsreaderHomeScreen::class, linkDescription = "Newsreader"),
         ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Settings"),
+        ScreenDoc.NavigateTo(HelpScreen::class, linkDescription = "Help"),
         ScreenDoc.NavigateTo(LockCheckScreen::class, linkDescription = "Lock Now / Unlock HMI"),
     ]
 )
@@ -101,7 +101,6 @@ class SnootPhoneMainMenu @Inject constructor(
             add("Now Playing" to { navigateToNode(NowPlayingMenu::class.java) })
             add("Music Player" to { navigateToNode(MusicPlayerScreen::class.java) })
             add("PDF Viewer" to { navigateToNode(PdfViewerScreen::class.java) })
-            add("HyperText Explorer" to { navigateToNode(HyperTextExplorerScreen::class.java) })
             add("File Manager" to { FileManagerScreen.openForBrowsing(navigationNodeTraverser) })
             add("File Archiver" to { navigateToNode(ArchiverHomeScreen::class.java) })
             add("Video Player" to { navigateToNode(VideoPlayerAppHomeScreen::class.java) })
@@ -115,6 +114,7 @@ class SnootPhoneMainMenu @Inject constructor(
             add("Weather" to { navigateToNode(WeatherAppHomeScreen::class.java) })
             add("Newsreader" to { navigateToNode(NewsreaderHomeScreen::class.java) })
             add("Settings" to { navigateToNode(SettingsRootMenu::class.java) })
+            add("Help" to { navigateToNode(HelpScreen::class.java) })
             if (lockEnabled) {
                 if (isLocked) {
                     add("Unlock HMI..." to { navigateToNode(LockCheckScreen::class.java) })

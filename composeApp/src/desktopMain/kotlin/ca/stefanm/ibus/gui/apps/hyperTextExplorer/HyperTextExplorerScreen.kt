@@ -12,7 +12,7 @@ import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
 import ca.stefanm.ibus.di.ApplicationModule
-import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
+import ca.stefanm.ibus.gui.docs.DebugScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
@@ -37,7 +37,7 @@ import javax.inject.Named
 )
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.AllowsGoRoot
-@AppsScreenDocPartition
+@DebugScreenDocPartition
 @AutoDiscover
 class HyperTextExplorerScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)

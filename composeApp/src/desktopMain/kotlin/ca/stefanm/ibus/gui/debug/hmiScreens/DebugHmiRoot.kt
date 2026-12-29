@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
+import ca.stefanm.ibus.gui.apps.hyperTextExplorer.HyperTextExplorerScreen
 import ca.stefanm.ibus.gui.debug.hmiScreens.SmoothScrollToolbarTest
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
@@ -33,6 +34,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(SmoothGridScrollTest::class, linkDescription = "Smooth Grid Scroll test"),
         ScreenDoc.NavigateTo(SmoothScrollToolbarTest::class, linkDescription = "Smooth Scroll Toolbar test"),
         ScreenDoc.NavigateTo(ReorderableListTestScreen::class, linkDescription = "Reorderable List test"),
+        ScreenDoc.NavigateTo(HyperTextExplorerScreen::class, linkDescription = "HyperText Explorer Sandbox"),
     ]
 )
 @ScreenDoc.AllowsGoBack
@@ -96,7 +98,13 @@ class DebugHmiRoot @Inject constructor(
                         onClicked = {
                             navigationNodeTraverser.navigateToNode(ReorderableListTestScreen::class.java)
                         }
-                    )
+                    ),
+                    TextMenuItem(
+                        title = "HyperText Explorer Sandbox",
+                        onClicked = {
+                            navigationNodeTraverser.navigateToNode(HyperTextExplorerScreen::class.java)
+                        }
+                    ),
                 ).toDynamicLambdas()
             )
         }
