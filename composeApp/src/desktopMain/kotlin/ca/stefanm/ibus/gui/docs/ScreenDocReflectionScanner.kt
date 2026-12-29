@@ -24,6 +24,7 @@ import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.findAnnotations
 import kotlin.reflect.full.hasAnnotation
 import kotlin.reflect.full.isSubclassOf
+import kotlin.reflect.full.valueParameters
 
 /**
  * Result of scanning compiled `NavigationNode` classes at runtime via `kotlin-reflect` (#104).
@@ -82,6 +83,45 @@ class ScreenDocReflectionScanner @Inject constructor(
             "OpenMode",
             "Request",
             "Level",
+        )
+
+        /**
+         * Reflects on [NavigationModule.provideAllNodes] parameter types to determine the exact
+         * set of `NavigationNode` classes registered in `Navigator.kt` without instantiating
+         * Dagger or HMI platform services (used by headless CLI / Gradle tasks and tests).
+         */
+        @Suppress("UNCHECKED_CAST")
+        fun extractRegisteredClassesFromNavigationModule(): Set<Class<out NavigationNode<*>>> {
+            val provideFn = NavigationModule::class.declaredFunctions
+                .firstOrNull { it.name == "provideAllNodes" }
+                ?: error("NavigationModule.provideAllNodes not found")
+            return provideFn.valueParameters
+                .mapNotNull { (it.type.classifier as? KClass<*>)?.java }
+                .filter { NavigationNode::class.java.isAssignableFrom(it) }
+                .map { it as Class<out NavigationNode<*>> }
+                .toSet()
+        }
+
+        /**
+         * Returns all concrete `NavigationNode` classes recorded in [AutoDiscoveredNodesRegistry].
+         */
+        @Suppress("UNCHECKED_CAST")
+        fun loadAutoDiscoveredClasses(): Set<Class<out NavigationNode<*>>> =
+            AutoDiscoveredNodesRegistry().getAllDiscoveredNodeClasses()
+                .filter { NavigationNode::class.java.isAssignableFrom(it) }
+                .map { it as Class<out NavigationNode<*>> }
+                .toSet()
+
+        /**
+         * Scans compiled classes using [extractRegisteredClassesFromNavigationModule] and
+         * [loadAutoDiscoveredClasses] — zero Dagger/HMI bootstrap required.
+         */
+        fun scanCompiledModule(
+            rootScreenFqn: String? = null,
+        ): RuntimeScreenDocScanResult = scanClasses(
+            registeredClasses = extractRegisteredClassesFromNavigationModule(),
+            autoDiscoveredClasses = loadAutoDiscoveredClasses(),
+            rootScreenFqn = rootScreenFqn,
         )
 
         /**

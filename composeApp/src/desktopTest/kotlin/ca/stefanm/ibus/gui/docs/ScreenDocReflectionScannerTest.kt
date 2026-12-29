@@ -239,4 +239,32 @@ class ScreenDocReflectionScannerTest {
         )
         assertTrue("Expected multiple graph partitions", result.graph.partitionGraphs.size >= 15)
     }
+
+    @Test
+    fun runtimeGraphGeneratorWritesMmdDotAndReportWithRegistrationDiff() {
+        val outDir = java.nio.file.Files.createTempDirectory("screendoc-runtime-test").toFile()
+        try {
+            val result = ScreenDocRuntimeGraphGenerator.generate(outputDir = outDir, showAllEdges = false)
+
+            assertTrue("Expected > 100 registered screens in NavigationModule", result.registrationDiff.registeredScreens.size > 100)
+            assertTrue(
+                "Expected annotated required-parameter screens to be discovered",
+                result.graph.validation.requiredParameterScreenCount >= 20,
+            )
+            assertTrue(
+                "Expected annotated optional-parameter screens to be discovered",
+                result.graph.validation.optionalParameterScreenCount >= 20,
+            )
+
+            assertTrue(java.io.File(outDir, "all-screens.mmd").isFile)
+            assertTrue(java.io.File(outDir, "all-screens.dot").isFile)
+            val reportFile = java.io.File(outDir, "report.md")
+            assertTrue(reportFile.isFile)
+            val reportText = reportFile.readText()
+            assertTrue(reportText.contains("## Parameterized Screens"))
+            assertTrue(reportText.contains("## Navigator Registration Diff"))
+        } finally {
+            outDir.deleteRecursively()
+        }
+    }
 }

@@ -439,3 +439,24 @@ kapt {
         arg("screendoc.showAllEdges", providers.gradleProperty("screenDocShowAllEdges").orElse("false").get())
     }
 }
+
+// Runtime reflection-based @ScreenDoc graph generator (#104).
+// Writes Mermaid (.mmd), Graphviz (.dot), and report.md (including Navigator registration diff)
+// to <root>/build/screendoc-runtime/. Pass -PscreenDocShowAllEdges=true for explicit GoBack/GoRoot edges.
+tasks.register<JavaExec>("generateScreenDocGraphsRuntime") {
+    group = "documentation"
+    description = "Generates Mermaid (.mmd), Graphviz (.dot), and report.md from live @ScreenDoc annotations via kotlin-reflect (#104)."
+    dependsOn("desktopMainClasses")
+    mainClass.set("ca.stefanm.ibus.gui.docs.ScreenDocRuntimeGraphGenerator")
+    classpath(
+        kotlin.targets.getByName("desktop").compilations.getByName("main").output.allOutputs,
+        configurations.getByName("desktopRuntimeClasspath"),
+    )
+    val outputDir = rootProject.layout.buildDirectory.dir("screendoc-runtime").get().asFile
+    val showAllEdges = providers.gradleProperty("screenDocShowAllEdges").orElse("false").get()
+    args(
+        "--outputDir=${outputDir.absolutePath}",
+        "--showAllEdges=$showAllEdges",
+    )
+    outputs.dir(outputDir)
+}
