@@ -26,6 +26,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Finish (re-run from Settings)"),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = OobeSession::class,
+    reason = "Carries OOBE wizard completion outcomes to summarize; defaults to a fresh FIRST_BOOT session",
+)
 @SettingsScreenDocPartition
 @OobeScreenDocPartition
 @AutoDiscover

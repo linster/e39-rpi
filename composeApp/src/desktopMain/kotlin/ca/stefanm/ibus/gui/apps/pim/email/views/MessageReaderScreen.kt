@@ -82,6 +82,10 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(MailComposeScreen::class),
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = MessageReaderScreen.Params::class,
+    reason = "Needs the email message identifier to fetch and render the message body",
+)
 @ScreenDoc.AllowsGoBack
 @MailScreenDocPartition
 @AutoDiscover

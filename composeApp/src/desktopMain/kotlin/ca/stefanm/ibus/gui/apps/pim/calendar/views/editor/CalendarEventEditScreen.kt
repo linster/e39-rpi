@@ -87,6 +87,10 @@ import kotlin.time.Duration.Companion.seconds
         ScreenDoc.NavigateTo(AutoSlideshowScreen::class, linkDescription = "Play Event Pictures Slideshow"),
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = CalendarEventEditScreen.CreateCalendarEventEditScreenOpenMode::class,
+    reason = "Needs open mode (NewEvent, NewPrefilledEvent, or EditExisting) to initialize the calendar event editor",
+)
 @ScreenDoc.AllowsGoBack
 @CalendarScreenDocPartition
 @AutoDiscover

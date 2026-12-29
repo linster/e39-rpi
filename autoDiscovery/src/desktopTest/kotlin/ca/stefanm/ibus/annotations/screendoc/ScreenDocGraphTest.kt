@@ -273,4 +273,76 @@ class ScreenDocGraphTest {
         val leafMmd = MermaidRenderer.render(leafSlice, ScreenDocRenderOptions(showAllEdges = false))
         assertFalse(leafMmd.contains("BMWMainMenu"))
     }
+
+    @Test
+    fun openParameters_renderInMermaidGraphvizAndValidationReportWithRegistrationDiff() {
+        val input = ScreenDocInput(
+            screens = listOf(
+                ScreenNode(
+                    fqn = "test.PdfScreen",
+                    simpleName = "PdfScreen",
+                    screenName = "PdfScreen",
+                    description = "PDF Viewer",
+                    allowsGoRoot = true,
+                    openParameters = listOf(
+                        OpenParameterDef(
+                            parameterTypeFqn = "test.PdfScreen.OpenParameters",
+                            parameterTypeName = "PdfScreen.OpenParameters",
+                            reason = "Opens a PDF directly; prompts with File Manager if omitted",
+                            required = false,
+                            parameterVariants = listOf("Bytes", "FileName"),
+                        )
+                    ),
+                ),
+                ScreenNode(
+                    fqn = "test.ChatRoomScreen",
+                    simpleName = "ChatRoomScreen",
+                    screenName = "ChatRoomScreen",
+                    description = "Matrix Room",
+                    allowsGoBack = true,
+                    openParameters = listOf(
+                        OpenParameterDef(
+                            parameterTypeFqn = "test.ChatRoomParams",
+                            parameterTypeName = "ChatRoomParams",
+                            reason = "Needs the Matrix room ID to load messages",
+                            required = true,
+                        )
+                    ),
+                ),
+            ),
+        )
+        val built = ScreenDocGraphBuilder.build(input)
+
+        val pdfNode = built.fullGraph.screens.first { it.screenName == "PdfScreen" }
+        val chatNode = built.fullGraph.screens.first { it.screenName == "ChatRoomScreen" }
+        assertFalse(pdfNode.requiresParameters)
+        assertTrue(pdfNode.acceptsOptionalParameters)
+        assertTrue(pdfNode.canOpenWithoutParameters)
+        assertTrue(chatNode.requiresParameters)
+        assertFalse(chatNode.canOpenWithoutParameters)
+
+        assertEquals(1, built.validation.requiredParameterScreenCount)
+        assertEquals(1, built.validation.optionalParameterScreenCount)
+
+        val mmd = MermaidRenderer.render(built.fullGraph)
+        assertTrue(mmd.contains("[⊕ optional PdfScreen.OpenParameters: Bytes | FileName]"))
+        assertTrue(mmd.contains("[⊕ requires ChatRoomParams]"))
+
+        val dot = GraphvizRenderer.render(built.fullGraph)
+        assertTrue(dot.contains("[⊕ optional PdfScreen.OpenParameters: Bytes | FileName]"))
+        assertTrue(dot.contains("[⊕ requires ChatRoomParams]"))
+
+        val diff = ScreenRegistrationDiff(
+            registeredScreens = listOf("test.PdfScreen", "test.UndocNode"),
+            declaredButUnregistered = listOf("test.ChatRoomScreen"),
+            registeredButUndocumented = listOf("test.UndocNode"),
+        )
+        val md = ValidationReportRenderer.render(built, registrationDiff = diff)
+        assertTrue(md.contains("## Parameterized Screens"))
+        assertTrue(md.contains("| `PdfScreen` | Optional | `PdfScreen.OpenParameters` | `Bytes`, `FileName` | Opens a PDF directly; prompts with File Manager if omitted |"))
+        assertTrue(md.contains("| `ChatRoomScreen` | Required | `ChatRoomParams` | — | Needs the Matrix room ID to load messages |"))
+        assertTrue(md.contains("## Navigator Registration Diff"))
+        assertTrue(md.contains("test.ChatRoomScreen"))
+        assertTrue(md.contains("test.UndocNode"))
+    }
 }

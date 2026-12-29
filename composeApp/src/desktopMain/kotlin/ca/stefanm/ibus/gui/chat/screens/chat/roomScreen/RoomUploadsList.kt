@@ -25,6 +25,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(PictureViewerScreen::class, linkDescription = "View picture (TODO)")
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = RoomUploadsList.RoomUploadsListScreenParameters::class,
+    reason = "Needs the Matrix roomId to list media uploads in that room",
+)
 @MatrixChatScreenDocPartition
 @AutoDiscover
 class RoomUploadsList @Inject constructor(

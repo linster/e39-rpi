@@ -20,6 +20,10 @@ import javax.inject.Named
     screenName = "PermissionsModifierScreen",
     description = "A screen that shows the permissions for a file and lets the user modify them",
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = File::class,
+    reason = "Needs the target File whose POSIX permissions will be modified",
+)
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover

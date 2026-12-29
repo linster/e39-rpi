@@ -32,6 +32,10 @@ import javax.inject.Inject
     screenName = "ContactInfoScreen",
     description = "Shows info about a contact"
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = ContactInfoScreen.ContactInfoScreenParameters::class,
+    reason = "Needs the Matrix personId and roomId to load member details",
+)
 @ScreenDoc.AllowsGoBack
 @MatrixChatScreenDocPartition
 @AutoDiscover

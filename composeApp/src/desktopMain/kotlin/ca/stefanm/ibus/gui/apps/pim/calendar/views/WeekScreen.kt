@@ -49,6 +49,10 @@ import kotlin.uuid.ExperimentalUuidApi
         ScreenDoc.NavigateTo(TodoItemEditorScreen::class, linkDescription = "New to-do"),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = WeekScreen.WeekScreenParameters::class,
+    reason = "Configures initial start day and number of visible days; defaults to 3 days starting today",
+)
 @ScreenDoc.AllowsGoBack
 @CalendarScreenDocPartition
 @AutoDiscover

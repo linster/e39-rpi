@@ -53,6 +53,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(ConnectionStaticRoutesScreen::class, linkDescription = "Static Routes"),
     ],
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = ConnectionIpConfigScreen.Params::class,
+    reason = "Selects IPv4 vs IPv6 configuration family; defaults to IpFamily.IPV4",
+)
 @ScreenDoc.AllowsGoBack
 @NetworkScreenDocPartition
 @AutoDiscover

@@ -102,6 +102,10 @@ internal fun formatPreconditionReasons(
     description = "Verify this Matrix device with another logged-in session using SAS (emoji/decimal).",
     navigatesTo = []
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = VerificationSetupScreen.VerificationSetupParameters::class,
+    reason = "Targets a specific Matrix accountId for device verification; defaults to the primary account",
+)
 @ScreenDoc.AllowsGoBack
 @MatrixChatScreenDocPartition
 @AutoDiscover

@@ -13,8 +13,15 @@ import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.DeleteFileScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.MultiStepOperationProgressScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.PermissionsModifierScreen
 import ca.stefanm.ibus.gui.apps.fileManager.impl.operation.RenameFileScreen
+import ca.stefanm.ibus.gui.apps.archiver.ArchiveCompressScreen
+import ca.stefanm.ibus.gui.apps.archiver.ArchiveExtractScreen
+import ca.stefanm.ibus.gui.apps.archiver.ArchiveInspectScreen
+import ca.stefanm.ibus.gui.apps.archiver.ArchiverHomeScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.PdfPageSelectorScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
+import ca.stefanm.ibus.gui.apps.hyperTextExplorer.HyperTextExplorerScreen
+import ca.stefanm.ibus.gui.docs.explorer.ScreenDocPartitionExplorerScreen
+import ca.stefanm.ibus.gui.generalSettings.HelpScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicLibraryScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicQueueScreen
@@ -366,6 +373,13 @@ class NavigationModule {
         lockCheckScreen: LockCheckScreen,
         securitySettingsScreen: SecuritySettingsScreen,
         pinAttemptHistoryScreen: PinAttemptHistoryScreen,
+        hyperTextExplorerScreen: HyperTextExplorerScreen,
+        screenDocPartitionExplorerScreen: ScreenDocPartitionExplorerScreen,
+        helpScreen: HelpScreen,
+        archiverHomeScreen: ArchiverHomeScreen,
+        archiveCompressScreen: ArchiveCompressScreen,
+        archiveExtractScreen: ArchiveExtractScreen,
+        archiveInspectScreen: ArchiveInspectScreen,
     ) : Set<NavigationNode<*>> = setOf(
         bluetoothpairingmenu,
         bluetoothPinConfirmationScreen,
@@ -543,6 +557,13 @@ class NavigationModule {
         lockCheckScreen,
         securitySettingsScreen,
         pinAttemptHistoryScreen,
+        hyperTextExplorerScreen,
+        screenDocPartitionExplorerScreen,
+        helpScreen,
+        archiverHomeScreen,
+        archiveCompressScreen,
+        archiveExtractScreen,
+        archiveInspectScreen,
     )
 }
 

@@ -55,6 +55,8 @@ class BottomBarController @Inject constructor(
                 val resultCount: Int,
             )
         }
+        /** Arbitrary single-line center status text (e.g. HyperText Explorer target selection `i/N of Total`). */
+        data class CustomStatus(val statusText: Flow<String>) : BottomBarViewState
     }
 
     companion object {
@@ -128,6 +130,17 @@ class BottomBarController @Inject constructor(
 
                         Text(
                             text = text,
+                            fontSize = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.fontSize,
+                            fontWeight = FontWeight.Bold,
+                            color = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.fontColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    is BottomBarViewState.CustomStatus -> {
+                        val statusText by current.statusText.collectAsState("")
+                        Text(
+                            text = statusText,
                             fontSize = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.fontSize,
                             fontWeight = FontWeight.Bold,
                             color = ThemeWrapper.ThemeHandle.current.hmiHeaderFooter.fontColor,

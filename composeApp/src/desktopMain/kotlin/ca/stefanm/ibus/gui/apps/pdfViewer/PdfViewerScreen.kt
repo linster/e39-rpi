@@ -53,6 +53,7 @@ import ca.stefanm.ibus.gui.apps.pdfViewer.impl.PdfPageSelectorScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.ReaderUiState
 import ca.stefanm.ibus.gui.apps.pdfViewer.impl.SearchState
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.car.bordmonitor.input.TrackButtonArbiter
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
@@ -99,8 +100,13 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(PdfPageSelectorScreen::class, linkDescription = "Jump to page"),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = PdfViewerScreen.OpenParameters::class,
+    reason = "Opens a PDF file or byte array directly; prompts with File Manager when omitted",
+)
 @ScreenDoc.AllowsGoRoot
 @AppsScreenDocPartition
+@AutoDiscover
 class PdfViewerScreen @Inject constructor(
     @Named(ApplicationModule.KNOB_LISTENER_MAIN)
     private val knobListenerServiceMain: KnobListenerService,

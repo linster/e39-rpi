@@ -79,6 +79,10 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(RoomMembersListScreen::class, linkDescription = "Room Members List"),
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = ChatRoomScreen.ChatRoomScreenInputParameters::class,
+    reason = "Needs the Matrix roomId (and optional accountId) to load and stream the room timeline",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("roomPopupMenu")
 @ScreenDoc.OpensSubScreen("pollVoter")

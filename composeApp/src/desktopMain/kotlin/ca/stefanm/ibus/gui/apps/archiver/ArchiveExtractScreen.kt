@@ -54,6 +54,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(ArchiveInspectScreen::class, linkDescription = "Inspect Archive Contents"),
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = ArchiveExtractScreen.ArchiveExtractScreenParams::class,
+    reason = "Needs the source archive File to extract",
+)
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover

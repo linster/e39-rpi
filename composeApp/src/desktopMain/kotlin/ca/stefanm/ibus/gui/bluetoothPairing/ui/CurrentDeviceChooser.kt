@@ -51,6 +51,10 @@ fun NavigationNodeTraverser.showCurrentDeviceList(
         ScreenDoc.NavigateTo(CurrentDeviceViewer::class, linkDescription = "Inspect device")
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = CurrentDeviceChooser.CurrentDeviceChooserParameters::class,
+    reason = "Needs the live Flow of currently paired Bluetooth devices from BluetoothPairingManager",
+)
 @ScreenDoc.AllowsGoBack
 @BluetoothScreenDocPartition
 @AutoDiscover

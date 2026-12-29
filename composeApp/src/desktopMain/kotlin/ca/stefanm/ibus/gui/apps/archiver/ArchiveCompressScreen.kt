@@ -57,6 +57,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(ArchiveInspectScreen::class, linkDescription = "Inspect Created Archive"),
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = ArchiveCompressScreen.ArchiveCompressScreenParams::class,
+    reason = "Needs the source file or folder to compress into an archive",
+)
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover

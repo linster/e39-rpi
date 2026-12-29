@@ -29,6 +29,10 @@ fun NavigationNodeTraverser.requestPinConfirmation(params : BluetoothPinConfirma
     description = "Yes/No prompt displaying a Bluetooth pairing PIN for user confirmation",
     navigatesTo = []
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = BluetoothPinConfirmationScreen.PinConfirmationParameters::class,
+    reason = "Needs the Bluetooth pairing device name and passkey PIN to confirm",
+)
 @ScreenDoc.AllowsGoBack
 @BluetoothScreenDocPartition
 @AutoDiscover

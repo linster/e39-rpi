@@ -31,6 +31,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Skip setup (re-run)"),
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = OobeSession::class,
+    reason = "Carries launch mode (first-boot vs manual rerun); defaults to a fresh FIRST_BOOT session",
+)
 @SettingsScreenDocPartition
 @OobeScreenDocPartition
 @AutoDiscover

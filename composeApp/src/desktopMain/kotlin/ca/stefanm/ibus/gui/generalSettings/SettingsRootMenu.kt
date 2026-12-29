@@ -67,6 +67,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(DateTimeScreen::class, linkDescription = "Date & Time"),
         ScreenDoc.NavigateTo(TimeZoneScreen::class, linkDescription = "Time Zone"),
         ScreenDoc.NavigateTo(OobeWelcomeScreen::class, linkDescription = "Setup Wizard (OOBE)"),
+        ScreenDoc.NavigateTo(HelpScreen::class, linkDescription = "Help"),
         ScreenDoc.NavigateTo(AboutScreen::class, linkDescription = "About"),
     ]
 )
@@ -133,6 +134,7 @@ class SettingsRootMenu @Inject constructor(
             add("Date & Time" to { navigateToNode(DateTimeScreen::class.java) })
             add("Time Zone" to { navigateToNode(TimeZoneScreen::class.java) })
             add("Setup Wizard (OOBE)" to { OobeWelcomeScreen.open(this, OobeSession(OobeLaunchMode.RE_RUN)) })
+            add("Help" to { navigateToNode(HelpScreen::class.java) })
             add("About" to { navigateToNode(AboutScreen::class.java) })
         }
 

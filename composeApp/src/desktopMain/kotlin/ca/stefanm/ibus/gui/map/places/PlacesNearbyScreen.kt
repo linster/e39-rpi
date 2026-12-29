@@ -35,6 +35,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(PlacesListScreen::class)
     ]
 )
+@ScreenDoc.OptionalParameters(
+    parameterType = PlacesQuery::class,
+    reason = "Sets search center and label for nearby categories; defaults to configured home map center",
+)
 @ScreenDoc.AllowsGoBack
 @MapScreenDocPartition
 @SensitiveScreenDocPartition

@@ -42,6 +42,10 @@ fun NavigationNodeTraverser.showCurrentDevice(
     description = "Displays Bluetooth device details and actions to connect, disconnect, forget, or set as BMBT phone",
     navigatesTo = []
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = CurrentDeviceViewer.CurrentDeviceViewerParameters::class,
+    reason = "Needs the selected paired Bluetooth device Flow to display connection status and actions",
+)
 @ScreenDoc.AllowsGoBack
 @BluetoothScreenDocPartition
 @AutoDiscover

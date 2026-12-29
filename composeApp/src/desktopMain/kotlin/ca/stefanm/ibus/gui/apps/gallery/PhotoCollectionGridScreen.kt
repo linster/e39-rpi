@@ -75,6 +75,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(AutoSlideshowScreen::class, linkDescription = "Play Slideshow"),
     ],
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = PhotoCollectionGridScreen.Params::class,
+    reason = "Needs the ImageCollection to display in the photo grid",
+)
 @ScreenDoc.AllowsGoBack
 @AppsScreenDocPartition
 @AutoDiscover

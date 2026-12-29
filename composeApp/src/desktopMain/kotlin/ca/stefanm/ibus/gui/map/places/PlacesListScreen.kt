@@ -53,6 +53,10 @@ import javax.inject.Inject
         ScreenDoc.NavigateTo(MapScreen::class)
     ]
 )
+@ScreenDoc.RequiresParameters(
+    parameterType = PlacesQuery::class,
+    reason = "Needs the PlacesQuery (search center, category, or name query) to fetch and display matching places",
+)
 @ScreenDoc.AllowsGoBack
 @ScreenDoc.OpensSubScreen("placePane")
 @MapScreenDocPartition

@@ -9,6 +9,7 @@ import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.apps.archiver.ArchiverHomeScreen
 import ca.stefanm.ibus.gui.apps.fileManager.FileManagerScreen
 import ca.stefanm.ibus.gui.apps.music.views.MusicPlayerScreen
+import ca.stefanm.ibus.gui.generalSettings.HelpScreen
 import ca.stefanm.ibus.gui.apps.pdfViewer.PdfViewerScreen
 import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerAppHomeScreen
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
@@ -62,6 +63,7 @@ import javax.inject.Named
         ScreenDoc.NavigateTo(WeatherAppHomeScreen::class, linkDescription = "Weather"),
         ScreenDoc.NavigateTo(NewsreaderHomeScreen::class, linkDescription = "Newsreader"),
         ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Settings"),
+        ScreenDoc.NavigateTo(HelpScreen::class, linkDescription = "Help"),
         ScreenDoc.NavigateTo(LockCheckScreen::class, linkDescription = "Lock Now / Unlock HMI"),
     ]
 )
@@ -112,6 +114,7 @@ class SnootPhoneMainMenu @Inject constructor(
             add("Weather" to { navigateToNode(WeatherAppHomeScreen::class.java) })
             add("Newsreader" to { navigateToNode(NewsreaderHomeScreen::class.java) })
             add("Settings" to { navigateToNode(SettingsRootMenu::class.java) })
+            add("Help" to { navigateToNode(HelpScreen::class.java) })
             if (lockEnabled) {
                 if (isLocked) {
                     add("Unlock HMI..." to { navigateToNode(LockCheckScreen::class.java) })
