@@ -83,6 +83,7 @@ class ScreenDocPartitionExplorerTest {
         val inputFlow: MutableSharedFlow<InputEvent>,
         val mainKnob: KnobListenerService,
         val auxKnob: KnobListenerService,
+        val modalKnob: KnobListenerService,
         val modalMenuService: ModalMenuService,
         val bottomBarController: BottomBarController,
         val explorerScreen: ScreenDocPartitionExplorerScreen,
@@ -93,9 +94,11 @@ class ScreenDocPartitionExplorerTest {
         val inputFlow = MutableSharedFlow<InputEvent>(extraBufferCapacity = 64)
         lateinit var main: KnobListenerService
         lateinit var aux: KnobListenerService
-        val id = KnobListenerServiceIdentifier(Provider { main }, Provider { aux }, Provider { main })
+        lateinit var modalKnob: KnobListenerService
+        val id = KnobListenerServiceIdentifier(Provider { main }, Provider { aux }, Provider { modalKnob })
         main = KnobListenerService(inputFlow, id, SilentLogger)
         aux = KnobListenerService(inputFlow, id, SilentLogger)
+        modalKnob = KnobListenerService(inputFlow, id, SilentLogger)
 
         val navigator = Navigator(
             rootNode = object : NavigationNode<Nothing> {
@@ -105,7 +108,33 @@ class ScreenDocPartitionExplorerTest {
             logger = SilentLogger,
         )
         val traverser = NavigationNodeTraverser(Provider { navigator }, Provider { emptySet() }, SilentLogger)
-        val modal = createTestModalMenuService()
+        val noopKeyboard = object : ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardRepository {
+            override val modifierState = kotlinx.coroutines.flow.MutableStateFlow(
+                ca.stefanm.ibus.lib.hardwareDrivers.keyboard.KeyboardModifierState()
+            )
+            override val lastKeyEvent = kotlinx.coroutines.flow.MutableStateFlow<ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyEvent?>(null)
+            override val lastMappedInputEvent = kotlinx.coroutines.flow.MutableStateFlow<InputEvent?>(null)
+            override fun currentMachineType() = CarPlatformConfiguration.MachineType.E39
+            override fun isKeyboardOpen() = false
+            override fun setModifiers(state: ca.stefanm.ibus.lib.hardwareDrivers.keyboard.KeyboardModifierState) {}
+            override fun toggleFn() {}
+            override fun toggleSym() {}
+            override fun toggleCapsLock() {}
+            override fun clearModifiers() {}
+            override fun dispatchKeyEvent(event: ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyEvent) =
+                ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyDispatchResult(false)
+            override suspend fun dispatchKeyEventSuspend(event: ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyEvent) =
+                ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyDispatchResult(false)
+            override fun handleAwtKeyEvent(event: java.awt.event.KeyEvent, pressed: Boolean) = false
+            override fun registerTextInputHandler(handler: (ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyEvent) -> Boolean): () -> Unit = {}
+        }
+        val modal = ModalMenuService(
+            knobListenerServiceMain = main,
+            knobListenerServiceModal = modalKnob,
+            logger = SilentLogger,
+            notificationHub = ca.stefanm.ibus.gui.menu.notifications.NotificationHub(),
+            hardwareKeyboardRepository = noopKeyboard,
+        )
         val bottomBar = BottomBarController(
             bottomBarClock = BottomBarClock(TimeZoneSettings(SilentLogger)),
             statusChipRegistry = BottomBarStatusChipRegistry(emptySet(), { CarPlatformConfiguration.MachineType.E39 }),
@@ -123,7 +152,7 @@ class ScreenDocPartitionExplorerTest {
             reflectionScanner = scanner,
         )
         val help = HelpScreen(main, SilentLogger, traverser)
-        return Harness(inputFlow, main, aux, modal, bottomBar, explorer, help)
+        return Harness(inputFlow, main, aux, modalKnob, modal, bottomBar, explorer, help)
     }
 
     @Test
@@ -226,7 +255,11 @@ class ScreenDocPartitionExplorerTest {
                         Row(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(0.55f).fillMaxHeight())
                             Box(Modifier.weight(0.45f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
-                                sidePaneUi()
+                                CompositionLocalProvider(
+                                    MenuWindow.MenuWindowKnobListener provides harness.modalKnob,
+                                ) {
+                                    sidePaneUi()
+                                }
                             }
                         }
                     }
@@ -306,7 +339,11 @@ class ScreenDocPartitionExplorerTest {
                         Row(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(0.55f).fillMaxHeight())
                             Box(Modifier.weight(0.45f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
-                                sidePaneUi()
+                                CompositionLocalProvider(
+                                    MenuWindow.MenuWindowKnobListener provides harness.modalKnob,
+                                ) {
+                                    sidePaneUi()
+                                }
                             }
                         }
                     }
@@ -444,6 +481,169 @@ class ScreenDocPartitionExplorerTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun recordInteractiveScreenDocDemoFramesWhenRequested() {
+        val framesDir = System.getenv("HYPERTEXT_VIDEO_FRAMES_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
+            ?: return
+        framesDir.mkdirs()
+
+        val live = ScreenDocReflectionScanner.scanCompiledModule()
+        val harness = createHarness()
+        val w = 400
+        val h = 234
+        var frameIndex = 0
+        lateinit var vp: HyperTextViewportState
+
+        val scene = ImageComposeScene(width = w * 2, height = h * 2, density = Density(2f)) {
+            CompositionLocalProvider(
+                ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme,
+                LocalDisplayMetrics provides DisplayMetrics.resolve(DisplayProfile.E39, w to h),
+                MenuWindow.MenuWindowKnobListener provides harness.mainKnob,
+                MenuWindow.MenuWindowLogger provides SilentLogger,
+            ) {
+                vp = rememberHyperTextViewportState()
+                val snapIn = harness.explorerScreen.rememberScreenDocSnapIn(scanResult = live)
+                Box(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            harness.explorerScreen.HyperTextExplorerHost(
+                                snapIn = snapIn,
+                                viewportState = vp,
+                                initialScrollMode = HyperTextExplorerBaseScreen.ScrollMode.SELECT,
+                            )
+                        }
+                        harness.bottomBarController.BottomPanelView()
+                    }
+                    val overlay = harness.modalMenuService.sidePaneOverlay.collectAsState().value
+                    overlay.ui?.let { sidePaneUi ->
+                        if (overlay.darkenBackground) {
+                            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
+                        }
+                        Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(0.55f).fillMaxHeight())
+                            Box(Modifier.weight(0.45f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
+                                CompositionLocalProvider(
+                                    MenuWindow.MenuWindowKnobListener provides harness.modalKnob,
+                                ) {
+                                    sidePaneUi()
+                                }
+                            }
+                        }
+                    }
+                    val modalOverlay = harness.modalMenuService.modalMenuOverlay.collectAsState().value
+                    modalOverlay?.let {
+                        CompositionLocalProvider(
+                            MenuWindow.MenuWindowKnobListener provides harness.modalKnob,
+                        ) {
+                            it()
+                        }
+                    }
+                }
+            }
+        }
+
+        fun settle(ticks: Int = 3) {
+            repeat(ticks) { scene.render() }
+        }
+
+        fun capture(repeatFrames: Int = 1) {
+            val bytes = scene.render().encodeToData(EncodedImageFormat.PNG)?.bytes
+                ?: error("Failed to encode frame $frameIndex")
+            repeat(repeatFrames) {
+                File(framesDir, "frame_%04d.png".format(frameIndex++)).writeBytes(bytes)
+            }
+        }
+
+        fun knobRight(times: Int = 1, holdFrames: Int = 2) {
+            repeat(times) {
+                harness.inputFlow.tryEmit(InputEvent.NavKnobTurned(1, InputEvent.NavKnobTurned.Direction.RIGHT))
+                settle(2)
+                capture(holdFrames)
+            }
+        }
+
+        fun knobPress(holdFrames: Int = 6) {
+            harness.inputFlow.tryEmit(InputEvent.NavKnobPressed)
+            settle(3)
+            capture(holdFrames)
+        }
+
+        scene.use {
+            settle(6)
+            // 1. Opening shot: Apps partition at 100% in Toolbar (SELECT) mode
+            capture(12)
+
+            // 2. Open mode modal menu (toolbar index 0 = scroll/mode button), pick Pan Left/Right
+            knobPress(holdFrames = 8)        // opens mode modal (0=Up/Down, 1=Left/Right, 2=Targets)
+            knobRight(1, holdFrames = 6)     // highlight Left/Right
+            knobPress(holdFrames = 6)        // enters SCROLL_LEFT_RIGHT (pill lights up!)
+
+            // Pan right smoothly across Apps columns via real knob turns
+            knobRight(10, holdFrames = 2)
+            capture(6)
+            // Press knob -> return to Toolbar (SELECT)
+            knobPress(holdFrames = 6)
+
+            // Enter Pan Up/Down via mode menu and pan down smoothly
+            knobPress(holdFrames = 6)        // mode modal (0=Up/Down)
+            knobPress(holdFrames = 6)        // enters SCROLL_UP_DOWN
+            knobRight(8, holdFrames = 2)
+            capture(6)
+            knobPress(holdFrames = 6)        // return to Toolbar (SELECT)
+
+            // 3. Smooth zoom out to show whole curved graph, then zoom back to 85%
+            for (scale in listOf(0.85f, 0.70f, 0.55f, 0.45f, 0.40f)) {
+                vp.setZoom(scale)
+                settle(3)
+                capture(3)
+            }
+            capture(8)
+            for (scale in listOf(0.55f, 0.70f, 0.85f, 1.0f)) {
+                vp.setZoom(scale)
+                settle(3)
+                capture(2)
+            }
+            capture(5)
+
+            // 4. Open Filter side pane (toolbar index 1 = Filter button) and switch to Bluetooth (auto Fit All!)
+            knobRight(1, holdFrames = 6)     // highlight Filter button (🏷*)
+            knobPress(holdFrames = 10)       // opens SELECT PARTITION side pane
+            knobRight(1, holdFrames = 5)     // ✓ Apps (31)
+            knobRight(1, holdFrames = 8)     // Bluetooth (7)
+            knobPress(holdFrames = 14)       // switches to Bluetooth + auto Fit All!
+
+            // Zoom Bluetooth to 80% for big crisp curved arrows & cards
+            vp.setZoom(0.80f)
+            settle(3)
+            capture(8)
+
+            // 5. Enter TARGETS mode via mode menu (toolbar left 1 back to index 0 -> press -> down 2 -> press)
+            harness.inputFlow.tryEmit(InputEvent.NavKnobTurned(1, InputEvent.NavKnobTurned.Direction.LEFT))
+            settle(2)
+            capture(5)
+            knobPress(holdFrames = 6)        // opens mode modal
+            knobRight(1, holdFrames = 4)     // Left/Right
+            knobRight(1, holdFrames = 7)     // Targets
+            knobPress(holdFrames = 12)       // enters TARGETS mode! (dartboard pill lit, footer shows Screen Nodes (1/N of 8))
+
+            // Cycle through visible target cards with the rotary knob:
+            // BMWMainMenu (1/3) -> BluetoothPairingMenu (2/3) -> BtEmptyMenu (3/3)
+            knobRight(1, holdFrames = 10)
+            knobRight(1, holdFrames = 10)
+
+            // Press knob on focused BtEmptyMenu -> opens TargetSidePane with metadata & actions!
+            knobPress(holdFrames = 16)
+
+            // Scroll to "Return to Toolbar" (Go Back, Jump to Screen, Return to Toolbar -> 2 ticks right)
+            // Wait: BtEmptyMenu has Go Back (0), Jump to Screen (1), Return to Toolbar (2)
+            knobRight(1, holdFrames = 6)
+            knobRight(1, holdFrames = 10)
+            knobPress(holdFrames = 16)       // back to clean Toolbar mode + DateTime footer!
+        }
+
+        assertTrue("Expected > 100 demo frames, got $frameIndex", frameIndex > 100)
     }
 
     private fun noOpActions(vp: HyperTextViewportState): HyperTextExplorerActions<PlacedScreenDocNode> =
