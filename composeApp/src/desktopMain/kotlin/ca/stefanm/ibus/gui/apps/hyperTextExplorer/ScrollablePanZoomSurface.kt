@@ -140,6 +140,7 @@ fun FramedXYGridBackdrop(
     modifier: Modifier = Modifier,
     majorStepDp: Dp = 100.dp,
     minorStepDp: Dp = 50.dp,
+    showLabels: Boolean = true,
 ) {
     val colors = ThemeWrapper.ThemeHandle.current.colors
     val smallItem = ThemeWrapper.ThemeHandle.current.smallItem
@@ -204,20 +205,22 @@ fun FramedXYGridBackdrop(
             )
         }
 
-        Text(
-            text = "(0, 0)",
-            color = colors.TEXT_WHITE.copy(alpha = 0.8f),
-            fontSize = smallItem.fontSize,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(6.dp),
-        )
+        if (showLabels) {
+            Text(
+                text = "(0, 0)",
+                color = colors.TEXT_WHITE.copy(alpha = 0.8f),
+                fontSize = smallItem.fontSize,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(6.dp),
+            )
 
-        Text(
-            text = "XY Canvas",
-            color = colors.TEXT_WHITE.copy(alpha = 0.8f),
-            fontSize = smallItem.fontSize,
-            modifier = Modifier.align(Alignment.Center),
-        )
+            Text(
+                text = "XY Canvas",
+                color = colors.TEXT_WHITE.copy(alpha = 0.8f),
+                fontSize = smallItem.fontSize,
+                modifier = Modifier.align(Alignment.Center),
+            )
+        }
     }
 }
