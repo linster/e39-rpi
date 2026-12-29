@@ -189,7 +189,8 @@ class HyperTextViewportState(
 
     /**
      * Returns true if the unscaled canvas rect ([xDp], [yDp], [widthDp], [heightDp])
-     * intersects the currently visible scrolled viewport at [zoomScale].
+     * intersects the currently visible scrolled viewport at [zoomScale], accounting for
+     * [anchor] and [scalePolicy].
      */
     fun isRectVisible(
         xDp: Dp,
@@ -197,12 +198,31 @@ class HyperTextViewportState(
         widthDp: Dp,
         heightDp: Dp,
         density: Density,
+        anchor: OverlayAnchor = OverlayAnchor.TOP_LEFT,
+        scalePolicy: OverlayScalePolicy = OverlayScalePolicy.SCALE_WITH_CANVAS,
     ): Boolean {
         if (viewportSizePx.width <= 0 || viewportSizePx.height <= 0) return false
-        val left = with(density) { (xDp * zoomScale).toPx() }
-        val top = with(density) { (yDp * zoomScale).toPx() }
-        val right = left + with(density) { (widthDp * zoomScale).toPx() }.coerceAtLeast(1f)
-        val bottom = top + with(density) { (heightDp * zoomScale).toPx() }.coerceAtLeast(1f)
+        val anchorXPx = with(density) { (xDp * zoomScale).toPx() }
+        val anchorYPx = with(density) { (yDp * zoomScale).toPx() }
+        val wPx = when (scalePolicy) {
+            OverlayScalePolicy.SCALE_WITH_CANVAS -> with(density) { (widthDp * zoomScale).toPx() }
+            OverlayScalePolicy.FIXED_SIZE_AT_POINT -> with(density) { widthDp.toPx() }
+        }.coerceAtLeast(1f)
+        val hPx = when (scalePolicy) {
+            OverlayScalePolicy.SCALE_WITH_CANVAS -> with(density) { (heightDp * zoomScale).toPx() }
+            OverlayScalePolicy.FIXED_SIZE_AT_POINT -> with(density) { heightDp.toPx() }
+        }.coerceAtLeast(1f)
+
+        val left = when (anchor) {
+            OverlayAnchor.TOP_LEFT -> anchorXPx
+            OverlayAnchor.CENTER -> anchorXPx - wPx / 2f
+        }
+        val top = when (anchor) {
+            OverlayAnchor.TOP_LEFT -> anchorYPx
+            OverlayAnchor.CENTER -> anchorYPx - hPx / 2f
+        }
+        val right = left + wPx
+        val bottom = top + hPx
 
         val vpLeft = horizontalScrollState.value.toFloat()
         val vpTop = verticalScrollState.value.toFloat()
@@ -211,6 +231,17 @@ class HyperTextViewportState(
 
         return rectsIntersect(left, top, right, bottom, vpLeft, vpTop, vpRight, vpBottom)
     }
+
+    fun isTargetVisible(target: HyperTextTarget<*>, density: Density): Boolean =
+        isRectVisible(
+            xDp = target.xDp,
+            yDp = target.yDp,
+            widthDp = target.widthDp,
+            heightDp = target.heightDp,
+            density = density,
+            anchor = target.anchor,
+            scalePolicy = target.scalePolicy,
+        )
 
     fun fitWidth(density: Density) {
         val contentWidthPx = with(density) { contentSizeDp.width.toPx() }

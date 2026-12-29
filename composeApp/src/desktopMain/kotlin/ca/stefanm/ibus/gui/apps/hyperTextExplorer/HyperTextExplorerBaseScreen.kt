@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,12 +106,13 @@ abstract class HyperTextExplorerBaseScreen<T>(
         val scrollMode = remember { mutableStateOf(initialScrollMode) }
         val density = LocalDensity.current
 
-        val canvasSizeDp = snapIn.canvasSizeDp()
-        LaunchedEffect(canvasSizeDp) {
-            viewportState.contentSizeDp = canvasSizeDp
+        val canvas = snapIn.rememberCanvas()
+        LaunchedEffect(canvas.sizeDp) {
+            viewportState.contentSizeDp = canvas.sizeDp
         }
 
-        val targets = snapIn.rememberTargets()
+        val allPlacedTargets = canvas.targets
+        val targets = canvas.targetDescriptors
 
         // Read reactive scroll / viewport / zoom values so visibleTargets recomputes live on pan/zoom.
         @Suppress("UNUSED_VARIABLE")
@@ -125,15 +124,10 @@ abstract class HyperTextExplorerBaseScreen<T>(
         @Suppress("UNUSED_VARIABLE")
         val zoomSnapshot = viewportState.zoomScale
 
-        val visibleTargets = targets.filter { target ->
-            viewportState.isRectVisible(
-                xDp = target.xDp,
-                yDp = target.yDp,
-                widthDp = target.widthDp,
-                heightDp = target.heightDp,
-                density = density,
-            )
+        val visiblePlacedTargets = allPlacedTargets.filter { placed ->
+            viewportState.isTargetVisible(placed.target, density)
         }
+        val visibleTargets = visiblePlacedTargets.map { it.target }
 
         val knobStateToolbar = KnobObserverBuilderState.setupEnableableListener(
             knobListenerService = knobListenerServiceMain,
@@ -363,16 +357,44 @@ abstract class HyperTextExplorerBaseScreen<T>(
                     .weight(1f)
                     .fillMaxWidth(),
             ) { zoomScale ->
-                with(snapIn) {
-                    CanvasSurface(
-                        zoomScale = zoomScale,
-                        focusedTargetId = if (scrollMode.value == ScrollMode.TARGETS) focusedTarget?.id else null,
-                        actions = actions,
-                    )
+                val activeFocusedId = if (scrollMode.value == ScrollMode.TARGETS) focusedTarget?.id else null
+
+                // 1. Backdrop layers
+                canvas.backdrops.forEach { backdropLayer ->
+                    backdropLayer(zoomScale, activeFocusedId)
                 }
 
-                // Arbitrary XY target overlay layer driven by enableable knobStateTargets (like MapWidget.PoiOverlayLayer).
-                visibleTargets.forEachIndexed { idx, target ->
+                // 2. Non-interactive decorations (excluded from TARGETS knob cycling)
+                canvas.decorations.forEach { decoration ->
+                    val isVisible = viewportState.isRectVisible(
+                        xDp = decoration.xDp,
+                        yDp = decoration.yDp,
+                        widthDp = decoration.widthDp ?: 64.dp,
+                        heightDp = decoration.heightDp ?: 32.dp,
+                        density = density,
+                        anchor = decoration.anchor,
+                        scalePolicy = decoration.scalePolicy,
+                    )
+                    if (isVisible) {
+                        key(decoration.id) {
+                            CanvasPlacedOverlay(
+                                xDp = decoration.xDp,
+                                yDp = decoration.yDp,
+                                widthDp = decoration.widthDp,
+                                heightDp = decoration.heightDp,
+                                zoomScale = zoomScale,
+                                anchor = decoration.anchor,
+                                scalePolicy = decoration.scalePolicy,
+                            ) {
+                                decoration.content(zoomScale)
+                            }
+                        }
+                    }
+                }
+
+                // 3. Visible interactive target overlays driven by enableable knobStateTargets
+                visiblePlacedTargets.forEachIndexed { idx, placed ->
+                    val target = placed.target
                     key(target.id) {
                         KnobObserverBuilder(knobStateTargets) { allocatedIndex, currentIndex ->
                             DisposableEffect(target.id, allocatedIndex) {
@@ -387,29 +409,52 @@ abstract class HyperTextExplorerBaseScreen<T>(
                             val onKnobActivate = CallWhen(currentIndexIs = allocatedIndex) {
                                 actions.openTargetSidePane(target)
                             }
-                            // Keep CallWhen registered for knob presses, while pointer clicks open immediately.
                             @Suppress("UNUSED_VARIABLE")
                             val knobRegistration = onKnobActivate
 
-                            Box(
-                                modifier = Modifier
-                                    .offset(
-                                        x = target.xDp * zoomScale,
-                                        y = target.yDp * zoomScale,
-                                    )
-                                    .size(
-                                        width = (target.widthDp * zoomScale).coerceAtLeast(20.dp),
-                                        height = (target.heightDp * zoomScale).coerceAtLeast(16.dp),
-                                    )
+                            val isTargetsMode = scrollMode.value == ScrollMode.TARGETS
+                            val knobScope = this
+                            val targetScope = remember(
+                                target,
+                                zoomScale,
+                                idx,
+                                isTargetsMode,
+                                allocatedIndex,
+                                currentIndex,
+                                actions,
+                                knobScope,
                             ) {
-                                snapIn.TargetOverlayItem(
-                                    target = target,
-                                    zoomScale = zoomScale,
-                                    isFocused = allocatedIndex == currentIndex,
-                                    isTargetsModeActive = scrollMode.value == ScrollMode.TARGETS,
-                                    visibleIndex1Based = idx + 1,
-                                    onActivated = { actions.openTargetSidePane(target) },
-                                )
+                                object : HyperTextTargetScope<T> {
+                                    override val target: HyperTextTarget<T> = target
+                                    override val zoomScale: Float = zoomScale
+                                    override val visibleIndex: Int = idx + 1
+                                    override val isTargetsModeActive: Boolean = isTargetsMode
+                                    override val isFocused: Boolean = isTargetsMode && (allocatedIndex == currentIndex)
+                                    override val actions: HyperTextExplorerActions<T> = actions
+                                    override val knobScope = knobScope
+                                    override val allocatedIndex: Int = allocatedIndex
+                                    override val currentIndex: Int = currentIndex
+                                    override fun activate() {
+                                        actions.openTargetSidePane(target)
+                                    }
+                                }
+                            }
+
+                            CanvasPlacedOverlay(
+                                xDp = target.xDp,
+                                yDp = target.yDp,
+                                widthDp = target.widthDp,
+                                heightDp = target.heightDp,
+                                zoomScale = zoomScale,
+                                anchor = target.anchor,
+                                scalePolicy = target.scalePolicy,
+                                autoClick = if (placed.autoClick) {
+                                    { targetScope.activate() }
+                                } else {
+                                    null
+                                },
+                            ) {
+                                placed.content.invoke(targetScope)
                             }
                         }
                     }

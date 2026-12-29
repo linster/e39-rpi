@@ -1,6 +1,5 @@
 package ca.stefanm.ibus.gui.apps.hyperTextExplorer
 
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,9 +28,8 @@ import javax.inject.Named
 /**
  * Default / sandbox concrete [HyperTextExplorerBaseScreen] app (#104).
  *
- * Exercises the base explorer's snap-in hooks (arbitrary XY canvas surface, visible-only
- * XY target overlays, custom filter side pane, and custom target detail side pane) with a
- * configurable XY coordinate grid.
+ * Exercises the [HyperTextCanvasScope] builder DSL (backdrop, `boxTarget`, `pointTarget`,
+ * custom filter side pane, and custom target detail side pane) with a configurable XY grid.
  */
 @ScreenDoc(
     screenName = "HyperTextExplorerScreen",
@@ -78,6 +76,16 @@ class HyperTextExplorerScreen @Inject constructor(
         COARSE("Coarse (200 dp)", "Coarse", 200.dp, 100.dp),
     }
 
+    private data class DemoBoxNode(
+        val id: String,
+        val label: String,
+        val xDp: Dp,
+        val yDp: Dp,
+        val widthDp: Dp,
+        val heightDp: Dp,
+        val description: String,
+    )
+
     override val logTag: String = TAG
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -88,7 +96,15 @@ class HyperTextExplorerScreen @Inject constructor(
         incomingResult: Navigator.IncomingResult?,
     ): HyperTextExplorerSnapIn<String> {
         var gridFilter by remember { mutableStateOf(GridDensityFilter.NORMAL) }
-        return remember(gridFilter) {
+        val demoBoxes = remember {
+            listOf(
+                DemoBoxNode("origin", "Origin", 16.dp, 32.dp, 84.dp, 32.dp, "Logical origin of the XY plane"),
+                DemoBoxNode("node-a", "Node A", 130.dp, 50.dp, 88.dp, 32.dp, "Sample spatial box node A"),
+                DemoBoxNode("center", "Canvas Center", 540.dp, 370.dp, 120.dp, 40.dp, "Center point of the 1200×800 dp canvas"),
+            )
+        }
+
+        return remember {
             object : HyperTextExplorerSnapIn<String> {
                 override val title: String = "HyperText Explorer"
 
@@ -96,59 +112,41 @@ class HyperTextExplorerScreen @Inject constructor(
                 override fun activeFilterSummary(): String? = gridFilter.summary
 
                 @Composable
-                override fun rememberTargets(): List<HyperTextTarget<String>> = remember {
-                    listOf(
-                        HyperTextTarget(
-                            id = "origin",
-                            label = "Origin",
-                            xDp = 16.dp,
-                            yDp = 32.dp,
-                            widthDp = 84.dp,
-                            heightDp = 32.dp,
-                            payload = "Logical origin of the XY plane",
-                        ),
-                        HyperTextTarget(
-                            id = "node-a",
-                            label = "Node A",
-                            xDp = 130.dp,
-                            yDp = 50.dp,
-                            widthDp = 88.dp,
-                            heightDp = 32.dp,
-                            payload = "Sample spatial node A",
-                        ),
-                        HyperTextTarget(
-                            id = "node-b",
-                            label = "Node B",
-                            xDp = 240.dp,
-                            yDp = 92.dp,
-                            widthDp = 88.dp,
-                            heightDp = 32.dp,
-                            payload = "Sample spatial node B",
-                        ),
-                        HyperTextTarget(
-                            id = "center",
-                            label = "Canvas Center",
-                            xDp = 540.dp,
-                            yDp = 370.dp,
-                            widthDp = 120.dp,
-                            heightDp = 40.dp,
-                            payload = "Center point of the 1200×800 dp canvas",
-                        ),
-                    )
-                }
+                override fun rememberCanvas(): HyperTextCanvas<String> =
+                    rememberHyperTextCanvas(gridFilter) {
+                        size(1200.dp, 800.dp)
 
-                @Composable
-                override fun BoxScope.CanvasSurface(
-                    zoomScale: Float,
-                    focusedTargetId: String?,
-                    actions: HyperTextExplorerActions<String>,
-                ) {
-                    FramedXYGridBackdrop(
-                        zoomScale = zoomScale,
-                        majorStepDp = gridFilter.majorStepDp,
-                        minorStepDp = gridFilter.minorStepDp,
-                    )
-                }
+                        backdrop { zoomScale ->
+                            FramedXYGridBackdrop(
+                                zoomScale = zoomScale,
+                                majorStepDp = gridFilter.majorStepDp,
+                                minorStepDp = gridFilter.minorStepDp,
+                            )
+                        }
+
+                        boxTargets(
+                            items = demoBoxes,
+                            id = { it.id },
+                            label = { it.label },
+                            x = { it.xDp },
+                            y = { it.yDp },
+                            width = { it.widthDp },
+                            height = { it.heightDp },
+                            payload = { it.description },
+                        ) {
+                            DefaultTargetBox()
+                        }
+
+                        pointTarget(
+                            id = "pin-info",
+                            label = "Info Pin",
+                            x = 275.dp,
+                            y = 104.dp,
+                            payload = "Fixed-size SelectablePoi-style point target anchored at (275, 104) dp",
+                        ) {
+                            DefaultPointPin()
+                        }
+                    }
 
                 @Composable
                 override fun TargetSidePane(
@@ -162,8 +160,7 @@ class HyperTextExplorerScreen @Inject constructor(
                         text = {
                             SidePanelMenu.InfoLabel(target.payload, FontWeight.Normal)
                             SidePanelMenu.InfoLabel(
-                                "Bounds: (${target.xDp.value.toInt()}, ${target.yDp.value.toInt()}) " +
-                                    "${target.widthDp.value.toInt()}×${target.heightDp.value.toInt()} dp",
+                                "Anchor: (${target.xDp.value.toInt()}, ${target.yDp.value.toInt()}) dp · ${target.scalePolicy.name}",
                                 FontWeight.Light,
                             )
                         },

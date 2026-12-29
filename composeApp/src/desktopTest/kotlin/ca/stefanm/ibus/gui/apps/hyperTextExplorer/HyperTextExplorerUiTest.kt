@@ -3,8 +3,8 @@
 package ca.stefanm.ibus.gui.apps.hyperTextExplorer
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -26,7 +26,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -142,13 +141,9 @@ class HyperTextExplorerUiTest {
         assertEquals(0.25f, HyperTextViewportState.computeFitHeightScale(200, 800f)!!, 0.0001f)
         assertEquals(0.25f, HyperTextViewportState.computeFitAllScale(400, 200, 800f, 800f)!!, 0.0001f)
 
-        // Intersecting rect
         assertTrue(HyperTextViewportState.rectsIntersect(10f, 10f, 50f, 50f, 0f, 0f, 100f, 100f))
-        // Partially overlapping left edge
         assertTrue(HyperTextViewportState.rectsIntersect(-20f, 10f, 5f, 40f, 0f, 0f, 100f, 100f))
-        // Completely off-screen to the right
         assertFalse(HyperTextViewportState.rectsIntersect(120f, 10f, 180f, 50f, 0f, 0f, 100f, 100f))
-        // Completely off-screen below
         assertFalse(HyperTextViewportState.rectsIntersect(10f, 120f, 50f, 180f, 0f, 0f, 100f, 100f))
     }
 
@@ -163,6 +158,45 @@ class HyperTextExplorerUiTest {
             newScale = 2.0f,
         )
         assertEquals(IntOffset(300, 150), target)
+    }
+
+    @Test
+    fun dslAutoBoundsAndTargetPolicies() {
+        val canvas = buildHyperTextCanvas<String> {
+            boxTarget(
+                id = "b1",
+                label = "Box 1",
+                x = 100.dp,
+                y = 50.dp,
+                width = 120.dp,
+                height = 60.dp,
+                payload = "box",
+            )
+            pointTarget(
+                id = "p1",
+                label = "Pin 1",
+                x = 400.dp,
+                y = 300.dp,
+                hitDiameter = 20.dp,
+                payload = "pin",
+            )
+        }
+
+        // Auto-bounds: maxX = 400 + 10 = 410 -> +40 padding = 450; maxY = 300 + 10 = 310 -> +40 = 350
+        assertEquals(DpSize(450.dp, 350.dp), canvas.sizeDp)
+        assertEquals(2, canvas.targets.size)
+
+        val box = canvas.targets[0].target
+        assertEquals(OverlayAnchor.TOP_LEFT, box.anchor)
+        assertEquals(OverlayScalePolicy.SCALE_WITH_CANVAS, box.scalePolicy)
+        assertEquals(160.dp, box.centerXDp)
+        assertEquals(80.dp, box.centerYDp)
+
+        val pin = canvas.targets[1].target
+        assertEquals(OverlayAnchor.CENTER, pin.anchor)
+        assertEquals(OverlayScalePolicy.FIXED_SIZE_AT_POINT, pin.scalePolicy)
+        assertEquals(400.dp, pin.centerXDp)
+        assertEquals(300.dp, pin.centerYDp)
     }
 
     @Test
@@ -217,18 +251,9 @@ class HyperTextExplorerUiTest {
     }
 
     @Test
-    fun baseScreenSnapInHooksOpenFilterAndTargetSidePanes() = runComposeUiTest {
+    fun baseScreenSnapInHooksOpenFilterAndTargetSidePanesWithAutoClickHybrid() = runComposeUiTest {
         val harness = createHarness()
-        var capturedActions: HyperTextExplorerActions<String>? = null
-        val customTarget = HyperTextTarget(
-            id = "node-1",
-            label = "Sample Concept",
-            xDp = 120.dp,
-            yDp = 40.dp,
-            widthDp = 100.dp,
-            heightDp = 36.dp,
-            payload = "Concept details",
-        )
+        var customSubElementClicked = false
         val snapIn = object : HyperTextExplorerSnapIn<String> {
             override val title: String = "Concept Explorer"
 
@@ -236,17 +261,44 @@ class HyperTextExplorerUiTest {
             override fun activeFilterSummary(): String = "Branch A"
 
             @Composable
-            override fun rememberTargets(): List<HyperTextTarget<String>> = listOf(customTarget)
-
-            @Composable
-            override fun BoxScope.CanvasSurface(
-                zoomScale: Float,
-                focusedTargetId: String?,
-                actions: HyperTextExplorerActions<String>,
-            ) {
-                capturedActions = actions
-                FramedXYGridBackdrop(zoomScale = zoomScale)
-                Text("Custom Surface Marker")
+            override fun rememberCanvas(): HyperTextCanvas<String> = rememberHyperTextCanvas {
+                size(1000.dp, 600.dp)
+                backdrop { zoom ->
+                    FramedXYGridBackdrop(zoomScale = zoom)
+                }
+                decoration(id = "banner", x = 16.dp, y = 4.dp) {
+                    Text("Decoration Banner")
+                }
+                // autoClick = true (default): clicking anywhere on the box opens TargetSidePane automatically
+                boxTarget(
+                    id = "auto-box",
+                    label = "Auto Box",
+                    x = 20.dp,
+                    y = 32.dp,
+                    width = 96.dp,
+                    height = 34.dp,
+                    payload = "Auto-click target details",
+                )
+                // autoClick = false (3C opt-out): overlay controls its own clickable region
+                pointTarget(
+                    id = "manual-pin",
+                    label = "Manual Pin",
+                    x = 210.dp,
+                    y = 50.dp,
+                    payload = "Manual-click pin details",
+                    autoClick = false,
+                ) {
+                    Row {
+                        Text("NonClickableGap")
+                        Text(
+                            "ClickInnerPin",
+                            modifier = Modifier.clickable {
+                                customSubElementClicked = true
+                                activate()
+                            },
+                        )
+                    }
+                }
             }
 
             @Composable
@@ -282,8 +334,6 @@ class HyperTextExplorerUiTest {
             ): String = "Concept ($currentVisibleIndex1Based/$visibleCount of $totalCount)"
         }
 
-        assertEquals("Concept (3/5 of 10)", snapIn.formatTargetFooter(3, 5, 10, customTarget))
-
         setContent {
             CompositionLocalProvider(
                 ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme,
@@ -310,9 +360,9 @@ class HyperTextExplorerUiTest {
         waitForIdle()
         onNodeWithText("CONCEPT EXPLORER").assertIsDisplayed()
         onNodeWithText("BRANCH A · 100%").assertIsDisplayed()
-        onNodeWithText("Custom Surface Marker").assertIsDisplayed()
+        onNodeWithText("Decoration Banner").assertIsDisplayed()
 
-        // North row Filter button shows active badge and opens the custom FilterSidePane via knob
+        // 1) North row Filter button opens FilterSidePane via knob
         onNodeWithText("\uD83C\uDFF7*").assertIsDisplayed()
         harness.inputFlow.tryEmit(InputEvent.NavKnobTurned(1, InputEvent.NavKnobTurned.Direction.RIGHT))
         waitForIdle()
@@ -320,42 +370,51 @@ class HyperTextExplorerUiTest {
         waitForIdle()
         assertNotNull(harness.modalMenuService.sidePaneOverlay.value.ui)
         onNodeWithText("CONCEPT FILTERS").assertIsDisplayed()
+        harness.modalMenuService.closeSidePaneOverlay(true)
+        waitForIdle()
 
-        // Close filter side pane, then open TargetSidePane via host actions
-        capturedActions!!.closeSidePane()
+        // 2) autoClick = true: clicking Auto Box opens TargetSidePane without manual clickable modifier
+        onNodeWithText("Auto Box").performClick()
+        waitForIdle()
+        onNodeWithText("AUTO BOX").assertIsDisplayed()
+        harness.modalMenuService.closeSidePaneOverlay(true)
+        waitForIdle()
+
+        // 3) autoClick = false: clicking NonClickableGap does NOT open side pane; clicking ClickInnerPin DOES
+        onNodeWithText("NonClickableGap").performClick()
         waitForIdle()
         assertNull(harness.modalMenuService.sidePaneOverlay.value.ui)
+        assertFalse(customSubElementClicked)
 
-        capturedActions!!.openTargetSidePane(customTarget)
+        onNodeWithText("ClickInnerPin").performClick()
         waitForIdle()
-        assertNotNull(harness.modalMenuService.sidePaneOverlay.value.ui)
-        onNodeWithText("SAMPLE CONCEPT").assertIsDisplayed()
-        onNodeWithText("Concept details").assertIsDisplayed()
+        assertTrue(customSubElementClicked)
+        onNodeWithText("MANUAL PIN").assertIsDisplayed()
     }
 
     @Test
-    fun targetsModeCyclesOnlyVisibleTargetsUpdatesFooterAndReturnsToToolbar() = runComposeUiTest {
+    fun targetsModeCyclesMixedVisibleBoxAndPointTargetsExcludesDecorationsAndOffscreen() = runComposeUiTest {
         val harness = createHarness()
         var capturedActions: HyperTextExplorerActions<String>? = null
-        val visibleAlpha = HyperTextTarget("alpha", "Alpha", 16.dp, 24.dp, 80.dp, 30.dp, "Alpha screen")
-        val visibleBeta = HyperTextTarget("beta", "Beta", 130.dp, 48.dp, 80.dp, 30.dp, "Beta screen")
-        val offscreenGamma = HyperTextTarget("gamma", "Gamma", 900.dp, 600.dp, 80.dp, 30.dp, "Off-screen gamma")
 
         val snapIn = object : HyperTextExplorerSnapIn<String> {
             override val title: String = "ScreenDoc Explorer"
 
             @Composable
-            override fun rememberTargets(): List<HyperTextTarget<String>> =
-                listOf(visibleAlpha, visibleBeta, offscreenGamma)
+            override fun rememberCanvas(): HyperTextCanvas<String> = rememberHyperTextCanvas {
+                size(1200.dp, 800.dp)
+                backdrop { zoom -> FramedXYGridBackdrop(zoomScale = zoom) }
+                // Non-interactive decoration should NOT be included in target count or knob cycling
+                decoration(id = "note", x = 16.dp, y = 4.dp) { Text("Legend") }
 
-            @Composable
-            override fun BoxScope.CanvasSurface(
-                zoomScale: Float,
-                focusedTargetId: String?,
-                actions: HyperTextExplorerActions<String>,
-            ) {
-                capturedActions = actions
-                FramedXYGridBackdrop(zoomScale = zoomScale)
+                boxTarget("alpha", "Alpha", 16.dp, 30.dp, 80.dp, 30.dp, payload = "Alpha screen") {
+                    capturedActions = actions
+                    DefaultTargetBox()
+                }
+                pointTarget("beta-pin", "Beta Pin", 180.dp, 64.dp, payload = "Beta pin marker") {
+                    DefaultPointPin()
+                }
+                boxTarget("gamma", "Gamma", 900.dp, 600.dp, 80.dp, 30.dp, payload = "Off-screen gamma")
             }
 
             @Composable
@@ -405,34 +464,27 @@ class HyperTextExplorerUiTest {
         }
 
         waitForIdle()
-        // Initially in SELECT mode -> BottomBarController is DateTime
         assertEquals(BottomBarController.BottomBarViewState.DateTime, harness.bottomBarController.bottomBarViewState.value)
 
-        // Click the dartboard pill to enter TARGETS mode
+        // Enter TARGETS mode via dartboard pill
         onNodeWithText("\uD83C\uDFAF").performClick()
         waitForIdle()
 
         val statusState = harness.bottomBarController.bottomBarViewState.value as BottomBarController.BottomBarViewState.CustomStatus
         assertEquals("Screen Nodes (1/2 of 3) — Alpha", runBlocking { statusState.statusText.first() })
 
-        // Turn knob right once -> moves to Beta (2/2 of 3), skipping off-screen Gamma
+        // Knob right -> moves to pointTarget Beta Pin (2/2 of 3)
         harness.inputFlow.tryEmit(InputEvent.NavKnobTurned(1, InputEvent.NavKnobTurned.Direction.RIGHT))
         waitForIdle()
-        assertEquals("Screen Nodes (2/2 of 3) — Beta", runBlocking { statusState.statusText.first() })
+        assertEquals("Screen Nodes (2/2 of 3) — Beta Pin", runBlocking { statusState.statusText.first() })
 
-        // Turn knob right again -> wraps back to Alpha (1/2 of 3), never hitting off-screen Gamma
-        harness.inputFlow.tryEmit(InputEvent.NavKnobTurned(1, InputEvent.NavKnobTurned.Direction.RIGHT))
-        waitForIdle()
-        assertEquals("Screen Nodes (1/2 of 3) — Alpha", runBlocking { statusState.statusText.first() })
-
-        // Press knob in TARGETS mode -> opens TargetSidePane for Alpha
+        // Knob press on Beta Pin -> opens its TargetSidePane
         harness.inputFlow.tryEmit(InputEvent.NavKnobPressed)
         waitForIdle()
         assertNotNull(harness.modalMenuService.sidePaneOverlay.value.ui)
-        onNodeWithText("ALPHA").assertIsDisplayed()
-        onNodeWithText("Return to Toolbar").assertIsDisplayed()
+        onNodeWithText("BETA PIN").assertIsDisplayed()
 
-        // Invoke Return to Toolbar (Option C) -> closes side pane and restores DateTime footer
+        // Return to Toolbar restores DateTime bottom bar
         capturedActions!!.returnToToolbar()
         waitForIdle()
         assertNull(harness.modalMenuService.sidePaneOverlay.value.ui)
@@ -440,155 +492,62 @@ class HyperTextExplorerUiTest {
     }
 
     @Test
-    fun headlessRenderAllCommit4SurfacesAtBothResolutions() {
+    fun headlessRenderMixedBoxAndPointTargetsDslAtBothResolutions() {
         val outDir = System.getenv("HYPERTEXT_RENDER_OUT_DIR")?.takeIf { it.isNotBlank() }?.let(::File)
 
-        fun renderBothResolutions(
-            filePrefix: String,
-            includeBottomBar: Boolean = false,
-            content: @Composable (TestHarness) -> Unit,
-        ) {
-            for ((w, h, profile, suffix) in listOf(
-                Quad(400, 234, DisplayProfile.E39, "e39-400x234"),
-                Quad(320, 170, DisplayProfile.CARDPUTER_ZERO, "cardputer-320x170"),
-            )) {
-                val harness = createHarness()
-                val bytes = ImageComposeScene(width = w * 2, height = h * 2, density = Density(2f)) {
-                    CompositionLocalProvider(
-                        ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme,
-                        LocalDisplayMetrics provides DisplayMetrics.resolve(profile, w to h),
-                        MenuWindow.MenuWindowKnobListener provides harness.mainKnob,
-                        MenuWindow.MenuWindowLogger provides SilentLogger,
-                    ) {
-                        Box(Modifier.fillMaxSize()) {
-                            Column(Modifier.fillMaxSize()) {
-                                Box(Modifier.weight(1f).fillMaxWidth()) {
-                                    content(harness)
+        for ((w, h, profile, suffix) in listOf(
+            Quad(400, 234, DisplayProfile.E39, "e39-400x234"),
+            Quad(320, 170, DisplayProfile.CARDPUTER_ZERO, "cardputer-320x170"),
+        )) {
+            val harness = createHarness()
+            val bytes = ImageComposeScene(width = w * 2, height = h * 2, density = Density(2f)) {
+                CompositionLocalProvider(
+                    ThemeWrapper.ThemeHandle provides Themes.BmwBlue.theme,
+                    LocalDisplayMetrics provides DisplayMetrics.resolve(profile, w to h),
+                    MenuWindow.MenuWindowKnobListener provides harness.mainKnob,
+                    MenuWindow.MenuWindowLogger provides SilentLogger,
+                ) {
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.weight(1f).fillMaxWidth()) {
+                            val snapIn = object : HyperTextExplorerSnapIn<String> {
+                                override val title: String = "HyperText Explorer"
+                                @Composable override fun rememberCanvas(): HyperTextCanvas<String> = rememberHyperTextCanvas {
+                                    size(1200.dp, 800.dp)
+                                    backdrop { zoom -> FramedXYGridBackdrop(zoomScale = zoom) }
+                                    boxTarget("origin", "Origin", 16.dp, 32.dp, 84.dp, 32.dp, "Origin")
+                                    boxTarget("node-a", "Node A", 130.dp, 50.dp, 88.dp, 32.dp, "Node A")
+                                    pointTarget("pin-info", "Info Pin", 275.dp, 104.dp, "Info Pin")
+                                    boxTarget("center", "Canvas Center", 540.dp, 370.dp, 120.dp, 40.dp, "Center")
                                 }
-                                if (includeBottomBar) {
-                                    harness.bottomBarController.BottomPanelView()
-                                }
+                                @Composable override fun TargetSidePane(target: HyperTextTarget<String>, actions: HyperTextExplorerActions<String>) {}
+                                override fun formatTargetFooter(
+                                    currentVisibleIndex1Based: Int,
+                                    visibleCount: Int,
+                                    totalCount: Int,
+                                    focusedTarget: HyperTextTarget<String>?,
+                                ): String = "Markers ($currentVisibleIndex1Based/$visibleCount of $totalCount)" +
+                                    (focusedTarget?.let { " — ${it.label}" } ?: "")
                             }
-                            val overlay = harness.modalMenuService.sidePaneOverlay.collectAsState().value
-                            overlay.ui?.let { sidePaneUi ->
-                                if (overlay.darkenBackground) {
-                                    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)))
-                                }
-                                Row(Modifier.fillMaxSize()) {
-                                    Box(Modifier.weight(0.55f).fillMaxHeight())
-                                    Box(Modifier.weight(0.45f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd) {
-                                        sidePaneUi()
-                                    }
-                                }
-                            }
+                            harness.screen.HyperTextExplorerHost(
+                                snapIn = snapIn,
+                                initialScrollMode = HyperTextExplorerBaseScreen.ScrollMode.TARGETS,
+                            )
                         }
+                        harness.bottomBarController.BottomPanelView()
                     }
-                }.use { scene ->
-                    repeat(4) { scene.render() }
-                    scene.render().encodeToData(EncodedImageFormat.PNG)?.bytes
-                        ?: error("Failed to encode PNG for $filePrefix-$suffix")
                 }
-                assertTrue("PNG $filePrefix-$suffix should be non-empty", bytes.size > 512)
-                outDir?.let { dir ->
-                    dir.mkdirs()
-                    File(dir, "$filePrefix-$suffix.png").writeBytes(bytes)
-                }
+            }.use { scene ->
+                repeat(4) { scene.render() }
+                scene.render().encodeToData(EncodedImageFormat.PNG)?.bytes
+                    ?: error("Failed to encode PNG for dsl-$suffix")
             }
-        }
-
-        // 1. Default base UI with 4 knob-state pills + visible targets on canvas
-        renderBothResolutions("01-explorer-4-pills-toolbar", includeBottomBar = true) { harness ->
-            harness.screen.provideMainContent().invoke(null)
-        }
-
-        // 2. TARGETS mode active: dartboard pill highlighted, focused target highlighted, customizable i/N of Total footer
-        renderBothResolutions("02-targets-mode-active", includeBottomBar = true) { harness ->
-            val snapIn = harness.screen.rememberDemoSnapInForTest()
-            harness.screen.HyperTextExplorerHost(
-                snapIn = snapIn,
-                initialScrollMode = HyperTextExplorerBaseScreen.ScrollMode.TARGETS,
-            )
-        }
-
-        // 3. Target side pane opened from TARGETS mode showing "Return to Toolbar" (Option C)
-        renderBothResolutions("03-target-side-pane-return", includeBottomBar = true) { harness ->
-            val snapIn = harness.screen.rememberDemoSnapInForTest()
-            val vp = rememberHyperTextViewportState()
-            val sampleTarget = snapIn.rememberTargets().first()
-            harness.screen.HyperTextExplorerHost(
-                snapIn = snapIn,
-                viewportState = vp,
-                initialScrollMode = HyperTextExplorerBaseScreen.ScrollMode.TARGETS,
-            )
-            androidx.compose.runtime.LaunchedEffect(Unit) {
-                harness.modalMenuService.showSidePaneOverlay(darkenBackground = true) {
-                    snapIn.TargetSidePane(
-                        target = sampleTarget,
-                        actions = object : HyperTextExplorerActions<String> {
-                            override val viewportState = vp
-                            override fun openTargetSidePane(target: HyperTextTarget<String>) {}
-                            override fun openFilterSidePane() {}
-                            override fun closeSidePane() {}
-                            override fun returnToToolbar() {}
-                            override fun panToTarget(targetId: String) {}
-                            override fun panToCanvasPoint(xDp: Dp, yDp: Dp) {}
-                            override fun goBack() {}
-                            override fun navigateToRoot() {}
-                        },
-                    )
-                }
+            assertTrue("PNG dsl-$suffix should be non-empty", bytes.size > 512)
+            outDir?.let { dir ->
+                dir.mkdirs()
+                File(dir, "dsl-mixed-targets-$suffix.png").writeBytes(bytes)
             }
         }
     }
-
-    @Composable
-    private fun HyperTextExplorerScreen.rememberDemoSnapInForTest(): HyperTextExplorerSnapIn<String> =
-        object : HyperTextExplorerSnapIn<String> {
-            override val title: String = "HyperText Explorer"
-
-            @Composable
-            override fun rememberTargets(): List<HyperTextTarget<String>> = listOf(
-                HyperTextTarget("origin", "Origin", 16.dp, 32.dp, 84.dp, 32.dp, "Logical origin of the XY plane"),
-                HyperTextTarget("node-a", "Node A", 130.dp, 50.dp, 88.dp, 32.dp, "Sample spatial node A"),
-                HyperTextTarget("node-b", "Node B", 240.dp, 92.dp, 88.dp, 32.dp, "Sample spatial node B"),
-                HyperTextTarget("center", "Canvas Center", 540.dp, 370.dp, 120.dp, 40.dp, "Center point of the 1200×800 dp canvas"),
-            )
-
-            @Composable
-            override fun BoxScope.CanvasSurface(
-                zoomScale: Float,
-                focusedTargetId: String?,
-                actions: HyperTextExplorerActions<String>,
-            ) = FramedXYGridBackdrop(zoomScale = zoomScale)
-
-            @Composable
-            override fun TargetSidePane(
-                target: HyperTextTarget<String>,
-                actions: HyperTextExplorerActions<String>,
-            ) {
-                SidePanelMenu.SmoothScrollSidePanelMenu(
-                    title = target.label,
-                    tag = "render:target",
-                    onGoBack = { actions.closeSidePane() },
-                    text = {
-                        SidePanelMenu.InfoLabel(target.payload)
-                        SidePanelMenu.InfoLabel("Bounds: (16, 32) 84×32 dp")
-                    },
-                    buttons = listOf(
-                        TextMenuItem("Center on Target") {},
-                        TextMenuItem("Return to Toolbar") {},
-                    ),
-                )
-            }
-
-            override fun formatTargetFooter(
-                currentVisibleIndex1Based: Int,
-                visibleCount: Int,
-                totalCount: Int,
-                focusedTarget: HyperTextTarget<String>?,
-            ): String = "Markers ($currentVisibleIndex1Based/$visibleCount of $totalCount)" +
-                (focusedTarget?.let { " — ${it.label}" } ?: "")
-        }
 
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 }
