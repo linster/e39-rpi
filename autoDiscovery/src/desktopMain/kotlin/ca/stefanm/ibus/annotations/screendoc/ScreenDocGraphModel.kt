@@ -33,6 +33,15 @@ data class SubScreenDef(
     val navigatesToSubscreens: List<String> = emptyList(),
 )
 
+data class OpenParameterDef(
+    val parameterTypeFqn: String,
+    val parameterTypeName: String,
+    val reason: String = "",
+    val required: Boolean = true,
+    /** Concrete subclass names if the parameter type is a sealed class / sealed interface. */
+    val parameterVariants: List<String> = emptyList(),
+)
+
 data class ScreenNode(
     val fqn: String,
     val simpleName: String,
@@ -54,8 +63,13 @@ data class ScreenNode(
     val resultTypeName: String? = null,
     /** Concrete subclass names if `R` is a sealed class / sealed interface. */
     val resultVariants: List<String> = emptyList(),
+    /** Open parameters declared via `@ScreenDoc.RequiresParameters` / `@ScreenDoc.OptionalParameters`. */
+    val openParameters: List<OpenParameterDef> = emptyList(),
 ) {
     val returnsResult: Boolean get() = resultTypeName != null
+    val requiresParameters: Boolean get() = openParameters.any { it.required }
+    val acceptsOptionalParameters: Boolean get() = openParameters.any { !it.required }
+    val canOpenWithoutParameters: Boolean get() = !requiresParameters
 }
 
 data class ScreenDocInput(
@@ -126,6 +140,21 @@ data class ValidationReport(
     val brokenSubScreenRefs: List<Pair<ScreenNode, String>>,
     val unreferencedSubScreens: List<Pair<ScreenNode, String>>,
     val duplicateScreenNames: Map<String, List<String>>,
+    val requiredParameterScreenCount: Int = 0,
+    val optionalParameterScreenCount: Int = 0,
+)
+
+/**
+ * Runtime diff comparing screens registered in `NavigationModule.provideAllNodes`
+ * against declared `@AutoDiscover` / `@ScreenDoc` screens (#104).
+ */
+data class ScreenRegistrationDiff(
+    /** FQNs of screens registered in `NavigationModule.ALL_NODES`. */
+    val registeredScreens: List<String>,
+    /** FQNs of `@AutoDiscover` / `@ScreenDoc` screens missing from `NavigationModule.provideAllNodes`. */
+    val declaredButUnregistered: List<String>,
+    /** FQNs of screens in `NavigationModule.provideAllNodes` missing `@ScreenDoc`. */
+    val registeredButUndocumented: List<String>,
 )
 
 data class BuiltScreenDocGraph(
@@ -369,6 +398,8 @@ object ScreenDocGraphBuilder {
             brokenSubScreenRefs = brokenSubScreens,
             unreferencedSubScreens = unreferencedSubScreens,
             duplicateScreenNames = duplicates,
+            requiredParameterScreenCount = sortedScreens.count { it.requiresParameters },
+            optionalParameterScreenCount = sortedScreens.count { it.acceptsOptionalParameters && !it.requiresParameters },
         )
     }
 

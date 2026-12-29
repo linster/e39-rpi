@@ -156,6 +156,13 @@ object GraphvizRenderer {
 
     private fun formatScreenLabel(screen: ScreenNode): String {
         val badges = buildList {
+            for (param in screen.openParameters) {
+                val mode = if (param.required) "requires" else "optional"
+                val variants = if (param.parameterVariants.isNotEmpty()) {
+                    ": ${param.parameterVariants.joinToString(" | ")}"
+                } else ""
+                add("[⊕ $mode ${param.parameterTypeName}$variants]")
+            }
             if (screen.returnsResult) {
                 val variants = if (screen.resultVariants.isNotEmpty()) {
                     ": ${screen.resultVariants.joinToString(" | ")}"

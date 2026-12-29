@@ -5,7 +5,10 @@ package ca.stefanm.ibus.annotations.screendoc
  */
 object ValidationReportRenderer {
 
-    fun render(built: BuiltScreenDocGraph): String = buildString {
+    fun render(
+        built: BuiltScreenDocGraph,
+        registrationDiff: ScreenRegistrationDiff? = null,
+    ): String = buildString {
         val v = built.validation
         appendLine("# ScreenDoc Navigation Graph Report")
         appendLine()
@@ -15,7 +18,14 @@ object ValidationReportRenderer {
         appendLine("|---|---:|")
         appendLine("| Total concrete `NavigationNode` classes | ${v.totalNavigationNodes} |")
         appendLine("| Documented with `@ScreenDoc` | ${v.documentedScreenCount} |")
+        appendLine("| Screens requiring open parameters (`@RequiresParameters`) | ${v.requiredParameterScreenCount} |")
+        appendLine("| Screens accepting optional parameters (`@OptionalParameters`) | ${v.optionalParameterScreenCount} |")
         appendLine("| Result-returning screens (`NavigationNode<R>`) | ${v.resultReturningScreenCount} |")
+        if (registrationDiff != null) {
+            appendLine("| Registered in `Navigator` (`NavigationModule.ALL_NODES`) | ${registrationDiff.registeredScreens.size} |")
+            appendLine("| Declared (`@AutoDiscover`/`@ScreenDoc`) but missing from `Navigator` | ${registrationDiff.declaredButUnregistered.size} |")
+            appendLine("| Registered in `Navigator` but missing `@ScreenDoc` | ${registrationDiff.registeredButUndocumented.size} |")
+        }
         appendLine("| Undocumented `NavigationNode` classes | ${v.undocumentedNavigationNodes.size} |")
         appendLine("| `@ScreenDoc.SubScreen` panes | ${v.subScreenCount} |")
         appendLine("| `@ScreenDoc.GraphPartition` slices emitted | ${built.partitionGraphs.size} (of ${v.partitionCount} defined) |")
@@ -35,6 +45,49 @@ object ValidationReportRenderer {
             appendLine("- `${p.id}.mmd` / `${p.id}.dot` (${p.screens.size} screens) — ${p.description.replace('\n', ' ')}")
         }
         appendLine()
+
+        val paramScreens = built.fullGraph.screens.filter { it.openParameters.isNotEmpty() }
+        if (paramScreens.isNotEmpty()) {
+            appendLine("## Parameterized Screens (`@RequiresParameters` / `@OptionalParameters`)")
+            appendLine()
+            appendLine("| Screen | Mode | Parameter Type | Sealed Variants | Reason |")
+            appendLine("|---|---|---|---|---|")
+            for (s in paramScreens) {
+                for (p in s.openParameters) {
+                    val mode = if (p.required) "Required" else "Optional"
+                    val variants = if (p.parameterVariants.isEmpty()) "—" else p.parameterVariants.joinToString(", ") { "`$it`" }
+                    val reason = p.reason.ifBlank { "—" }.replace("|", "\\|").replace('\n', ' ')
+                    appendLine("| `${s.screenName}` | $mode | `${p.parameterTypeName}` | $variants | $reason |")
+                }
+            }
+            appendLine()
+        }
+
+        if (registrationDiff != null) {
+            appendLine("## Navigator Registration Diff")
+            appendLine()
+            if (registrationDiff.declaredButUnregistered.isEmpty() && registrationDiff.registeredButUndocumented.isEmpty()) {
+                appendLine("All ${registrationDiff.registeredScreens.size} registered screens match `@AutoDiscover` / `@ScreenDoc` declarations.")
+                appendLine()
+            } else {
+                if (registrationDiff.declaredButUnregistered.isNotEmpty()) {
+                    appendLine("### Declared (`@AutoDiscover`/`@ScreenDoc`) but Missing from `NavigationModule.provideAllNodes` (${registrationDiff.declaredButUnregistered.size})")
+                    appendLine()
+                    for (fqn in registrationDiff.declaredButUnregistered) {
+                        appendLine("- `$fqn`")
+                    }
+                    appendLine()
+                }
+                if (registrationDiff.registeredButUndocumented.isNotEmpty()) {
+                    appendLine("### Registered in `NavigationModule.provideAllNodes` but Missing `@ScreenDoc` (${registrationDiff.registeredButUndocumented.size})")
+                    appendLine()
+                    for (fqn in registrationDiff.registeredButUndocumented) {
+                        appendLine("- `$fqn`")
+                    }
+                    appendLine()
+                }
+            }
+        }
 
         val resultScreens = built.fullGraph.screens.filter { it.returnsResult }
         if (resultScreens.isNotEmpty()) {

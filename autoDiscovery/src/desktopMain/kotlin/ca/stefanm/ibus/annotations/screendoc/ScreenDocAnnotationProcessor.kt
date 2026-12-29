@@ -37,11 +37,14 @@ class ScreenDocAnnotationProcessor : AbstractProcessor() {
         const val OPTION_SHOW_ALL_EDGES = "screendoc.showAllEdges"
 
         private const val NAVIGATION_NODE_FQN = "ca.stefanm.ibus.gui.menu.navigator.NavigationNode"
+        private val GENERIC_PARAM_NAMES = setOf("Params", "Parameters", "OpenParameters", "ScreenParameters", "OpenMode", "Request", "Level")
 
         private val SCREEN_DOC_FQN = ScreenDoc::class.java.canonicalName
         private val GRAPH_PARTITION_FQN = ScreenDoc.GraphPartition::class.java.canonicalName
         private val ALLOWS_GO_BACK_FQN = ScreenDoc.AllowsGoBack::class.java.canonicalName
         private val ALLOWS_GO_ROOT_FQN = ScreenDoc.AllowsGoRoot::class.java.canonicalName
+        private val REQUIRES_PARAMETERS_FQN = ScreenDoc.RequiresParameters::class.java.canonicalName
+        private val OPTIONAL_PARAMETERS_FQN = ScreenDoc.OptionalParameters::class.java.canonicalName
         private val OPENS_SUBSCREEN_FQN = ScreenDoc.OpensSubScreen::class.java.canonicalName
         private val SUBSCREEN_FQN = ScreenDoc.SubScreen::class.java.canonicalName
         private val ALLOWS_CLOSE_PARENT_FQN = ScreenDoc.SubScreen.AllowsCloseParent::class.java.canonicalName
@@ -60,6 +63,10 @@ class ScreenDocAnnotationProcessor : AbstractProcessor() {
         ALLOWS_GO_BACK_FQN,
         "$ALLOWS_GO_BACK_FQN.Container",
         ALLOWS_GO_ROOT_FQN,
+        REQUIRES_PARAMETERS_FQN,
+        "$REQUIRES_PARAMETERS_FQN.Container",
+        OPTIONAL_PARAMETERS_FQN,
+        "$OPTIONAL_PARAMETERS_FQN.Container",
         OPENS_SUBSCREEN_FQN,
         "$OPENS_SUBSCREEN_FQN.Container",
         SUBSCREEN_FQN,
@@ -193,6 +200,7 @@ class ScreenDocAnnotationProcessor : AbstractProcessor() {
                 ?.classFqnArg("subscreenHolder")
 
             val resultInfo = extractNavigationResultInfo(typeEl, env)
+            val openParameters = extractOpenParameters(typeEl, env)
 
             discoveredScreens[fqn] = ScreenNode(
                 fqn = fqn,
@@ -210,6 +218,7 @@ class ScreenDocAnnotationProcessor : AbstractProcessor() {
                 resultTypeFqn = resultInfo?.fqn,
                 resultTypeName = resultInfo?.displayName,
                 resultVariants = resultInfo?.variants.orEmpty(),
+                openParameters = openParameters,
             )
         }
     }
@@ -246,6 +255,36 @@ class ScreenDocAnnotationProcessor : AbstractProcessor() {
 
         val variants = collectConcreteSubtypes(resultEl, env)
         return NavigationResultInfo(fqn = fqn, displayName = displayName, variants = variants)
+    }
+
+    private fun extractOpenParameters(
+        typeEl: TypeElement,
+        env: RoundEnvironment,
+    ): List<OpenParameterDef> {
+        fun parse(mirror: AnnotationMirror, required: Boolean): OpenParameterDef? {
+            val paramEl = mirror.classTypeElementArg("parameterType") ?: return null
+            val paramFqn = paramEl.qualifiedName.toString()
+            val simple = paramEl.simpleName.toString()
+            val enclosing = paramEl.enclosingElement as? TypeElement
+            val displayName = if (enclosing != null && simple in GENERIC_PARAM_NAMES) {
+                "${enclosing.simpleName}.$simple"
+            } else {
+                simple
+            }
+            return OpenParameterDef(
+                parameterTypeFqn = paramFqn,
+                parameterTypeName = displayName,
+                reason = mirror.stringArg("reason"),
+                required = required,
+                parameterVariants = collectConcreteSubtypes(paramEl, env),
+            )
+        }
+
+        val requiredParams = findAnnotations(typeEl, REQUIRES_PARAMETERS_FQN)
+            .mapNotNull { parse(it, required = true) }
+        val optionalParams = findAnnotations(typeEl, OPTIONAL_PARAMETERS_FQN)
+            .mapNotNull { parse(it, required = false) }
+        return requiredParams + optionalParams
     }
 
     private fun findNavigationNodeSuperType(typeEl: TypeElement): DeclaredType? {
@@ -407,12 +446,14 @@ class ScreenDocAnnotationProcessor : AbstractProcessor() {
     private fun AnnotationMirror.booleanArg(name: String): Boolean =
         rawArg(name)?.value as? Boolean ?: false
 
-    private fun AnnotationMirror.classFqnArg(name: String): String? {
+    private fun AnnotationMirror.classTypeElementArg(name: String): TypeElement? {
         val tm = rawArg(name)?.value as? TypeMirror ?: return null
         val declared = tm as? DeclaredType ?: return null
-        val typeEl = declared.asElement() as? TypeElement ?: return null
-        return typeEl.qualifiedName.toString()
+        return declared.asElement() as? TypeElement
     }
+
+    private fun AnnotationMirror.classFqnArg(name: String): String? =
+        classTypeElementArg(name)?.qualifiedName?.toString()
 
     @Suppress("UNCHECKED_CAST")
     private fun AnnotationMirror.annotationListArg(name: String): List<AnnotationMirror> {

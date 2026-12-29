@@ -49,6 +49,35 @@ annotation class ScreenDoc(
     @Retention(AnnotationRetention.RUNTIME)
     annotation class AllowsGoRoot
 
+    /**
+     * Documents a parameter object required when opening this screen via
+     * `NavigationNodeTraverser.navigateToNodeWithParameters`.
+     *
+     * Screens carrying `@RequiresParameters` cannot be opened directly without
+     * parameters (e.g., from `ScreenDocPartitionExplorerScreen`).
+     */
+    @Target(AnnotationTarget.CLASS)
+    @Retention(AnnotationRetention.RUNTIME)
+    @Repeatable
+    annotation class RequiresParameters(
+        val parameterType: KClass<*>,
+        val reason: String = "",
+    )
+
+    /**
+     * Documents an optional parameter object accepted when opening this screen.
+     *
+     * Screens carrying only `@OptionalParameters` (and no `@RequiresParameters`)
+     * remain directly launchable without parameters.
+     */
+    @Target(AnnotationTarget.CLASS)
+    @Retention(AnnotationRetention.RUNTIME)
+    @Repeatable
+    annotation class OptionalParameters(
+        val parameterType: KClass<*>,
+        val reason: String = "",
+    )
+
     @Target(AnnotationTarget.CLASS)
     @Repeatable
     annotation class OpensSubScreen(
