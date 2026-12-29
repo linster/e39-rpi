@@ -1,6 +1,7 @@
 package ca.stefanm.ibus.annotations.screendoc
 
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import java.io.File
 import javax.annotation.processing.AbstractProcessor
 import javax.annotation.processing.RoundEnvironment
@@ -11,6 +12,7 @@ import javax.lang.model.element.Element
 import javax.lang.model.element.ElementKind
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Modifier
+import javax.lang.model.element.NestingKind
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeMirror
@@ -40,6 +42,7 @@ class ScreenDocAnnotationProcessor : AbstractProcessor() {
         private val GENERIC_PARAM_NAMES = setOf("Params", "Parameters", "OpenParameters", "ScreenParameters", "OpenMode", "Request", "Level")
 
         private val SCREEN_DOC_FQN = ScreenDoc::class.java.canonicalName
+        private val AUTO_DISCOVER_FQN = AutoDiscover::class.java.canonicalName
         private val GRAPH_PARTITION_FQN = ScreenDoc.GraphPartition::class.java.canonicalName
         private val ALLOWS_GO_BACK_FQN = ScreenDoc.AllowsGoBack::class.java.canonicalName
         private val ALLOWS_GO_ROOT_FQN = ScreenDoc.AllowsGoRoot::class.java.canonicalName
@@ -366,6 +369,21 @@ class ScreenDocAnnotationProcessor : AbstractProcessor() {
                         processingEnv.typeUtils.isAssignable(erasure, navNodeErasure)
                     ) {
                         discoveredNavigationNodes += fqn
+                        // Enforce @AutoDiscover on every public concrete NavigationNode so it
+                        // enters AutoDiscoveredNodesRegistry and is verified against NavigationModule.provideAllNodes.
+                        // (Private test-fixture classes compile to package-private in kapt stubs and are excluded.)
+                        if (Modifier.PUBLIC in el.modifiers &&
+                            el.nestingKind != NestingKind.ANONYMOUS &&
+                            el.nestingKind != NestingKind.LOCAL &&
+                            findAnnotations(el, AUTO_DISCOVER_FQN).isEmpty()
+                        ) {
+                            processingEnv.messager.printMessage(
+                                Diagnostic.Kind.ERROR,
+                                "Concrete NavigationNode '$fqn' must be annotated with @AutoDiscover " +
+                                    "(so it is included in AutoDiscoveredNodesRegistry and verified against NavigationModule.provideAllNodes).",
+                                el,
+                            )
+                        }
                     }
                 }
                 el.enclosedElements.forEach(::visit)

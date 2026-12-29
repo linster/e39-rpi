@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
+import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.gui.docs.MapScreenDocPartition
 import ca.stefanm.ibus.configuration.E39Config
@@ -39,6 +40,7 @@ import javax.inject.Inject
 )
 @ScreenDoc.AllowsGoBack
 @MapScreenDocPartition
+@AutoDiscover
 class MapTileSourceScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val configurationStorage: ConfigurationStorage,
