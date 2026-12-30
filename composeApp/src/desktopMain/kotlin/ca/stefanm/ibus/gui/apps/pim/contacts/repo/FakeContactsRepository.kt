@@ -269,7 +269,7 @@ class FakeContactsRepository @Inject constructor() : ContactsRepository {
             contact("b2", "Carl", "Carlson", phones = listOf("+1 780 555 0161" to PhoneNumber.Type.MOBILE),
                 address = home("9 Jasper Ave", "Edmonton", "AB", "T5J 0A1")),
             contact("b2", "", "", email = "someone@example.org"),
-            // Two exact matches on the map: 380 Sussex Drive in Ottawa and in Gatineau (Navigate: pick one).
+            // Multiple matches on the map: 380 Sussex Drive (address) and Sussex Drive / promenade Sussex (Navigate: pick one).
             contact("b2", "", "", organization = "National Gallery of Canada", phones = listOf("613-555-0155" to PhoneNumber.Type.WORK),
                 address = PostalAddress(PostalAddress.Type.WORK, "380 Sussex Dr", "Ottawa", "ON", "K1N 9N4", "Canada",
                     "380 Sussex Dr, Ottawa ON K1N 9N4, Canada", "")),

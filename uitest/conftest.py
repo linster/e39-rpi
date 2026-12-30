@@ -35,6 +35,8 @@ def pytest_addoption(parser):
                      "~/.local/share/e39pim-dev/share/local-mail), for tests that deliver mail into it")
     g.addoption("--maps-backend", default="localhost:50051",
                 help="local target: the maps backend's gRPC API (e39-rpi-maps run_grpc_server), for routes and POIs")
+    g.addoption("--geocode", choices=["fake", "backend"], default="fake",
+                help="local target: sample geocoder (default) or the maps backend's GeocodeService (--maps-backend)")
     g.addoption("--music", choices=["fake", "mpd"], default="fake",
                 help="local target: sample music library (default) or live MPD (--mpd)")
     g.addoption("--mpd", default="localhost:6600",
@@ -69,6 +71,7 @@ def pytest_configure(config):
     config.addinivalue_line("markers", "fake_contacts: needs sample contacts (skipped otherwise)")
     config.addinivalue_line("markers", "fake_accounts: needs sample accounts (skipped otherwise)")
     config.addinivalue_line("markers", "fake_geocode: needs the sample geocoder (skipped otherwise)")
+    config.addinivalue_line("markers", "real_geocode: needs the real maps backend geocoder (mapConfig.geocode.useFakeData=false)")
     config.addinivalue_line("markers", "pico: needs a Pico, real or fake (--pico; skipped otherwise)")
     config.addinivalue_line("markers", "maps_backend: needs the maps backend (local target: --maps-backend reachable)")
     config.addinivalue_line("markers", "pim_bridge: needs the PIM bridge (--bridge reachable), e.g. for calendar data")
@@ -106,6 +109,7 @@ def target(pytestconfig, out_dir):
                         # The fake Pico talks to the HMI over the IBus pty, so it needs the serial services too.
                         ibus=opt("--input") == "ibus" or opt("--pico") == "fake",
                         show=opt("--show"), maps_backend=opt("--maps-backend"),
+                        fake_geocode=opt("--geocode") == "fake",
                         fake_music=opt("--music") == "fake", mpd=opt("--mpd"),
                         display=opt("--display"), dev_zoom=opt("--dev-zoom"),
                         machine_type=opt("--machine-type"), capture=opt("--probe-capture"))
@@ -234,6 +238,8 @@ def hmi(request, hmi_session, out_dir):
         pytest.skip("needs sample contacts (useFakeData)")
     if request.node.get_closest_marker("fake_geocode") and not state.fake_geocode:
         pytest.skip("needs the sample geocoder (mapConfig.geocode.useFakeData)")
+    if request.node.get_closest_marker("real_geocode") and state.fake_geocode:
+        pytest.skip("needs the real maps backend geocoder (mapConfig.geocode.useFakeData=false, e.g. --target qemu or --geocode backend)")
     if request.node.get_closest_marker("fake_accounts") and not state.fake_accounts:
         pytest.skip("needs sample accounts (useFakeData)")
     if request.node.get_closest_marker("fake_music") and not state.fake_music:

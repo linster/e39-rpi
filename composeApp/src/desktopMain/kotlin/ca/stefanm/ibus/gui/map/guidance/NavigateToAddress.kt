@@ -62,12 +62,19 @@ class NavigateToAddress @Inject constructor(
         }
     }
 
-    /** Looks up [address] (one line, as the contact has it; also shown in the panes) in [scope], then shows the matches. */
-    fun navigate(scope: CoroutineScope, address: String) {
+    /**
+     * Looks up [address] (one line, as the contact has it; also shown in the panes) in [scope],
+     * optionally sending [structured] contact-card parts alongside it, then shows the matches.
+     */
+    fun navigate(scope: CoroutineScope, address: String, structured: GeocodeRepository.Address? = null) {
         val shownAs = address
         scope.launch {
             val near = locationRepository.getPositionStateFlow().value
-            geocodeRepository.geocode(query = address, near = near).fold(
+            geocodeRepository.geocode(
+                query = address,
+                address = structured?.takeUnless { it.isEmpty },
+                near = near,
+            ).fold(
                 onSuccess = { candidates ->
                     logger.d(TAG, "$shownAs: ${candidates.size} candidates")
                     if (candidates.isEmpty()) {

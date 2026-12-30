@@ -1,15 +1,17 @@
-"""Navigate to an address with several exact matches (#59): the National Gallery of Canada's
-"380 Sussex Dr, Ottawa" is 380 Sussex Drive in Ottawa and in Gatineau. Gatineau's, then Go Back to
-the list, then Ottawa's as the route's start.
+"""Navigate to an address with several matches (#59, #84): the National Gallery of Canada's
+"380 Sussex Dr, Ottawa ON K1N 9N4, Canada" returns "380 Sussex Drive, Ottawa (address)" first, then
+"Sussex Drive, Ottawa (street only)" and "promenade Sussex, Ottawa (street only)" (the old bogus
+Gatineau match was dropped by e39-rpi-maps#9). Open the street match, Go Back to the list, then
+pick the exact address as the route's start.
 
-Runs with the maps backend's geocoder (QEMU, a Pi, or the local target's --maps-backend) or the
+Runs with the maps backend's geocoder (QEMU, a Pi, or the local target's --geocode backend) or the
 sample one, which plays back the backend's answers."""
 
 import pytest
 
 from ._navigate import navigate, near, open_contact, wait_text
 
-GALLERY = (45.42954, -75.69881)  # "380 Sussex Drive, Ottawa" on the pinned map
+GALLERY = (45.43008, -75.69766)  # "380 Sussex Drive, Ottawa" on the pinned libpostal map
 
 
 @pytest.mark.fake_contacts
@@ -23,16 +25,16 @@ def test_navigate_pick_a_match(hmi):
 
         wait_text(hmi, r"^\d+ matches$")
         matches = [t.text for t in hmi.items()]
-        assert matches[1:3] == ["380 Sussex Drive, Ottawa (address)", "380 Sussex Drive, Gatineau (address)"], matches
+        assert matches[1:3] == ["380 Sussex Drive, Ottawa (address)", "Sussex Drive, Ottawa (street only)"], matches
         hmi.shot("matches")
 
-        hmi.select(r"^380 Sussex Drive, Gatineau")
+        hmi.select(r"^Sussex Drive, Ottawa \(street only\)$")
         wait_text(hmi, r"^Use as Start$")
-        hmi.shot("gatineau")
+        hmi.shot("street-match")
         # Go Back: the list again.
         hmi.select(r"^Go Back$")
         wait_text(hmi, r"^\d+ matches$")
-        hmi.select(r"^380 Sussex Drive, Ottawa")
+        hmi.select(r"^380 Sussex Drive, Ottawa \(address\)$")
         wait_text(hmi, r"^Use as Start$")
         hmi.select(r"^Use as Start$")
 

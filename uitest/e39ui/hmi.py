@@ -321,6 +321,16 @@ class Hmi:
         self.stub.SetFakeGeocoding(pb2.SetFakeGeocodingRequest(no_geocoding_data=no_geocoding_data),
                                    timeout=self.timeout_s)
 
+    def navigate_to_address(self, query="", *, street="", house_number="", locality="", region="",
+                            postal_code="", country=""):
+        """Starts NavigateToAddress through the HMI's configured GeocodeRepository (real maps backend
+        when mapConfig.geocode.useFakeData is off), without needing fake contacts."""
+        return self.stub.NavigateToAddress(
+            pb2.NavigateToAddressRequest(
+                query=query, street=street, house_number=house_number, locality=locality,
+                region=region, postal_code=postal_code, country=country),
+            timeout=self.timeout_s)
+
     def reset_guidance(self):
         """No guidance and no route: stops guidance if it runs, clears the session."""
         self.stub.ResetGuidance(pb2.ResetGuidanceRequest(), timeout=self.timeout_s)

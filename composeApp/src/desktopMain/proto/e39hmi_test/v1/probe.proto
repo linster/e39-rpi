@@ -163,6 +163,12 @@ service HmiTestProbe {
   // during headless UI tests.
   rpc SetSecurityLock(SetSecurityLockRequest) returns (HmiState);
   rpc ResetSecurityLock(ResetSecurityLockRequest) returns (HmiState);
+
+  // Trigger NavigateToAddress directly (#84): looks up a free-text query (and optional
+  // structured address parts) through the configured GeocodeRepository (real maps backend
+  // when mapConfig.geocode.useFakeData is off) and opens the candidates side pane or
+  // posts the "Address not found on the map" notification, without needing fake contacts.
+  rpc NavigateToAddress(NavigateToAddressRequest) returns (HmiState);
 }
 
 message GetStateRequest {}
@@ -894,4 +900,14 @@ message SetSecurityLockRequest {
 
 message ResetSecurityLockRequest {
   bool skip_lock_check = 1;
+}
+
+message NavigateToAddressRequest {
+  string query = 1;
+  string street = 2;
+  string house_number = 3;
+  string locality = 4;
+  string region = 5;
+  string postal_code = 6;
+  string country = 7;
 }

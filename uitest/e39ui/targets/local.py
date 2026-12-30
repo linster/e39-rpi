@@ -64,7 +64,7 @@ CONFIG = """e39Config {{
     }}
     mapConfig {{
         geocode {{
-            useFakeData=true
+            useFakeData={fake_geocode}
         }}
         backend {{
             host="{maps_host}"
@@ -179,7 +179,7 @@ class LocalTarget:
     def __init__(self, out_dir, jar=None, fake_mail=True, bridge="localhost:50052", ibus=False,
                  show=False, startup_timeout_s=120, maps_backend="localhost:50051", window_manager_config=None,
                  fake_music=True, mpd="localhost:6600", display="e39", dev_zoom=None, machine_type="e39",
-                 capture="skia"):
+                 capture="skia", fake_geocode=True):
         self.out_dir = out_dir
         self.jar = jar or default_jar()
         if not self.jar or not os.path.exists(self.jar):
@@ -187,6 +187,7 @@ class LocalTarget:
                                "  ./gradlew :composeApp:packageUberJarForCurrentOS\n"
                                "or pass --jar")
         self.fake_mail = fake_mail
+        self.fake_geocode = fake_geocode
         self.fake_music = fake_music
         self.mpd = mpd
         self.bridge = bridge
@@ -238,6 +239,7 @@ class LocalTarget:
             f.write(CONFIG.format(machine_type=self.machine_type,
                                   ibus_uri=ibus_uri, service_groups=", ".join(groups), bridge_host=host,
                                   bridge_port=int(port or 50052), fake_mail="true" if self.fake_mail else "false",
+                                  fake_geocode="true" if self.fake_geocode else "false",
                                   maps_host=maps_host, maps_port=int(maps_port or 50051),
                                   mpd_host=mpd_host, mpd_port=int(mpd_port or 6600),
                                   fake_music="true" if self.fake_music else "false",
