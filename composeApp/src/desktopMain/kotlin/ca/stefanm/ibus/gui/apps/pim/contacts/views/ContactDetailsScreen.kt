@@ -206,12 +206,20 @@ class ContactDetailsScreen @Inject constructor(
 
     private fun showAddressActions(scope: CoroutineScope, d: ContactDetails, address: PostalAddress) {
         modalMenuService.showMailSidePane(logger, "$TAG address", address.formatted, listOf(d.name), listOf(
-            // The address as the contact has it, on one line: the maps backend parses it.
+            // Send the contact's formatted line and structured parts; the maps backend parses and normalizes both (e39-rpi-maps#9).
             SidePaneItem("Navigate") {
-                navigateToAddress.navigate(scope, address.formatted.ifBlank {
+                val query = address.formatted.ifBlank {
                     listOf(address.street, address.locality, address.region, address.postalCode, address.country)
                         .filter { it.isNotBlank() }.joinToString(", ")
-                })
+                }
+                val structured = ca.stefanm.ibus.gui.map.repo.GeocodeRepository.Address(
+                    street = address.street,
+                    locality = address.locality,
+                    region = address.region,
+                    postalCode = address.postalCode,
+                    country = address.country,
+                )
+                navigateToAddress.navigate(scope, query, structured)
             },
         ))
     }

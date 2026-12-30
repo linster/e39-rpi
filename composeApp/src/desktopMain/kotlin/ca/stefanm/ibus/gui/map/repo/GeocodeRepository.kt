@@ -17,12 +17,14 @@ import com.javadocmd.simplelatlng.LatLng
 interface GeocodeRepository {
 
     /**
-     * An address in parts, all optional. Only for parts known to be right: a part
-     * the backend gets wins over what it parses from the query, so a street line
-     * with the house number in it ("123 Main St") can't be found. Prefer the query.
+     * An address in parts, all optional. The maps backend (since e39-rpi-maps#9,
+     * libpostal normalization) parses and normalizes structured parts alongside
+     * [geocode]'s free-text query, including splitting a house number embedded
+     * in [street] (e.g. "240 McLeod St"). Pass both [query] and [address] when
+     * the caller already has structured parts (such as a contact card).
      */
     data class Address(
-        /** "Main St"; the house number goes in [houseNumber]. */
+        /** "Main St", or a full street line such as "240 McLeod St" when [houseNumber] is blank. */
         val street: String = "",
         val houseNumber: String = "",
         /** City, town or village. */

@@ -24,17 +24,22 @@ class FakeGeocodeRepositoryTest {
     @Test
     fun annasAddressIsTheAddressFirst() {
         val c = labels(anna)
-        assertEquals(5, c.size)
+        assertEquals(2, c.size)
         assertEquals("240 McLeod Street, Ottawa" to Precision.ADDRESS, c[0])
         assertEquals("McLeod Street, Ottawa" to Precision.STREET, c[1])
     }
 
     @Test
-    fun theGalleryIsTwoExactAddresses() {
+    fun theGalleryIsOttawaOnly() {
         val c = labels(gallery)
-        assertEquals(listOf("380 Sussex Drive, Ottawa" to Precision.ADDRESS, "380 Sussex Drive, Gatineau" to Precision.ADDRESS),
-            c.take(2))
-        assertEquals(5, c.size)
+        assertEquals(
+            listOf(
+                "380 Sussex Drive, Ottawa" to Precision.ADDRESS,
+                "Sussex Drive, Ottawa" to Precision.STREET,
+                "promenade Sussex, Ottawa" to Precision.STREET,
+            ),
+            c,
+        )
     }
 
     @Test
@@ -47,7 +52,7 @@ class FakeGeocodeRepositoryTest {
     @Test
     fun thePositionAndLimit() {
         assertEquals(labels(anna), labels(anna, near = LatLng(45.3088, -75.8987)))
-        assertEquals(2, labels(anna, limit = 2).size)
+        assertEquals(1, labels(anna, limit = 1).size)
     }
 
     @Test

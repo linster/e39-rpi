@@ -55,7 +55,9 @@ import ca.stefanm.ibus.gui.networkSetup.editConnection.repo.NetworkConnectionsRe
 import ca.stefanm.e39hmi.test.v1.ResetFakeNetworkConnectionsRequest
 import ca.stefanm.e39hmi.test.v1.ResetSecurityLockRequest
 import ca.stefanm.e39hmi.test.v1.SetSecurityLockRequest
+import ca.stefanm.e39hmi.test.v1.NavigateToAddressRequest
 import ca.stefanm.e39hmi.test.v1.securityLockProbeState
+import ca.stefanm.ibus.gui.map.guidance.NavigateToAddress
 import ca.stefanm.ibus.gui.security.HmiLockManager
 import ca.stefanm.e39hmi.test.v1.networkConnectionSummary
 import ca.stefanm.e39hmi.test.v1.networkConnectionsProbeState
@@ -301,6 +303,7 @@ class TestProbe @Inject constructor(
     private val debugLaunchpad: Provider<DebugLaunchpad>,
     private val crashHandler: Provider<HmiCrashHandler>,
     private val geocodeRepository: Provider<GeocodeRepository>,
+    private val navigateToAddress: Provider<NavigateToAddress>,
     private val mpdRepository: Provider<MpdRepository>,
     private val mpdSettingsRepository: Provider<MpdSettingsRepository>,
     private val displayMetricsRepository: DisplayMetricsRepository,
@@ -1881,6 +1884,32 @@ class TestProbe @Inject constructor(
 
         override suspend fun resetSecurityLock(request: ResetSecurityLockRequest): HmiState {
             hmiLockManager.get().resetForTest(skipLockCheck = request.skipLockCheck)
+            return state()
+        }
+
+        override suspend fun navigateToAddress(request: NavigateToAddressRequest): HmiState {
+            val structured = GeocodeRepository.Address(
+                street = request.street,
+                houseNumber = request.houseNumber,
+                locality = request.locality,
+                region = request.region,
+                postalCode = request.postalCode,
+                country = request.country,
+            ).takeUnless { it.isEmpty }
+            val query = request.query.ifBlank {
+                listOf(
+                    listOf(request.houseNumber, request.street).filter { it.isNotBlank() }.joinToString(" "),
+                    request.locality,
+                    request.region,
+                    request.postalCode,
+                    request.country,
+                ).filter { it.isNotBlank() }.joinToString(", ")
+            }
+            if (query.isBlank() && structured == null) {
+                throw StatusException(Status.INVALID_ARGUMENT.withDescription("give a query or an address"))
+            }
+            val mainScope = CoroutineScope(watchers.coroutineContext + Dispatchers.Main)
+            navigateToAddress.get().navigate(mainScope, query, structured)
             return state()
         }
     }

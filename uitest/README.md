@@ -44,6 +44,8 @@ pytest --target qemu                                         # a running e39-rpi
 pytest --target device --device e39-rpi.local                # a Pi
 pytest --probe-capture x11 tests/map/test_06_viewport_sizes.py  # force X11/Xvfb Robot capture (default is skia)
 pytest tests/guidance --maps-backend localhost:50051         # guidance, against this maps backend
+pytest tests/geocode --target qemu                           # real-backend libpostal museum geocoding tests (no fake data)
+pytest tests/geocode --geocode backend --maps-backend localhost:50051  # same, local HMI against a live maps backend
 pytest tests/music                                           # music player, sample MPD library (FakeMpdRepository)
 pytest tests/music --music mpd --mpd localhost:6600          # music player against a live MPD daemon (e.g. QEMU)
 ```
