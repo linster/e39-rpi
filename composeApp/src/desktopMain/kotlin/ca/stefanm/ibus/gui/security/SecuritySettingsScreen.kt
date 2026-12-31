@@ -61,6 +61,23 @@ class SecuritySettingsScreen @Inject constructor(
             }
             return null
         }
+
+        /**
+         * Returns `true` when [SecuritySettingsScreen] should hide configuration controls behind
+         * the unlock gate. If the lock is enabled with NO unlock method configured (no PIN and not
+         * BMW car-door unlock), keep settings ungated so the user can never be permanently locked
+         * out of setting a PIN or disabling the lock.
+         */
+        internal fun shouldGateSettings(
+            lockEnabled: Boolean,
+            isLocked: Boolean,
+            hasPin: Boolean,
+            isBmw: Boolean,
+            unlockOnCarUnlock: Boolean,
+        ): Boolean {
+            val hasUnlockMethod = hasPin || (isBmw && unlockOnCarUnlock)
+            return lockEnabled && isLocked && hasUnlockMethod
+        }
     }
 
     override val thisClass: Class<out NavigationNode<Nothing>>
@@ -74,7 +91,14 @@ class SecuritySettingsScreen @Inject constructor(
         val attempts by hmiLockManager.pinAttemptLogStore.attempts.collectAsState()
         val isBmw = remember { hmiLockManager.isBmwPlatform() }
 
-        val gatedByLock = lockEnabled && isLocked
+        val hasUnlockMethod = hasPin || (isBmw && unlockOnCarUnlock)
+        val gatedByLock = shouldGateSettings(
+            lockEnabled = lockEnabled,
+            isLocked = isLocked,
+            hasPin = hasPin,
+            isBmw = isBmw,
+            unlockOnCarUnlock = unlockOnCarUnlock,
+        )
 
         val items = buildList<MenuItem> {
             if (gatedByLock) {
@@ -99,14 +123,38 @@ class SecuritySettingsScreen @Inject constructor(
                         title = "Lock Sensitive Screens",
                         isChecked = lockEnabled,
                         onCheckChanged = { checked ->
-                            hmiLockManager.setLockEnabled(checked)
-                            notificationHub.postNotificationBackground(
-                                Notification(
-                                    Notification.NotificationImage.NONE,
-                                    "Security",
-                                    if (checked) "HMI lock enabled (now locked)" else "HMI lock disabled",
+                            if (checked && !hasUnlockMethod) {
+                                // Require setting a PIN before locking so the user cannot lock
+                                // themselves out of SecuritySettingsScreen with no way to unlock.
+                                notificationHub.postNotificationBackground(
+                                    Notification(
+                                        Notification.NotificationImage.NONE,
+                                        "Security",
+                                        "Set a PIN first to enable HMI lock",
+                                    )
                                 )
-                            )
+                                promptSetNewPin(
+                                    onPinSaved = {
+                                        hmiLockManager.setLockEnabled(true)
+                                        notificationHub.postNotificationBackground(
+                                            Notification(
+                                                Notification.NotificationImage.NONE,
+                                                "Security",
+                                                "PIN saved and HMI lock enabled",
+                                            )
+                                        )
+                                    }
+                                )
+                            } else {
+                                hmiLockManager.setLockEnabled(checked)
+                                notificationHub.postNotificationBackground(
+                                    Notification(
+                                        Notification.NotificationImage.NONE,
+                                        "Security",
+                                        if (checked) "HMI lock enabled (now locked)" else "HMI lock disabled",
+                                    )
+                                )
+                            }
                         },
                     )
                 )
@@ -148,11 +196,15 @@ class SecuritySettingsScreen @Inject constructor(
                                     prompt = "Enter Current PIN to Clear",
                                     onVerified = {
                                         hmiLockManager.clearPin()
+                                        val disabledLock = lockEnabled && !(isBmw && unlockOnCarUnlock)
+                                        if (disabledLock) {
+                                            hmiLockManager.setLockEnabled(false)
+                                        }
                                         notificationHub.postNotificationBackground(
                                             Notification(
                                                 Notification.NotificationImage.NONE,
                                                 "Security",
-                                                "PIN cleared",
+                                                if (disabledLock) "PIN cleared (HMI lock disabled)" else "PIN cleared",
                                             )
                                         )
                                     },
@@ -171,7 +223,7 @@ class SecuritySettingsScreen @Inject constructor(
                     )
                 )
 
-                if (lockEnabled) {
+                if (lockEnabled && hasUnlockMethod) {
                     add(
                         TextMenuItem(
                             title = "Lock Now",
@@ -237,7 +289,7 @@ class SecuritySettingsScreen @Inject constructor(
         )
     }
 
-    private fun promptSetNewPin() {
+    private fun promptSetNewPin(onPinSaved: (() -> Unit)? = null) {
         modalMenuService.showKeyboard(
             type = Keyboard.KeyboardType.NUMERIC,
             prefilled = "",
@@ -272,13 +324,17 @@ class SecuritySettingsScreen @Inject constructor(
                         }
                         hmiLockManager.setPin(firstEntry).fold(
                             onSuccess = {
-                                notificationHub.postNotificationBackground(
-                                    Notification(
-                                        Notification.NotificationImage.NONE,
-                                        "Security",
-                                        "PIN updated",
+                                if (onPinSaved != null) {
+                                    onPinSaved()
+                                } else {
+                                    notificationHub.postNotificationBackground(
+                                        Notification(
+                                            Notification.NotificationImage.NONE,
+                                            "Security",
+                                            "PIN updated",
+                                        )
                                     )
-                                )
+                                }
                             },
                             onFailure = { err ->
                                 notificationHub.postNotificationBackground(

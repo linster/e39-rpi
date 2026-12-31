@@ -7,6 +7,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
+import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.apps.actionRouter.createTestModalMenuService
 import ca.stefanm.ibus.gui.menu.MenuWindow
@@ -165,6 +166,95 @@ internal class SecuritySettingsTest {
                     assertTrue(bytes.size > 512)
                 }
             }
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun shouldGateSettingsNeverLocksOutWhenNoUnlockMethodExists() {
+        // Locked with a PIN -> gated on all platforms.
+        assertTrue(
+            SecuritySettingsScreen.shouldGateSettings(
+                lockEnabled = true, isLocked = true, hasPin = true, isBmw = false, unlockOnCarUnlock = false,
+            )
+        )
+        // Locked on BMW E39 with car-door unlock (even without a PIN) -> gated.
+        assertTrue(
+            SecuritySettingsScreen.shouldGateSettings(
+                lockEnabled = true, isLocked = true, hasPin = false, isBmw = true, unlockOnCarUnlock = true,
+            )
+        )
+        // Locked with NO PIN on non-BMW (e.g. Surface RT, CardputerZero) -> NOT gated (prevents lockout).
+        assertFalse(
+            SecuritySettingsScreen.shouldGateSettings(
+                lockEnabled = true, isLocked = true, hasPin = false, isBmw = false, unlockOnCarUnlock = false,
+            )
+        )
+        assertFalse(
+            SecuritySettingsScreen.shouldGateSettings(
+                lockEnabled = true, isLocked = true, hasPin = false, isBmw = false, unlockOnCarUnlock = true,
+            )
+        )
+        // Locked with NO PIN and NO car-door unlock on BMW E39 -> NOT gated (prevents lockout).
+        assertFalse(
+            SecuritySettingsScreen.shouldGateSettings(
+                lockEnabled = true, isLocked = true, hasPin = false, isBmw = true, unlockOnCarUnlock = false,
+            )
+        )
+        // Unlocked or lock disabled -> NOT gated.
+        assertFalse(
+            SecuritySettingsScreen.shouldGateSettings(
+                lockEnabled = true, isLocked = false, hasPin = true, isBmw = false, unlockOnCarUnlock = false,
+            )
+        )
+        assertFalse(
+            SecuritySettingsScreen.shouldGateSettings(
+                lockEnabled = false, isLocked = true, hasPin = true, isBmw = false, unlockOnCarUnlock = false,
+            )
+        )
+    }
+
+    @Test
+    fun hasUnlockMethodTracksPinAndBmwDoorUnlock() {
+        val tmpDir = Files.createTempDirectory("security-unlock-method").toFile()
+        try {
+            val config = Config { addSpec(E39Config) }.apply {
+                this[E39Config.CarPlatformConfigSpec._machineType] = MachineType.SURFACE_RT
+            }
+            val root = DummyRoot()
+            val navigator = Navigator(root, SilentLogger)
+            val traverser = NavigationNodeTraverser(
+                Provider { navigator },
+                Provider { setOf(root) },
+                SilentLogger,
+            )
+            val manager = HmiLockManager(
+                config = config,
+                pinAttemptLogStore = PinAttemptLogStore(File(tmpDir, "attempts.json"), SilentLogger),
+                navigationNodeTraverser = traverser,
+                modalMenuService = createTestModalMenuService(),
+                logger = SilentLogger,
+            )
+
+            // Surface RT with no PIN -> no unlock method even if unlockOnCarUnlock is toggled.
+            assertFalse(manager.hasUnlockMethod())
+            manager.setUnlockOnCarUnlock(true)
+            assertFalse(manager.hasUnlockMethod())
+
+            // Once a PIN is configured -> unlock method is available.
+            assertTrue(manager.setPin("1234").isSuccess)
+            assertTrue(manager.hasUnlockMethod())
+
+            // Clearing the PIN removes the unlock method again.
+            manager.clearPin()
+            assertFalse(manager.hasUnlockMethod())
+
+            // On E39 with unlockOnCarUnlock = true, car-door unlock counts as an unlock method.
+            config[E39Config.CarPlatformConfigSpec._machineType] = MachineType.E39
+            assertTrue(manager.hasUnlockMethod())
+            manager.setUnlockOnCarUnlock(false)
+            assertFalse(manager.hasUnlockMethod())
         } finally {
             tmpDir.deleteRecursively()
         }
