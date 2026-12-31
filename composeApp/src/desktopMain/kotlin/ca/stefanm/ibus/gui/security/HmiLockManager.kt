@@ -103,6 +103,13 @@ class HmiLockManager internal constructor(
 
     fun isBmwPlatform(): Boolean = machineType() == MachineType.E39
 
+    /**
+     * True when at least one unlock mechanism is configured: either a PIN is set,
+     * or BMW central-locking door unlock is enabled on an E39.
+     */
+    fun hasUnlockMethod(): Boolean =
+        _hasPinConfigured.value || (isBmwPlatform() && _unlockOnCarUnlock.value)
+
     /** True when `EmptyMenu` should redirect to `LockCheckScreen` on launch. */
     fun requiresBootLockCheck(): Boolean =
         _lockEnabled.value && !isSkipLockCheckEnabled() && _isLocked.value
