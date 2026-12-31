@@ -61,10 +61,13 @@ class PiLifecycle internal constructor(
     /** Started by systemd as a service? (systemd sets INVOCATION_ID for its services.) */
     private fun runBySystemd(): Boolean = envLookup("INVOCATION_ID") != null
 
-    private fun readCapabilities(): PowerCapabilities = PowerCapabilities(
-        canPowerControl = powerRequestFile.parentFile?.isDirectory == true,
-        canRestartHmi = runBySystemd(),
-    )
+    private fun readCapabilities(): PowerCapabilities {
+        val hasHelperDir = powerRequestFile.parentFile?.isDirectory == true
+        return PowerCapabilities(
+            canPowerControl = hasHelperDir,
+            canRestartHmi = runBySystemd() || hasHelperDir,
+        )
+    }
 
     override fun canPowerControl(): Boolean = readCapabilities().canPowerControl
 
@@ -74,21 +77,29 @@ class PiLifecycle internal constructor(
         _capabilities.value = readCapabilities()
     }
 
-    /** Ask systemd to restart the HMI (this process). */
-    override suspend fun restartHmi(): Result<Unit> = withContext(Dispatchers.IO) {
-        val result = runCatching {
-            check(runBySystemd()) { "the HMI wasn't started by systemd ($HMI_UNIT), so it can't restart itself" }
-            logger.w(TAG, "Restarting the HMI ($HMI_UNIT)")
-            val process = ProcessBuilder("systemctl", "--user", "--no-block", "restart", HMI_UNIT)
-                .redirectErrorStream(true)
-                .start()
-            check(process.waitFor(10, TimeUnit.SECONDS)) { "systemctl didn't answer" }
-            check(process.exitValue() == 0) {
-                "systemctl --user restart $HMI_UNIT: ${process.inputStream.bufferedReader().readText().trim()}"
-            }
-        }.onFailure { logger.e(TAG, "Can't restart the HMI: ${it.message}", it) }
-        recordResult(PowerAction.RESTART_HMI, result)
-        result
+    /**
+     * Ask systemd to restart the HMI (on Yocto/Pi), or write `restart_hmi` to [powerRequestFile]
+     * when running under an external supervisor such as the Surface RT Podman container (#276).
+     */
+    override suspend fun restartHmi(): Result<Unit> {
+        if (!runBySystemd() && powerRequestFile.parentFile?.isDirectory == true) {
+            return writePowerRequest(PowerAction.RESTART_HMI)
+        }
+        return withContext(Dispatchers.IO) {
+            val result = runCatching {
+                check(runBySystemd()) { "the HMI wasn't started by systemd ($HMI_UNIT), so it can't restart itself" }
+                logger.w(TAG, "Restarting the HMI ($HMI_UNIT)")
+                val process = ProcessBuilder("systemctl", "--user", "--no-block", "restart", HMI_UNIT)
+                    .redirectErrorStream(true)
+                    .start()
+                check(process.waitFor(10, TimeUnit.SECONDS)) { "systemctl didn't answer" }
+                check(process.exitValue() == 0) {
+                    "systemctl --user restart $HMI_UNIT: ${process.inputStream.bufferedReader().readText().trim()}"
+                }
+            }.onFailure { logger.e(TAG, "Can't restart the HMI: ${it.message}", it) }
+            recordResult(PowerAction.RESTART_HMI, result)
+            result
+        }
     }
 
     /** Ask the image's `e39rpi-power` helper (root) to reboot. */

@@ -54,6 +54,28 @@ class SystemPowerControllerTest {
     }
 
     @Test
+    fun piLifecycleWritesRestartHmiToRequestFileWhenNotUnderSystemd() = runTest {
+        val dir = Files.createTempDirectory("e39rpi-power-container-test").toFile()
+        try {
+            val reqFile = File(dir, "request")
+            val lifecycle = PiLifecycle(
+                logger = StdOutLogger(),
+                powerRequestFile = reqFile,
+                envLookup = { null },
+            )
+
+            assertTrue(lifecycle.canPowerControl())
+            assertTrue(lifecycle.canRestartHmi())
+
+            assertTrue(lifecycle.restartHmi().isSuccess)
+            assertEquals("restart_hmi\n", reqFile.readText())
+            assertEquals(PowerAction.RESTART_HMI, lifecycle.lastAction.value)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun piLifecycleFailsCleanlyWhenHelperDirectoryMissing() = runTest {
         val dir = Files.createTempDirectory("e39rpi-power-missing").toFile()
         val missingParent = File(dir, "nonexistent")

@@ -80,7 +80,7 @@ interface CarPlatformConfiguration {
             hasBmwIBus = false,
             hasPim = true,
             hasExternalHdmiOutput = false,
-            hasPowerMenu = false,
+            hasPowerMenu = true,
             hasBattery = true,
             hasPhysicalKeyboard = true,
             hasHardwareBacklight = false,
