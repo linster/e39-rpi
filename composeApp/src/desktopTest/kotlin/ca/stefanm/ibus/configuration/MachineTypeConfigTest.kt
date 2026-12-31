@@ -69,7 +69,7 @@ internal class MachineTypeConfigTest {
         assertFalse("Battery" in MachineType.SURFACE_RT.unavailableServiceGroups)
         assertTrue(MachineType.SURFACE_RT.hasPhysicalKeyboard)
         assertFalse(MachineType.SURFACE_RT.hasOnDemandBackends)
-        assertFalse(MachineType.SURFACE_RT.hasPowerMenu)
+        assertTrue(MachineType.SURFACE_RT.hasPowerMenu)
     }
 
     @Test
