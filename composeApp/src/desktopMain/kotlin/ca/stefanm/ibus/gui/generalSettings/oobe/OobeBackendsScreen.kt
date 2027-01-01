@@ -46,6 +46,7 @@ class OobeBackendsScreen @Inject constructor(
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { incoming ->
         val session = (incoming?.requestParameters as? OobeSession)
             ?: OobeSession(OobeLaunchMode.FIRST_BOOT)
+        val machineType = configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType]
 
         val items: List<MenuItem> = listOf(
             TextMenuItem(
@@ -66,7 +67,7 @@ class OobeBackendsScreen @Inject constructor(
             TextMenuItem(
                 title = "Next",
                 onClicked = {
-                    val next = OobeFlow.nextAfterBackends()
+                    val next = OobeFlow.nextAfterBackends(machineType)
                     navigationNodeTraverser.navigateToNodeWithParameters(next, session)
                 }
             ),

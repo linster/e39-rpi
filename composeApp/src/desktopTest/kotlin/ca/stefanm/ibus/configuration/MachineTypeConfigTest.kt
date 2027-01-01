@@ -75,6 +75,11 @@ internal class MachineTypeConfigTest {
         assertFalse(MachineType.SURFACE_RT.hasOnDemandBackends)
         assertTrue(MachineType.SURFACE_RT.hasPowerMenu)
         assertTrue(MachineType.SURFACE_RT.hasScreenBlankingPolicy)
+        assertFalse(MachineType.SURFACE_RT.hasWifiSetup)
+
+        assertTrue(MachineType.E39.hasWifiSetup)
+        assertTrue(MachineType.VOLVO_P2.hasWifiSetup)
+        assertTrue(MachineType.CARDPUTER_ZERO.hasWifiSetup)
 
         assertFalse(MachineType.E39.hasScreenBlankingPolicy)
         assertFalse(MachineType.VOLVO_P2.hasScreenBlankingPolicy)

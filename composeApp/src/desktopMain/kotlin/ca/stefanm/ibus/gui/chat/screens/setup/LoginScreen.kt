@@ -70,6 +70,7 @@ class LoginScreen @Inject constructor(
 
     data class LoginScreenParameters(
         val addAccountMode: Boolean = false,
+        val returnToCallerOnFailure: Boolean = false,
     )
 
     override val thisClass: Class<out NavigationNode<LoginScreenResult>>
@@ -83,11 +84,17 @@ class LoginScreen @Inject constructor(
          */
         private const val LOGIN_STATE_TIMEOUT_MS = 60_000L
 
-        /** Open [LoginScreen] in add-account mode without disturbing existing sessions (#187). */
-        fun openAddAccount(navigationNodeTraverser: NavigationNodeTraverser) {
+        /** Open [LoginScreen] in add-account mode without disturbing existing sessions (#187, #275). */
+        fun openAddAccount(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            returnToCallerOnFailure: Boolean = true,
+        ) {
             navigationNodeTraverser.navigateToNodeWithParameters(
                 LoginScreen::class.java,
-                LoginScreenParameters(addAccountMode = true),
+                LoginScreenParameters(
+                    addAccountMode = true,
+                    returnToCallerOnFailure = returnToCallerOnFailure,
+                ),
             )
         }
     }
@@ -101,7 +108,9 @@ class LoginScreen @Inject constructor(
     }
 
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = @Composable { incoming ->
-        val addAccountMode = (incoming?.requestParameters as? LoginScreenParameters)?.addAccountMode == true
+        val params = incoming?.requestParameters as? LoginScreenParameters
+        val addAccountMode = params?.addAccountMode == true
+        val returnToCallerOnFailure = params?.returnToCallerOnFailure == true || addAccountMode
         var screenState by remember(addAccountMode) {
             mutableStateOf(if (addAccountMode) ScreenState.PROMPT_CREDENTIALS else ScreenState.CHECKING_STORED)
         }
@@ -116,8 +125,12 @@ class LoginScreen @Inject constructor(
                 LoadingScreen(
                     header = "Checking Matrix sessions...",
                     onCancel = {
-                        matrixService.stop()
-                        navigationNodeTraverser.navigateToRoot()
+                        if (returnToCallerOnFailure) {
+                            navigationNodeTraverser.goBack()
+                        } else {
+                            matrixService.stop()
+                            navigationNodeTraverser.navigateToRoot()
+                        }
                     },
                 )
                 LaunchedEffect(Unit) {
@@ -199,6 +212,7 @@ class LoginScreen @Inject constructor(
             ScreenState.FAILED -> {
                 LoginFailedMessage(
                     reason = failureReason,
+                    returnToCaller = returnToCallerOnFailure,
                     onTryAgain = { screenState = ScreenState.PROMPT_CREDENTIALS },
                 )
             }
@@ -305,11 +319,22 @@ class LoginScreen @Inject constructor(
     @Composable
     fun LoginFailedMessage(
         reason: String?,
+        returnToCaller: Boolean = false,
         onTryAgain: () -> Unit,
     ) {
-        FullScreenPrompts.OptionPrompt(
-            header = "Matrix Chat -> Login -> Login Failed",
-            options = listOf(
+        val options = if (returnToCaller) {
+            listOf(
+                TextMenuItem(
+                    "Try Again",
+                    onClicked = onTryAgain,
+                ),
+                TextMenuItem(
+                    "Go Back",
+                    onClicked = { navigationNodeTraverser.goBack() },
+                ),
+            )
+        } else {
+            listOf(
                 TextMenuItem(
                     "Try Again",
                     onClicked = onTryAgain,
@@ -328,6 +353,10 @@ class LoginScreen @Inject constructor(
                     }
                 )
             )
+        }
+        FullScreenPrompts.OptionPrompt(
+            header = "Matrix Chat -> Login -> Login Failed",
+            options = options,
         ) {
             Column(
                 modifier = Modifier

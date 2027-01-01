@@ -1,10 +1,14 @@
 package ca.stefanm.ibus.gui.generalSettings.oobe
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
+import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderSettingsRepository
+import ca.stefanm.ibus.gui.chat.service.MatrixService
 import ca.stefanm.ibus.gui.docs.OobeScreenDocPartition
 import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.generalSettings.SettingsRootMenu
@@ -36,6 +40,8 @@ import javax.inject.Inject
 class OobeCompleteScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val configurationStorage: ConfigurationStorage,
+    private val matrixService: MatrixService,
+    private val newsreaderSettingsRepository: NewsreaderSettingsRepository,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -48,6 +54,9 @@ class OobeCompleteScreen @Inject constructor(
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { incoming ->
         val session = (incoming?.requestParameters as? OobeSession)
             ?: OobeSession(OobeLaunchMode.FIRST_BOOT)
+        val matrixAccounts by matrixService.accounts.collectAsState()
+        val newsreaderSettings by newsreaderSettingsRepository.settings.collectAsState()
+        val matrixDripfeedSummary = OobeFlow.formatCompleteMatrixDripfeedSummary(matrixAccounts, newsreaderSettings)
 
         val summaryLines = when (session.pimOutcome) {
             OobePimOutcome.COMPLETED, OobePimOutcome.ALREADY_DONE -> listOf(
@@ -69,6 +78,9 @@ class OobeCompleteScreen @Inject constructor(
 
         val items: List<MenuItem> = buildList {
             summaryLines.forEach { line ->
+                add(TextMenuItem(title = line, isSelectable = false, onClicked = {}))
+            }
+            matrixDripfeedSummary?.let { line ->
                 add(TextMenuItem(title = line, isSelectable = false, onClicked = {}))
             }
             add(
