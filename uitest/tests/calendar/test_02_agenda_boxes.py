@@ -82,10 +82,12 @@ def test_short_late_and_all_day_boxes(hmi, calendar_bridge):
     holiday = wait_find(hmi, r"^UI Holiday, ")
     hmi.shot("week")
 
-    # Day chips sit in a fixed header row above the hours (#94), never over 11 PM.
+    # Day chips sit in a fixed header row above the hours (#94), never over 11 PM,
+    # and the agenda opens scrolled to the current local hour (#278).
+    now_hour = datetime.datetime.now(b.zone).hour
     day_chip = find(hmi, rf"^{days[0].strftime('%a')} {days[0].day} {days[0].strftime('%b')}$")
-    assert day_chip.y + day_chip.height <= hour_top(hmi, 0) + SLACK, \
-        f"Day chip ({day_chip.y}+{day_chip.height}) should be above 12:00 AM ({hour_top(hmi, 0)})"
+    assert day_chip.y + day_chip.height <= hour_top(hmi, now_hour) + SLACK, \
+        f"Day chip ({day_chip.y}+{day_chip.height}) should be above {hour_label(now_hour)} ({hour_top(hmi, now_hour)})"
 
     # Shorter than an hour: one hour's row (its bottom was above its top: no height).
     assert coffee.text == "UI Coffee, 10:00 - 10:30"

@@ -51,6 +51,23 @@ internal fun maxScrollableStartHour(slotTops: Map<Int, Int>, maxScrollValue: Int
     return 23
 }
 
+/**
+ * Returns [maxScrollableStartHour] only once the scroll container has completed its first layout
+ * pass (`viewportSize > 0`, valid [maxScrollValue], and all 24 hour dividers positioned).
+ *
+ * Before layout, `scrollState.viewportSize` is `0` and `scrollState.maxValue` is not yet measured;
+ * returning `null` prevents callers from clamping a non-zero initial `startHour` back to `0` (#278).
+ */
+internal fun measuredMaxScrollableStartHour(
+    slotTops: Map<Int, Int>,
+    viewportSize: Int,
+    maxScrollValue: Int,
+): Int? {
+    if (viewportSize <= 0 || maxScrollValue == Int.MAX_VALUE) return null
+    if ((0..23).any { it !in slotTops }) return null
+    return maxScrollableStartHour(slotTops, maxScrollValue)
+}
+
 @Composable
 fun AgendaCalendarLayout(
     modifier: Modifier = Modifier,
@@ -77,13 +94,19 @@ fun AgendaCalendarLayout(
     var leftColumnWidthPx by remember { mutableStateOf(0) }
     val slotTops = remember { mutableStateMapOf<Int, Int>() }
 
-    val maxStartHour = maxScrollableStartHour(slotTops, scrollState.maxValue)
+    val maxStartHour = measuredMaxScrollableStartHour(
+        slotTops = slotTops,
+        viewportSize = scrollState.viewportSize,
+        maxScrollValue = scrollState.maxValue,
+    )
     LaunchedEffect(maxStartHour) {
-        onMaxStartHourChanged(maxStartHour)
+        if (maxStartHour != null) {
+            onMaxStartHourChanged(maxStartHour)
+        }
     }
 
-    LaunchedEffect(startHour, scrollState.maxValue, slotTops[startHour]) {
-        if (scrollState.viewportSize != 0 && !scrollState.isScrollInProgress) {
+    LaunchedEffect(startHour, scrollState.viewportSize, scrollState.maxValue, slotTops[startHour]) {
+        if (scrollState.viewportSize > 0 && scrollState.maxValue != Int.MAX_VALUE && !scrollState.isScrollInProgress) {
             val target = slotTops[startHour]
                 ?: ((startHour / 24f) * (scrollState.maxValue + scrollState.viewportSize)).toInt()
             scrollState.scrollTo(target.coerceIn(0, scrollState.maxValue))
