@@ -3,8 +3,6 @@ package ca.stefanm.ibus.gui.generalSettings.oobe
 import androidx.compose.runtime.Composable
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
-import ca.stefanm.ibus.configuration.ConfigurationStorage
-import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.gui.docs.OobeScreenDocPartition
 import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -23,8 +21,7 @@ import javax.inject.Inject
     description = "Out-of-Box Experience (OOBE): Optional HMI color theme selection step (#194)",
     navigatesTo = [
         ScreenDoc.NavigateTo(ThemeSelectorScreen::class, linkDescription = "Choose Theme"),
-        ScreenDoc.NavigateTo(OobePimSetupScreen::class, linkDescription = "Continue / Skip (with PIM)"),
-        ScreenDoc.NavigateTo(OobeCompleteScreen::class, linkDescription = "Continue / Skip (no PIM)"),
+        ScreenDoc.NavigateTo(OobeMatrixSetupScreen::class, linkDescription = "Continue / Skip"),
     ]
 )
 @ScreenDoc.OptionalParameters(
@@ -37,7 +34,6 @@ import javax.inject.Inject
 @AutoDiscover
 class OobeThemeScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
-    private val configurationStorage: ConfigurationStorage,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -50,7 +46,6 @@ class OobeThemeScreen @Inject constructor(
     override fun provideMainContent(): @Composable (incomingResult: Navigator.IncomingResult?) -> Unit = { incoming ->
         val session = (incoming?.requestParameters as? OobeSession)
             ?: OobeSession(OobeLaunchMode.FIRST_BOOT)
-        val machineType = configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType]
 
         // Live active theme from ThemeWrapper (updates immediately when ThemeSelectorScreen writes
         // to ThemeConfigurationStorage and pops back here).
@@ -58,8 +53,7 @@ class OobeThemeScreen @Inject constructor(
         val statusLine = OobeFlow.formatThemeStatus(activeTheme)
 
         fun goNext() {
-            val next = OobeFlow.nextAfterTheme(machineType)
-            navigationNodeTraverser.navigateToNodeWithParameters(next, session)
+            navigationNodeTraverser.navigateToNodeWithParameters(OobeFlow.nextAfterTheme(), session)
         }
 
         val items: List<MenuItem> = listOf(

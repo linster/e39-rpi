@@ -2,6 +2,11 @@ package ca.stefanm.ibus.gui.generalSettings.oobe
 
 import ca.stefanm.e39pim.v1.AkonadiState
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
+import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderConnectionState
+import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderRoomSummary
+import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderSettings
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountId
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountSummary
 import ca.stefanm.ibus.gui.docs.OobeScreenDocPartition
 import ca.stefanm.ibus.gui.docs.SettingsScreenDocPartition
 import ca.stefanm.ibus.gui.menu.widgets.themes.Themes
@@ -14,7 +19,11 @@ import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyBindings
 import ca.stefanm.ibus.lib.system.FirstBootTask
 import ca.stefanm.ibus.lib.system.TimeZoneSettings
 import ca.stefanm.ibus.lib.system.backends.BackendRunState
+import de.connect2x.trixnity.client.MatrixClient
+import de.connect2x.trixnity.clientserverapi.client.SyncState
+import de.connect2x.trixnity.core.model.RoomId
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.ZoneId
@@ -35,18 +44,25 @@ internal class OobeFlowTest {
 
     @Test
     fun routingMatchesPlatformCapabilities() {
-        // CardputerZero: Welcome -> Backends -> Wi-Fi -> Timezone -> Theme -> PIM
+        // CardputerZero: Welcome -> Backends -> Wi-Fi -> Timezone -> Theme -> Matrix -> Dripfeed -> PIM
         assertEquals(OobeBackendsScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.CARDPUTER_ZERO))
-        assertEquals(OobeWifiScreen::class.java, OobeFlow.nextAfterBackends())
+        assertEquals(OobeWifiScreen::class.java, OobeFlow.nextAfterBackends(MachineType.CARDPUTER_ZERO))
         assertEquals(OobeTimezoneScreen::class.java, OobeFlow.nextAfterWifi())
         assertEquals(OobeThemeScreen::class.java, OobeFlow.nextAfterTimezone())
-        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterTheme(MachineType.CARDPUTER_ZERO))
+        assertEquals(OobeMatrixSetupScreen::class.java, OobeFlow.nextAfterTheme())
+        assertEquals(OobeDripfeedSetupScreen::class.java, OobeFlow.nextAfterMatrix())
+        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterDripfeed(MachineType.CARDPUTER_ZERO))
 
-        // E39 / Volvo P2: Welcome -> Wi-Fi -> Timezone -> Theme -> PIM
+        // E39 / Volvo P2: Welcome -> Wi-Fi -> Timezone -> Theme -> Matrix -> Dripfeed -> PIM
         assertEquals(OobeWifiScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.E39))
         assertEquals(OobeWifiScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.VOLVO_P2))
-        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterTheme(MachineType.E39))
-        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterTheme(MachineType.VOLVO_P2))
+        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterDripfeed(MachineType.E39))
+        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterDripfeed(MachineType.VOLVO_P2))
+
+        // Surface RT: Welcome -> Timezone (skips Wi-Fi) -> Theme -> Matrix -> Dripfeed -> PIM
+        assertEquals(OobeTimezoneScreen::class.java, OobeFlow.nextAfterWelcome(MachineType.SURFACE_RT))
+        assertEquals(OobeTimezoneScreen::class.java, OobeFlow.nextAfterBackends(MachineType.SURFACE_RT))
+        assertEquals(OobePimSetupScreen::class.java, OobeFlow.nextAfterDripfeed(MachineType.SURFACE_RT))
     }
 
     @Test
@@ -156,6 +172,88 @@ internal class OobeFlowTest {
     }
 
     @Test
+    fun matrixAndDripfeedStatusFormatCleanly() {
+        val acc1 = MatrixAccountSummary(
+            id = MatrixAccountId("stefan_esquilax.dev"),
+            homeserverUrl = "https://matrix.esquilax.dev",
+            userId = "@stefan:esquilax.dev",
+            displayLabel = "",
+            loginState = MatrixClient.LoginState.LOGGED_IN,
+            syncState = SyncState.RUNNING,
+            running = true,
+        )
+        val acc2 = MatrixAccountSummary(
+            id = MatrixAccountId("bot_matrix.org"),
+            homeserverUrl = "https://matrix.org",
+            userId = "@bot:matrix.org",
+            displayLabel = "",
+            loginState = MatrixClient.LoginState.LOGGED_OUT,
+            syncState = null,
+            running = false,
+        )
+
+        assertEquals("Matrix: Not signed in", OobeFlow.formatMatrixStatus(emptyList()))
+        assertEquals("Matrix: @stefan:esquilax.dev (Connected)", OobeFlow.formatMatrixStatus(listOf(acc1)))
+        assertEquals("Matrix: 2 accounts (1 connected)", OobeFlow.formatMatrixStatus(listOf(acc1, acc2)))
+        assertEquals("Matrix: 2 accounts (offline)", OobeFlow.formatMatrixStatus(listOf(acc2, acc2)))
+
+        val defaultSettings = NewsreaderSettings()
+        assertEquals("Auto (Primary)", OobeFlow.formatDripfeedAccountLabel(defaultSettings, listOf(acc1)))
+        assertEquals(
+            "@stefan:esquilax.dev",
+            OobeFlow.formatDripfeedAccountLabel(defaultSettings.copy(matrixAccountId = acc1.id.value), listOf(acc1)),
+        )
+        assertEquals("Auto (All Dripfeed rooms)", OobeFlow.formatDripfeedRoomsLabel(defaultSettings))
+        assertEquals("2 pinned room(s)", OobeFlow.formatDripfeedRoomsLabel(defaultSettings.copy(roomIds = listOf("!a:s", "!b:s"))))
+
+        assertEquals(
+            listOf("Dripfeed: No Matrix account configured", "Rooms: Auto (All Dripfeed rooms)"),
+            OobeFlow.formatDripfeedStatusLines(NewsreaderConnectionState.NoAccount, emptyList(), defaultSettings),
+        )
+        assertEquals(
+            listOf("Dripfeed: @bot:matrix.org (not signed in)", "Rooms: Auto (All Dripfeed rooms)"),
+            OobeFlow.formatDripfeedStatusLines(
+                NewsreaderConnectionState.LoggedOut(acc2.id, acc2.identityLabel),
+                emptyList(),
+                defaultSettings,
+            ),
+        )
+        val room = NewsreaderRoomSummary(
+            accountId = acc1.id,
+            roomId = RoomId("!news:esquilax.dev"),
+            displayName = "Dripfeed News",
+            canonicalAlias = null,
+            isPinned = true,
+        )
+        assertEquals(
+            listOf("Dripfeed: @stefan:esquilax.dev (cached / offline)", "Rooms: Auto (1 synced room(s))"),
+            OobeFlow.formatDripfeedStatusLines(
+                NewsreaderConnectionState.OfflineWithCache(acc1.id, acc1.identityLabel, SyncState.ERROR),
+                listOf(room),
+                defaultSettings,
+            ),
+        )
+        assertEquals(
+            listOf("Dripfeed: Connected (@stefan:esquilax.dev)", "Rooms: 1 pinned (1 available)"),
+            OobeFlow.formatDripfeedStatusLines(
+                NewsreaderConnectionState.Connected(acc1.id, acc1.identityLabel, SyncState.RUNNING),
+                listOf(room),
+                defaultSettings.copy(roomIds = listOf("!news:esquilax.dev")),
+            ),
+        )
+
+        assertNull(OobeFlow.formatCompleteMatrixDripfeedSummary(emptyList(), defaultSettings))
+        assertEquals(
+            "Matrix: @stefan:esquilax.dev · Dripfeed: Auto rooms",
+            OobeFlow.formatCompleteMatrixDripfeedSummary(listOf(acc1), defaultSettings),
+        )
+        assertEquals(
+            "Matrix: 2 accounts · Dripfeed: 1 pinned room(s)",
+            OobeFlow.formatCompleteMatrixDripfeedSummary(listOf(acc1, acc2), defaultSettings.copy(roomIds = listOf("!news:esquilax.dev"))),
+        )
+    }
+
+    @Test
     fun oobeScreensCarryBothSettingsAndOobePartitions() {
         val screens = listOf(
             OobeWelcomeScreen::class.java,
@@ -163,6 +261,8 @@ internal class OobeFlowTest {
             OobeWifiScreen::class.java,
             OobeTimezoneScreen::class.java,
             OobeThemeScreen::class.java,
+            OobeMatrixSetupScreen::class.java,
+            OobeDripfeedSetupScreen::class.java,
             OobePimSetupScreen::class.java,
             OobeCompleteScreen::class.java,
         )

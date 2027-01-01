@@ -43,6 +43,8 @@ import ca.stefanm.ibus.gui.generalSettings.CacheSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.OnDemandBackendsSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobeBackendsScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobeCompleteScreen
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeDripfeedSetupScreen
+import ca.stefanm.ibus.gui.generalSettings.oobe.OobeMatrixSetupScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobePimSetupScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobeThemeScreen
 import ca.stefanm.ibus.gui.generalSettings.oobe.OobeTimezoneScreen
@@ -298,6 +300,8 @@ class NavigationModule {
         oobeWifiScreen: OobeWifiScreen,
         oobeTimezoneScreen: OobeTimezoneScreen,
         oobeThemeScreen: OobeThemeScreen,
+        oobeMatrixSetupScreen: OobeMatrixSetupScreen,
+        oobeDripfeedSetupScreen: OobeDripfeedSetupScreen,
         oobePimSetupScreen: OobePimSetupScreen,
         oobeCompleteScreen: OobeCompleteScreen,
         networkSetupMenu: NetworkSetupMenu,
@@ -484,6 +488,8 @@ class NavigationModule {
         oobeWifiScreen,
         oobeTimezoneScreen,
         oobeThemeScreen,
+        oobeMatrixSetupScreen,
+        oobeDripfeedSetupScreen,
         oobePimSetupScreen,
         oobeCompleteScreen,
         networkSetupMenu,

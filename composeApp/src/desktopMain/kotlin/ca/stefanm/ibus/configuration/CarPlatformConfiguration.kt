@@ -45,6 +45,8 @@ interface CarPlatformConfiguration {
         val hasScreenBlankingPolicy : Boolean = false,
         /** Constrained-RAM target (e.g. 512 MB CardputerZero) that uses tighter media stream & cache buffers (#285). */
         val isLowMemoryDevice : Boolean = false,
+        /** Local Wi-Fi setup step in OOBE (false on RDP thin clients such as Surface RT; #275). */
+        val hasWifiSetup : Boolean = true,
     ) {
         /** The BMW E39 head unit. */
         E39(
@@ -60,6 +62,7 @@ interface CarPlatformConfiguration {
             hasExpansionPortPower = false,
             hasOnDemandBackends = false,
             isLowMemoryDevice = false,
+            hasWifiSetup = true,
         ),
         /** A Volvo P2: Waveshare 4" DSI LCD, a GPIO knob, Bluetooth audio to a speaker. */
         VOLVO_P2(
@@ -75,6 +78,7 @@ interface CarPlatformConfiguration {
             hasExpansionPortPower = false,
             hasOnDemandBackends = false,
             isLowMemoryDevice = false,
+            hasWifiSetup = true,
         ),
         /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in; PIM & Maps run on demand. */
         CARDPUTER_ZERO(
@@ -90,6 +94,7 @@ interface CarPlatformConfiguration {
             hasExpansionPortPower = true,
             hasOnDemandBackends = true,
             isLowMemoryDevice = true,
+            hasWifiSetup = true,
         ),
         /** Microsoft Surface RT thin client: 1366×768 RDP display, detachable Type Cover, PowerMate, bridged battery & PIM. */
         SURFACE_RT(
@@ -106,6 +111,7 @@ interface CarPlatformConfiguration {
             hasOnDemandBackends = false,
             hasScreenBlankingPolicy = true,
             isLowMemoryDevice = false,
+            hasWifiSetup = false,
         );
 
         /** True on machines that support a physical keyboard (either built-in or detachable). */

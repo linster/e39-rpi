@@ -2,6 +2,11 @@ package ca.stefanm.ibus.gui.generalSettings.oobe
 
 import ca.stefanm.e39pim.v1.AkonadiState
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
+import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderConnectionState
+import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderRoomSummary
+import ca.stefanm.ibus.gui.apps.newsreader.NewsreaderSettings
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountFormatting
+import ca.stefanm.ibus.gui.chat.service.MatrixAccountSummary
 import ca.stefanm.ibus.gui.generalSettings.TimeZoneLabels
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
 import ca.stefanm.ibus.gui.menu.widgets.themes.Theme
@@ -13,6 +18,7 @@ import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyBindings
 import ca.stefanm.ibus.lib.system.FirstBootTask
 import ca.stefanm.ibus.lib.system.TimeZoneSettings
 import ca.stefanm.ibus.lib.system.backends.BackendRunState
+import de.connect2x.trixnity.clientserverapi.client.SyncState
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -48,23 +54,32 @@ data class OobePimProgress(
 )
 
 /**
- * Pure routing and status-line helpers for the Out-of-Box Experience wizard (#192, #194).
+ * Pure routing and status-line helpers for the Out-of-Box Experience wizard (#192, #194, #275).
  *
  * Wizard order:
- *  Welcome -> [Backends (CardputerZero)] -> Wi-Fi -> Timezone -> Theme -> [PIM Setup] -> Complete
+ *  Welcome -> [Backends (CardputerZero)] -> [Wi-Fi (skip on Surface RT)] -> Timezone -> Theme
+ *    -> Matrix Setup -> Dripfeed Setup -> [PIM Setup] -> Complete
  */
 object OobeFlow {
 
-    fun nextAfterWelcome(machineType: MachineType): Class<out NavigationNode<Nothing>> =
-        if (machineType.hasOnDemandBackends) OobeBackendsScreen::class.java else OobeWifiScreen::class.java
+    fun nextAfterWelcome(machineType: MachineType): Class<out NavigationNode<Nothing>> = when {
+        machineType.hasOnDemandBackends -> OobeBackendsScreen::class.java
+        machineType.hasWifiSetup -> OobeWifiScreen::class.java
+        else -> OobeTimezoneScreen::class.java
+    }
 
-    fun nextAfterBackends(): Class<out NavigationNode<Nothing>> = OobeWifiScreen::class.java
+    fun nextAfterBackends(machineType: MachineType = MachineType.CARDPUTER_ZERO): Class<out NavigationNode<Nothing>> =
+        if (machineType.hasWifiSetup) OobeWifiScreen::class.java else OobeTimezoneScreen::class.java
 
     fun nextAfterWifi(): Class<out NavigationNode<Nothing>> = OobeTimezoneScreen::class.java
 
     fun nextAfterTimezone(): Class<out NavigationNode<Nothing>> = OobeThemeScreen::class.java
 
-    fun nextAfterTheme(machineType: MachineType): Class<out NavigationNode<Nothing>> =
+    fun nextAfterTheme(): Class<out NavigationNode<Nothing>> = OobeMatrixSetupScreen::class.java
+
+    fun nextAfterMatrix(): Class<out NavigationNode<Nothing>> = OobeDripfeedSetupScreen::class.java
+
+    fun nextAfterDripfeed(machineType: MachineType): Class<out NavigationNode<Nothing>> =
         if (machineType.hasPim) OobePimSetupScreen::class.java else OobeCompleteScreen::class.java
 
     fun formatWifiStatus(
@@ -109,6 +124,76 @@ object OobeFlow {
     }
 
     fun formatThemeStatus(theme: Theme): String = "Current theme: ${theme.friendlyName}"
+
+    fun formatMatrixStatus(accounts: List<MatrixAccountSummary>): String {
+        if (accounts.isEmpty()) return "Matrix: Not signed in"
+        if (accounts.size == 1) {
+            return "Matrix: ${MatrixAccountFormatting.formatAccountRow(accounts.first())}"
+        }
+        val connectedCount = accounts.count { it.isLoggedIn && it.syncState == SyncState.RUNNING }
+        val loggedInCount = accounts.count { it.isLoggedIn }
+        return when {
+            connectedCount > 0 -> "Matrix: ${accounts.size} accounts ($connectedCount connected)"
+            loggedInCount > 0 -> "Matrix: ${accounts.size} accounts ($loggedInCount signed in)"
+            else -> "Matrix: ${accounts.size} accounts (offline)"
+        }
+    }
+
+    fun formatDripfeedAccountLabel(
+        settings: NewsreaderSettings,
+        accounts: List<MatrixAccountSummary>,
+    ): String = settings.configuredAccountId?.let { configuredId ->
+        accounts.firstOrNull { it.id == configuredId }?.identityLabel ?: configuredId.value
+    } ?: "Auto (Primary)"
+
+    fun formatDripfeedRoomsLabel(settings: NewsreaderSettings): String =
+        if (settings.roomIds.isEmpty()) {
+            "Auto (All Dripfeed rooms)"
+        } else {
+            "${settings.roomIds.size} pinned room(s)"
+        }
+
+    fun formatDripfeedStatusLines(
+        connectionState: NewsreaderConnectionState,
+        rooms: List<NewsreaderRoomSummary>,
+        settings: NewsreaderSettings,
+    ): List<String> {
+        val connectionLine = when (connectionState) {
+            NewsreaderConnectionState.NoAccount -> "Dripfeed: No Matrix account configured"
+            is NewsreaderConnectionState.LoggedOut -> {
+                val who = connectionState.identityLabel?.takeIf { it.isNotBlank() }
+                if (who != null) "Dripfeed: $who (not signed in)" else "Dripfeed: Matrix account not signed in"
+            }
+            is NewsreaderConnectionState.OfflineWithCache ->
+                "Dripfeed: ${connectionState.identityLabel} (cached / offline)"
+            is NewsreaderConnectionState.Connected ->
+                "Dripfeed: Connected (${connectionState.identityLabel})"
+        }
+        val roomsLine = if (settings.roomIds.isNotEmpty()) {
+            if (rooms.isNotEmpty()) {
+                "Rooms: ${settings.roomIds.size} pinned (${rooms.size} available)"
+            } else {
+                "Rooms: ${settings.roomIds.size} pinned"
+            }
+        } else {
+            if (rooms.isNotEmpty()) {
+                "Rooms: Auto (${rooms.size} synced room(s))"
+            } else {
+                "Rooms: Auto (All Dripfeed rooms)"
+            }
+        }
+        return listOf(connectionLine, roomsLine)
+    }
+
+    fun formatCompleteMatrixDripfeedSummary(
+        accounts: List<MatrixAccountSummary>,
+        settings: NewsreaderSettings,
+    ): String? {
+        if (accounts.isEmpty()) return null
+        val matrixLabel = if (accounts.size == 1) accounts.first().identityLabel else "${accounts.size} accounts"
+        val roomsLabel = if (settings.roomIds.isEmpty()) "Auto rooms" else "${settings.roomIds.size} pinned room(s)"
+        return "Matrix: $matrixLabel · Dripfeed: $roomsLabel"
+    }
 
     /**
      * Formats the navigation hint line for [OobeWelcomeScreen], reading the active

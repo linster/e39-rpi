@@ -28,6 +28,7 @@ import javax.inject.Inject
     navigatesTo = [
         ScreenDoc.NavigateTo(OobeBackendsScreen::class, linkDescription = "Continue (CardputerZero)"),
         ScreenDoc.NavigateTo(OobeWifiScreen::class, linkDescription = "Continue (Wi-Fi setup)"),
+        ScreenDoc.NavigateTo(OobeTimezoneScreen::class, linkDescription = "Continue (Surface RT, skips Wi-Fi)"),
         ScreenDoc.NavigateTo(BMWMainMenu::class, linkDescription = "Skip setup (first boot)"),
         ScreenDoc.NavigateTo(SettingsRootMenu::class, linkDescription = "Skip setup (re-run)"),
     ]
