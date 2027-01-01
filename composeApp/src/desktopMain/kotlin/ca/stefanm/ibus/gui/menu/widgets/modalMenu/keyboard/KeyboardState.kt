@@ -30,18 +30,23 @@ internal interface KeyboardStateManagerScope {
 @Composable
 internal fun StateManagedKeyboard(
     preFilled : String = "",
+    initialCursorPosition : Int = preFilled.length,
     onTextEntered: (entered: String) -> Unit,
     closeWithoutEntry: () -> Unit,
+    onDraftChanged: ((text: String, cursorPosition: Int) -> Unit)? = null,
+    onSwitchToPhysicalKeyboard: (() -> Unit)? = null,
+    enableAwtKeyListener: Boolean = true,
     drawContents : @Composable KeyboardStateManagerScope.() -> Unit
 ) {
 
     val enteredText = remember { mutableStateOf(preFilled) }
-    val cursorPosition = remember { mutableStateOf(preFilled.length) }
+    val cursorPosition = remember { mutableStateOf(initialCursorPosition.coerceIn(0, preFilled.length)) }
 
     val isCapsLocked = remember { mutableStateOf(false) }
     val isModifierCapitalized = remember { mutableStateOf(false) }
 
     LaunchedEffect(enteredText.value, cursorPosition.value) {
+        onDraftChanged?.invoke(enteredText.value, cursorPosition.value)
         println(enteredText.value to cursorPosition.value)
     }
 
@@ -105,6 +110,10 @@ internal fun StateManagedKeyboard(
                     cursorPosition.value = 0
                     enteredText.value = ""
                 }
+                SpecialTags.SwitchToPhysicalKeyboard -> {
+                    onDraftChanged?.invoke(enteredText.value, cursorPosition.value)
+                    onSwitchToPhysicalKeyboard?.invoke()
+                }
                 else -> {}
             }
         }
@@ -166,10 +175,14 @@ internal fun StateManagedKeyboard(
     }
 
     val hostWindow = KeyboardWindowProvider.Window.current
-    DisposableEffect(hostWindow) {
-        val listener = hostWindow?.let { window ->
-            window.requestFocus()
-            OskKeyListener(window).also { window.addKeyListener(it) }
+    DisposableEffect(hostWindow, enableAwtKeyListener) {
+        val listener = if (enableAwtKeyListener) {
+            hostWindow?.let { window ->
+                window.requestFocus()
+                OskKeyListener(window).also { window.addKeyListener(it) }
+            }
+        } else {
+            null
         }
         onDispose {
             listener?.removeSelf()

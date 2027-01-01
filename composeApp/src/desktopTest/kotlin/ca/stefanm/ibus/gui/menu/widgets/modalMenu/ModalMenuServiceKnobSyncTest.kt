@@ -60,6 +60,7 @@ internal class ModalMenuServiceKnobSyncTest {
             override val modifierState = MutableStateFlow(KeyboardModifierState())
             override val lastKeyEvent = MutableStateFlow<HardwareKeyEvent?>(null)
             override val lastMappedInputEvent = MutableStateFlow<InputEvent?>(null)
+            override val isPhysicalKeyboardConnected = MutableStateFlow(false)
             override fun currentMachineType() = MachineType.E39
             override fun isKeyboardOpen() = false
             override fun setModifiers(state: KeyboardModifierState) {}

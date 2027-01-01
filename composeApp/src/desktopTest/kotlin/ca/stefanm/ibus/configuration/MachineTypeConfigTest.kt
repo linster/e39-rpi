@@ -2,6 +2,7 @@ package ca.stefanm.ibus.configuration
 
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration.IBusConnection
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
+import ca.stefanm.ibus.configuration.CarPlatformConfiguration.PhysicalKeyboardSupport
 import com.uchuhimo.konf.Config
 import com.uchuhimo.konf.source.hocon
 import com.uchuhimo.konf.source.hocon.toHocon
@@ -68,8 +69,20 @@ internal class MachineTypeConfigTest {
         assertFalse("Pim" in MachineType.SURFACE_RT.unavailableServiceGroups)
         assertFalse("Battery" in MachineType.SURFACE_RT.unavailableServiceGroups)
         assertTrue(MachineType.SURFACE_RT.hasPhysicalKeyboard)
+        assertFalse(MachineType.SURFACE_RT.hasBuiltInPhysicalKeyboard)
+        assertTrue(MachineType.SURFACE_RT.hasDetachablePhysicalKeyboard)
+        assertEquals(PhysicalKeyboardSupport.DETACHABLE, MachineType.SURFACE_RT.physicalKeyboardSupport)
         assertFalse(MachineType.SURFACE_RT.hasOnDemandBackends)
         assertTrue(MachineType.SURFACE_RT.hasPowerMenu)
+
+        assertEquals(PhysicalKeyboardSupport.BUILT_IN, MachineType.CARDPUTER_ZERO.physicalKeyboardSupport)
+        assertTrue(MachineType.CARDPUTER_ZERO.hasBuiltInPhysicalKeyboard)
+        assertFalse(MachineType.CARDPUTER_ZERO.hasDetachablePhysicalKeyboard)
+
+        assertEquals(PhysicalKeyboardSupport.NONE, MachineType.E39.physicalKeyboardSupport)
+        assertFalse(MachineType.E39.hasPhysicalKeyboard)
+        assertEquals(PhysicalKeyboardSupport.NONE, MachineType.VOLVO_P2.physicalKeyboardSupport)
+        assertFalse(MachineType.VOLVO_P2.hasPhysicalKeyboard)
     }
 
     @Test

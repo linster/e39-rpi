@@ -254,6 +254,9 @@ class LocalTarget:
         cache_dir = os.path.join(self.workdir, "cache")
         os.makedirs(cache_dir, exist_ok=True)
         self.cache_dir = cache_dir
+        keyboard_dir = os.path.join(self.workdir, "keyboard")
+        os.makedirs(keyboard_dir, exist_ok=True)
+        self.keyboard_attached_file = os.path.join(keyboard_dir, "attached")
         with open(os.path.join(config_dir, "fileMan.conf"), "w") as f:
             f.write(f'fileManagerSettings {{\n  defaultBrowseFolder = "{files_dir}"\n}}\n')
 
@@ -264,6 +267,7 @@ class LocalTarget:
         env.update({
             "E39_CONFIG_DIR": config_dir,
             "E39_CACHE_DIR": cache_dir,
+            "E39_KEYBOARD_ATTACHED_FILE": self.keyboard_attached_file,
             "E39_TEST_PROBE": str(port),
             "E39_TEST_PROBE_CAPTURE": self.capture,
             "E39_LOG_TARGET": "stdout",

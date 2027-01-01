@@ -542,14 +542,20 @@ internal class KeyboardScrollingTest {
 
     private class FakeHardwareKeyboardRepository(
         private val machineType: MachineType,
+        initiallyConnected: Boolean = machineType.hasBuiltInPhysicalKeyboard,
     ) : HardwareKeyboardRepository {
         override val modifierState: StateFlow<KeyboardModifierState> = MutableStateFlow(KeyboardModifierState())
         override val lastKeyEvent: StateFlow<HardwareKeyEvent?> = MutableStateFlow(null)
         override val lastMappedInputEvent: StateFlow<InputEvent?> = MutableStateFlow(null)
+        val connectedFlow = MutableStateFlow(initiallyConnected)
+        override val isPhysicalKeyboardConnected: StateFlow<Boolean> = connectedFlow
         private var textHandler: ((HardwareKeyEvent) -> Boolean)? = null
 
         override fun currentMachineType(): MachineType = machineType
         override fun isKeyboardOpen(): Boolean = textHandler != null
+        override fun setPhysicalKeyboardAttachedOverride(attached: Boolean?) {
+            if (attached != null) connectedFlow.value = attached
+        }
         override fun setModifiers(state: KeyboardModifierState) {}
         override fun toggleFn() {}
         override fun toggleSym() {}

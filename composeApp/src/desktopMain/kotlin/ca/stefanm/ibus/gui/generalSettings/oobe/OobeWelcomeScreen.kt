@@ -19,6 +19,7 @@ import ca.stefanm.ibus.gui.menu.widgets.screenMenu.MenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.CardputerKeyboardSettingsRepository
+import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardRepository
 import javax.inject.Inject
 
 @ScreenDoc(
@@ -42,6 +43,7 @@ class OobeWelcomeScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val configurationStorage: ConfigurationStorage,
     private val cardputerKeyboardSettingsRepository: CardputerKeyboardSettingsRepository,
+    private val hardwareKeyboardRepository: HardwareKeyboardRepository,
 ) : NavigationNode<Nothing> {
 
     companion object {
@@ -63,8 +65,9 @@ class OobeWelcomeScreen @Inject constructor(
             ?: OobeSession(OobeLaunchMode.FIRST_BOOT)
         val machineType = configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType]
         val bindings by cardputerKeyboardSettingsRepository.bindings.collectAsState()
+        val isPhysicalKeyboardConnected by hardwareKeyboardRepository.isPhysicalKeyboardConnected.collectAsState()
 
-        val controlHint = OobeFlow.formatControlHint(machineType, bindings)
+        val controlHint = OobeFlow.formatControlHint(machineType, bindings, isPhysicalKeyboardConnected)
 
         val items: List<MenuItem> = listOf(
             TextMenuItem(title = "Welcome to e39-rpi!", isSelectable = false, onClicked = {}),

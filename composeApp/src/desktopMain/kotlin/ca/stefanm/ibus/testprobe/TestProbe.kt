@@ -26,6 +26,7 @@ import ca.stefanm.e39hmi.test.v1.SetFakeClockRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExpansionPortsRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeExternalDisplayRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeKeyboardModifiersRequest
+import ca.stefanm.e39hmi.test.v1.SetPhysicalKeyboardAttachedRequest
 import ca.stefanm.e39hmi.test.v1.SetFakePowerCapabilitiesRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeRadioPowerRequest
 import ca.stefanm.e39hmi.test.v1.SetFakeUsbModeRequest
@@ -618,6 +619,7 @@ class TestProbe @Inject constructor(
                     shiftActive = mods.shiftActive
                 }
             }
+            physicalKeyboardConnected = hardwareKeyboardRepository.isPhysicalKeyboardConnected.value
             fakeAudio = audioOutputsRepository is FakeAudioOutputsRepository
             audio = audioProbeState {
                 val defaultOutput = audioOutputsRepository.defaultOutput.value
@@ -1590,8 +1592,18 @@ class TestProbe @Inject constructor(
             return state()
         }
 
+        override suspend fun setPhysicalKeyboardAttached(request: SetPhysicalKeyboardAttachedRequest): HmiState {
+            if (request.clearOverride) {
+                hardwareKeyboardRepository.setPhysicalKeyboardAttachedOverride(null)
+            } else {
+                hardwareKeyboardRepository.setPhysicalKeyboardAttachedOverride(request.attached)
+            }
+            return state()
+        }
+
         override suspend fun resetCardputerKeyboard(request: ResetCardputerKeyboardRequest): HmiState {
             hardwareKeyboardRepository.clearModifiers()
+            hardwareKeyboardRepository.setPhysicalKeyboardAttachedOverride(null)
             cardputerKeyboardSettingsRepository.resetToDefaults()
             return state()
         }

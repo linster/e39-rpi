@@ -117,10 +117,12 @@ service HmiTestProbe {
   rpc SetFakeBattery(SetFakeBatteryRequest) returns (HmiState);
   rpc ResetFakeBattery(ResetFakeBatteryRequest) returns (HmiState);
 
-  // CardputerZero physical keyboard (#147): inject normalized hardware keys,
-  // set modifier layer state (FN/SYM/CAPS/SHIFT), and reset bindings/modifiers.
+  // CardputerZero & Surface RT physical keyboard (#147, #280): inject normalized hardware keys,
+  // set modifier layer state (FN/SYM/CAPS/SHIFT), report detachable keyboard attachment,
+  // and reset bindings/modifiers.
   rpc SendHardwareKey(SendHardwareKeyRequest) returns (SendHardwareKeyResponse);
   rpc SetFakeKeyboardModifiers(SetFakeKeyboardModifiersRequest) returns (HmiState);
+  rpc SetPhysicalKeyboardAttached(SetPhysicalKeyboardAttachedRequest) returns (HmiState);
   rpc ResetCardputerKeyboard(ResetCardputerKeyboardRequest) returns (HmiState);
 
   // Audio Outputs & Hardware Volume (#146): simulate sinks/capabilities and trigger volume keys.
@@ -288,6 +290,9 @@ message HmiState {
   NetworkConnectionsProbeState network_connections = 58;
   // HMI Security Lock state (#70).
   SecurityLockProbeState security_lock = 59;
+  // Live physical keyboard attachment state (#280: true on CARDPUTER_ZERO,
+  // live Type Cover state on SURFACE_RT, false on E39/VOLVO_P2).
+  bool physical_keyboard_connected = 60;
 }
 
 message SecurityLockProbeState {
@@ -777,6 +782,12 @@ message SetFakeKeyboardModifiersRequest {
   bool sym_active = 2;
   bool caps_lock = 3;
   bool shift_active = 4;
+}
+
+message SetPhysicalKeyboardAttachedRequest {
+  bool attached = 1;
+  // When true, clears any explicit RPC override and resumes automatic file/sysfs detection.
+  bool clear_override = 2;
 }
 
 message ResetCardputerKeyboardRequest {}

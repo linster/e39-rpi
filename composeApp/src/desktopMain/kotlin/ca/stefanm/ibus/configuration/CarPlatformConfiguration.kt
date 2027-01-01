@@ -9,6 +9,15 @@ interface CarPlatformConfiguration {
      */
     val machineType : MachineType
 
+    enum class PhysicalKeyboardSupport {
+        /** No physical keyboard (rotary knob / touch only). */
+        NONE,
+        /** Permanently built-in physical keyboard (CardputerZero's 46-key TCA8418 matrix). */
+        BUILT_IN,
+        /** Detachable physical keyboard (Surface RT Type Cover / Touch Cover; #280). */
+        DETACHABLE,
+    }
+
     enum class MachineType(
         /** The BMW side: IBus (through the Pico or a USB interface) and the BMBT screen. */
         val hasBmwIBus : Boolean,
@@ -20,8 +29,8 @@ interface CarPlatformConfiguration {
         val hasPowerMenu : Boolean = false,
         /** Rechargeable battery monitored via /sys/class/power_supply (#128, #151). */
         val hasBattery : Boolean = false,
-        /** Built-in physical keyboard (CardputerZero's 46-key TCA8418 matrix). */
-        val hasPhysicalKeyboard : Boolean = false,
+        /** Physical keyboard support: none, built-in (CardputerZero), or detachable (Surface RT Type Cover; #280). */
+        val physicalKeyboardSupport : PhysicalKeyboardSupport = PhysicalKeyboardSupport.NONE,
         /** Real PWM hardware backlight (`/sys/class/backlight/<dev>`) & idle screen timeout (#145). */
         val hasHardwareBacklight : Boolean = false,
         /** Wi-Fi / Bluetooth radio power & Airplane Mode screen on NetworkSetupMenu (#149). */
@@ -40,7 +49,7 @@ interface CarPlatformConfiguration {
             hasExternalHdmiOutput = false,
             hasPowerMenu = false,
             hasBattery = false,
-            hasPhysicalKeyboard = false,
+            physicalKeyboardSupport = PhysicalKeyboardSupport.NONE,
             hasHardwareBacklight = false,
             hasRadioPowerControls = false,
             hasUsbModeSwitch = false,
@@ -54,7 +63,7 @@ interface CarPlatformConfiguration {
             hasExternalHdmiOutput = false,
             hasPowerMenu = false,
             hasBattery = false,
-            hasPhysicalKeyboard = false,
+            physicalKeyboardSupport = PhysicalKeyboardSupport.NONE,
             hasHardwareBacklight = false,
             hasRadioPowerControls = false,
             hasUsbModeSwitch = false,
@@ -68,27 +77,39 @@ interface CarPlatformConfiguration {
             hasExternalHdmiOutput = true,
             hasPowerMenu = true,
             hasBattery = true,
-            hasPhysicalKeyboard = true,
+            physicalKeyboardSupport = PhysicalKeyboardSupport.BUILT_IN,
             hasHardwareBacklight = true,
             hasRadioPowerControls = true,
             hasUsbModeSwitch = true,
             hasExpansionPortPower = true,
             hasOnDemandBackends = true,
         ),
-        /** Microsoft Surface RT thin client: 1366×768 RDP display, Type Cover, PowerMate, bridged battery & PIM. */
+        /** Microsoft Surface RT thin client: 1366×768 RDP display, detachable Type Cover, PowerMate, bridged battery & PIM. */
         SURFACE_RT(
             hasBmwIBus = false,
             hasPim = true,
             hasExternalHdmiOutput = false,
             hasPowerMenu = true,
             hasBattery = true,
-            hasPhysicalKeyboard = true,
+            physicalKeyboardSupport = PhysicalKeyboardSupport.DETACHABLE,
             hasHardwareBacklight = false,
             hasRadioPowerControls = false,
             hasUsbModeSwitch = false,
             hasExpansionPortPower = false,
             hasOnDemandBackends = false,
         );
+
+        /** True on machines that support a physical keyboard (either built-in or detachable). */
+        val hasPhysicalKeyboard : Boolean
+            get() = physicalKeyboardSupport != PhysicalKeyboardSupport.NONE
+
+        /** True only on machines whose physical keyboard is permanently built in (CardputerZero). */
+        val hasBuiltInPhysicalKeyboard : Boolean
+            get() = physicalKeyboardSupport == PhysicalKeyboardSupport.BUILT_IN
+
+        /** True on machines whose physical keyboard is detachable (Surface RT Type Cover; #280). */
+        val hasDetachablePhysicalKeyboard : Boolean
+            get() = physicalKeyboardSupport == PhysicalKeyboardSupport.DETACHABLE
 
         /**
          * Service groups (car/platform/ServiceGroups.kt) for hardware this

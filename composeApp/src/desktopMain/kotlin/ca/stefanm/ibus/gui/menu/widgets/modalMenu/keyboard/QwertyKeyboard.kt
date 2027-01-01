@@ -10,14 +10,34 @@ internal object QwertyKeyboard {
         preFilled : String = "",
         knobListenerService: KnobListenerService,
         onTextEntered: (entered: String) -> Unit,
-        closeWithoutEntry: () -> Unit
+        closeWithoutEntry: () -> Unit,
+        initialCursorPosition: Int = preFilled.length,
+        onDraftChanged: ((text: String, cursorPosition: Int) -> Unit)? = null,
+        onSwitchToPhysicalKeyboard: (() -> Unit)? = null,
+        enableAwtKeyListener: Boolean = true,
     ) {
+        val keysByRow = if (onSwitchToPhysicalKeyboard != null) {
+            qwertyKeyboardByRow.dropLast(1) + listOf(
+                qwertyKeyboardByRow.last() + QwertyKeyDefinition(
+                    PhysicalKeyboardLabel,
+                    PhysicalKeyboardLabel,
+                    keySize = QwertyKeyDefinition.KeySize.BACKSPACE,
+                    specialTag = SpecialTags.SwitchToPhysicalKeyboard,
+                )
+            )
+        } else {
+            qwertyKeyboardByRow
+        }
         StateManagedKeyboard(
             preFilled = preFilled,
+            initialCursorPosition = initialCursorPosition,
             onTextEntered = onTextEntered,
-            closeWithoutEntry = closeWithoutEntry
+            closeWithoutEntry = closeWithoutEntry,
+            onDraftChanged = onDraftChanged,
+            onSwitchToPhysicalKeyboard = onSwitchToPhysicalKeyboard,
+            enableAwtKeyListener = enableAwtKeyListener,
         ) {
-            RowBasedKeyboard(knobListenerService, qwertyKeyboardByRow) {
+            RowBasedKeyboard(knobListenerService, keysByRow) {
                 KeyboardViews.KeyboardLayout(
                     enteredText = enteredText.value,
                     cursorPosition = cursorPosition.value,
