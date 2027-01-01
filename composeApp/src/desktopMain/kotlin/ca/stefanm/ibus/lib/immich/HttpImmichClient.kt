@@ -111,7 +111,11 @@ class HttpImmichClient @Inject constructor(
 
     override val isFake: Boolean = false
 
+    // Use HTTP/1.1 explicitly: JDK HttpClient defaults to HTTP/2 and sends `Upgrade: h2c`
+    // on plain http:// URLs, which Node.js/Express (Immich :2283) rejects by closing the socket
+    // with 0 bytes ("HTTP/1.1 header parser received no bytes").
     private val http: HttpClient = HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_1_1)
         .connectTimeout(CONNECT_TIMEOUT)
         .followRedirects(HttpClient.Redirect.NORMAL)
         .build()

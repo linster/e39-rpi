@@ -62,7 +62,9 @@ internal class ImmichClientAndQueueTest {
         var uploadCallCount = 0
 
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val seenUpgradeHeaders = mutableListOf<String>()
         server.createContext("/api/") { ex ->
+            ex.requestHeaders.getFirst("Upgrade")?.let { seenUpgradeHeaders += it }
             val key = ex.requestHeaders.getFirst("x-api-key")
             val path = ex.requestURI.path
             val method = ex.requestMethod
@@ -158,9 +160,13 @@ internal class ImmichClientAndQueueTest {
             )
             val client = HttpImmichClient(settingsRepo, SilentLogger)
 
-            // 1. Ping OK
+            // 1. Ping OK (and must not send `Upgrade: h2c` on plain http:// URLs, which Node.js/Express closes)
             val pingOk = client.ping().getOrThrow()
             assertEquals("v1.129.0", pingOk.version)
+            assertTrue(
+                "Expected HTTP/1.1 without Upgrade header, saw: $seenUpgradeHeaders",
+                seenUpgradeHeaders.isEmpty()
+            )
 
             // 2. Bulk duplicate check
             val dups = client.checkDuplicates(
