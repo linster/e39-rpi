@@ -275,6 +275,101 @@ class AutoSlideshowTest {
     }
 
     @Test
+    fun `ImageCollectionSlideLoader lazily pages across page boundaries, skips empty pages, bounds cache, and wraps`() = runBlocking {
+        val dir = Files.createTempDirectory("e39-paged-slideshow").toFile()
+        try {
+            val files = (0 until 4).map { i ->
+                File(dir, "slide_$i.png").apply { writeBytes(byteArrayOf(i.toByte(), 1, 2, 3)) }
+            }
+            fun itemFor(idx: Int): ActionSubject.ActionFile = object : ActionSubject.ActionFile {
+                override val displayName: String = "slide_$idx.png"
+                override val mimeTypeHint: String = "image/png"
+                override val sizeBytes: Long = files[idx].length()
+                override suspend fun materializeToFile(): Result<File> = Result.success(files[idx])
+            }
+
+            var pageFetches = 0
+            val collection = ActionSubject.ImageCollection(
+                title = "Big Library",
+                items = listOf(itemFor(0), itemFor(1)),
+                totalCountHint = 5,
+                loadNextPage = {
+                    pageFetches++
+                    when (pageFetches) {
+                        // Simulate a page that contained only videos (0 images after filtering)
+                        1 -> Result.success(
+                            ActionSubject.ImageCollectionPage(items = emptyList(), hasMore = true, totalCountHint = 5)
+                        )
+                        2 -> Result.success(
+                            ActionSubject.ImageCollectionPage(items = listOf(itemFor(2), itemFor(3)), hasMore = false, totalCountHint = 5)
+                        )
+                        else -> Result.success(
+                            ActionSubject.ImageCollectionPage(items = emptyList(), hasMore = false)
+                        )
+                    }
+                },
+            )
+            val loader = ImageCollectionSlideLoader(collection, maxCachedFileRefs = 2)
+
+            // Slide 0 and 1 come from page 1 without fetching additional pages
+            val s0 = loader.resolveFirstAvailable(0)!!
+            assertEquals(0, s0.index)
+            assertEquals("1 / 5", s0.counterText)
+            assertEquals(0, pageFetches)
+
+            val s1 = loader.resolveFirstAvailable(loader.nextTargetIndex(s0.index))!!
+            assertEquals(1, s1.index)
+            assertEquals("2 / 5", s1.counterText)
+            assertEquals(0, pageFetches)
+
+            // Advancing past slide 1 must NOT wrap while hasMore is true; it skips the empty page and loads page 3
+            val nextIdx = loader.nextTargetIndex(s1.index)
+            assertEquals(2, nextIdx)
+            val s2 = loader.resolveFirstAvailable(nextIdx)!!
+            assertEquals(2, s2.index)
+            assertEquals("3 / 4", s2.counterText) // exact count now known after hasMore = false
+            assertEquals(2, pageFetches)
+            assertFalse(loader.hasMore)
+
+            // Slide 3 loads, and in-memory LRU cache stays bounded at maxCachedFileRefs = 2 (slide 0 evicted)
+            val s3 = loader.resolveFirstAvailable(loader.nextTargetIndex(s2.index))!!
+            assertEquals(3, s3.index)
+            assertEquals("4 / 4", s3.counterText)
+            assertNull(loader.getCachedFile(0))
+            assertNotNull(loader.getCachedFile(2))
+            assertNotNull(loader.getCachedFile(3))
+
+            // Advancing past the final slide wraps cleanly back to slide 0
+            assertEquals(0, loader.nextTargetIndex(s3.index))
+            val wrapped = loader.resolveFirstAvailable(loader.nextTargetIndex(s3.index))!!
+            assertEquals(0, wrapped.index)
+            assertEquals("1 / 4", wrapped.counterText)
+
+            // Collection without totalCountHint displays "N+" while paging and exact total once finished
+            var approxFetched = false
+            val approxLoader = ImageCollectionSlideLoader(
+                ActionSubject.ImageCollection(
+                    title = "Unknown Total",
+                    items = listOf(itemFor(0), itemFor(1)),
+                    totalCountHint = null,
+                    loadNextPage = {
+                        approxFetched = true
+                        Result.success(ActionSubject.ImageCollectionPage(items = listOf(itemFor(2)), hasMore = false))
+                    },
+                )
+            )
+            val a0 = approxLoader.resolveFirstAvailable(0)!!
+            assertEquals("1 / 2+", a0.counterText)
+            assertFalse(approxFetched)
+            val a2 = approxLoader.resolveFirstAvailable(2)!!
+            assertEquals("3 / 3", a2.counterText)
+            assertTrue(approxFetched)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `all slideshow screens carry ScreenDoc partition and AutoDiscover registration`() {
         val discovered = AutoDiscoveredNodesRegistry().getAllDiscoveredNodeClasses()
         listOf(

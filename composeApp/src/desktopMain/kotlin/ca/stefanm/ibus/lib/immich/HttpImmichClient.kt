@@ -46,6 +46,8 @@ class HttpImmichClient @Inject constructor(
 
     companion object {
         const val TAG = "HttpImmichClient"
+        const val ALBUM_SEARCH_PAGE_SIZE = 100
+        const val DEFAULT_ALBUM_INITIAL_MAX_PAGES = 5
         private val json = Json { ignoreUnknownKeys = true }
         private val ISO_INSTANT_FMT = DateTimeFormatter.ISO_INSTANT
         private val CONNECT_TIMEOUT = Duration.ofSeconds(10)
@@ -345,10 +347,20 @@ class HttpImmichClient @Inject constructor(
                     runCatching { parseAssetSummary(elem.jsonObject) }.getOrNull()
                 }
                 val assetCount = obj["assetCount"]?.jsonPrimitive?.intOrNull ?: assets.size
+                var nextAssetsPage: Int? = null
                 // Immich v3 removed the inline `assets` array from GET /api/albums/:id;
-                // fetch album assets via POST /api/search/metadata with `albumIds`.
+                // fetch initial album assets via POST /api/search/metadata with `albumIds`,
+                // preserving `nextAssetsPage` so callers (e.g. slideshows) can lazily page the rest (#286).
                 if (assets.isEmpty() && assetCount > 0) {
-                    assets = fetchAlbumAssetsViaSearch(settings, id, order)
+                    val searchRes = fetchAlbumAssetsViaSearch(
+                        settings = settings,
+                        albumId = id,
+                        order = order,
+                        pageSize = ALBUM_SEARCH_PAGE_SIZE,
+                        maxPages = DEFAULT_ALBUM_INITIAL_MAX_PAGES,
+                    )
+                    assets = searchRes.assets
+                    nextAssetsPage = searchRes.nextPage
                 }
                 ImmichAlbumDetail(
                     id = id,
@@ -357,73 +369,117 @@ class HttpImmichClient @Inject constructor(
                     assetCount = maxOf(assetCount, assets.size),
                     albumThumbnailAssetId = thumbId ?: assets.firstOrNull()?.id,
                     assets = assets,
+                    order = order,
+                    nextAssetsPage = nextAssetsPage,
+                    assetsPageSize = ALBUM_SEARCH_PAGE_SIZE,
                 )
             }
         }
+
+    private data class AlbumSearchResult(
+        val assets: List<ImmichAssetSummary>,
+        val nextPage: Int?,
+    )
 
     private fun fetchAlbumAssetsViaSearch(
         settings: ImmichSettings,
         albumId: String,
         order: String,
-        maxPages: Int = 5,
-    ): List<ImmichAssetSummary> {
+        pageSize: Int = ALBUM_SEARCH_PAGE_SIZE,
+        maxPages: Int = DEFAULT_ALBUM_INITIAL_MAX_PAGES,
+    ): AlbumSearchResult {
         val collected = mutableListOf<ImmichAssetSummary>()
         var page = 1
-        while (page <= maxPages) {
-            val payload = buildJsonObject {
-                put("albumIds", buildJsonArray { add(albumId) })
-                put("page", page)
-                put("size", 100)
-                put("order", order)
-                put("withExif", true)
-            }.toString()
-            val req = requestBuilder(settings, "/api/search/metadata")
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
-                .build()
-            val resp = send(req)
-            val root = json.parseToJsonElement(resp.body()).jsonObject
-            val assetsObj = root["assets"]?.jsonObject ?: root
-            val items = assetsObj["items"]?.jsonArray.orEmpty().mapNotNull { elem ->
-                runCatching { parseAssetSummary(elem.jsonObject) }.getOrNull()
+        var pagesFetched = 0
+        var pendingNextPage: Int? = null
+        while (pagesFetched < maxPages) {
+            val res = fetchMetadataSearchPage(
+                settings = settings,
+                page = page,
+                pageSize = pageSize,
+                order = order,
+                albumId = albumId,
+            )
+            collected += res.assets
+            pagesFetched++
+            val nextPage = res.nextPage
+            if (nextPage == null || nextPage <= page || res.assets.isEmpty()) {
+                pendingNextPage = null
+                break
             }
-            collected += items
-            val nextPage = assetsObj["nextPage"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
-            if (nextPage == null || nextPage <= page || items.isEmpty()) break
+            pendingNextPage = nextPage
             page = nextPage
         }
-        return collected
+        return AlbumSearchResult(assets = collected, nextPage = pendingNextPage)
+    }
+
+    private fun fetchMetadataSearchPage(
+        settings: ImmichSettings,
+        page: Int,
+        pageSize: Int,
+        order: String,
+        albumId: String? = null,
+    ): ImmichAssetPage {
+        val safePage = page.coerceAtLeast(1)
+        val safeSize = pageSize.coerceIn(1, 100)
+        val safeOrder = if (order == "asc" || order == "desc") order else "desc"
+        val payload = buildJsonObject {
+            if (albumId != null) {
+                put("albumIds", buildJsonArray { add(albumId) })
+            }
+            put("page", safePage)
+            put("size", safeSize)
+            put("order", safeOrder)
+            put("withExif", true)
+        }.toString()
+        val req = requestBuilder(settings, "/api/search/metadata")
+            .header("Content-Type", "application/json")
+            .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+            .build()
+        val resp = send(req)
+        val root = json.parseToJsonElement(resp.body()).jsonObject
+        val assetsObj = root["assets"]?.jsonObject ?: root
+        val items = assetsObj["items"]?.jsonArray.orEmpty().mapNotNull { elem ->
+            runCatching { parseAssetSummary(elem.jsonObject) }.getOrNull()
+        }
+        val nextPage = assetsObj["nextPage"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+        val total = assetsObj["total"]?.jsonPrimitive?.intOrNull
+        return ImmichAssetPage(
+            assets = items,
+            page = safePage,
+            nextPage = nextPage,
+            total = total,
+        )
+    }
+
+    override suspend fun listAlbumAssets(
+        albumId: String,
+        page: Int,
+        pageSize: Int,
+        order: String,
+    ): Result<ImmichAssetPage> = withContext(Dispatchers.IO) {
+        runCatching {
+            val settings = requireConfigured()
+            fetchMetadataSearchPage(
+                settings = settings,
+                page = page,
+                pageSize = pageSize,
+                order = order,
+                albumId = albumId,
+            )
+        }
     }
 
     override suspend fun listRecentAssets(page: Int, pageSize: Int): Result<ImmichAssetPage> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val settings = requireConfigured()
-                val safePage = page.coerceAtLeast(1)
-                val safeSize = pageSize.coerceIn(1, 100)
-                val payload = buildJsonObject {
-                    put("page", safePage)
-                    put("size", safeSize)
-                    put("order", "desc")
-                    put("withExif", true)
-                }.toString()
-                val req = requestBuilder(settings, "/api/search/metadata")
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
-                    .build()
-                val resp = send(req)
-                val root = json.parseToJsonElement(resp.body()).jsonObject
-                val assetsObj = root["assets"]?.jsonObject ?: root
-                val items = assetsObj["items"]?.jsonArray.orEmpty().mapNotNull { elem ->
-                    runCatching { parseAssetSummary(elem.jsonObject) }.getOrNull()
-                }
-                val nextPage = assetsObj["nextPage"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
-                val total = assetsObj["total"]?.jsonPrimitive?.intOrNull
-                ImmichAssetPage(
-                    assets = items,
-                    page = safePage,
-                    nextPage = nextPage,
-                    total = total,
+                fetchMetadataSearchPage(
+                    settings = settings,
+                    page = page,
+                    pageSize = pageSize,
+                    order = "desc",
+                    albumId = null,
                 )
             }
         }

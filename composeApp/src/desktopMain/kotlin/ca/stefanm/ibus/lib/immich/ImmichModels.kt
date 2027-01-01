@@ -119,6 +119,12 @@ data class ImmichAlbumDetail(
     val assetCount: Int = 0,
     val albumThumbnailAssetId: String? = null,
     val assets: List<ImmichAssetSummary> = emptyList(),
+    /** Album sort order (`"asc"` or `"desc"`) reported by Immich, used when paging album assets. */
+    val order: String = "desc",
+    /** Non-null when [assets] is a prefix of a large album and more pages exist via `listAlbumAssets`. */
+    val nextAssetsPage: Int? = null,
+    /** Page size used when fetching [assets] via `POST /api/search/metadata`, so subsequent pages align. */
+    val assetsPageSize: Int = 100,
 )
 
 /** File checksum descriptor for Immich `POST /api/assets/bulk-upload-check`. */

@@ -74,10 +74,12 @@ class ImageCollectionSlideshowActionHandler @Inject constructor(
     override val priority: Int = 95
 
     override fun canHandleTyped(subject: ActionSubject.ImageCollection): Boolean =
-        subject.items.isNotEmpty()
+        subject.isNotEmpty
 
-    override fun labelTyped(subject: ActionSubject.ImageCollection): String =
-        "Play Slideshow (${subject.items.size})..."
+    override fun labelTyped(subject: ActionSubject.ImageCollection): String {
+        val count = subject.displayCountLabel
+        return if (count.isNotEmpty()) "Play Slideshow ($count)..." else "Play Slideshow..."
+    }
 
     override suspend fun handleTyped(subject: ActionSubject.ImageCollection): ActionResult {
         AutoSlideshowScreen.openWithCollection(navigationNodeTraverser, subject)

@@ -163,7 +163,7 @@ class AutoSlideshowScreen @Inject constructor(
             navigationNodeTraverser: NavigationNodeTraverser,
             collection: ActionSubject.ImageCollection,
         ) {
-            if (collection.items.isEmpty()) return
+            if (collection.isEmpty) return
             navigationNodeTraverser.navigateToNodeWithParameters(
                 AutoSlideshowScreen::class.java,
                 Params(
@@ -181,7 +181,7 @@ class AutoSlideshowScreen @Inject constructor(
     override fun provideMainContent(): @Composable ((Navigator.IncomingResult?) -> Unit) = { incoming ->
         val params = incoming?.requestParameters as? Params
         val launchReason = params?.launchReason ?: AutoSlideshowLaunchReason.MANUAL
-        val collection = params?.collection?.takeIf { it.items.isNotEmpty() }
+        val collection = params?.collection?.takeIf { it.isNotEmpty }
         val fixedFiles = params?.fixedFiles.orEmpty()
         val fixedTitle = (collection?.title ?: params?.fixedTitle)?.takeIf { it.isNotBlank() }
         val isScreensaver = launchReason == AutoSlideshowLaunchReason.IDLE_SCREENSAVER
@@ -236,7 +236,7 @@ class AutoSlideshowScreen @Inject constructor(
 
         fun stepNext() {
             if (collectionLoader != null) {
-                collectionTargetIndex = collectionLoader.normalizeIndex(collectionCurrentIndex + 1)
+                collectionTargetIndex = collectionLoader.nextTargetIndex(collectionCurrentIndex)
                 collectionStepDir = 1
                 collectionRequestNonce += 1
             } else {
@@ -251,7 +251,7 @@ class AutoSlideshowScreen @Inject constructor(
 
         fun stepPrev() {
             if (collectionLoader != null) {
-                collectionTargetIndex = collectionLoader.normalizeIndex(collectionCurrentIndex - 1)
+                collectionTargetIndex = collectionLoader.previousTargetIndex(collectionCurrentIndex)
                 collectionStepDir = -1
                 collectionRequestNonce += 1
             } else {
@@ -259,7 +259,7 @@ class AutoSlideshowScreen @Inject constructor(
             }
         }
 
-        // Lazy slide materialization + next-slide prefetch when playing an ActionSubject.ImageCollection (#255)
+        // Lazy slide materialization + next-slide prefetch when playing an ActionSubject.ImageCollection (#255, #286)
         LaunchedEffect(collectionLoader, collectionTargetIndex, collectionRequestNonce) {
             if (collectionLoader == null) return@LaunchedEffect
             if (currentSlide == null) collectionLoading = true
@@ -274,7 +274,7 @@ class AutoSlideshowScreen @Inject constructor(
                 activeDisplayName = loaded.displayName
                 slideCounterText = loaded.counterText
                 slideEpoch += 1
-                collectionLoader.prefetch(this, loaded.index + 1)
+                collectionLoader.prefetch(this, collectionLoader.nextTargetIndex(loaded.index))
             } else {
                 currentSlide = null
                 activeDisplayName = null
