@@ -62,7 +62,9 @@ internal class ImmichClientAndQueueTest {
         var uploadCallCount = 0
 
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val seenUpgradeHeaders = mutableListOf<String>()
         server.createContext("/api/") { ex ->
+            ex.requestHeaders.getFirst("Upgrade")?.let { seenUpgradeHeaders += it }
             val key = ex.requestHeaders.getFirst("x-api-key")
             val path = ex.requestURI.path
             val method = ex.requestMethod
@@ -158,9 +160,13 @@ internal class ImmichClientAndQueueTest {
             )
             val client = HttpImmichClient(settingsRepo, SilentLogger)
 
-            // 1. Ping OK
+            // 1. Ping OK (and must not send `Upgrade: h2c` on plain http:// URLs, which Node.js/Express closes)
             val pingOk = client.ping().getOrThrow()
             assertEquals("v1.129.0", pingOk.version)
+            assertTrue(
+                "Expected HTTP/1.1 without Upgrade header, saw: $seenUpgradeHeaders",
+                seenUpgradeHeaders.isEmpty()
+            )
 
             // 2. Bulk duplicate check
             val dups = client.checkDuplicates(
@@ -229,6 +235,54 @@ internal class ImmichClientAndQueueTest {
         } finally {
             runCatching { server.stop(0) }
             dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `HttpImmichClient getAlbum falls back to search metadata when Immich v3 omits inline assets`() = runBlocking {
+        val searchBodies = mutableListOf<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/api/") { ex ->
+            val path = ex.requestURI.path
+            val method = ex.requestMethod
+            val bodyText = String(ex.requestBody.readBytes(), StandardCharsets.UTF_8)
+            val (code, respBody) = when {
+                method == "GET" && path == "/api/albums/alb-v3" -> 200 to """
+                    {"id":"alb-v3","albumName":"Cheo ride","description":"","assetCount":2,"order":"asc","albumThumbnailAssetId":"a-1"}
+                """.trimIndent()
+                method == "POST" && path == "/api/search/metadata" -> {
+                    searchBodies += bodyText
+                    200 to """
+                        {"assets":{"total":2,"nextPage":null,"items":[
+                            {"id":"a-1","originalFileName":"IMG_1.jpg","type":"IMAGE","fileCreatedAt":"2026-06-01T10:00:00Z"},
+                            {"id":"a-2","originalFileName":"IMG_2.jpg","type":"IMAGE","fileCreatedAt":"2026-06-01T10:05:00Z"}
+                        ]}}
+                    """.trimIndent()
+                }
+                else -> 404 to "{}"
+            }
+            val bytes = respBody.toByteArray(StandardCharsets.UTF_8)
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.sendResponseHeaders(code, bytes.size.toLong())
+            ex.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val baseUrl = "http://127.0.0.1:${server.address.port}"
+            val settingsRepo = ImmichSettingsRepository(
+                initial = ImmichSettings(serverUrl = baseUrl, apiKey = "k"),
+                persist = {},
+            )
+            val client = HttpImmichClient(settingsRepo, SilentLogger)
+            val detail = client.getAlbum("alb-v3").getOrThrow()
+            assertEquals("Cheo ride", detail.albumName)
+            assertEquals(2, detail.assetCount)
+            assertEquals(listOf("a-1", "a-2"), detail.assets.map { it.id })
+            assertEquals(1, searchBodies.size)
+            assertTrue(searchBodies[0].contains(""""albumIds":["alb-v3"]"""))
+            assertTrue(searchBodies[0].contains(""""order":"asc""""))
+        } finally {
+            server.stop(0)
         }
     }
 

@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.add
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -111,7 +112,11 @@ class HttpImmichClient @Inject constructor(
 
     override val isFake: Boolean = false
 
+    // Use HTTP/1.1 explicitly: JDK HttpClient defaults to HTTP/2 and sends `Upgrade: h2c`
+    // on plain http:// URLs, which Node.js/Express (Immich :2283) rejects by closing the socket
+    // with 0 bytes ("HTTP/1.1 header parser received no bytes").
     private val http: HttpClient = HttpClient.newBuilder()
+        .version(HttpClient.Version.HTTP_1_1)
         .connectTimeout(CONNECT_TIMEOUT)
         .followRedirects(HttpClient.Redirect.NORMAL)
         .build()
@@ -334,20 +339,61 @@ class HttpImmichClient @Inject constructor(
                 val name = obj["albumName"]?.jsonPrimitive?.contentOrNull ?: ""
                 val description = obj["description"]?.jsonPrimitive?.contentOrNull ?: ""
                 val thumbId = obj["albumThumbnailAssetId"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
-                val assets = obj["assets"]?.jsonArray.orEmpty().mapNotNull { elem ->
+                val order = obj["order"]?.jsonPrimitive?.contentOrNull
+                    ?.takeIf { it == "asc" || it == "desc" } ?: "desc"
+                var assets = obj["assets"]?.jsonArray.orEmpty().mapNotNull { elem ->
                     runCatching { parseAssetSummary(elem.jsonObject) }.getOrNull()
                 }
                 val assetCount = obj["assetCount"]?.jsonPrimitive?.intOrNull ?: assets.size
+                // Immich v3 removed the inline `assets` array from GET /api/albums/:id;
+                // fetch album assets via POST /api/search/metadata with `albumIds`.
+                if (assets.isEmpty() && assetCount > 0) {
+                    assets = fetchAlbumAssetsViaSearch(settings, id, order)
+                }
                 ImmichAlbumDetail(
                     id = id,
                     albumName = name,
                     description = description,
-                    assetCount = assetCount,
+                    assetCount = maxOf(assetCount, assets.size),
                     albumThumbnailAssetId = thumbId ?: assets.firstOrNull()?.id,
                     assets = assets,
                 )
             }
         }
+
+    private fun fetchAlbumAssetsViaSearch(
+        settings: ImmichSettings,
+        albumId: String,
+        order: String,
+        maxPages: Int = 5,
+    ): List<ImmichAssetSummary> {
+        val collected = mutableListOf<ImmichAssetSummary>()
+        var page = 1
+        while (page <= maxPages) {
+            val payload = buildJsonObject {
+                put("albumIds", buildJsonArray { add(albumId) })
+                put("page", page)
+                put("size", 100)
+                put("order", order)
+                put("withExif", true)
+            }.toString()
+            val req = requestBuilder(settings, "/api/search/metadata")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(payload, StandardCharsets.UTF_8))
+                .build()
+            val resp = send(req)
+            val root = json.parseToJsonElement(resp.body()).jsonObject
+            val assetsObj = root["assets"]?.jsonObject ?: root
+            val items = assetsObj["items"]?.jsonArray.orEmpty().mapNotNull { elem ->
+                runCatching { parseAssetSummary(elem.jsonObject) }.getOrNull()
+            }
+            collected += items
+            val nextPage = assetsObj["nextPage"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()
+            if (nextPage == null || nextPage <= page || items.isEmpty()) break
+            page = nextPage
+        }
+        return collected
+    }
 
     override suspend fun listRecentAssets(page: Int, pageSize: Int): Result<ImmichAssetPage> =
         withContext(Dispatchers.IO) {
