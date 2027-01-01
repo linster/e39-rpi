@@ -34,6 +34,7 @@ import ca.stefanm.ibus.gui.apps.videoPlayer.VideoTranscodeScreen
 import ca.stefanm.ibus.gui.networkSetup.activateConnection.screens.PromptSecretScreen
 import ca.stefanm.ibus.gui.generalSettings.GriffinPowermateConfigScreen
 import ca.stefanm.ibus.gui.generalSettings.BacklightSettingsScreen
+import ca.stefanm.ibus.gui.generalSettings.SurfaceRtBlankingPolicyScreen
 import ca.stefanm.ibus.gui.generalSettings.BatteryDiagnosticsScreen
 import ca.stefanm.ibus.gui.generalSettings.CardputerKeyboardSettingsScreen
 import ca.stefanm.ibus.gui.generalSettings.ExpansionPortsSettingsScreen
@@ -285,6 +286,7 @@ class NavigationModule {
         externalDisplaySettingsScreen: ExternalDisplaySettingsScreen,
         batteryDiagnosticsScreen: BatteryDiagnosticsScreen,
         backlightSettingsScreen: BacklightSettingsScreen,
+        surfaceRtBlankingPolicyScreen: SurfaceRtBlankingPolicyScreen,
         usbModeSettingsScreen: UsbModeSettingsScreen,
         expansionPortsSettingsScreen: ExpansionPortsSettingsScreen,
         powerMenuScreen: PowerMenuScreen,
@@ -470,6 +472,7 @@ class NavigationModule {
         externalDisplaySettingsScreen,
         batteryDiagnosticsScreen,
         backlightSettingsScreen,
+        surfaceRtBlankingPolicyScreen,
         usbModeSettingsScreen,
         expansionPortsSettingsScreen,
         powerMenuScreen,

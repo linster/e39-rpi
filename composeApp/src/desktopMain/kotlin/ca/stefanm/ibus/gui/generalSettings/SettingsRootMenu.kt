@@ -39,6 +39,9 @@ internal fun buildSettingsRootMenuItems(
     } else {
         add("Brightness" to { navigateToNode(BrightnessCompensationScreen::class.java) })
     }
+    if (machineType.hasScreenBlankingPolicy) {
+        add("Screen Blanking Policy" to { navigateToNode(SurfaceRtBlankingPolicyScreen::class.java) })
+    }
     if (machineType.hasExternalHdmiOutput) {
         add("HDMI / Display Output" to { navigateToNode(ExternalDisplaySettingsScreen::class.java) })
     }
@@ -90,6 +93,7 @@ internal fun buildSettingsRootMenuItems(
         ScreenDoc.NavigateTo(ThemeSelectorScreen::class, linkDescription = "Theme"),
         ScreenDoc.NavigateTo(BacklightSettingsScreen::class, linkDescription = "Backlight & Timeout"),
         ScreenDoc.NavigateTo(BrightnessCompensationScreen::class, linkDescription = "Brightness"),
+        ScreenDoc.NavigateTo(SurfaceRtBlankingPolicyScreen::class, linkDescription = "Screen Blanking Policy"),
         ScreenDoc.NavigateTo(ExternalDisplaySettingsScreen::class, linkDescription = "HDMI / Display Output"),
         ScreenDoc.NavigateTo(DisplayColorTestScreen::class, linkDescription = "Display Color Test"),
         ScreenDoc.NavigateTo(CarPlatformConfigScreen::class, linkDescription = "Car Platform Config"),

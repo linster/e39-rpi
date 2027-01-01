@@ -862,4 +862,48 @@ object E39Config : ConfigSpec() {
             "Bypass LockCheckScreen and sensitive-screen gating (used by non-security UI tests)."
         )
     }
+
+    /** Surface RT thin-client screen blanking policy (battery/AC timeouts & AC keep-awake time windows). */
+    object SurfaceRtBlankingConfig : ConfigSpec() {
+        val activeBrightnessPct by optional(
+            85,
+            "activeBrightnessPct",
+            "Active Surface RT backlight percentage (10..100)."
+        )
+        val dimBrightnessPct by optional(
+            18,
+            "dimBrightnessPct",
+            "Dimmed Surface RT backlight percentage (5..50)."
+        )
+        val batteryDimAfterSec by optional(
+            120,
+            "batteryDimAfterSec",
+            "Seconds of idle before dimming on battery (0 = Never)."
+        )
+        val batteryBlankAfterSec by optional(
+            300,
+            "batteryBlankAfterSec",
+            "Seconds of idle before blanking on battery (0 = Never)."
+        )
+        val acDimAfterSec by optional(
+            300,
+            "acDimAfterSec",
+            "Seconds of idle before dimming on AC outside keep-awake windows (0 = Never)."
+        )
+        val acBlankAfterSec by optional(
+            600,
+            "acBlankAfterSec",
+            "Seconds of idle before blanking on AC outside keep-awake windows (0 = Never)."
+        )
+        val acAlwaysOn by optional(
+            false,
+            "acAlwaysOn",
+            "When true, never dim or blank on AC power regardless of schedule (burn-in risk)."
+        )
+        val acKeepAwakeWindowsJson by optional(
+            "",
+            "acKeepAwakeWindowsJson",
+            "JSON-serialized AC keep-awake time windows (blank = default Breakfast/Lunch/Dinner schedule)."
+        )
+    }
 }

@@ -74,6 +74,11 @@ internal class MachineTypeConfigTest {
         assertEquals(PhysicalKeyboardSupport.DETACHABLE, MachineType.SURFACE_RT.physicalKeyboardSupport)
         assertFalse(MachineType.SURFACE_RT.hasOnDemandBackends)
         assertTrue(MachineType.SURFACE_RT.hasPowerMenu)
+        assertTrue(MachineType.SURFACE_RT.hasScreenBlankingPolicy)
+
+        assertFalse(MachineType.E39.hasScreenBlankingPolicy)
+        assertFalse(MachineType.VOLVO_P2.hasScreenBlankingPolicy)
+        assertFalse(MachineType.CARDPUTER_ZERO.hasScreenBlankingPolicy)
 
         assertEquals(PhysicalKeyboardSupport.BUILT_IN, MachineType.CARDPUTER_ZERO.physicalKeyboardSupport)
         assertTrue(MachineType.CARDPUTER_ZERO.hasBuiltInPhysicalKeyboard)
