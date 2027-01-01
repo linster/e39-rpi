@@ -250,7 +250,7 @@ private fun AlbumRowItem(
                     text = album.albumName.ifBlank { "Untitled Album" },
                     color = theme.colors.TEXT_WHITE,
                     fontSize = theme.bigItem.fontSize,
-                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                    fontWeight = FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
