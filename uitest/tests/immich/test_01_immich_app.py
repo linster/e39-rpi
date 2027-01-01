@@ -24,7 +24,7 @@ def _exercise_immich_app(hmi, suffix: str):
     hmi.select(r"^All Photos$")
     hmi.wait_for_screen("ImmichPhotoGridScreen")
     hmi.wait_for(lambda _: any("Photos (8)" in t.text for t in hmi.texts()), "All photos grid loaded")
-    # NorthButtonRowWithPaging puts server pages at start: 0 (⏴), 1 (⏵), 2 (Menu); first photo tile is index 3
+    # ImmichGridNorthBar puts server pages at start: 0 (⏵), 1 (⏴), 2 (Menu); first photo tile is index 3
     hmi.right(3)
     hmi.wait_for(lambda _: any("E39_Banff_Overlook.jpg" in t.text for t in hmi.texts()), "First tile focused")
     hmi.wait_idle(from_now=True)
