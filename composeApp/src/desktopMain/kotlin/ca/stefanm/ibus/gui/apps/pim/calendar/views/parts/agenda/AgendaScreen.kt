@@ -30,6 +30,22 @@ internal fun formatAgendaDateRange(start: LocalDate, numberOfDays: Int): String 
     return if (end == start) labelForDay(start) else "${labelForDay(start)} - ${labelForDay(end)}"
 }
 
+/**
+ * Initial agenda scroll hour (`0..maxStartHour`) when opening the calendar day/week view (#278).
+ *
+ * Defaults to the current local hour so opening the agenda lands on the current time of day
+ * rather than midnight (`12:00 AM`).
+ */
+internal fun initialAgendaStartHour(
+    currentHour: Int = Clock.System.now()
+        .toLocalDateTime(TimeZone.currentSystemDefault())
+        .hour,
+    maxStartHour: Int = 23,
+): Int {
+    val upperBound = maxStartHour.coerceIn(0, 23)
+    return currentHour.coerceIn(0, upperBound)
+}
+
 @Composable
 fun AgendaScreen(
     knobListenerService : KnobListenerService,
@@ -40,6 +56,7 @@ fun AgendaScreen(
     startDay : LocalDate? = null,
     onStartDayChanged : ((LocalDate) -> Unit)? = null,
     statusBanner : String? = null,
+    initialStartHour : Int? = null,
 ) {
     val scope = rememberCoroutineScope()
 
@@ -65,7 +82,15 @@ fun AgendaScreen(
     val agendaCalendarLayoutHeader = remember(timePeriodLabel) { mutableStateOf(timePeriodLabel) }
     var headerResetJob by remember { mutableStateOf<Job?>(null) }
 
-    val startHour = remember { mutableStateOf(0) }
+    val startHour = remember {
+        mutableStateOf(
+            initialAgendaStartHour(
+                currentHour = initialStartHour ?: Clock.System.now()
+                    .toLocalDateTime(TimeZone.currentSystemDefault())
+                    .hour
+            )
+        )
+    }
     val maxStartHour = remember { mutableStateOf(23) }
 
     fun moveStartDay(next: LocalDate) {
@@ -106,8 +131,9 @@ fun AgendaScreen(
                 startHour = startHour.value,
                 onScrollToHour = { hour -> startHour.value = hour.coerceIn(0..maxStartHour.value) },
                 onMaxStartHourChanged = { max ->
-                    maxStartHour.value = max
-                    if (startHour.value > max) startHour.value = max
+                    val clampedMax = max.coerceIn(0, 23)
+                    maxStartHour.value = clampedMax
+                    if (startHour.value > clampedMax) startHour.value = clampedMax
                 },
                 onCalendarItemSelectedChange = { event ->
                     currentlySelectedEventLabel.value = "Event: ${event.headerText}, ${event.getBodyText()}"
