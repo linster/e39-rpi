@@ -2,6 +2,7 @@ package ca.stefanm.ibus.lib.hardwareDrivers.keyboard
 
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
 import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
+import ca.stefanm.ibus.configuration.CarPlatformConfiguration.PhysicalKeyboardSupport
 import ca.stefanm.ibus.configuration.ConfigurationStorage
 import ca.stefanm.ibus.configuration.E39Config
 import ca.stefanm.ibus.di.ApplicationModule
@@ -11,10 +12,12 @@ import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.awt.event.KeyEvent
 import javax.inject.Inject
@@ -30,17 +33,36 @@ data class HardwareKeyDispatchResult(
 )
 
 /**
- * Tracks CardputerZero physical keyboard modifier state (`Fn`/`Sym`/`Caps`/`Shift`)
- * and bridges physical keys to HMI [InputEvent]s when `MachineType.hasPhysicalKeyboard`
- * is true and no on-screen keyboard overlay is open (#147).
+ * Tracks physical keyboard modifier state (`Fn`/`Sym`/`Caps`/`Shift`), live detachable
+ * keyboard attachment state (#280), and bridges physical keys to HMI [InputEvent]s when
+ * a physical keyboard is attached and no text-entry keyboard overlay is open (#147).
  */
 interface HardwareKeyboardRepository {
     val modifierState: StateFlow<KeyboardModifierState>
     val lastKeyEvent: StateFlow<HardwareKeyEvent?>
     val lastMappedInputEvent: StateFlow<InputEvent?>
 
+    /**
+     * Live physical keyboard attachment state (#280):
+     * - Always `true` on `PhysicalKeyboardSupport.BUILT_IN` (`CARDPUTER_ZERO`).
+     * - Live attachment state on `PhysicalKeyboardSupport.DETACHABLE` (`SURFACE_RT`),
+     *   defaulting to `false` (safe fallback to on-screen keyboard) when unknown.
+     * - Always `false` on `PhysicalKeyboardSupport.NONE` (`E39`, `VOLVO_P2`).
+     */
+    val isPhysicalKeyboardConnected: StateFlow<Boolean>
+
     fun currentMachineType(): MachineType
     fun isKeyboardOpen(): Boolean
+
+    /** Re-check live physical keyboard attachment state immediately and return it. */
+    fun refreshPhysicalKeyboardAttachment(): Boolean = isPhysicalKeyboardConnected.value
+
+    /**
+     * Set or clear an explicit runtime physical keyboard attachment override
+     * (used by `TestProbe.SetPhysicalKeyboardAttached`, `surface-bridge-server`, and
+     * `HardwareKeyboardDebugWindow`). Pass `null` to resume automatic file/sysfs detection.
+     */
+    fun setPhysicalKeyboardAttachedOverride(attached: Boolean?) {}
 
     fun setModifiers(state: KeyboardModifierState)
     fun toggleFn()
@@ -72,6 +94,8 @@ class DefaultHardwareKeyboardRepository internal constructor(
     private val keyboardShowingProvider: () -> Boolean,
     private val logger: Logger,
     private val emitScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val attachmentDetector: PhysicalKeyboardAttachmentDetector = PhysicalKeyboardAttachmentDetector(),
+    private val autoPollAttachment: Boolean = false,
 ) : HardwareKeyboardRepository {
 
     @Inject
@@ -88,10 +112,13 @@ class DefaultHardwareKeyboardRepository internal constructor(
         machineTypeProvider = { configurationStorage.config[E39Config.CarPlatformConfigSpec._machineType] },
         keyboardShowingProvider = { modalMenuService.get().isTextKeyboardShowing.value },
         logger = logger,
+        autoPollAttachment = true,
     )
 
     companion object {
         const val TAG = "HardwareKeyboard"
+        const val ACTIVE_ATTACHMENT_POLL_MS = 300L
+        const val IDLE_ATTACHMENT_POLL_MS = 1_000L
     }
 
     private val _modifierState = MutableStateFlow(KeyboardModifierState())
@@ -102,6 +129,28 @@ class DefaultHardwareKeyboardRepository internal constructor(
 
     private val _lastMappedInputEvent = MutableStateFlow<InputEvent?>(null)
     override val lastMappedInputEvent: StateFlow<InputEvent?> = _lastMappedInputEvent.asStateFlow()
+
+    @Volatile
+    private var physicalKeyboardAttachedOverride: Boolean? = null
+
+    private val _isPhysicalKeyboardConnected = MutableStateFlow(computePhysicalKeyboardConnected())
+    override val isPhysicalKeyboardConnected: StateFlow<Boolean> = _isPhysicalKeyboardConnected.asStateFlow()
+
+    init {
+        if (autoPollAttachment) {
+            emitScope.launch(Dispatchers.IO) {
+                while (isActive) {
+                    val delayMs = if (currentMachineType().hasDetachablePhysicalKeyboard && isKeyboardOpen()) {
+                        ACTIVE_ATTACHMENT_POLL_MS
+                    } else {
+                        IDLE_ATTACHMENT_POLL_MS
+                    }
+                    delay(delayMs)
+                    refreshPhysicalKeyboardAttachment()
+                }
+            }
+        }
+    }
 
     @Volatile
     private var activeTextInputHandler: ((HardwareKeyEvent) -> Boolean)? = null
@@ -118,6 +167,30 @@ class DefaultHardwareKeyboardRepository internal constructor(
     override fun currentMachineType(): MachineType = machineTypeProvider()
 
     override fun isKeyboardOpen(): Boolean = keyboardShowingProvider()
+
+    private fun computePhysicalKeyboardConnected(): Boolean = when (currentMachineType().physicalKeyboardSupport) {
+        PhysicalKeyboardSupport.NONE -> false
+        PhysicalKeyboardSupport.BUILT_IN -> true
+        PhysicalKeyboardSupport.DETACHABLE -> physicalKeyboardAttachedOverride ?: attachmentDetector.isAttached()
+    }
+
+    override fun refreshPhysicalKeyboardAttachment(): Boolean {
+        val next = computePhysicalKeyboardConnected()
+        val previous = _isPhysicalKeyboardConnected.value
+        if (previous != next) {
+            _isPhysicalKeyboardConnected.value = next
+            logger.i(TAG, "Physical keyboard attachment changed: $previous -> $next (machineType=${currentMachineType()})")
+            if (!next) {
+                clearModifiers()
+            }
+        }
+        return next
+    }
+
+    override fun setPhysicalKeyboardAttachedOverride(attached: Boolean?) {
+        physicalKeyboardAttachedOverride = attached
+        refreshPhysicalKeyboardAttachment()
+    }
 
     override fun setModifiers(state: KeyboardModifierState) {
         _modifierState.value = state
@@ -189,10 +262,11 @@ class DefaultHardwareKeyboardRepository internal constructor(
             return HardwareKeyDispatchResult(consumed = false)
         }
 
-        // Thumb-key / navigation mapping is active ONLY on machines with a physical
-        // keyboard (CardputerZero) AND when no on-screen keyboard overlay is open!
+        // Thumb-key / navigation mapping is active ONLY on machines with an attached physical
+        // keyboard (built-in on CardputerZero, or live-attached Type Cover on Surface RT) AND
+        // when no text-entry keyboard overlay is open (#147, #280).
         val machineType = currentMachineType()
-        if (!machineType.hasPhysicalKeyboard) {
+        if (!machineType.hasPhysicalKeyboard || !isPhysicalKeyboardConnected.value) {
             return HardwareKeyDispatchResult(consumed = false)
         }
 

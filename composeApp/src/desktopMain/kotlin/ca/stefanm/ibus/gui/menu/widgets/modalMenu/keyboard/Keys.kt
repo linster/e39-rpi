@@ -33,7 +33,8 @@ enum class SpecialTags {
     Return,
     Shift,
     BackSpace,
-    Clear
+    Clear,
+    SwitchToPhysicalKeyboard,
 }
 
 const val TabSpacerLabel = "Tab"
@@ -49,6 +50,7 @@ const val RightArrowLabel = "→"
 
 const val CancelLabel = "Cancel"
 const val ClearLabel = "Clear"
+const val PhysicalKeyboardLabel = "Phys Kbd"
 data class QwertyKeyDefinition(
     val lowerCaseLabel : String,
     val upperCaseLabel : String = lowerCaseLabel.uppercase(),

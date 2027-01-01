@@ -16,16 +16,24 @@ internal object GridKeyboard {
         prefilled : String = "",
         knobListenerService: KnobListenerService,
         onTextEntered: (entered: String) -> Unit,
-        closeWithoutEntry: () -> Unit
+        closeWithoutEntry: () -> Unit,
+        initialCursorPosition: Int = prefilled.length,
+        onDraftChanged: ((text: String, cursorPosition: Int) -> Unit)? = null,
+        onSwitchToPhysicalKeyboard: (() -> Unit)? = null,
+        enableAwtKeyListener: Boolean = true,
     ) {
 
+        val firstRow = buildList {
+            add(QwertyKeyDefinition("7"))
+            add(QwertyKeyDefinition("8"))
+            add(QwertyKeyDefinition("9"))
+            add(QwertyKeyDefinition(CancelLabel, CancelLabel, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK, specialTag = SpecialTags.Cancel))
+            if (onSwitchToPhysicalKeyboard != null) {
+                add(QwertyKeyDefinition(PhysicalKeyboardLabel, PhysicalKeyboardLabel, keySize = QwertyKeyDefinition.KeySize.BACKSPACE, specialTag = SpecialTags.SwitchToPhysicalKeyboard))
+            }
+        }
         val keysByRow = listOf(
-            listOf(
-                QwertyKeyDefinition("7"),
-                QwertyKeyDefinition("8"),
-                QwertyKeyDefinition("9"),
-                QwertyKeyDefinition(CancelLabel, CancelLabel, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK, specialTag = SpecialTags.Cancel)
-            ),
+            firstRow,
             listOf(
                 QwertyKeyDefinition("4"),
                 QwertyKeyDefinition("5"),
@@ -43,8 +51,15 @@ internal object GridKeyboard {
         )
 
         GridKeyboard(
-            prefilled, keysByRow,
-            knobListenerService, onTextEntered, closeWithoutEntry
+            prefilled = prefilled,
+            initialCursorPosition = initialCursorPosition,
+            keysByRow = keysByRow,
+            knobListenerService = knobListenerService,
+            onTextEntered = onTextEntered,
+            closeWithoutEntry = closeWithoutEntry,
+            onDraftChanged = onDraftChanged,
+            onSwitchToPhysicalKeyboard = onSwitchToPhysicalKeyboard,
+            enableAwtKeyListener = enableAwtKeyListener,
         )
     }
 
@@ -53,9 +68,19 @@ internal object GridKeyboard {
         prefilled : String = "",
         knobListenerService: KnobListenerService,
         onTextEntered: (entered: String) -> Unit,
-        closeWithoutEntry: () -> Unit
+        closeWithoutEntry: () -> Unit,
+        initialCursorPosition: Int = prefilled.length,
+        onDraftChanged: ((text: String, cursorPosition: Int) -> Unit)? = null,
+        onSwitchToPhysicalKeyboard: (() -> Unit)? = null,
+        enableAwtKeyListener: Boolean = true,
     ) {
 
+        val lastRow = buildList {
+            add(QwertyKeyDefinition("Letters", "Letters", keySize = QwertyKeyDefinition.KeySize.LEFT_SHIFT, specialTag = SpecialTags.Shift))
+            if (onSwitchToPhysicalKeyboard != null) {
+                add(QwertyKeyDefinition(PhysicalKeyboardLabel, PhysicalKeyboardLabel, keySize = QwertyKeyDefinition.KeySize.BACKSPACE, specialTag = SpecialTags.SwitchToPhysicalKeyboard))
+            }
+        }
         val keysByRow = listOf(
             listOf(
                 QwertyKeyDefinition("1", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
@@ -81,14 +106,19 @@ internal object GridKeyboard {
                 QwertyKeyDefinition("#", "", keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(ReturnLabel, ReturnLabel, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK, specialTag = SpecialTags.Return)
             ),
-            listOf(
-                QwertyKeyDefinition("Letters", "Letters", keySize = QwertyKeyDefinition.KeySize.LEFT_SHIFT, specialTag = SpecialTags.Shift)
-            )
+            lastRow,
         )
 
         GridKeyboard(
-            prefilled, keysByRow,
-            knobListenerService, onTextEntered, closeWithoutEntry
+            prefilled = prefilled,
+            initialCursorPosition = initialCursorPosition,
+            keysByRow = keysByRow,
+            knobListenerService = knobListenerService,
+            onTextEntered = onTextEntered,
+            closeWithoutEntry = closeWithoutEntry,
+            onDraftChanged = onDraftChanged,
+            onSwitchToPhysicalKeyboard = onSwitchToPhysicalKeyboard,
+            enableAwtKeyListener = enableAwtKeyListener,
         )
     }
 
@@ -97,46 +127,62 @@ internal object GridKeyboard {
         prefilled : String = "",
         knobListenerService: KnobListenerService,
         onTextEntered: (entered: String) -> Unit,
-        closeWithoutEntry: () -> Unit
+        closeWithoutEntry: () -> Unit,
+        initialCursorPosition: Int = prefilled.length,
+        onDraftChanged: ((text: String, cursorPosition: Int) -> Unit)? = null,
+        onSwitchToPhysicalKeyboard: (() -> Unit)? = null,
+        enableAwtKeyListener: Boolean = true,
     ) {
-        val keysByRow = listOf(
-            listOf(
+        val keysByRow = buildList {
+            add(listOf(
                 QwertyKeyDefinition("1", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition("2", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition("3", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(":00", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(CancelLabel, CancelLabel, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK, specialTag = SpecialTags.Cancel),
                 QwertyKeyDefinition(ClearLabel, ClearLabel, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK, specialTag = SpecialTags.Clear),
-            ),
-            listOf(
+            ))
+            add(listOf(
                 QwertyKeyDefinition("4", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition("5", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition("6", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(":15", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(LeftArrowLabel, LeftArrowLabel, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK, specialTag = SpecialTags.LeftArrow),
                 QwertyKeyDefinition(" AM", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
-            ),
-            listOf(
+            ))
+            add(listOf(
                 QwertyKeyDefinition("7", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition("8", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition("9", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(":30", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(RightArrowLabel, RightArrowLabel, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK, specialTag = SpecialTags.RightArrow),
                 QwertyKeyDefinition(" PM", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
-            ),
-            listOf(
+            ))
+            add(listOf(
                 QwertyKeyDefinition("0", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(":", ":", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(" ", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(":45", "", isUpperCaseSelectable = false, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK),
                 QwertyKeyDefinition(ReturnIcon, ReturnIcon, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK, specialTag = SpecialTags.Return),
                 QwertyKeyDefinition(BackSpaceIcon, BackSpaceIcon, keySize = QwertyKeyDefinition.KeySize.CAPSLOCK, specialTag = SpecialTags.BackSpace),
-            )
-        )
+            ))
+            if (onSwitchToPhysicalKeyboard != null) {
+                add(listOf(
+                    QwertyKeyDefinition(PhysicalKeyboardLabel, PhysicalKeyboardLabel, keySize = QwertyKeyDefinition.KeySize.BACKSPACE, specialTag = SpecialTags.SwitchToPhysicalKeyboard),
+                ))
+            }
+        }
 
         GridKeyboard(
-            prefilled, keysByRow,
-            knobListenerService, onTextEntered, closeWithoutEntry
+            prefilled = prefilled,
+            initialCursorPosition = initialCursorPosition,
+            keysByRow = keysByRow,
+            knobListenerService = knobListenerService,
+            onTextEntered = onTextEntered,
+            closeWithoutEntry = closeWithoutEntry,
+            onDraftChanged = onDraftChanged,
+            onSwitchToPhysicalKeyboard = onSwitchToPhysicalKeyboard,
+            enableAwtKeyListener = enableAwtKeyListener,
         )
 
     }
@@ -144,15 +190,23 @@ internal object GridKeyboard {
     @Composable
     private fun GridKeyboard(
         prefilled: String,
+        initialCursorPosition: Int,
         keysByRow : List<List<QwertyKeyDefinition>>,
         knobListenerService : KnobListenerService,
         onTextEntered: (entered: String) -> Unit,
-        closeWithoutEntry: () -> Unit
+        closeWithoutEntry: () -> Unit,
+        onDraftChanged: ((text: String, cursorPosition: Int) -> Unit)? = null,
+        onSwitchToPhysicalKeyboard: (() -> Unit)? = null,
+        enableAwtKeyListener: Boolean = true,
     ) {
         StateManagedKeyboard(
             preFilled = prefilled,
+            initialCursorPosition = initialCursorPosition,
             onTextEntered = onTextEntered,
-            closeWithoutEntry = closeWithoutEntry
+            closeWithoutEntry = closeWithoutEntry,
+            onDraftChanged = onDraftChanged,
+            onSwitchToPhysicalKeyboard = onSwitchToPhysicalKeyboard,
+            enableAwtKeyListener = enableAwtKeyListener,
         ) {
             RowBasedKeyboard(
                 knobListenerService,

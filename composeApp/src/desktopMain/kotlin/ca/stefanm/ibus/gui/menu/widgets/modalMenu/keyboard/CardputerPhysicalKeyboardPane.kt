@@ -38,6 +38,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -45,16 +47,25 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ca.stefanm.ibus.gui.menu.display.DisplayLayoutClass
 import ca.stefanm.ibus.gui.menu.display.LocalDisplayMetrics
+import ca.stefanm.ibus.gui.menu.widgets.knobListener.KnobListenerService
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
 import ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyboardRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
+internal const val ON_SCREEN_KEYBOARD_ACTION_LABEL = "On-Screen Kbd"
+
+internal data class PhysicalPaneActionItem(
+    val label: String,
+    val isSelected: Boolean = false,
+    val onClicked: () -> Unit,
+)
+
 /**
- * Dedicated physical-keyboard text input pane for `MachineType.CARDPUTER_ZERO` (#156).
+ * Dedicated physical-keyboard text input pane for `MachineType.CARDPUTER_ZERO` and
+ * `MachineType.SURFACE_RT` (when Type Cover is attached or selected) (#156, #280).
  *
- * Tailored to the 46-key TCA8418 physical keyboard on `320×170` (`COMPACT`) and
- * `1920×1080` (`WIDE`) displays:
+ * Tailored to physical keyboards on `320×170` (`COMPACT`) and `1366×768` / `1920×1080` (`WIDE`):
  * - Prompt header + live modifier pills (`SHIFT`, `FN`, `SYM`, `CAPS`) and mode badge.
  * - Single-line horizontal scrolling or multi-line wrapped vertical scrolling input box
  *   with a live pixel-accurate caret drawn via `TextLayoutResult.getCursorRect`.
@@ -62,6 +73,8 @@ import kotlinx.coroutines.launch
  *   quarter-hour / AM / PM / Clear quick-insert presets.
  * - Direct routing from [HardwareKeyboardRepository] (handling real AWT/evdev keys,
  *   `HardwareKeyboardDebugWindow`, and `TestProbe.SendHardwareKey` through one path).
+ * - Optional knob + touch escape hatch (`On-Screen Kbd` / `OK` / `Cancel`) on detachable-keyboard
+ *   machines so knob-only / touch-only users can always switch to the on-screen keyboard (#280).
  */
 @Composable
 internal fun CardputerPhysicalKeyboardPane(
@@ -74,6 +87,10 @@ internal fun CardputerPhysicalKeyboardPane(
     closeWithoutEntry: () -> Unit,
     horizontalScrollState: ScrollState = rememberScrollState(),
     verticalScrollState: ScrollState = rememberScrollState(),
+    initialCursorPosition: Int = prefilled.length,
+    knobListenerService: KnobListenerService? = null,
+    onSwitchToOnScreenKeyboard: (() -> Unit)? = null,
+    onDraftChanged: ((text: String, cursorPosition: Int) -> Unit)? = null,
 ) {
     val theme = ThemeWrapper.ThemeHandle.current
     val layoutClass = LocalDisplayMetrics.current.layoutClass
@@ -82,7 +99,12 @@ internal fun CardputerPhysicalKeyboardPane(
 
     val coroutineScope = rememberCoroutineScope()
     val editorStateFlow = remember(type, prefilled) {
-        MutableStateFlow(PhysicalKeyboardEditorState(text = prefilled, cursorPosition = prefilled.length))
+        MutableStateFlow(
+            PhysicalKeyboardEditorState(
+                text = prefilled,
+                cursorPosition = initialCursorPosition.coerceIn(0, prefilled.length),
+            )
+        )
     }
     val editorState by editorStateFlow.collectAsState()
     val modifierState by hardwareKeyboardRepository.modifierState.collectAsState()
@@ -102,6 +124,7 @@ internal fun CardputerPhysicalKeyboardPane(
             when (action) {
                 is PhysicalKeyAction.Updated -> {
                     editorStateFlow.value = action.state
+                    onDraftChanged?.invoke(action.state.text, action.state.cursorPosition)
                     true
                 }
                 is PhysicalKeyAction.Submit -> {
@@ -473,12 +496,14 @@ internal fun CardputerPhysicalKeyboardPane(
                                 .border(width = 1.dp, color = chipBorder, shape = RoundedCornerShape(2.dp))
                                 .clickable {
                                     val updatedText = applyTimePreset(editorState.text, preset)
-                                    editorStateFlow.value = editorState.copy(
+                                    val nextState = editorState.copy(
                                         text = updatedText,
                                         cursorPosition = updatedText.length,
                                         focus = PhysicalInputFocus.TEXT_BOX,
                                         selectedPresetIndex = index,
                                     )
+                                    editorStateFlow.value = nextState
+                                    onDraftChanged?.invoke(nextState.text, nextState.cursorPosition)
                                 }
                                 .padding(vertical = if (isCompact) 2.dp else 4.dp),
                             contentAlignment = Alignment.Center,
@@ -514,6 +539,71 @@ internal fun CardputerPhysicalKeyboardPane(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+
+            // 5. Knob + touch escape hatch on detachable-keyboard devices (Surface RT, #280).
+            if (onSwitchToOnScreenKeyboard != null) {
+                val baseActions = remember(onSwitchToOnScreenKeyboard, onTextEntered, closeWithoutEntry) {
+                    listOf(
+                        PhysicalPaneActionItem(
+                            label = ON_SCREEN_KEYBOARD_ACTION_LABEL,
+                            isSelected = true,
+                            onClicked = {
+                                val current = editorStateFlow.value
+                                onDraftChanged?.invoke(current.text, current.cursorPosition)
+                                onSwitchToOnScreenKeyboard()
+                            },
+                        ),
+                        PhysicalPaneActionItem(
+                            label = "OK",
+                            onClicked = { onTextEntered(editorStateFlow.value.text) },
+                        ),
+                        PhysicalPaneActionItem(
+                            label = CancelLabel,
+                            onClicked = { closeWithoutEntry() },
+                        ),
+                    )
+                }
+                val actionItems: List<PhysicalPaneActionItem> = if (knobListenerService != null) {
+                    knobListenerService.listenForKnob(
+                        listData = baseActions,
+                        onSelectAdapter = { item, isNowSelected -> item.copy(isSelected = isNowSelected) },
+                        isSelectableAdapter = { true },
+                        onItemClickAdapter = { item -> item.onClicked() },
+                    ).value
+                } else {
+                    baseActions
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(if (isCompact) 3.dp else 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    actionItems.forEach { action ->
+                        val bg = if (action.isSelected) theme.statusChipColors.accentBg else theme.colors.menuBackground
+                        val fg = if (action.isSelected) theme.statusChipColors.accentFg else theme.colors.TEXT_WHITE
+                        val border = if (action.isSelected) theme.colors.selectedColor else theme.colors.chipColor
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .background(bg, RoundedCornerShape(2.dp))
+                                .border(width = 1.dp, color = border, shape = RoundedCornerShape(2.dp))
+                                .clickable { action.onClicked() }
+                                .semantics { selected = action.isSelected }
+                                .padding(vertical = if (isCompact) 2.dp else 5.dp, horizontal = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = action.label,
+                                color = fg,
+                                fontSize = chipFontSize,
+                                fontWeight = if (action.isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

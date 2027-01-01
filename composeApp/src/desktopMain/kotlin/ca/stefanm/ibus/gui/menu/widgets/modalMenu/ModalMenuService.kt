@@ -406,6 +406,7 @@ class ModalMenuService @Inject constructor(
         multiline : Boolean = false,
         onTextEntered : (entered : String) -> Unit,
     ) {
+        hardwareKeyboardRepository.refreshPhysicalKeyboardAttachment()
         isKeyboardShowing.value = true
         isTextKeyboardShowing.value = true
         _modalMenuOverlay.value = {

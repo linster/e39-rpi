@@ -444,6 +444,11 @@ class Hmi:
             fn_active=fn_active, sym_active=sym_active, caps_lock=caps_lock, shift_active=shift_active,
         ), timeout=self.timeout_s)
 
+    def set_physical_keyboard_attached(self, attached=True, clear_override=False):
+        return self.stub.SetPhysicalKeyboardAttached(pb2.SetPhysicalKeyboardAttachedRequest(
+            attached=attached, clear_override=clear_override,
+        ), timeout=self.timeout_s)
+
     def reset_cardputer_keyboard(self):
         return self.stub.ResetCardputerKeyboard(pb2.ResetCardputerKeyboardRequest(), timeout=self.timeout_s)
 

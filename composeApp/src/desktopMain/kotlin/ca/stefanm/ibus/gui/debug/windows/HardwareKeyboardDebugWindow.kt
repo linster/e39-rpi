@@ -48,6 +48,7 @@ class HardwareKeyboardDebugWindow @Inject constructor(
     @OptIn(ExperimentalLayoutApi::class)
     override fun content(): @Composable WindowScope.() -> Unit = {
         val mods by hardwareKeyboardRepository.modifierState.collectAsState()
+        val connected by hardwareKeyboardRepository.isPhysicalKeyboardConnected.collectAsState()
         val bindings by settingsRepository.bindings.collectAsState()
         val lastKey by hardwareKeyboardRepository.lastKeyEvent.collectAsState()
         val lastInput by hardwareKeyboardRepository.lastMappedInputEvent.collectAsState()
@@ -63,8 +64,8 @@ class HardwareKeyboardDebugWindow @Inject constructor(
         ) {
             NestingCard {
                 NestingCardHeader("Keyboard state")
-                Text("MachineType: ${machineType.name} (hasPhysicalKeyboard=${machineType.hasPhysicalKeyboard})")
-                Text("On-screen keyboard open: $kbdOpen (thumb-key mapping ${if (machineType.hasPhysicalKeyboard && !kbdOpen) "ACTIVE" else "PAUSED"})")
+                Text("MachineType: ${machineType.name} (support=${machineType.physicalKeyboardSupport}, connected=$connected)")
+                Text("On-screen keyboard open: $kbdOpen (thumb-key mapping ${if (connected && !kbdOpen) "ACTIVE" else "PAUSED"})")
                 Text(
                     "Modifiers: FN=${mods.fnActive}, SYM=${mods.symActive}, CAPS=${mods.capsLock}, SHIFT=${mods.shiftActive} " +
                         "| Chip: ${mods.chipLabel() ?: "(hidden)"}",
@@ -72,6 +73,23 @@ class HardwareKeyboardDebugWindow @Inject constructor(
                 )
                 Text("Last key: ${lastKey?.let { "${it.keyToken} (pressed=${it.pressed})" } ?: "(none)"}")
                 Text("Last mapped InputEvent: ${lastInput ?: "(none)"}")
+            }
+
+            if (machineType.hasDetachablePhysicalKeyboard) {
+                NestingCard {
+                    NestingCardHeader("Detachable keyboard attachment (#280)")
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { hardwareKeyboardRepository.setPhysicalKeyboardAttachedOverride(true) }) {
+                            Text("Attach")
+                        }
+                        Button(onClick = { hardwareKeyboardRepository.setPhysicalKeyboardAttachedOverride(false) }) {
+                            Text("Detach")
+                        }
+                        Button(onClick = { hardwareKeyboardRepository.setPhysicalKeyboardAttachedOverride(null) }) {
+                            Text("Auto-Detect")
+                        }
+                    }
+                }
             }
 
             NestingCard {

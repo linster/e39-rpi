@@ -11,14 +11,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
 /**
- * Pluggable `BottomBar` status chip (#142, #147) showing active CardputerZero
+ * Pluggable `BottomBar` status chip (#142, #147, #280) showing active physical
  * keyboard layers (`FN`, `SYM`, `CAPS`, or combinations like `FN+CAPS`) when
- * active, and `null` (hidden) during normal typing/navigation.
+ * a physical keyboard is attached and a layer is active, and `null` (hidden)
+ * when detached or during normal typing/navigation.
  */
 @ApplicationScope
 class KeyboardModifierStatusChipProvider internal constructor(
@@ -39,13 +40,20 @@ class KeyboardModifierStatusChipProvider internal constructor(
 
     override fun supportedOn(machineType: MachineType): Boolean = machineType.hasPhysicalKeyboard
 
-    override val chip: StateFlow<StatusChip?> = hardwareKeyboardRepository.modifierState
-        .map { toChip(it) }
-        .stateIn(
-            scope = scope,
-            started = SharingStarted.Eagerly,
-            initialValue = toChip(hardwareKeyboardRepository.modifierState.value),
-        )
+    override val chip: StateFlow<StatusChip?> = combine(
+        hardwareKeyboardRepository.modifierState,
+        hardwareKeyboardRepository.isPhysicalKeyboardConnected,
+    ) { modifiers, connected ->
+        if (connected) toChip(modifiers) else null
+    }.stateIn(
+        scope = scope,
+        started = SharingStarted.Eagerly,
+        initialValue = if (hardwareKeyboardRepository.isPhysicalKeyboardConnected.value) {
+            toChip(hardwareKeyboardRepository.modifierState.value)
+        } else {
+            null
+        },
+    )
 
     companion object {
         const val CHIP_ID = "keyboard_modifiers"

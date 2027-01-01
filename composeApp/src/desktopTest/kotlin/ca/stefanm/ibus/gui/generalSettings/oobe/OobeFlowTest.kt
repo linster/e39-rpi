@@ -140,6 +140,19 @@ internal class OobeFlowTest {
             "Turn the knob to highlight, press to select.",
             OobeFlow.formatControlHint(MachineType.E39, CardputerKeyBindings()),
         )
+        // Surface RT defaults to knob/touch hint unless Type Cover is live-attached (#280).
+        assertEquals(
+            "Turn the knob to highlight, press to select.",
+            OobeFlow.formatControlHint(MachineType.SURFACE_RT, CardputerKeyBindings()),
+        )
+        assertEquals(
+            "Turn the knob to highlight, press to select.",
+            OobeFlow.formatControlHint(MachineType.SURFACE_RT, CardputerKeyBindings(), isPhysicalKeyboardConnected = false),
+        )
+        assertEquals(
+            "Left [1], Right [0], Click [9] (or Arrows/Enter)",
+            OobeFlow.formatControlHint(MachineType.SURFACE_RT, CardputerKeyBindings(), isPhysicalKeyboardConnected = true),
+        )
     }
 
     @Test

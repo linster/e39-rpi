@@ -114,6 +114,7 @@ class ScreenDocPartitionExplorerTest {
             )
             override val lastKeyEvent = kotlinx.coroutines.flow.MutableStateFlow<ca.stefanm.ibus.lib.hardwareDrivers.keyboard.HardwareKeyEvent?>(null)
             override val lastMappedInputEvent = kotlinx.coroutines.flow.MutableStateFlow<InputEvent?>(null)
+            override val isPhysicalKeyboardConnected = kotlinx.coroutines.flow.MutableStateFlow(false)
             override fun currentMachineType() = CarPlatformConfiguration.MachineType.E39
             override fun isKeyboardOpen() = false
             override fun setModifiers(state: ca.stefanm.ibus.lib.hardwareDrivers.keyboard.KeyboardModifierState) {}

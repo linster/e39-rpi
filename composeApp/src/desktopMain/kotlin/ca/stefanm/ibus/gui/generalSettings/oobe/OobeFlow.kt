@@ -112,13 +112,16 @@ object OobeFlow {
 
     /**
      * Formats the navigation hint line for [OobeWelcomeScreen], reading the active
-     * CardputerZero Left / Right / Knob Click keybindings when on a physical-keyboard device.
+     * Left / Right / Knob Click keybindings when a physical keyboard is permanently built in
+     * or currently attached (avoiding assuming a Type Cover is attached on wall/fridge-mounted
+     * Surface RT tablets; #192, #280).
      */
     fun formatControlHint(
         machineType: MachineType,
         bindings: CardputerKeyBindings,
+        isPhysicalKeyboardConnected: Boolean = machineType.hasBuiltInPhysicalKeyboard,
     ): String {
-        if (!machineType.hasPhysicalKeyboard) {
+        if (!machineType.hasPhysicalKeyboard || !isPhysicalKeyboardConnected) {
             return "Turn the knob to highlight, press to select."
         }
         val left = CardputerKeyBindings.displayName(bindings.keyFor(CardputerKeyAction.KNOB_LEFT))
