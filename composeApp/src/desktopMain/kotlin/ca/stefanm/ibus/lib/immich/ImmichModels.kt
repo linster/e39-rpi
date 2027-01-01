@@ -1,6 +1,9 @@
 package ca.stefanm.ibus.lib.immich
 
+import ca.stefanm.ibus.configuration.CarPlatformConfiguration.MachineType
 import com.javadocmd.simplelatlng.LatLng
+import java.io.Closeable
+import java.io.InputStream
 
 /** Shared Immich connection & Photo Booth upload settings (#232, #233). */
 data class ImmichSettings(
@@ -101,6 +104,167 @@ data class ImmichAssetSummary(
             city?.takeIf { it.isNotBlank() },
             country?.takeIf { it.isNotBlank() },
         ).joinToString(", ").ifEmpty { null }
+
+    /**
+     * Compact human-readable video duration (e.g. `"0:00:18.42000"` -> `"0:18"`,
+     * `"0:01:23.00000"` -> `"1:23"`, `"1:02:05.00000"` -> `"1:02:05"`), or `null` if absent.
+     */
+    val formattedDuration: String?
+        get() {
+            val raw = duration?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+            val withoutFraction = raw.substringBefore('.')
+            val parts = withoutFraction.split(':')
+            if (parts.size == 3) {
+                val hours = parts[0].toIntOrNull()
+                val minutes = parts[1].toIntOrNull()
+                val seconds = parts[2].toIntOrNull()
+                if (hours != null && minutes != null && seconds != null) {
+                    if (hours == 0 && minutes == 0 && seconds == 0) return null
+                    return if (hours > 0) {
+                        "%d:%02d:%02d".format(hours, minutes, seconds)
+                    } else {
+                        "%d:%02d".format(minutes, seconds)
+                    }
+                }
+            } else if (parts.size == 2) {
+                val minutes = parts[0].toIntOrNull()
+                val seconds = parts[1].toIntOrNull()
+                if (minutes != null && seconds != null) {
+                    if (minutes == 0 && seconds == 0) return null
+                    return "%d:%02d".format(minutes, seconds)
+                }
+            }
+            return withoutFraction
+        }
+}
+
+/** Which Immich API video endpoint backs a resolved video stream (#285). */
+enum class ImmichVideoEndpoint(val apiPathSuffix: String) {
+    /** Transcoded playback stream (`GET /api/assets/{id}/video/playback`, requires `asset.view`). */
+    PLAYBACK("video/playback"),
+    /** Original uploaded video file (`GET /api/assets/{id}/original`, requires `asset.download`). */
+    ORIGINAL("original"),
+}
+
+/**
+ * Resolved upstream Immich video stream metadata returned by [ImmichClient.resolveVideoStream]
+ * after probing `/video/playback` with automatic fallback to `/original` (#285).
+ */
+data class ImmichResolvedVideoSource(
+    val assetId: String,
+    val endpoint: ImmichVideoEndpoint,
+    val contentType: String = "video/mp4",
+    val contentLength: Long? = null,
+    val acceptsRanges: Boolean = true,
+)
+
+/**
+ * One open HTTP byte-stream response (full 200 or partial 206) returned by
+ * [ImmichClient.openVideoStream]. Owned and closed by the caller (e.g. [ImmichVideoLoopbackProxy]).
+ */
+data class ImmichVideoStreamResponse(
+    val statusCode: Int,
+    val contentType: String,
+    val contentLength: Long?,
+    val contentRange: String?,
+    val acceptRanges: String?,
+    val body: InputStream?,
+) : Closeable {
+    override fun close() {
+        runCatching { body?.close() }
+    }
+}
+
+/**
+ * Machine-type-aware memory & streaming buffer profile for Immich media playback (#285).
+ *
+ * On constrained 512 MB devices (`MachineType.CARDPUTER_ZERO`), uses smaller HTTP copy buffers,
+ * fewer concurrent proxy worker threads, tighter decoded thumbnail/preview LRU limits, and trims
+ * cached preview bitmaps before launching GStreamer video playback to avoid OOM pressure.
+ */
+data class ImmichVideoBufferProfile(
+    /** Fixed copy buffer size (bytes) per active loopback proxy stream. */
+    val streamCopyBufferBytes: Int,
+    /** Max concurrent upstream HTTP requests handled by the loopback proxy. */
+    val maxConcurrentProxyStreams: Int,
+    /** Max decoded grid thumbnails kept in [ImmichThumbnailCache]. */
+    val maxCachedThumbnails: Int,
+    /** Max decoded full-size previews kept in [ImmichThumbnailCache]. */
+    val maxCachedPreviews: Int,
+    /** Evict decoded preview bitmaps from RAM before opening GStreamer video playback. */
+    val trimPreviewCacheOnVideoLaunch: Boolean,
+    /** Max pixel edge for decoded grid thumbnails (`0` = native server size). */
+    val maxThumbnailDecodePx: Int = 0,
+    /** Max pixel edge for decoded previews (`0` = native server size). */
+    val maxPreviewDecodePx: Int = 0,
+) {
+    companion object {
+        const val MIN_STREAM_BUFFER_KB = 4
+        const val MAX_STREAM_BUFFER_KB = 512
+        const val LOW_MEM_STREAM_BUFFER_KB = 16
+        const val STANDARD_STREAM_BUFFER_KB = 64
+
+        const val MIN_CONCURRENT_STREAMS = 1
+        const val MAX_CONCURRENT_STREAMS = 8
+        const val LOW_MEM_CONCURRENT_STREAMS = 2
+        const val STANDARD_CONCURRENT_STREAMS = 4
+
+        const val LOW_MEM_MAX_THUMBNAILS = 24
+        const val STANDARD_MAX_THUMBNAILS = 72
+
+        const val LOW_MEM_MAX_PREVIEWS = 2
+        const val STANDARD_MAX_PREVIEWS = 10
+
+        const val LOW_MEM_MAX_THUMBNAIL_DECODE_PX = 160
+        const val LOW_MEM_MAX_PREVIEW_DECODE_PX = 480
+
+        fun forMachineType(
+            machineType: MachineType,
+            videoStreamBufferKbOverride: Int = 0,
+            maxConcurrentStreamsOverride: Int = 0,
+            maxCachedThumbnailsOverride: Int = 0,
+            maxCachedPreviewsOverride: Int = 0,
+        ): ImmichVideoBufferProfile {
+            val lowMem = machineType.isLowMemoryDevice
+            val defaultBufKb = if (lowMem) LOW_MEM_STREAM_BUFFER_KB else STANDARD_STREAM_BUFFER_KB
+            val bufKb = if (videoStreamBufferKbOverride > 0) {
+                videoStreamBufferKbOverride.coerceIn(MIN_STREAM_BUFFER_KB, MAX_STREAM_BUFFER_KB)
+            } else {
+                defaultBufKb
+            }
+
+            val defaultStreams = if (lowMem) LOW_MEM_CONCURRENT_STREAMS else STANDARD_CONCURRENT_STREAMS
+            val streams = if (maxConcurrentStreamsOverride > 0) {
+                maxConcurrentStreamsOverride.coerceIn(MIN_CONCURRENT_STREAMS, MAX_CONCURRENT_STREAMS)
+            } else {
+                defaultStreams
+            }
+
+            val defaultThumbs = if (lowMem) LOW_MEM_MAX_THUMBNAILS else STANDARD_MAX_THUMBNAILS
+            val thumbs = if (maxCachedThumbnailsOverride > 0) {
+                maxCachedThumbnailsOverride.coerceIn(4, 256)
+            } else {
+                defaultThumbs
+            }
+
+            val defaultPreviews = if (lowMem) LOW_MEM_MAX_PREVIEWS else STANDARD_MAX_PREVIEWS
+            val previews = if (maxCachedPreviewsOverride > 0) {
+                maxCachedPreviewsOverride.coerceIn(1, 32)
+            } else {
+                defaultPreviews
+            }
+
+            return ImmichVideoBufferProfile(
+                streamCopyBufferBytes = bufKb * 1024,
+                maxConcurrentProxyStreams = streams,
+                maxCachedThumbnails = thumbs,
+                maxCachedPreviews = previews,
+                trimPreviewCacheOnVideoLaunch = lowMem,
+                maxThumbnailDecodePx = if (lowMem) LOW_MEM_MAX_THUMBNAIL_DECODE_PX else 0,
+                maxPreviewDecodePx = if (lowMem) LOW_MEM_MAX_PREVIEW_DECODE_PX else 0,
+            )
+        }
+    }
 }
 
 /** One page of assets returned by `POST /api/search/metadata`. */

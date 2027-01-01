@@ -77,4 +77,22 @@ internal class NavigatorIncomingResultTest {
         assertNull(after?.resultFrom)
         assertNull(after?.result)
     }
+
+    @Test
+    fun setResultForNodeAndGoBackPreservesParentRequestParameters() {
+        val root = RootNode()
+        val parent = ParentNode()
+        val child = FirstChildNode()
+        val navigator = Navigator(root, SilentLogger)
+
+        navigator.navigateToNodeWithParameters(parent, "album-params")
+        navigator.navigateToNode(child)
+        navigator.setResultForNodeAndGoBack(child, "video-closed")
+
+        val restored = navigator.mainContentScreen.value
+        assertEquals(parent, restored.node)
+        assertEquals("album-params", restored.incomingResult?.requestParameters)
+        assertEquals(child.thisClass, restored.incomingResult?.resultFrom)
+        assertEquals("video-closed", restored.incomingResult?.result)
+    }
 }

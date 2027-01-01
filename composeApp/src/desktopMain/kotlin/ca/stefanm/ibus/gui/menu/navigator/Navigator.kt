@@ -748,7 +748,7 @@ class Navigator @Inject constructor(
         backStack.last().incomingResult = IncomingResult(
             resultFrom = _mainContentScreen.value.node.thisClass,
             result = result,
-            requestParameters = null
+            requestParameters = backStack.last().incomingResult?.requestParameters,
         )
 
         setCurrentScreen(backStack.removeLast()) //TODO removeLast()?

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -24,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
@@ -133,6 +137,31 @@ class VideoPlayerScreen @Inject constructor(
             )
         }
 
+        fun openWithUri(
+            navigationNodeTraverser: NavigationNodeTraverser,
+            streamUri: String,
+            displayTitle: String,
+            callOnPlaybackEnd: () -> Unit = { navigationNodeTraverser.goBack() },
+            endButonGoesBack: Boolean = true,
+            playOnOpen: Boolean = true,
+            loopPlaybackByDefault: Boolean = false,
+            onDisposeCleanup: (() -> Unit)? = null,
+        ) {
+            openWithFile(
+                navigationNodeTraverser,
+                VideoPlayerScreenParams(
+                    file = File(displayTitle),
+                    callOnPlaybackEnd = callOnPlaybackEnd,
+                    endButonGoesBack = endButonGoesBack,
+                    playOnOpen = playOnOpen,
+                    loopPlaybackByDefault = loopPlaybackByDefault,
+                    streamUri = streamUri,
+                    displayTitle = displayTitle,
+                    onDisposeCleanup = onDisposeCleanup,
+                ),
+            )
+        }
+
         internal fun buildQueueSidePaneContent(
             playlist: VideoPlaylist,
             currentIndex: Int,
@@ -209,7 +238,7 @@ class VideoPlayerScreen @Inject constructor(
     }
 
     data class VideoPlayerScreenParams(
-        val file: File,
+        val file: File = File(""),
         val callOnPlaybackEnd: () -> Unit = {},
         val endButonGoesBack: Boolean = true,
         val playOnOpen: Boolean = true,
@@ -218,6 +247,15 @@ class VideoPlayerScreen @Inject constructor(
         val loopPlaybackByDefault: Boolean = false,
         val playlist: VideoPlaylist? = null,
         val initialSliderPos: Float = 0f,
+        /**
+         * Optional HTTP/stream URI (e.g. loopback proxy URL for Immich video streaming)
+         * played via `VideoPlayerState.openUri(...)` instead of a local [file] (#285).
+         */
+        val streamUri: String? = null,
+        /** Optional display title shown in the controls overlay header when streaming [streamUri]. */
+        val displayTitle: String? = null,
+        /** Optional cleanup invoked when [VideoPlayerScreen] leaves composition (e.g. revoking proxy token). */
+        val onDisposeCleanup: (() -> Unit)? = null,
     )
 
     sealed interface VideoPlayerScreenResult {
@@ -269,12 +307,28 @@ class VideoPlayerScreen @Inject constructor(
             onDispose { inhibit.close() }
         }
 
+        DisposableEffect(inputParams) {
+            onDispose {
+                inputParams.onDisposeCleanup?.invoke()
+            }
+        }
+
         val effectivePlaylist = remember(inputParams) {
+            val customTitle = inputParams.displayTitle?.takeIf { it.isNotBlank() }
             inputParams.playlist?.takeIf { it.items.isNotEmpty() }
                 ?: VideoPlaylist.singleFile(
                     file = inputParams.file,
                     loop = inputParams.loopPlaybackByDefault,
-                )
+                ).let { single ->
+                    if (customTitle != null) {
+                        single.copy(
+                            name = customTitle,
+                            itemTitles = mapOf(inputParams.file to customTitle),
+                        )
+                    } else {
+                        single
+                    }
+                }
         }
 
         var currentIndex by remember(effectivePlaylist) { mutableStateOf(effectivePlaylist.clampedStartIndex()) }
@@ -302,15 +356,21 @@ class VideoPlayerScreen @Inject constructor(
         var queueOpen by remember { mutableStateOf(false) }
         val coroutineScope = rememberCoroutineScope()
 
+        val streamUri = inputParams.streamUri?.takeIf { it.isNotBlank() }
         val safeIndex = currentIndex.coerceIn(0, effectivePlaylist.items.lastIndex)
         val currentSourceFile = effectivePlaylist.items[safeIndex]
-        val currentPlayableFile = remember(currentSourceFile, effectivePlaylist.preferShrunkCopy) {
-            VideoPlaylistNavigator.resolvePlayableFile(currentSourceFile, effectivePlaylist.preferShrunkCopy)
+        val currentPlayableFile = remember(currentSourceFile, effectivePlaylist.preferShrunkCopy, streamUri) {
+            if (streamUri != null) {
+                currentSourceFile
+            } else {
+                VideoPlaylistNavigator.resolvePlayableFile(currentSourceFile, effectivePlaylist.preferShrunkCopy)
+            }
         }
+        val playbackKey = streamUri ?: currentPlayableFile.absolutePath
 
         // Fresh VideoPlayerState per track keeps ComposeMediaPlayer/GStreamer clean on transitions
         // while staying in-place on a single VideoPlayerScreen NavigationNode (#8).
-        key(currentPlayableFile, trackGeneration) {
+        key(playbackKey, trackGeneration) {
             //https://github.com/kdroidFilter/ComposeMediaPlayer
             val playerState = rememberVideoPlayerState()
 
@@ -466,16 +526,19 @@ class VideoPlayerScreen @Inject constructor(
                 }
             }
 
-            LaunchedEffect(currentPlayableFile, trackGeneration) {
-                logger.d(TAG, "Opening video [${safeIndex + 1}/${effectivePlaylist.items.size}]: ${currentPlayableFile.absolutePath}")
-                playerState.openFile(
-                    PlatformFile(currentPlayableFile),
-                    initializeplayerState = if (inputParams.playOnOpen) {
-                        InitialPlayerState.PLAY
-                    } else {
-                        InitialPlayerState.PAUSE
-                    }
-                )
+            LaunchedEffect(playbackKey, trackGeneration) {
+                val initState = if (inputParams.playOnOpen) {
+                    InitialPlayerState.PLAY
+                } else {
+                    InitialPlayerState.PAUSE
+                }
+                if (streamUri != null) {
+                    logger.d(TAG, "Opening video stream URI: ${effectivePlaylist.titleFor(safeIndex)}")
+                    playerState.openUri(streamUri, initializeplayerState = initState)
+                } else {
+                    logger.d(TAG, "Opening video [${safeIndex + 1}/${effectivePlaylist.items.size}]: ${currentPlayableFile.absolutePath}")
+                    playerState.openFile(PlatformFile(currentPlayableFile), initializeplayerState = initState)
+                }
             }
 
             LaunchedEffect(playerState.isLoading, playerState.durationText, pendingSliderSeek, pendingSeekMs) {
@@ -624,6 +687,25 @@ class VideoPlayerScreen @Inject constructor(
                         }
                     }
                 )
+                val theme = ThemeWrapper.ThemeHandle.current
+                val playbackErr = playerState.error
+                if (playbackErr != null && !overlayEnabled) {
+                    Text(
+                        text = "Playback error: $playbackErr\nPress knob for controls or Menu to exit",
+                        color = theme.statusChipColors.criticalFg,
+                        fontSize = theme.smallItem.fontSize,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                } else if (playerState.isLoading && !playerState.hasMedia && !overlayEnabled) {
+                    Text(
+                        text = "Buffering ${effectivePlaylist.titleFor(safeIndex)}...",
+                        color = theme.colors.textMenuColorAccent,
+                        fontSize = theme.smallItem.fontSize,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
             }
         }
     }

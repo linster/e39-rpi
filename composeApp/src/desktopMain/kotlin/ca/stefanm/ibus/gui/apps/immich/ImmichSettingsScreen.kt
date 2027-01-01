@@ -17,6 +17,8 @@ import ca.stefanm.ibus.gui.menu.navigator.NavigationNodeTraverser
 import ca.stefanm.ibus.gui.menu.navigator.Navigator
 import ca.stefanm.ibus.gui.menu.notifications.NotificationHub
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.ModalMenuService
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu
+import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.modalMenu.keyboard.Keyboard
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.CheckBoxMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.FullScreenMenu.OneColumnSmoothScreen
@@ -158,6 +160,32 @@ class ImmichSettingsScreen @Inject constructor(
                             } finally {
                                 testing = false
                             }
+                        }
+                    },
+                )
+            )
+            add(
+                TextMenuItem(
+                    title = "Required API Key Scopes...",
+                    onClicked = {
+                        modalMenuService.showSidePaneOverlay(darkenBackground = true) {
+                            SidePanelMenu.SidePanelMenu(
+                                title = "Immich API Scopes",
+                                text = {
+                                    InfoLabel("Browsing & playback:")
+                                    InfoLabel("• asset.read, asset.view, album.read")
+                                    InfoLabel("Original video fallback:")
+                                    InfoLabel("• asset.download")
+                                    InfoLabel("Photo Booth & uploads:")
+                                    InfoLabel("• asset.upload, album.create, album.update")
+                                },
+                                buttons = listOf(
+                                    TextMenuItem(
+                                        title = "Close",
+                                        onClicked = { modalMenuService.closeSidePaneOverlay(true) },
+                                    )
+                                ),
+                            )
                         }
                     },
                 )

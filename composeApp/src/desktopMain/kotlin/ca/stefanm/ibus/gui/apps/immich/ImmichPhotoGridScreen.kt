@@ -44,6 +44,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.fileManager.impl.fileType.MimeTools
 import ca.stefanm.ibus.gui.apps.gallery.AutoSlideshowScreen
 import ca.stefanm.ibus.gui.apps.gallery.ImageViewerScreen
+import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.docs.ImmichScreenDocPartition
 import ca.stefanm.ibus.gui.menu.MenuWindow.Companion.MenuWindowKnobListener
 import ca.stefanm.ibus.gui.menu.navigator.NavigationNode
@@ -67,6 +68,7 @@ import ca.stefanm.ibus.lib.immich.ImmichAssetType
 import ca.stefanm.ibus.lib.immich.ImmichClient
 import ca.stefanm.ibus.lib.immich.ImmichThumbnailCache
 import ca.stefanm.ibus.lib.immich.ImmichThumbnailSize
+import ca.stefanm.ibus.lib.immich.ImmichVideoLauncher
 import ca.stefanm.ibus.lib.logging.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -107,6 +109,7 @@ private sealed interface GridLoadState {
     description = "Immich photo thumbnail grid for all photos or a selected album",
     navigatesTo = [
         ScreenDoc.NavigateTo(ImageViewerScreen::class, linkDescription = "Open Photo Viewer"),
+        ScreenDoc.NavigateTo(VideoPlayerScreen::class, linkDescription = "Play Video"),
         ScreenDoc.NavigateTo(AutoSlideshowScreen::class, linkDescription = "Play Immich Slideshow"),
     ],
 )
@@ -122,6 +125,7 @@ class ImmichPhotoGridScreen @Inject constructor(
     private val navigationNodeTraverser: NavigationNodeTraverser,
     private val immichClient: ImmichClient,
     private val thumbnailCache: ImmichThumbnailCache,
+    private val videoLauncher: ImmichVideoLauncher,
     private val modalMenuService: ModalMenuService,
     private val actionRouter: ActionRouter,
     private val logger: Logger,
@@ -387,15 +391,23 @@ class ImmichPhotoGridScreen @Inject constructor(
             else -> MimeTools.resolveCacheExtension(fallbackName, "image/jpeg")
         }
 
-        internal fun buildPhotoMetadata(asset: ImmichAssetSummary): ImageViewerScreen.PhotoItemMetadata {
+        internal fun buildPhotoMetadata(
+            asset: ImmichAssetSummary,
+            onPlayVideo: (() -> Unit)? = null,
+        ): ImageViewerScreen.PhotoItemMetadata {
+            val isVideo = asset.type == ImmichAssetType.VIDEO
+            val formattedDur = asset.formattedDuration
             val infoBarText = buildList {
                 add(asset.originalFileName)
+                if (isVideo) {
+                    add(if (formattedDur != null) "▶ $formattedDur" else "▶ Video")
+                }
                 asset.displayDate?.let { add(it) }
                 asset.locationLabel?.let { add(it) }
             }.joinToString(" · ")
 
             val detailLines = buildList {
-                add("Type: ${asset.type.name}" + (asset.duration?.let { " · $it" }.orEmpty()))
+                add("Type: ${asset.type.name}" + ((formattedDur ?: asset.duration)?.let { " · $it" }.orEmpty()))
                 asset.displayDate?.let { add("Date: $it") }
                 if (asset.width != null && asset.height != null) {
                     add("Size: ${asset.width} × ${asset.height}")
@@ -421,6 +433,9 @@ class ImmichPhotoGridScreen @Inject constructor(
                 detailLines = detailLines,
                 location = asset.location,
                 mapSubtitle = mapSubtitle,
+                isVideo = isVideo,
+                videoDurationLabel = formattedDur,
+                onPlayVideo = if (isVideo) onPlayVideo else null,
             )
         }
     }
@@ -690,30 +705,44 @@ class ImmichPhotoGridScreen @Inject constructor(
                                                 thumbnailCache = thumbnailCache,
                                                 isSelected = isSelected,
                                                 onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                                                    scope.launch {
-                                                        ImageViewerScreen.openForSequence(
-                                                            navigationNodeTraverser = navigationNodeTraverser,
-                                                            parameters = ImageViewerScreen.ImageViewerScreenOpenParameters.PagedSequence(
-                                                                count = state.assets.size,
-                                                                initialIndex = idx,
-                                                                sourceTitle = sourceTitle,
-                                                                showInfoByDefault = true,
-                                                                getCachedPlaceholder = { i ->
-                                                                    val id = state.assets[i].id
-                                                                    thumbnailCache.getCached(id, ImmichThumbnailSize.PREVIEW)
-                                                                        ?: thumbnailCache.getCached(id, ImmichThumbnailSize.THUMBNAIL)
-                                                                },
-                                                                loadImageBitmap = { i ->
-                                                                    val id = state.assets[i].id
-                                                                    thumbnailCache.getOrLoad(id, ImmichThumbnailSize.PREVIEW)
-                                                                        ?: thumbnailCache.getOrLoad(id, ImmichThumbnailSize.THUMBNAIL)
-                                                                },
-                                                                prefetch = { i ->
-                                                                    thumbnailCache.getOrLoad(state.assets[i].id, ImmichThumbnailSize.PREVIEW)
-                                                                },
-                                                                metadataAt = { i -> buildPhotoMetadata(state.assets[i]) },
-                                                            ),
-                                                        )
+                                                    if (asset.type == ImmichAssetType.VIDEO) {
+                                                        videoLauncher.launch(asset)
+                                                    } else {
+                                                        scope.launch {
+                                                            ImageViewerScreen.openForSequence(
+                                                                navigationNodeTraverser = navigationNodeTraverser,
+                                                                parameters = ImageViewerScreen.ImageViewerScreenOpenParameters.PagedSequence(
+                                                                    count = state.assets.size,
+                                                                    initialIndex = idx,
+                                                                    sourceTitle = sourceTitle,
+                                                                    showInfoByDefault = true,
+                                                                    getCachedPlaceholder = { i ->
+                                                                        val id = state.assets[i].id
+                                                                        thumbnailCache.getCached(id, ImmichThumbnailSize.PREVIEW)
+                                                                            ?: thumbnailCache.getCached(id, ImmichThumbnailSize.THUMBNAIL)
+                                                                    },
+                                                                    loadImageBitmap = { i ->
+                                                                        val id = state.assets[i].id
+                                                                        thumbnailCache.getOrLoad(id, ImmichThumbnailSize.PREVIEW)
+                                                                            ?: thumbnailCache.getOrLoad(id, ImmichThumbnailSize.THUMBNAIL)
+                                                                    },
+                                                                    prefetch = { i ->
+                                                                        thumbnailCache.getOrLoad(state.assets[i].id, ImmichThumbnailSize.PREVIEW)
+                                                                    },
+                                                                    metadataAt = { i ->
+                                                                        val seqAsset = state.assets[i]
+                                                                        buildPhotoMetadata(
+                                                                            asset = seqAsset,
+                                                                            onPlayVideo = if (seqAsset.type == ImmichAssetType.VIDEO) {
+                                                                                { videoLauncher.launch(seqAsset) }
+                                                                            } else {
+                                                                                null
+                                                                            },
+                                                                        )
+                                                                    },
+                                                                ),
+                                                            )
+                                                        }
                                                     }
                                                 },
                                             )
@@ -739,6 +768,9 @@ class ImmichPhotoGridScreen @Inject constructor(
             val footerText = focusedAsset?.let { asset ->
                 buildList {
                     add(asset.originalFileName)
+                    if (asset.type == ImmichAssetType.VIDEO) {
+                        add(asset.formattedDuration?.let { "▶ $it" } ?: "▶ Video")
+                    }
                     asset.displayDate?.let { add(it) }
                     asset.locationLabel?.let { add(it) }
                 }.joinToString(" · ")
@@ -898,15 +930,8 @@ private fun ImmichGridTile(
             )
         }
 
-        // Subtle badge overlay for video or favorite assets
-        val badge = buildString {
-            if (asset.type == ImmichAssetType.VIDEO) append("▶")
-            if (asset.isFavorite) {
-                if (isNotEmpty()) append(" ")
-                append("★")
-            }
-        }
-        if (badge.isNotEmpty()) {
+        // Clear badge overlays for favorite (top-end) and video play icon + duration (bottom-start)
+        if (asset.isFavorite) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -914,10 +939,27 @@ private fun ImmichGridTile(
                     .padding(horizontal = 3.dp, vertical = 1.dp),
             ) {
                 Text(
-                    text = badge,
-                    color = if (asset.isFavorite) theme.colors.selectedColor else Color.White,
+                    text = "★",
+                    color = theme.colors.selectedColor,
                     fontSize = theme.smallItem.fontSize,
                     fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+        if (asset.type == ImmichAssetType.VIDEO) {
+            val videoBadge = asset.formattedDuration?.let { "▶ $it" } ?: "▶"
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .background(Color(0xCC000000))
+                    .padding(horizontal = 3.dp, vertical = 1.dp),
+            ) {
+                Text(
+                    text = videoBadge,
+                    color = Color.White,
+                    fontSize = theme.smallItem.fontSize,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
                 )
             }
         }
