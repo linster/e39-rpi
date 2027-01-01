@@ -59,6 +59,8 @@ def test_library_browse_and_play_all(hmi):
 def test_music_settings_screen(hmi):
     hmi.select(r"^Settings$")
     hmi.wait_for_screen("SettingsRootMenu")
+    hmi.select(r"^App Settings$")
+    hmi.wait_for_screen("AppSettingsScreen")
     hmi.select(r"^Music Settings$")
     hmi.wait_for_screen("MusicSettingsScreen")
     hmi.shot("music-settings")
