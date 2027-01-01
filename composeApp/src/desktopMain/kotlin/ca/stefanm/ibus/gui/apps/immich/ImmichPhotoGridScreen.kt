@@ -93,10 +93,11 @@ private sealed interface GridLoadState {
  * Knob-driven photo thumbnail grid screen for both the main Immich library (`AllPhotos`, paginated)
  * and individual albums (`Album`).
  *
- * Server page buttons (`⏴` / `⏵`) are placed at the start of the top toolbar (`AllPhotos` mode)
- * so flipping through pages takes minimal knob clicks, followed by the centered title and `Menu`
- * (`Refresh`, `Close Menu`, `Go Back`). Rotating through tiles scrolls rows into view automatically
- * and pressing a tile opens [ImageViewerScreen] in paged-sequence mode.
+ * Server page buttons (`⏵` / `⏴`) are placed at the start of the top toolbar (`AllPhotos` mode)
+ * with Next (`⏵`) at knob index 0 so flipping forward through pages takes a single knob click,
+ * followed by the centered title and `Menu` (`Refresh`, `Close Menu`, `Go Back`). Rotating through
+ * tiles scrolls rows into view automatically and pressing a tile opens [ImageViewerScreen] in
+ * paged-sequence mode.
  */
 @ScreenDoc(
     screenName = "ImmichPhotoGridScreen",
@@ -581,7 +582,7 @@ class ImmichPhotoGridScreen @Inject constructor(
 }
 
 @Composable
-private fun ImmichGridNorthBar(
+internal fun ImmichGridNorthBar(
     knobState: KnobObserverBuilderState,
     titleLabel: String,
     showPaging: Boolean,
@@ -595,17 +596,8 @@ private fun ImmichGridNorthBar(
             .fillMaxWidth()
     ) {
         if (showPaging) {
-            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
-                MenuItem(
-                    boxModifier = Modifier.weight(0.75F, true),
-                    label = "⏴",
-                    chipOrientation = ItemChipOrientation.N,
-                    isSelected = currentIndex == allocatedIndex,
-                    onClicked = CallWhen(currentIndexIs = allocatedIndex) {
-                        onPreviousClicked()
-                    }
-                )
-            }
+            // Keep Next (⏵) at knob index 0 so clicking the knob always advances pages even after
+            // key(params, page, loadState) resets knob focus to index 0 on page change.
             KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
                 MenuItem(
                     boxModifier = Modifier.weight(0.75F, true),
@@ -614,6 +606,17 @@ private fun ImmichGridNorthBar(
                     isSelected = currentIndex == allocatedIndex,
                     onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                         onNextClicked()
+                    }
+                )
+            }
+            KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                MenuItem(
+                    boxModifier = Modifier.weight(0.75F, true),
+                    label = "⏴",
+                    chipOrientation = ItemChipOrientation.N,
+                    isSelected = currentIndex == allocatedIndex,
+                    onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                        onPreviousClicked()
                     }
                 )
             }
