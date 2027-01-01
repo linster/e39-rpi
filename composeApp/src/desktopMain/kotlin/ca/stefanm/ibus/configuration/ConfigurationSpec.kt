@@ -815,7 +815,9 @@ object E39Config : ConfigSpec() {
         val apiKey by optional(
             "",
             "apiKey",
-            "Immich API key sent via the x-api-key HTTP header."
+            "Immich API key sent via the x-api-key HTTP header. Required scopes: asset.read, asset.view " +
+                "(thumbnails & /video/playback), asset.download (fallback to /original for non-transcoded videos), " +
+                "album.read; plus asset.upload, album.create, album.update for uploads."
         )
         val deviceId by optional(
             "e39-rpi-photobooth",
@@ -831,6 +833,26 @@ object E39Config : ConfigSpec() {
             "",
             "defaultAlbumName",
             "Optional Immich album name to add Photo Booth uploads to (empty = no album)."
+        )
+        val videoStreamBufferKb by optional(
+            0,
+            "videoStreamBufferKb",
+            "Loopback proxy stream copy buffer in KiB (0 = auto by MachineType: 16 KiB on CARDPUTER_ZERO, 64 KiB on other machines; #285)."
+        )
+        val videoProxyMaxConcurrentStreams by optional(
+            0,
+            "videoProxyMaxConcurrentStreams",
+            "Max concurrent upstream HTTP streams served by the Immich video loopback proxy (0 = auto by MachineType: 2 on CARDPUTER_ZERO, 4 on others; #285)."
+        )
+        val maxCachedThumbnails by optional(
+            0,
+            "maxCachedThumbnails",
+            "Max decoded Immich grid thumbnails kept in RAM (0 = auto by MachineType: 24 on CARDPUTER_ZERO, 72 on others; #285)."
+        )
+        val maxCachedPreviews by optional(
+            0,
+            "maxCachedPreviews",
+            "Max decoded Immich full-size previews kept in RAM (0 = auto by MachineType: 2 on CARDPUTER_ZERO, 10 on others; #285)."
         )
     }
 

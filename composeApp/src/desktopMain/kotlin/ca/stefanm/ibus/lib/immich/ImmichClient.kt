@@ -50,6 +50,27 @@ interface ImmichClient {
         size: ImmichThumbnailSize = ImmichThumbnailSize.THUMBNAIL,
     ): Result<ByteArray>
 
+    /**
+     * Resolves the best playable video stream endpoint for [assetId]:
+     * 1. Probes Immich's transcoded playback stream (`GET /api/assets/{assetId}/video/playback`,
+     *    requires API key scope `asset.view`).
+     * 2. Falls back to the original uploaded video (`GET /api/assets/{assetId}/original`,
+     *    requires API key scope `asset.download`) when no transcoded playback stream is available.
+     */
+    suspend fun resolveVideoStream(assetId: String): Result<ImmichResolvedVideoSource>
+
+    /**
+     * Opens an authenticated byte stream for [assetId] at [endpoint], optionally forwarding an HTTP
+     * `Range` header or issuing a `HEAD` request ([headOnly] = true) so a loopback proxy can stream
+     * and seek with bounded memory and zero whole-file buffering (#285).
+     */
+    suspend fun openVideoStream(
+        assetId: String,
+        endpoint: ImmichVideoEndpoint,
+        rangeHeader: String? = null,
+        headOnly: Boolean = false,
+    ): Result<ImmichVideoStreamResponse>
+
     /** Finds or creates [albumName] and adds [assetIds] to it. Returns the Immich album ID. */
     suspend fun ensureAlbumAndAddAssets(albumName: String, assetIds: List<String>): Result<String>
 

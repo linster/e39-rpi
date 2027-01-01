@@ -22,4 +22,19 @@ class ImmichModule {
         } else {
             live.get()
         }
+
+    @Provides
+    @ApplicationScope
+    fun provideImmichVideoBufferProfile(
+        configurationStorage: ConfigurationStorage,
+    ): ImmichVideoBufferProfile {
+        val cfg = configurationStorage.config
+        return ImmichVideoBufferProfile.forMachineType(
+            machineType = cfg[E39Config.CarPlatformConfigSpec._machineType],
+            videoStreamBufferKbOverride = cfg[E39Config.ImmichConfig.videoStreamBufferKb],
+            maxConcurrentStreamsOverride = cfg[E39Config.ImmichConfig.videoProxyMaxConcurrentStreams],
+            maxCachedThumbnailsOverride = cfg[E39Config.ImmichConfig.maxCachedThumbnails],
+            maxCachedPreviewsOverride = cfg[E39Config.ImmichConfig.maxCachedPreviews],
+        )
+    }
 }

@@ -2,9 +2,12 @@ package ca.stefanm.ibus.gui.apps.gallery
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,10 +20,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import ca.stefanm.ibus.annotations.screenflow.ScreenDoc
 import ca.stefanm.ibus.autoDiscover.AutoDiscover
 import ca.stefanm.ibus.car.bordmonitor.input.InputEvent
@@ -33,6 +38,7 @@ import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionSubject
 import ca.stefanm.ibus.gui.apps.actionRouter.actions.ActionVerb
 import ca.stefanm.ibus.gui.apps.gallery.impl.GalleryPhotoHelper
 import ca.stefanm.ibus.gui.apps.gallery.impl.ImageViewerToolbars
+import ca.stefanm.ibus.gui.apps.videoPlayer.VideoPlayerScreen
 import ca.stefanm.ibus.gui.docs.AppsScreenDocPartition
 import ca.stefanm.ibus.gui.map.mapScreen.MapScreen
 import ca.stefanm.ibus.gui.map.poi.PoiRepository
@@ -73,6 +79,7 @@ import kotlin.time.Duration
     description = "Displays a single image, slideshow slide, or async paged photo sequence full-bleed with memory-safe decoding, toggleable toolbar overlay, info bar, and metadata side pane",
     navigatesTo = [
         ScreenDoc.NavigateTo(MapScreen::class, linkDescription = "Show on Map"),
+        ScreenDoc.NavigateTo(VideoPlayerScreen::class, linkDescription = "Play Video"),
     ]
 )
 @ScreenDoc.RequiresParameters(
@@ -140,6 +147,12 @@ class ImageViewerScreen @Inject constructor(
         val detailLines: List<String> = emptyList(),
         val location: LatLng? = null,
         val mapSubtitle: String? = null,
+        /** True when this sequence item is a video whose static preview thumbnail is shown (#285). */
+        val isVideo: Boolean = false,
+        /** Optional compact duration label (e.g. `"0:18"`) shown on the Play Video badge. */
+        val videoDurationLabel: String? = null,
+        /** Optional knob/click action that launches video playback for this item (#285). */
+        val onPlayVideo: (() -> Unit)? = null,
     )
 
     sealed interface ImageViewerScreenOpenParameters {
@@ -423,6 +436,17 @@ class ImageViewerScreen @Inject constructor(
         fun openPhotoInfoSidePane(meta: PhotoItemMetadata) {
             val loc = meta.location
             val buttons = buildList {
+                meta.onPlayVideo?.let { playVideo ->
+                    add(
+                        TextMenuItem(
+                            title = "▶ Play Video",
+                            onClicked = {
+                                modalMenuService.closeSidePaneOverlay(true)
+                                playVideo()
+                            },
+                        )
+                    )
+                }
                 if (loc != null) {
                     add(
                         TextMenuItem(
@@ -500,6 +524,33 @@ class ImageViewerScreen @Inject constructor(
                         fontSize = theme.bigItem.fontSize,
                     )
                 }
+                if (pagedMetadata?.isVideo == true) {
+                    val playLabel = buildString {
+                        append("▶ Play Video")
+                        pagedMetadata.videoDurationLabel?.takeIf { it.isNotBlank() }?.let {
+                            append(" (")
+                            append(it)
+                            append(")")
+                        }
+                    }
+                    val playAction = pagedMetadata.onPlayVideo
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(Color.Black.copy(alpha = 0.72f))
+                            .border(1.dp, theme.colors.selectedColor, RoundedCornerShape(6.dp))
+                            .then(if (playAction != null) Modifier.clickable { playAction() } else Modifier)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = playLabel,
+                            color = Color.White,
+                            fontSize = theme.smallItem.fontSize,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
             } else {
                 val modelData: Any = when (openParameters) {
                     is ImageViewerScreenOpenParameters.SingleBytes -> openParameters.bytes
@@ -555,7 +606,8 @@ class ImageViewerScreen @Inject constructor(
                     }
                 }
                 pagedParams != null && overlayVisible -> {
-                    key(pagedHasPrev, pagedHasNext) {
+                    val playVideoAction = pagedMetadata?.onPlayVideo
+                    key(pagedHasPrev, pagedHasNext, playVideoAction != null) {
                         val knobState = setupListener(knobListenerServiceMain, logger, TAG)
                         Box(Modifier.align(Alignment.TopCenter)) {
                             ImageViewerToolbars.PagedToolbar(
@@ -577,6 +629,7 @@ class ImageViewerScreen @Inject constructor(
                                     }
                                 },
                                 onHideOverlay = { overlayVisible = false },
+                                onPlayVideo = playVideoAction,
                             )
                         }
                     }

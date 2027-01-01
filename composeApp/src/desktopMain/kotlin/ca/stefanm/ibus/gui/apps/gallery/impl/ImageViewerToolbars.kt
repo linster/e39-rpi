@@ -154,6 +154,7 @@ object ImageViewerToolbars {
         showInfo: Boolean = false,
         onInfoClicked: (() -> Unit)? = null,
         onHideOverlay: (() -> Unit)? = null,
+        onPlayVideo: (() -> Unit)? = null,
     ) {
         Row(
             modifier = Modifier
@@ -185,6 +186,20 @@ object ImageViewerToolbars {
                         isSmallSize = true,
                         onClicked = CallWhen(currentIndexIs = allocatedIndex) {
                             onPrev()
+                        }
+                    )
+                }
+            }
+            if (onPlayVideo != null) {
+                KnobObserverBuilder(knobState) { allocatedIndex, currentIndex ->
+                    MenuItem(
+                        boxModifier = Modifier.weight(1.35F, true),
+                        label = "▶ Play",
+                        chipOrientation = ItemChipOrientation.N,
+                        isSelected = currentIndex == allocatedIndex,
+                        isSmallSize = true,
+                        onClicked = CallWhen(currentIndexIs = allocatedIndex) {
+                            onPlayVideo()
                         }
                     )
                 }

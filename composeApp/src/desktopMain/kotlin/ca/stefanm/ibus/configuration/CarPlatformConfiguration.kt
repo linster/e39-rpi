@@ -43,6 +43,8 @@ interface CarPlatformConfiguration {
         val hasOnDemandBackends : Boolean = false,
         /** Surface RT thin-client screen blanking policy (battery/AC timeouts & AC keep-awake schedules). */
         val hasScreenBlankingPolicy : Boolean = false,
+        /** Constrained-RAM target (e.g. 512 MB CardputerZero) that uses tighter media stream & cache buffers (#285). */
+        val isLowMemoryDevice : Boolean = false,
     ) {
         /** The BMW E39 head unit. */
         E39(
@@ -57,6 +59,7 @@ interface CarPlatformConfiguration {
             hasUsbModeSwitch = false,
             hasExpansionPortPower = false,
             hasOnDemandBackends = false,
+            isLowMemoryDevice = false,
         ),
         /** A Volvo P2: Waveshare 4" DSI LCD, a GPIO knob, Bluetooth audio to a speaker. */
         VOLVO_P2(
@@ -71,6 +74,7 @@ interface CarPlatformConfiguration {
             hasUsbModeSwitch = false,
             hasExpansionPortPower = false,
             hasOnDemandBackends = false,
+            isLowMemoryDevice = false,
         ),
         /** M5Stack CardputerZero: 512 MB, a keyboard, HDMI when plugged in; PIM & Maps run on demand. */
         CARDPUTER_ZERO(
@@ -85,6 +89,7 @@ interface CarPlatformConfiguration {
             hasUsbModeSwitch = true,
             hasExpansionPortPower = true,
             hasOnDemandBackends = true,
+            isLowMemoryDevice = true,
         ),
         /** Microsoft Surface RT thin client: 1366×768 RDP display, detachable Type Cover, PowerMate, bridged battery & PIM. */
         SURFACE_RT(
@@ -100,6 +105,7 @@ interface CarPlatformConfiguration {
             hasExpansionPortPower = false,
             hasOnDemandBackends = false,
             hasScreenBlankingPolicy = true,
+            isLowMemoryDevice = false,
         );
 
         /** True on machines that support a physical keyboard (either built-in or detachable). */

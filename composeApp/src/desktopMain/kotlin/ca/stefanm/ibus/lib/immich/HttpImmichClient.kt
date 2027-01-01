@@ -52,6 +52,17 @@ class HttpImmichClient @Inject constructor(
         private val ISO_INSTANT_FMT = DateTimeFormatter.ISO_INSTANT
         private val CONNECT_TIMEOUT = Duration.ofSeconds(10)
         private val REQUEST_TIMEOUT = Duration.ofSeconds(60)
+        private val STREAM_HEADER_TIMEOUT = Duration.ofSeconds(30)
+
+        /**
+         * Parses total entity length from an HTTP `Content-Range` header
+         * (e.g. `"bytes 0-0/123456"` -> `123456L`; unknown total `"bytes 0-0/unknown"` -> `null`).
+         */
+        internal fun parseTotalLengthFromContentRange(contentRange: String?): Long? {
+            val slash = contentRange?.lastIndexOf('/') ?: return null
+            if (slash < 0 || slash + 1 >= contentRange.length) return null
+            return contentRange.substring(slash + 1).trim().toLongOrNull()?.takeIf { it >= 0L }
+        }
 
         /**
          * Pure multipart/form-data builder for Immich `POST /api/assets`, exposed as `internal`
@@ -497,6 +508,273 @@ class HttpImmichClient @Inject constructor(
             sendBytes(req).body()
         }
     }
+
+    private fun buildVideoRequest(
+        settings: ImmichSettings,
+        assetId: String,
+        endpoint: ImmichVideoEndpoint,
+        rangeHeader: String?,
+        headOnly: Boolean,
+    ): HttpRequest {
+        val uri = try {
+            URI.create("${settings.normalizedServerUrl}/api/assets/$assetId/${endpoint.apiPathSuffix}")
+        } catch (e: IllegalArgumentException) {
+            throw ImmichApiException("Invalid Immich URL: ${settings.normalizedServerUrl}", retryable = false, cause = e)
+        }
+        val builder = HttpRequest.newBuilder(uri)
+            .timeout(STREAM_HEADER_TIMEOUT)
+            .header("x-api-key", settings.apiKey)
+            .header("Accept", "video/*, */*")
+        if (!rangeHeader.isNullOrBlank()) {
+            builder.header("Range", rangeHeader)
+        }
+        return if (headOnly) {
+            builder.method("HEAD", HttpRequest.BodyPublishers.noBody()).build()
+        } else {
+            builder.GET().build()
+        }
+    }
+
+    private sealed interface VideoProbeOutcome {
+        data class Ready(val source: ImmichResolvedVideoSource) : VideoProbeOutcome
+        data class FallbackEligible(val statusCode: Int) : VideoProbeOutcome
+    }
+
+    private fun probeVideoEndpoint(
+        settings: ImmichSettings,
+        assetId: String,
+        endpoint: ImmichVideoEndpoint,
+    ): VideoProbeOutcome {
+        val req = buildVideoRequest(
+            settings = settings,
+            assetId = assetId,
+            endpoint = endpoint,
+            rangeHeader = "bytes=0-0",
+            headOnly = false,
+        )
+        val resp = try {
+            http.send(req, HttpResponse.BodyHandlers.ofInputStream())
+        } catch (e: IOException) {
+            throw ImmichApiException(
+                "Immich server unreachable: ${e.message ?: e::class.simpleName}",
+                retryable = true,
+                cause = e,
+            )
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw ImmichApiException("Immich request interrupted", retryable = true, cause = e)
+        }
+
+        val status = resp.statusCode()
+        val headers = resp.headers()
+        runCatching { resp.body().close() }
+
+        return when (status) {
+            206 -> {
+                val contentRange = headers.firstValue("content-range").orElse(null)
+                val totalLength = parseTotalLengthFromContentRange(contentRange)
+                val contentType = headers.firstValue("content-type").orElse("video/mp4")
+                VideoProbeOutcome.Ready(
+                    ImmichResolvedVideoSource(
+                        assetId = assetId,
+                        endpoint = endpoint,
+                        contentType = contentType,
+                        contentLength = totalLength,
+                        acceptsRanges = true,
+                    )
+                )
+            }
+            200 -> {
+                val contentLength = headers.firstValueAsLong("content-length")
+                    .let { if (it.isPresent && it.asLong >= 0L) it.asLong else null }
+                val acceptsRanges = headers.firstValue("accept-ranges").orElse("")
+                    .equals("bytes", ignoreCase = true)
+                val contentType = headers.firstValue("content-type").orElse("video/mp4")
+                VideoProbeOutcome.Ready(
+                    ImmichResolvedVideoSource(
+                        assetId = assetId,
+                        endpoint = endpoint,
+                        contentType = contentType,
+                        contentLength = contentLength,
+                        acceptsRanges = acceptsRanges,
+                    )
+                )
+            }
+            416 -> {
+                // Retry once via HEAD without Range in case server rejected bytes=0-0.
+                val headReq = buildVideoRequest(settings, assetId, endpoint, rangeHeader = null, headOnly = true)
+                val headResp = try {
+                    http.send(headReq, HttpResponse.BodyHandlers.discarding())
+                } catch (e: IOException) {
+                    throw ImmichApiException(
+                        "Immich server unreachable: ${e.message ?: e::class.simpleName}",
+                        retryable = true,
+                        cause = e,
+                    )
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw ImmichApiException("Immich request interrupted", retryable = true, cause = e)
+                }
+                if (headResp.statusCode() in 200..299) {
+                    val h = headResp.headers()
+                    val len = h.firstValueAsLong("content-length")
+                        .let { if (it.isPresent && it.asLong >= 0L) it.asLong else null }
+                    val ct = h.firstValue("content-type").orElse("video/mp4")
+                    val ranges = h.firstValue("accept-ranges").orElse("").equals("bytes", ignoreCase = true)
+                    VideoProbeOutcome.Ready(
+                        ImmichResolvedVideoSource(assetId, endpoint, ct, len, ranges)
+                    )
+                } else {
+                    VideoProbeOutcome.FallbackEligible(headResp.statusCode())
+                }
+            }
+            401 -> throw ImmichApiException(
+                "Immich rejected API key (HTTP 401)",
+                statusCode = 401,
+                retryable = false,
+            )
+            400, 403, 404, 415, 501 -> VideoProbeOutcome.FallbackEligible(status)
+            in 500..599 -> throw ImmichApiException(
+                "Immich server error (HTTP $status)",
+                statusCode = status,
+                retryable = true,
+            )
+            else -> throw ImmichApiException(
+                "Immich video error HTTP $status",
+                statusCode = status,
+                retryable = false,
+            )
+        }
+    }
+
+    override suspend fun resolveVideoStream(assetId: String): Result<ImmichResolvedVideoSource> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val settings = requireConfigured()
+                when (val playback = probeVideoEndpoint(settings, assetId, ImmichVideoEndpoint.PLAYBACK)) {
+                    is VideoProbeOutcome.Ready -> playback.source
+                    is VideoProbeOutcome.FallbackEligible -> {
+                        logger.d(
+                            TAG,
+                            "Immich /video/playback returned HTTP ${playback.statusCode} for $assetId; falling back to /original"
+                        )
+                        when (val original = probeVideoEndpoint(settings, assetId, ImmichVideoEndpoint.ORIGINAL)) {
+                            is VideoProbeOutcome.Ready -> original.source
+                            is VideoProbeOutcome.FallbackEligible -> {
+                                val msg = when (original.statusCode) {
+                                    403 -> if (playback.statusCode == 403) {
+                                        "Immich rejected video playback (HTTP 403): API key requires 'asset.view' (and 'asset.download' for original video fallback)"
+                                    } else {
+                                        "Immich rejected original video fallback (HTTP 403): API key requires 'asset.download' scope in addition to 'asset.view'"
+                                    }
+                                    404 -> "Video stream not found on Immich server (HTTP 404)"
+                                    else -> "Immich video unavailable (HTTP ${original.statusCode})"
+                                }
+                                throw ImmichApiException(msg, statusCode = original.statusCode, retryable = false)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+    override suspend fun openVideoStream(
+        assetId: String,
+        endpoint: ImmichVideoEndpoint,
+        rangeHeader: String?,
+        headOnly: Boolean,
+    ): Result<ImmichVideoStreamResponse> = withContext(Dispatchers.IO) {
+        runCatching {
+            val settings = requireConfigured()
+            val req = buildVideoRequest(
+                settings = settings,
+                assetId = assetId,
+                endpoint = endpoint,
+                rangeHeader = rangeHeader,
+                headOnly = headOnly,
+            )
+            if (headOnly) {
+                val resp = try {
+                    http.send(req, HttpResponse.BodyHandlers.discarding())
+                } catch (e: IOException) {
+                    throw ImmichApiException(
+                        "Immich server unreachable: ${e.message ?: e::class.simpleName}",
+                        retryable = true,
+                        cause = e,
+                    )
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw ImmichApiException("Immich request interrupted", retryable = true, cause = e)
+                }
+                val code = resp.statusCode()
+                if (code !in setOf(200, 206, 416)) {
+                    throw mapVideoStatusException(code, endpoint)
+                }
+                val h = resp.headers()
+                ImmichVideoStreamResponse(
+                    statusCode = code,
+                    contentType = h.firstValue("content-type").orElse("video/mp4"),
+                    contentLength = h.firstValueAsLong("content-length")
+                        .let { if (it.isPresent && it.asLong >= 0L) it.asLong else null },
+                    contentRange = h.firstValue("content-range").orElse(null),
+                    acceptRanges = h.firstValue("accept-ranges").orElse(null),
+                    body = null,
+                )
+            } else {
+                val resp = try {
+                    http.send(req, HttpResponse.BodyHandlers.ofInputStream())
+                } catch (e: IOException) {
+                    throw ImmichApiException(
+                        "Immich server unreachable: ${e.message ?: e::class.simpleName}",
+                        retryable = true,
+                        cause = e,
+                    )
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    throw ImmichApiException("Immich request interrupted", retryable = true, cause = e)
+                }
+                val code = resp.statusCode()
+                if (code !in setOf(200, 206, 416)) {
+                    runCatching { resp.body().close() }
+                    throw mapVideoStatusException(code, endpoint)
+                }
+                val h = resp.headers()
+                ImmichVideoStreamResponse(
+                    statusCode = code,
+                    contentType = h.firstValue("content-type").orElse("video/mp4"),
+                    contentLength = h.firstValueAsLong("content-length")
+                        .let { if (it.isPresent && it.asLong >= 0L) it.asLong else null },
+                    contentRange = h.firstValue("content-range").orElse(null),
+                    acceptRanges = h.firstValue("accept-ranges").orElse(null),
+                    body = resp.body(),
+                )
+            }
+        }
+    }
+
+    private fun mapVideoStatusException(statusCode: Int, endpoint: ImmichVideoEndpoint): ImmichApiException =
+        when (statusCode) {
+            401 -> ImmichApiException("Immich rejected API key (HTTP 401)", statusCode = 401, retryable = false)
+            403 -> ImmichApiException(
+                if (endpoint == ImmichVideoEndpoint.ORIGINAL) {
+                    "Immich rejected original video download (HTTP 403): API key requires 'asset.download' scope"
+                } else {
+                    "Immich rejected video stream (HTTP 403): API key requires 'asset.view' scope"
+                },
+                statusCode = 403,
+                retryable = false,
+            )
+            in 500..599 -> ImmichApiException(
+                "Immich server error (HTTP $statusCode)",
+                statusCode = statusCode,
+                retryable = true,
+            )
+            else -> ImmichApiException(
+                "Immich video API error HTTP $statusCode",
+                statusCode = statusCode,
+                retryable = false,
+            )
+        }
 
     private fun fetchAlbums(settings: ImmichSettings): List<ImmichAlbumSummary> {
         val listResp = send(requestBuilder(settings, "/api/albums").GET().build())

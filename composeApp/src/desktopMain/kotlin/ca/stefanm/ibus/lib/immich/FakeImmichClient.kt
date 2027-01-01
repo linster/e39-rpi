@@ -34,6 +34,12 @@ class FakeImmichClient @Inject constructor(
     @Volatile
     var simulatedVersion: String = "v1.129.0-fake"
 
+    @Volatile
+    var simulatedPlaybackEndpointAvailable: Boolean = true
+
+    @Volatile
+    var simulatedOriginalForbidden: Boolean = false
+
     private data class FakeAlbum(
         val id: String,
         val name: String,
@@ -47,6 +53,11 @@ class FakeImmichClient @Inject constructor(
     private val assetsById = ConcurrentHashMap<String, ImmichAssetSummary>()
     private val assetOrder = java.util.Collections.synchronizedList(mutableListOf<String>())
     private val renderedThumbnails = ConcurrentHashMap<Pair<String, ImmichThumbnailSize>, ByteArray>()
+    private val customVideosById = ConcurrentHashMap<String, ByteArray>()
+    private val bundledDemoVideoBytes: ByteArray by lazy {
+        javaClass.getResourceAsStream("/immich/demo-video.mp4")?.use { it.readBytes() }
+            ?: ByteArray(0)
+    }
     val uploadedFiles: MutableList<File> = mutableListOf()
 
     @Volatile
@@ -55,14 +66,22 @@ class FakeImmichClient @Inject constructor(
     fun reset() {
         simulatedReachable = true
         simulatedAuthValid = true
+        simulatedPlaybackEndpointAvailable = true
+        simulatedOriginalForbidden = false
         checksumToAssetId.clear()
         albumsByName.clear()
         assetsById.clear()
         assetOrder.clear()
         renderedThumbnails.clear()
+        customVideosById.clear()
         uploadedFiles.clear()
         idCounter.set(0)
         demoSeeded = false
+    }
+
+    /** Test helper to register synthetic video payload bytes for a given [assetId]. */
+    fun registerVideoBytes(assetId: String, bytes: ByteArray) {
+        customVideosById[assetId] = bytes
     }
 
     /**
@@ -390,6 +409,119 @@ class FakeImmichClient @Inject constructor(
         checkConnection()
         renderedThumbnails.computeIfAbsent(assetId to size) {
             renderSyntheticScenePng(assetId = assetId, size = size)
+        }
+    }
+
+    private fun videoBytesFor(assetId: String): ByteArray {
+        customVideosById[assetId]?.let { return it }
+        val asset = assetsById[assetId]
+        if (asset != null && asset.type == ImmichAssetType.VIDEO && bundledDemoVideoBytes.isNotEmpty()) {
+            return bundledDemoVideoBytes
+        }
+        if (bundledDemoVideoBytes.isNotEmpty() && assetId.startsWith("demo-")) {
+            return bundledDemoVideoBytes
+        }
+        throw ImmichApiException("Video not found: $assetId", statusCode = 404, retryable = false)
+    }
+
+    override suspend fun resolveVideoStream(assetId: String): Result<ImmichResolvedVideoSource> = runCatching {
+        checkConnection()
+        val bytes = videoBytesFor(assetId)
+        val endpoint = if (simulatedPlaybackEndpointAvailable) {
+            ImmichVideoEndpoint.PLAYBACK
+        } else {
+            if (simulatedOriginalForbidden) {
+                throw ImmichApiException(
+                    "Immich rejected original video fallback (HTTP 403): API key requires 'asset.download' scope in addition to 'asset.view'",
+                    statusCode = 403,
+                    retryable = false,
+                )
+            }
+            ImmichVideoEndpoint.ORIGINAL
+        }
+        ImmichResolvedVideoSource(
+            assetId = assetId,
+            endpoint = endpoint,
+            contentType = "video/mp4",
+            contentLength = bytes.size.toLong(),
+            acceptsRanges = true,
+        )
+    }
+
+    override suspend fun openVideoStream(
+        assetId: String,
+        endpoint: ImmichVideoEndpoint,
+        rangeHeader: String?,
+        headOnly: Boolean,
+    ): Result<ImmichVideoStreamResponse> = runCatching {
+        checkConnection()
+        if (endpoint == ImmichVideoEndpoint.PLAYBACK && !simulatedPlaybackEndpointAvailable) {
+            throw ImmichApiException("Playback stream unavailable (HTTP 404)", statusCode = 404, retryable = false)
+        }
+        if (endpoint == ImmichVideoEndpoint.ORIGINAL && simulatedOriginalForbidden) {
+            throw ImmichApiException(
+                "Immich rejected original video download (HTTP 403): API key requires 'asset.download' scope",
+                statusCode = 403,
+                retryable = false,
+            )
+        }
+        val bytes = videoBytesFor(assetId)
+        val total = bytes.size.toLong()
+        if (rangeHeader.isNullOrBlank()) {
+            return@runCatching ImmichVideoStreamResponse(
+                statusCode = 200,
+                contentType = "video/mp4",
+                contentLength = total,
+                contentRange = null,
+                acceptRanges = "bytes",
+                body = if (headOnly) null else java.io.ByteArrayInputStream(bytes),
+            )
+        }
+        val parsed = parseSingleByteRange(rangeHeader, total)
+            ?: return@runCatching ImmichVideoStreamResponse(
+                statusCode = 416,
+                contentType = "video/mp4",
+                contentLength = 0L,
+                contentRange = "bytes */$total",
+                acceptRanges = "bytes",
+                body = null,
+            )
+        val (start, end) = parsed
+        val sliceLen = (end - start + 1L).toInt()
+        ImmichVideoStreamResponse(
+            statusCode = 206,
+            contentType = "video/mp4",
+            contentLength = sliceLen.toLong(),
+            contentRange = "bytes $start-$end/$total",
+            acceptRanges = "bytes",
+            body = if (headOnly) null else java.io.ByteArrayInputStream(bytes, start.toInt(), sliceLen),
+        )
+    }
+
+    private fun parseSingleByteRange(header: String, totalLength: Long): Pair<Long, Long>? {
+        if (totalLength <= 0L) return null
+        val trimmed = header.trim()
+        if (!trimmed.startsWith("bytes=", ignoreCase = true)) return null
+        val spec = trimmed.substring(6).substringBefore(',').trim()
+        val dash = spec.indexOf('-')
+        if (dash < 0) return null
+        val startPart = spec.substring(0, dash).trim()
+        val endPart = spec.substring(dash + 1).trim()
+        return if (startPart.isEmpty()) {
+            val suffix = endPart.toLongOrNull()?.takeIf { it > 0L } ?: return null
+            val start = (totalLength - suffix).coerceAtLeast(0L)
+            start to (totalLength - 1L)
+        } else {
+            val start = startPart.toLongOrNull()?.takeIf { it >= 0L } ?: return null
+            if (start >= totalLength) return null
+            val end = if (endPart.isEmpty()) {
+                totalLength - 1L
+            } else {
+                val parsedEnd = endPart.toLongOrNull() ?: return null
+                parsedEnd.coerceAtMost(totalLength - 1L)
+            }
+            if (end < start) return null
+            start to end
         }
     }
 
