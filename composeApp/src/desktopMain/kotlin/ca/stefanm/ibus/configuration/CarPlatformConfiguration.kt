@@ -41,6 +41,8 @@ interface CarPlatformConfiguration {
         val hasExpansionPortPower : Boolean = false,
         /** On-demand mutual-exclusion lifecycle for heavy PIM & Maps backends on 512 MB RAM (e39-rpi-yocto#59). */
         val hasOnDemandBackends : Boolean = false,
+        /** Surface RT thin-client screen blanking policy (battery/AC timeouts & AC keep-awake schedules). */
+        val hasScreenBlankingPolicy : Boolean = false,
     ) {
         /** The BMW E39 head unit. */
         E39(
@@ -97,6 +99,7 @@ interface CarPlatformConfiguration {
             hasUsbModeSwitch = false,
             hasExpansionPortPower = false,
             hasOnDemandBackends = false,
+            hasScreenBlankingPolicy = true,
         );
 
         /** True on machines that support a physical keyboard (either built-in or detachable). */
