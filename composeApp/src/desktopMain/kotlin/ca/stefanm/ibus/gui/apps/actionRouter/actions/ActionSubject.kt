@@ -93,12 +93,48 @@ sealed interface ActionSubject {
             downloadToFile(eventId, recurrenceId, attachmentIndex)
     }
 
-    /** A collection of images (e.g. photo attachments on an email) for grid viewing or slideshow (#242). */
+    /** Result of lazily fetching one additional page of [ActionFile]s for a paged [ImageCollection] (#286). */
+    data class ImageCollectionPage(
+        val items: List<ActionFile>,
+        val hasMore: Boolean,
+        val totalCountHint: Int? = null,
+    )
+
+    /** A collection of images (e.g. photo attachments on an email or an Immich album/library) for grid viewing or slideshow (#242, #286). */
     data class ImageCollection(
         val title: String,
         val subtitle: String? = null,
         val items: List<ActionFile>,
-    ) : ActionSubject
+        /**
+         * Optional known total number of items across all pages (e.g. Immich album `assetCount` or
+         * library `total`) when [loadNextPage] can supply additional items beyond [items].
+         */
+        val totalCountHint: Int? = null,
+        /**
+         * Optional lazy page loader invoked sequentially by `ImageCollectionSlideLoader` as
+         * playback approaches the end of currently loaded items.
+         */
+        val loadNextPage: (suspend () -> Result<ImageCollectionPage>)? = null,
+    ) : ActionSubject {
+        val isEmpty: Boolean
+            get() = items.isEmpty() && loadNextPage == null
+
+        val isNotEmpty: Boolean
+            get() = !isEmpty
+
+        /** Best-known display count for UI labels like `Play Slideshow (N)...`. */
+        val displayCount: Int?
+            get() = when {
+                loadNextPage == null -> items.size
+                totalCountHint != null -> maxOf(totalCountHint, items.size)
+                else -> null
+            }
+
+        /** Human-readable count label, e.g. `"200"` or `"24+"` when total is unknown while paging. */
+        val displayCountLabel: String
+            get() = displayCount?.toString()
+                ?: if (items.isNotEmpty()) "${items.size}+" else ""
+    }
 
     /** A local directory (e.g. selected in File Manager) for generic folder-level actions (#260). */
     data class FolderSubject(

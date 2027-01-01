@@ -287,6 +287,74 @@ internal class ImmichClientAndQueueTest {
     }
 
     @Test
+    fun `HttpImmichClient getAlbum preserves nextAssetsPage past 500 assets and listAlbumAssets fetches remaining pages`() = runBlocking {
+        val totalAssets = 650
+        val requestedPages = mutableListOf<Int>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/api/") { ex ->
+            val path = ex.requestURI.path
+            val method = ex.requestMethod
+            val bodyText = String(ex.requestBody.readBytes(), StandardCharsets.UTF_8)
+            val (code, respBody) = when {
+                method == "GET" && path == "/api/albums/alb-large" -> 200 to """
+                    {"id":"alb-large","albumName":"Big Trip","description":"","assetCount":$totalAssets,"order":"asc","albumThumbnailAssetId":"a-1"}
+                """.trimIndent()
+                method == "POST" && path == "/api/search/metadata" -> {
+                    val page = Regex(""""page"\s*:\s*(\d+)""").find(bodyText)?.groupValues?.get(1)?.toInt() ?: 1
+                    val size = Regex(""""size"\s*:\s*(\d+)""").find(bodyText)?.groupValues?.get(1)?.toInt() ?: 100
+                    requestedPages += page
+                    val start = (page - 1) * size
+                    val end = minOf(start + size, totalAssets)
+                    val itemsJson = (start until end).joinToString(",") { idx ->
+                        val n = idx + 1
+                        """{"id":"a-$n","originalFileName":"IMG_$n.jpg","type":"IMAGE"}"""
+                    }
+                    val nextPageJson = if (end < totalAssets) "\"${page + 1}\"" else "null"
+                    200 to """{"assets":{"total":$totalAssets,"nextPage":$nextPageJson,"items":[$itemsJson]}}"""
+                }
+                else -> 404 to "{}"
+            }
+            val bytes = respBody.toByteArray(StandardCharsets.UTF_8)
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.sendResponseHeaders(code, bytes.size.toLong())
+            ex.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val baseUrl = "http://127.0.0.1:${server.address.port}"
+            val settingsRepo = ImmichSettingsRepository(
+                initial = ImmichSettings(serverUrl = baseUrl, apiKey = "k"),
+                persist = {},
+            )
+            val client = HttpImmichClient(settingsRepo, SilentLogger)
+
+            // Initial getAlbum fetches first 5 pages (500 assets) and reports nextAssetsPage = 6
+            val detail = client.getAlbum("alb-large").getOrThrow()
+            assertEquals("Big Trip", detail.albumName)
+            assertEquals(totalAssets, detail.assetCount)
+            assertEquals(500, detail.assets.size)
+            assertEquals("asc", detail.order)
+            assertEquals(6, detail.nextAssetsPage)
+            assertEquals(100, detail.assetsPageSize)
+
+            // Subsequent listAlbumAssets calls stream pages 6 & 7 cleanly with no 500-asset cap
+            val allIds = detail.assets.map { it.id }.toMutableList()
+            var nextPage = detail.nextAssetsPage
+            while (nextPage != null) {
+                val res = client.listAlbumAssets("alb-large", page = nextPage, pageSize = detail.assetsPageSize, order = detail.order).getOrThrow()
+                allIds += res.assets.map { it.id }
+                nextPage = res.nextPage
+            }
+            assertEquals(totalAssets, allIds.size)
+            assertEquals("a-1", allIds.first())
+            assertEquals("a-650", allIds.last())
+            assertEquals(listOf(1, 2, 3, 4, 5, 6, 7), requestedPages)
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun `ImmichUploadQueue skips duplicates queues offline uploads persistently and retries cleanly`() = runBlocking {
         val dir = Files.createTempDirectory("immich-queue-test").toFile()
         try {

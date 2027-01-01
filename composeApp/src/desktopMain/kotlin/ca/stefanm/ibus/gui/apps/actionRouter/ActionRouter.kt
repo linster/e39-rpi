@@ -181,7 +181,10 @@ class ActionRouter @Inject constructor(
         val title = "${verb.name.lowercase().replaceFirstChar { it.uppercase() }} with..."
         val subjectLabel = when (subject) {
             is ActionSubject.ActionFile -> subject.displayName
-            is ActionSubject.ImageCollection -> "${subject.title} (${subject.items.size})"
+            is ActionSubject.ImageCollection -> {
+                val count = subject.displayCountLabel
+                if (count.isNotEmpty()) "${subject.title} ($count)" else subject.title
+            }
             is ActionSubject.FolderSubject -> subject.displayName
             is ActionSubject.LocationSubject -> subject.displayName
         }

@@ -30,6 +30,17 @@ interface ImmichClient {
     /** Fetches full details & ordered assets of a single album (`GET /api/albums/{albumId}`). */
     suspend fun getAlbum(albumId: String): Result<ImmichAlbumDetail>
 
+    /**
+     * Fetches one page of assets belonging to [albumId] (`POST /api/search/metadata` with `albumIds`).
+     * Supports lazy pagination of large albums without a fixed page cap (#286).
+     */
+    suspend fun listAlbumAssets(
+        albumId: String,
+        page: Int = 1,
+        pageSize: Int = 100,
+        order: String = "desc",
+    ): Result<ImmichAssetPage>
+
     /** Fetches a reverse-chronological page of library assets (`POST /api/search/metadata`). */
     suspend fun listRecentAssets(page: Int = 1, pageSize: Int = 24): Result<ImmichAssetPage>
 

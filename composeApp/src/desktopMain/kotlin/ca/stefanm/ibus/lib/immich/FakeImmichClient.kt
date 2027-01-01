@@ -215,6 +215,26 @@ class FakeImmichClient @Inject constructor(
     fun albumAssetIds(albumName: String): Set<String> =
         albumsByName[albumName.lowercase()]?.assetIds?.toSet().orEmpty()
 
+    /** Test helper to add synthetic library assets (and optionally assign them to an album). */
+    fun addAssets(
+        assets: List<ImmichAssetSummary>,
+        albumId: String? = null,
+        albumName: String? = null,
+    ) {
+        assets.forEach { asset ->
+            if (assetsById.putIfAbsent(asset.id, asset) == null) {
+                assetOrder.add(asset.id)
+            }
+        }
+        if (albumName != null) {
+            val key = albumName.lowercase()
+            val album = albumsByName.computeIfAbsent(key) {
+                FakeAlbum(id = albumId ?: "fake-album-${idCounter.incrementAndGet()}", name = albumName)
+            }
+            album.assetIds.addAll(assets.map { it.id })
+        }
+    }
+
     private fun checkConnection(override: ImmichSettings? = null): ImmichSettings {
         val s = override ?: settingsRepository.settings.value
         if (!s.isConfigured) {
@@ -311,6 +331,35 @@ class FakeImmichClient @Inject constructor(
                 assets = resolvedAssets,
             )
         }
+
+    override suspend fun listAlbumAssets(
+        albumId: String,
+        page: Int,
+        pageSize: Int,
+        order: String,
+    ): Result<ImmichAssetPage> = runCatching {
+        checkConnection()
+        val album = albumsByName.values.firstOrNull { it.id == albumId }
+            ?: throw ImmichApiException("Album not found: $albumId", statusCode = 404, retryable = false)
+        val safePage = page.coerceAtLeast(1)
+        val safeSize = pageSize.coerceIn(1, 100)
+        val allAssets = album.assetIds.map { id ->
+            assetsById[id] ?: ImmichAssetSummary(id = id, originalFileName = "$id.jpg")
+        }
+        val start = (safePage - 1) * safeSize
+        val slice = if (start >= allAssets.size) {
+            emptyList()
+        } else {
+            allAssets.subList(start, minOf(start + safeSize, allAssets.size))
+        }
+        val nextPage = if (start + safeSize < allAssets.size) safePage + 1 else null
+        ImmichAssetPage(
+            assets = slice,
+            page = safePage,
+            nextPage = nextPage,
+            total = allAssets.size,
+        )
+    }
 
     override suspend fun listRecentAssets(page: Int, pageSize: Int): Result<ImmichAssetPage> =
         runCatching {

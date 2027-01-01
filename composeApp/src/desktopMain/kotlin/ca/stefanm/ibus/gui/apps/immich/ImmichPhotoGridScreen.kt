@@ -61,6 +61,7 @@ import ca.stefanm.ibus.gui.menu.widgets.modalMenu.SidePanelMenu.InfoLabel
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.SmoothScroll
 import ca.stefanm.ibus.gui.menu.widgets.screenMenu.TextMenuItem
 import ca.stefanm.ibus.gui.menu.widgets.themes.ThemeWrapper
+import ca.stefanm.ibus.lib.immich.HttpImmichClient
 import ca.stefanm.ibus.lib.immich.ImmichAssetSummary
 import ca.stefanm.ibus.lib.immich.ImmichAssetType
 import ca.stefanm.ibus.lib.immich.ImmichClient
@@ -85,6 +86,8 @@ private sealed interface GridLoadState {
         val page: Int = 1,
         val nextPage: Int? = null,
         val total: Int? = null,
+        val albumOrder: String = "desc",
+        val albumPageSize: Int = HttpImmichClient.ALBUM_SEARCH_PAGE_SIZE,
     ) : GridLoadState
     data class Error(val message: String) : GridLoadState
 }
@@ -127,6 +130,8 @@ class ImmichPhotoGridScreen @Inject constructor(
     companion object {
         const val TAG = "ImmichPhotoGridScreen"
         const val DEFAULT_PAGE_SIZE = 24
+        const val SLIDESHOW_PAGE_SIZE = 100
+        internal const val SLIDESHOW_DISK_CACHE_MAX_FILES = 100
 
         fun openAllPhotos(navigationNodeTraverser: NavigationNodeTraverser) {
             navigationNodeTraverser.navigateToNodeWithParameters(
@@ -146,6 +151,22 @@ class ImmichPhotoGridScreen @Inject constructor(
             )
         }
 
+        private fun toSlideshowActionFiles(
+            assets: List<ImmichAssetSummary>,
+            immichClient: ImmichClient,
+            cacheDir: File,
+        ): List<ActionSubject.ActionFile> = assets
+            .filter { it.type == ImmichAssetType.IMAGE }
+            .map { asset ->
+                ActionSubject.ImmichAssetFile(
+                    asset = asset,
+                    mimeTypeHint = MimeTools.mimeTypeForFileName(asset.originalFileName) ?: "image/jpeg",
+                    downloadToFile = { a ->
+                        materializeImmichAssetPreview(a, immichClient, cacheDir)
+                    },
+                )
+            }
+
         /**
          * Wraps loaded Immich image assets as a lazy [ActionSubject.ImageCollection] of
          * [ActionSubject.ImmichAssetFile]s cached on disk as each slide is materialized (#255).
@@ -157,20 +178,146 @@ class ImmichPhotoGridScreen @Inject constructor(
             immichClient: ImmichClient,
             cacheDir: File = File(ConfigurationStorage.e39CacheFolder, "immich/slideshow"),
         ): ActionSubject.ImageCollection? {
-            val images = assets.filter { it.type == ImmichAssetType.IMAGE }
-            if (images.isEmpty()) return null
+            val items = toSlideshowActionFiles(assets, immichClient, cacheDir)
+            if (items.isEmpty()) return null
             return ActionSubject.ImageCollection(
                 title = title,
                 subtitle = subtitle,
-                items = images.map { asset ->
-                    ActionSubject.ImmichAssetFile(
-                        asset = asset,
-                        mimeTypeHint = MimeTools.mimeTypeForFileName(asset.originalFileName) ?: "image/jpeg",
-                        downloadToFile = { a ->
-                            materializeImmichAssetPreview(a, immichClient, cacheDir)
-                        },
-                    )
-                },
+                items = items,
+            )
+        }
+
+        /**
+         * Builds a full-library [ActionSubject.ImageCollection] for **All Photos** that plays through
+         * every page of the library lazily on demand instead of stopping after the current grid page (#286).
+         *
+         * When invoked from page 1, page 1's already-loaded assets seed playback immediately and
+         * subsequent pages continue using [gridPageSize] so server page offsets align cleanly.
+         * When invoked from page 2+, lazy paging starts at page 1 using [slideshowPageSize] so the
+         * entire library is played from the beginning.
+         */
+        fun buildAllPhotosSlideshowCollection(
+            initialAssets: List<ImmichAssetSummary>,
+            currentPage: Int,
+            nextPage: Int?,
+            totalAssets: Int?,
+            immichClient: ImmichClient,
+            gridPageSize: Int = DEFAULT_PAGE_SIZE,
+            slideshowPageSize: Int = SLIDESHOW_PAGE_SIZE,
+            cacheDir: File = File(ConfigurationStorage.e39CacheFolder, "immich/slideshow"),
+        ): ActionSubject.ImageCollection? {
+            if (currentPage <= 1 && nextPage == null) {
+                return buildSlideshowCollection(
+                    title = "Immich Photos",
+                    subtitle = "Immich",
+                    assets = initialAssets,
+                    immichClient = immichClient,
+                    cacheDir = cacheDir,
+                )
+            }
+
+            val seedFromCurrentPage = currentPage <= 1
+            val seedItems = if (seedFromCurrentPage) {
+                toSlideshowActionFiles(initialAssets, immichClient, cacheDir)
+            } else {
+                emptyList()
+            }
+            val seenIds = if (seedFromCurrentPage) {
+                initialAssets.mapTo(mutableSetOf()) { it.id }
+            } else {
+                mutableSetOf()
+            }
+            val fetchPageSize = if (seedFromCurrentPage) gridPageSize else slideshowPageSize
+            var pendingPage: Int? = if (seedFromCurrentPage) nextPage else 1
+
+            val loadNextPage: suspend () -> Result<ActionSubject.ImageCollectionPage> = {
+                val pageToFetch = pendingPage
+                if (pageToFetch == null) {
+                    Result.success(ActionSubject.ImageCollectionPage(items = emptyList(), hasMore = false))
+                } else {
+                    immichClient.listRecentAssets(page = pageToFetch, pageSize = fetchPageSize).map { res ->
+                        val freshAssets = res.assets.filter { seenIds.add(it.id) }
+                        val freshItems = toSlideshowActionFiles(freshAssets, immichClient, cacheDir)
+                        val next = res.nextPage?.takeIf { it > pageToFetch && res.assets.isNotEmpty() }
+                        pendingPage = next
+                        ActionSubject.ImageCollectionPage(
+                            items = freshItems,
+                            hasMore = next != null,
+                            totalCountHint = res.total,
+                        )
+                    }
+                }
+            }
+
+            return ActionSubject.ImageCollection(
+                title = "Immich Photos",
+                subtitle = "Immich",
+                items = seedItems,
+                totalCountHint = totalAssets,
+                loadNextPage = loadNextPage,
+            )
+        }
+
+        /**
+         * Builds a full-album [ActionSubject.ImageCollection] that covers every photo in an album—
+         * including large Immich v3 albums (>500 assets) or paginated album grids—by lazily fetching
+         * remaining pages via [ImmichClient.listAlbumAssets] without a fixed page cap (#286).
+         */
+        fun buildAlbumSlideshowCollection(
+            albumId: String,
+            albumName: String,
+            initialAssets: List<ImmichAssetSummary>,
+            nextAssetsPage: Int?,
+            totalAssets: Int?,
+            albumOrder: String = "desc",
+            assetsPageSize: Int = HttpImmichClient.ALBUM_SEARCH_PAGE_SIZE,
+            immichClient: ImmichClient,
+            cacheDir: File = File(ConfigurationStorage.e39CacheFolder, "immich/slideshow"),
+        ): ActionSubject.ImageCollection? {
+            if (nextAssetsPage == null) {
+                return buildSlideshowCollection(
+                    title = albumName,
+                    subtitle = "Immich",
+                    assets = initialAssets,
+                    immichClient = immichClient,
+                    cacheDir = cacheDir,
+                )
+            }
+
+            val seedItems = toSlideshowActionFiles(initialAssets, immichClient, cacheDir)
+            val seenIds = initialAssets.mapTo(mutableSetOf()) { it.id }
+            var pendingPage: Int? = nextAssetsPage
+
+            val loadNextPage: suspend () -> Result<ActionSubject.ImageCollectionPage> = {
+                val pageToFetch = pendingPage
+                if (pageToFetch == null) {
+                    Result.success(ActionSubject.ImageCollectionPage(items = emptyList(), hasMore = false))
+                } else {
+                    immichClient.listAlbumAssets(
+                        albumId = albumId,
+                        page = pageToFetch,
+                        pageSize = assetsPageSize,
+                        order = albumOrder,
+                    ).map { res ->
+                        val freshAssets = res.assets.filter { seenIds.add(it.id) }
+                        val freshItems = toSlideshowActionFiles(freshAssets, immichClient, cacheDir)
+                        val next = res.nextPage?.takeIf { it > pageToFetch && res.assets.isNotEmpty() }
+                        pendingPage = next
+                        ActionSubject.ImageCollectionPage(
+                            items = freshItems,
+                            hasMore = next != null,
+                            totalCountHint = res.total,
+                        )
+                    }
+                }
+            }
+
+            return ActionSubject.ImageCollection(
+                title = albumName,
+                subtitle = "Immich",
+                items = seedItems,
+                totalCountHint = totalAssets,
+                loadNextPage = loadNextPage,
             )
         }
 
@@ -178,11 +325,15 @@ class ImmichPhotoGridScreen @Inject constructor(
             asset: ImmichAssetSummary,
             immichClient: ImmichClient,
             cacheDir: File,
+            maxCachedFiles: Int = SLIDESHOW_DISK_CACHE_MAX_FILES,
         ): Result<File> = withContext(Dispatchers.IO) {
             val cacheKey = ConfigurationStorage.sha256Hex(asset.id)
             val existing = cacheDir.listFiles()
                 ?.firstOrNull { it.isFile && it.length() > 0L && it.name.startsWith("$cacheKey.") }
-            if (existing != null) return@withContext Result.success(existing)
+            if (existing != null) {
+                runCatching { existing.setLastModified(System.currentTimeMillis()) }
+                return@withContext Result.success(existing)
+            }
 
             immichClient.fetchAssetThumbnail(asset.id, ImmichThumbnailSize.PREVIEW).mapCatching { bytes ->
                 cacheDir.mkdirs()
@@ -194,8 +345,24 @@ class ImmichPhotoGridScreen @Inject constructor(
                     target.writeBytes(bytes)
                     tmp.delete()
                 }
+                pruneSlideshowCacheDir(cacheDir, keepFile = target, maxFiles = maxCachedFiles)
                 target
             }
+        }
+
+        private fun pruneSlideshowCacheDir(cacheDir: File, keepFile: File, maxFiles: Int) {
+            if (maxFiles <= 0) return
+            val files = cacheDir.listFiles()
+                ?.filter { it.isFile && !it.name.endsWith(".tmp") }
+                ?: return
+            val excess = files.size - maxFiles
+            if (excess <= 0) return
+            files
+                .asSequence()
+                .filter { it.absolutePath != keepFile.absolutePath }
+                .sortedBy { it.lastModified() }
+                .take(excess)
+                .forEach { runCatching { it.delete() } }
         }
 
         internal fun sniffImageExtension(bytes: ByteArray, fallbackName: String? = null): String = when {
@@ -294,8 +461,10 @@ class ImmichPhotoGridScreen @Inject constructor(
                             GridLoadState.Loaded(
                                 assets = detail.assets,
                                 page = 1,
-                                nextPage = null,
-                                total = detail.assets.size,
+                                nextPage = detail.nextAssetsPage,
+                                total = detail.assetCount,
+                                albumOrder = detail.order,
+                                albumPageSize = detail.assetsPageSize,
                             )
                         },
                         onFailure = { err -> GridLoadState.Error(err.message ?: "Failed to load album") },
@@ -326,16 +495,26 @@ class ImmichPhotoGridScreen @Inject constructor(
         )
         fun openGridMenu() {
             val slideshowCollection = loaded?.let { state ->
-                val title = when (params) {
-                    ImmichPhotoGridParams.AllPhotos -> "Immich Photos (Page $page)"
-                    is ImmichPhotoGridParams.Album -> params.albumName
+                when (params) {
+                    ImmichPhotoGridParams.AllPhotos -> buildAllPhotosSlideshowCollection(
+                        initialAssets = state.assets,
+                        currentPage = state.page,
+                        nextPage = state.nextPage,
+                        totalAssets = state.total,
+                        immichClient = immichClient,
+                        gridPageSize = DEFAULT_PAGE_SIZE,
+                    )
+                    is ImmichPhotoGridParams.Album -> buildAlbumSlideshowCollection(
+                        albumId = params.albumId,
+                        albumName = params.albumName,
+                        initialAssets = state.assets,
+                        nextAssetsPage = state.nextPage,
+                        totalAssets = state.total,
+                        albumOrder = state.albumOrder,
+                        assetsPageSize = state.albumPageSize,
+                        immichClient = immichClient,
+                    )
                 }
-                buildSlideshowCollection(
-                    title = title,
-                    subtitle = "Immich",
-                    assets = state.assets,
-                    immichClient = immichClient,
-                )
             }
             modalMenuService.showSidePaneOverlay(darkenBackground = true) {
                 SidePanelMenu.SidePanelMenu(
@@ -348,13 +527,22 @@ class ImmichPhotoGridScreen @Inject constructor(
                             },
                             FontWeight.Bold,
                         )
-                        loaded?.let { InfoLabel("${it.assets.size} photo(s) shown") }
+                        loaded?.let { state ->
+                            val totalSuffix = state.total?.takeIf { it > state.assets.size }?.let { " of $it" }.orEmpty()
+                            InfoLabel("${state.assets.size}$totalSuffix photo(s) shown")
+                        }
                     },
                     buttons = buildList {
                         if (slideshowCollection != null) {
+                            val countLabel = slideshowCollection.displayCountLabel
+                            val buttonTitle = if (countLabel.isNotEmpty()) {
+                                "Play Slideshow ($countLabel)..."
+                            } else {
+                                "Play Slideshow..."
+                            }
                             add(
                                 TextMenuItem(
-                                    title = "Play Slideshow (${slideshowCollection.items.size})...",
+                                    title = buttonTitle,
                                     onClicked = {
                                         modalMenuService.closeSidePaneOverlay(true)
                                         actionRouter.launch(
@@ -557,7 +745,14 @@ class ImmichPhotoGridScreen @Inject constructor(
             } ?: when {
                 loaded != null && params is ImmichPhotoGridParams.AllPhotos ->
                     "Page $page · ${loaded.assets.size} shown" + (loaded.total?.let { " of $it" }.orEmpty())
-                loaded != null -> "${loaded.assets.size} photo(s)"
+                loaded != null -> {
+                    val total = loaded.total
+                    if (total != null && total > loaded.assets.size) {
+                        "${loaded.assets.size} of $total photo(s)"
+                    } else {
+                        "${loaded.assets.size} photo(s)"
+                    }
+                }
                 else -> "Immich"
             }
 
