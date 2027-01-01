@@ -239,6 +239,54 @@ internal class ImmichClientAndQueueTest {
     }
 
     @Test
+    fun `HttpImmichClient getAlbum falls back to search metadata when Immich v3 omits inline assets`() = runBlocking {
+        val searchBodies = mutableListOf<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/api/") { ex ->
+            val path = ex.requestURI.path
+            val method = ex.requestMethod
+            val bodyText = String(ex.requestBody.readBytes(), StandardCharsets.UTF_8)
+            val (code, respBody) = when {
+                method == "GET" && path == "/api/albums/alb-v3" -> 200 to """
+                    {"id":"alb-v3","albumName":"Cheo ride","description":"","assetCount":2,"order":"asc","albumThumbnailAssetId":"a-1"}
+                """.trimIndent()
+                method == "POST" && path == "/api/search/metadata" -> {
+                    searchBodies += bodyText
+                    200 to """
+                        {"assets":{"total":2,"nextPage":null,"items":[
+                            {"id":"a-1","originalFileName":"IMG_1.jpg","type":"IMAGE","fileCreatedAt":"2026-06-01T10:00:00Z"},
+                            {"id":"a-2","originalFileName":"IMG_2.jpg","type":"IMAGE","fileCreatedAt":"2026-06-01T10:05:00Z"}
+                        ]}}
+                    """.trimIndent()
+                }
+                else -> 404 to "{}"
+            }
+            val bytes = respBody.toByteArray(StandardCharsets.UTF_8)
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.sendResponseHeaders(code, bytes.size.toLong())
+            ex.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        try {
+            val baseUrl = "http://127.0.0.1:${server.address.port}"
+            val settingsRepo = ImmichSettingsRepository(
+                initial = ImmichSettings(serverUrl = baseUrl, apiKey = "k"),
+                persist = {},
+            )
+            val client = HttpImmichClient(settingsRepo, SilentLogger)
+            val detail = client.getAlbum("alb-v3").getOrThrow()
+            assertEquals("Cheo ride", detail.albumName)
+            assertEquals(2, detail.assetCount)
+            assertEquals(listOf("a-1", "a-2"), detail.assets.map { it.id })
+            assertEquals(1, searchBodies.size)
+            assertTrue(searchBodies[0].contains(""""albumIds":["alb-v3"]"""))
+            assertTrue(searchBodies[0].contains(""""order":"asc""""))
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun `ImmichUploadQueue skips duplicates queues offline uploads persistently and retries cleanly`() = runBlocking {
         val dir = Files.createTempDirectory("immich-queue-test").toFile()
         try {
